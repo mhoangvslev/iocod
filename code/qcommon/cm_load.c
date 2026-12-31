@@ -653,6 +653,12 @@ void CMod_LoadCollisionPatches( lump_t *headers_l, lump_t *rows_l, lump_t *indic
 			}
 			vec3_t   *patchVerts = patchRows + firstVert;
 			uint16_t *patchIdx   = patchIndicesGlobal + firstIndex;
+			// no triangle, nothing to collide with (United Offensive maps have these)
+			if ( numIndices < 3 ) {
+				Com_DPrintf( "terrain patch %d: %d verts, %d indices, skipped\n", i, numVerts, numIndices );
+				cm.surfaces[i] = NULL;
+				continue;
+			}
 			patch->pc = CM_GenerateTerrainCollide( numVerts, patchVerts, numIndices, patchIdx );
 			// Com_DPrintf( "Loaded terrain patch %d (%d verts, %d tris)\n", i, numVerts, numIndices/3 );
 		}
