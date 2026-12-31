@@ -320,6 +320,9 @@ static void print_source_context(const char *source, int error_line, int context
 	fprintf(stderr, "   \033[1;36m|\033[0m\n");
 }
 
+/* Added to a call's flags when the script names the file the function is in */
+#define CALL_FLAG_NAMES_FILE (1 << 8)
+
 void vm_error(VM *vm, const char *fmt, ...)
 {
 	Thread *thr = vm->thread;
@@ -1920,6 +1923,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 					file = read_string(vm, ins, 1);
 			}
 			int call_flags = read_int(vm, ins, 3);
+			if(file)
+				call_flags |= CALL_FLAG_NAMES_FILE;
 			// Object *object = NULL;
 			if(call_flags & VM_CALL_FLAG_METHOD)
 			{
@@ -1936,7 +1941,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 			const char *function_name = string(vm, function);
 			vm->debug_info.function = function_name;
 
-			if(call_flags & VM_CALL_FLAG_THREADED)
+			/* A builtin runs on the calling thread even if the script says "thread". */
+			if((call_flags & VM_CALL_FLAG_THREADED) && vm->func_lookup(vm->ctx, file, function_name))
 			{
 				Thread *nt = object_pool_allocate(&vm->pool.threads, Thread);
 				if(!nt)
@@ -2150,8 +2156,6 @@ void vm_init(VM *vm, Allocator *allocator, StringTable *strtab, const char *defa
 	// object_field_init(&vm->pool.object_fields, (1 << 19), -1, allocator);
 	if(!thread_init(&vm->pool.threads, max_threads, -1, allocator))
 		vm_error(vm, "Failed to initialize threads");
-	if(!stack_frame_init(&vm->pool.stack_frames, max_threads * VM_FRAME_SIZE, -1, allocator))
-		vm_error(vm, "Failed to initialize stack frames");
 
 	size_t N = 16384;
 	char *arena_mem = allocator->malloc(allocator->ctx, N);
@@ -2487,6 +2491,21 @@ void vm_pushundefined(VM *vm)
     push(vm, v);
 }
 
+/* True if an unresolved builtin may be skipped. Reports each name once. */
+static bool skip_unknown_builtin(VM *vm, const char *function, int call_flags)
+{
+	if(!vm->unknown_builtin || (call_flags & CALL_FLAG_NAMES_FILE))
+		return false;
+	bool is_method = (call_flags & VM_CALL_FLAG_METHOD) != 0;
+	HashTrie *seen = is_method ? &vm->unknown_methods : &vm->unknown_functions;
+	if(!hash_trie_upsert(seen, function, NULL, false))
+	{
+		hash_trie_upsert(seen, function, vm->allocator, false);
+		vm->unknown_builtin(vm->unknown_builtin_userdata, function, is_method);
+	}
+	return true;
+}
+
 // TODO: make use of namespace
 static void call_c_function(VM *vm, const char *namespace, const char *function, int function_string_index, size_t nargs, int call_flags)
 {
@@ -2501,12 +2520,19 @@ static void call_c_function(VM *vm, const char *namespace, const char *function,
 	if(!(call_flags & VM_CALL_FLAG_METHOD))
 	{
 		CallbackFunction *cfunc = get_callback_function(vm, function);
-		if(!cfunc)
+		if(cfunc)
+		{
+			vm_CFunction fun = (vm_CFunction)cfunc->callback;
+			nret = fun(cfunc->ctx);
+		}
+		else if(skip_unknown_builtin(vm, function, call_flags))
+		{
+			nret = 0;
+		}
+		else
 		{
 			vm_error(vm, "No builtin function '%s::%s'", namespace, function);
 		}
-		vm_CFunction fun = (vm_CFunction)cfunc->callback;
-		nret = fun(cfunc->ctx);
 	}
 	else
 	{
@@ -2516,7 +2542,16 @@ static void call_c_function(VM *vm, const char *namespace, const char *function,
 			vm_error(vm, "'%s' is not an object", variable_type_names[self->type]);
 		}
 		Object *o = object_for_var(self);
-		if(!o->proxy)
+		gsc_Function func = o->proxy ? object_find_callable(vm, o, "__call", function) : NULL;
+		if(func)
+		{
+			nret = func(vm->ctx);
+		}
+		else if(skip_unknown_builtin(vm, function, call_flags))
+		{
+			nret = 0;
+		}
+		else if(!o->proxy)
 		{
 			vm_error(vm,
 					 "no methods for %s created at %s line %d in function %s, method: %s",
@@ -2526,12 +2561,10 @@ static void call_c_function(VM *vm, const char *namespace, const char *function,
 					 o->debug_info.function,
 					 function);
 		}
-		gsc_Function func = object_find_callable(vm, o, "__call", function);
-		if(!func)
+		else
 		{
 			vm_error(vm, "No builtin method '%s::%s' for %s", namespace, function, o->proxy->tag);
 		}
-		nret = func(vm->ctx);
 	}
 	if(nret == 0)
 	{
