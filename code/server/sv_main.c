@@ -973,7 +973,9 @@ static void SV_CheckTimeouts( void ) {
 			cl->state = CS_FREE;	// can now be reused
 			continue;
 		}
-		if ( cl->state >= CS_CONNECTED && cl->lastPacketTime < droppoint) {
+		// bots and test clients send no packets
+		if ( cl->state >= CS_CONNECTED && cl->netchan.remoteAddress.type != NA_BOT
+			&& cl->lastPacketTime < droppoint) {
 			// wait several frames so a debugger session doesn't
 			// cause a timeout
 			if ( ++cl->timeoutCount > 5 ) {

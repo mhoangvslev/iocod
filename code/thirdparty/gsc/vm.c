@@ -320,6 +320,9 @@ static void print_source_context(const char *source, int error_line, int context
 	fprintf(stderr, "   \033[1;36m|\033[0m\n");
 }
 
+/* Added to a call's flags when the script names the file the function is in */
+#define CALL_FLAG_NAMES_FILE (1 << 8)
+
 void vm_error(VM *vm, const char *fmt, ...)
 {
 	Thread *thr = vm->thread;
@@ -408,6 +411,15 @@ void vm_error(VM *vm, const char *fmt, ...)
 	}
 
 	printf("\n");
+
+	/* An error in a running script ends that thread only. Anywhere else
+	   there is no safe place to return to. */
+	if(vm->in_thread)
+	{
+		vm->in_thread = false;
+		longjmp(vm->thread_jmp, 1);
+	}
+	fflush(stdout);
 	abort();
 }
 
@@ -1364,6 +1376,7 @@ static void op_load_field_object_(VM *vm, Variable obj, const char *prop)
 					push(vm, obj);
 					push(vm, integer(vm, 0));
 					vm->fsp = vm->thread->sp;
+					vm->nargs = 0;
 					if(func(vm->ctx) <= 0)
 					{
 						vm_pushundefined(vm);
@@ -1605,6 +1618,7 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				// push(vm, obj);
 				push(vm, integer(vm, 1));
 				vm->fsp = vm->thread->sp;
+				vm->nargs = 1; // the setter's one argument is the value being stored
 				if(dst.u.funval.native_function(vm->ctx) != 0)
 					vm_error(vm, "Must not return value");
 				pop(vm); //nargs
@@ -1833,6 +1847,10 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				vm_error(vm, "endon: key '%s' not found", key);
 			if(thr->endon_string_count >= VM_MAX_ENDON_STRINGS)
 				vm_error(vm, "endon: too many endon strings (%d)", VM_MAX_ENDON_STRINGS);
+			if(objVar.type != VAR_OBJECT)
+				vm_error(vm, "endon: '%s' is not an object", variable_type_names[objVar.type]);
+			thr->endon_object[thr->endon_string_count] = objVar.u.oval;
+			thr->endon_since[thr->endon_string_count] = thr->since;
 			thr->endon[thr->endon_string_count++] = idx;
 			push(vm, undef);
 		}
@@ -1920,6 +1938,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 					file = read_string(vm, ins, 1);
 			}
 			int call_flags = read_int(vm, ins, 3);
+			if(file)
+				call_flags |= CALL_FLAG_NAMES_FILE;
 			// Object *object = NULL;
 			if(call_flags & VM_CALL_FLAG_METHOD)
 			{
@@ -1936,7 +1956,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 			const char *function_name = string(vm, function);
 			vm->debug_info.function = function_name;
 
-			if(call_flags & VM_CALL_FLAG_THREADED)
+			/* A builtin runs on the calling thread even if the script says "thread". */
+			if((call_flags & VM_CALL_FLAG_THREADED) && vm->func_lookup(vm->ctx, file, function_name))
 			{
 				Thread *nt = object_pool_allocate(&vm->pool.threads, Thread);
 				if(!nt)
@@ -1944,6 +1965,7 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				memset(nt, 0, sizeof(Thread));
 				nt->bp = 0;
 				nt->state = VM_THREAD_ACTIVE;
+				nt->since = vm->event_seq;
 				pop_thread(vm, thr); //nargs
 				
 				for(size_t k = 0; k < nargs + 1; ++k)
@@ -1952,7 +1974,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 					push_thread(vm, nt, arg);
 				}
 				push_thread(vm, thr, undef); // return value for caller thread
-				nt->return_value = &thr->stack[thr->sp - 1]; // TODO: FIXME
+				/* A thread returns nothing to its caller.  Writing back when it ends would
+				   hit the caller's stack after the caller had ended and been reused. */
 				push_thread(vm, nt, integer(vm, nargs));
 				call_function(vm, nt, file, function_name, function, nargs, true, call_flags);
 				nt->caller.file = sf->file;
@@ -2143,15 +2166,13 @@ void vm_init(VM *vm, Allocator *allocator, StringTable *strtab, const char *defa
 	snprintf(vm->default_self, sizeof(vm->default_self), "%s", default_self);
 	memset(vm->events, 0, sizeof(vm->events));
 	vm->event_count = 0;
-	if(!uo_init(&vm->pool.uo, (1 << 16), -1, allocator))
+	if(!uo_init(&vm->pool.uo, (1 << 19), -1, allocator))
 		vm_error(vm, "Failed to initialize union objects");
 	// variable_init(&vm->pool.variables, (1 << 19), -1, allocator);
 	// object_init(&vm->pool.objects, (1 << 19), -1, allocator);
 	// object_field_init(&vm->pool.object_fields, (1 << 19), -1, allocator);
 	if(!thread_init(&vm->pool.threads, max_threads, -1, allocator))
 		vm_error(vm, "Failed to initialize threads");
-	if(!stack_frame_init(&vm->pool.stack_frames, max_threads * VM_FRAME_SIZE, -1, allocator))
-		vm_error(vm, "Failed to initialize stack frames");
 
 	size_t N = 16384;
 	char *arena_mem = allocator->malloc(allocator->ctx, N);
@@ -2487,6 +2508,21 @@ void vm_pushundefined(VM *vm)
     push(vm, v);
 }
 
+/* True if an unresolved builtin may be skipped. Reports each name once. */
+static bool skip_unknown_builtin(VM *vm, const char *function, int call_flags)
+{
+	if(!vm->unknown_builtin || (call_flags & CALL_FLAG_NAMES_FILE))
+		return false;
+	bool is_method = (call_flags & VM_CALL_FLAG_METHOD) != 0;
+	HashTrie *seen = is_method ? &vm->unknown_methods : &vm->unknown_functions;
+	if(!hash_trie_upsert(seen, function, NULL, false))
+	{
+		hash_trie_upsert(seen, function, vm->allocator, false);
+		vm->unknown_builtin(vm->unknown_builtin_userdata, function, is_method);
+	}
+	return true;
+}
+
 // TODO: make use of namespace
 static void call_c_function(VM *vm, const char *namespace, const char *function, int function_string_index, size_t nargs, int call_flags)
 {
@@ -2501,12 +2537,19 @@ static void call_c_function(VM *vm, const char *namespace, const char *function,
 	if(!(call_flags & VM_CALL_FLAG_METHOD))
 	{
 		CallbackFunction *cfunc = get_callback_function(vm, function);
-		if(!cfunc)
+		if(cfunc)
+		{
+			vm_CFunction fun = (vm_CFunction)cfunc->callback;
+			nret = fun(cfunc->ctx);
+		}
+		else if(skip_unknown_builtin(vm, function, call_flags))
+		{
+			nret = 0;
+		}
+		else
 		{
 			vm_error(vm, "No builtin function '%s::%s'", namespace, function);
 		}
-		vm_CFunction fun = (vm_CFunction)cfunc->callback;
-		nret = fun(cfunc->ctx);
 	}
 	else
 	{
@@ -2516,7 +2559,16 @@ static void call_c_function(VM *vm, const char *namespace, const char *function,
 			vm_error(vm, "'%s' is not an object", variable_type_names[self->type]);
 		}
 		Object *o = object_for_var(self);
-		if(!o->proxy)
+		gsc_Function func = o->proxy ? object_find_callable(vm, o, "__call", function) : NULL;
+		if(func)
+		{
+			nret = func(vm->ctx);
+		}
+		else if(skip_unknown_builtin(vm, function, call_flags))
+		{
+			nret = 0;
+		}
+		else if(!o->proxy)
 		{
 			vm_error(vm,
 					 "no methods for %s created at %s line %d in function %s, method: %s",
@@ -2526,12 +2578,10 @@ static void call_c_function(VM *vm, const char *namespace, const char *function,
 					 o->debug_info.function,
 					 function);
 		}
-		gsc_Function func = object_find_callable(vm, o, "__call", function);
-		if(!func)
+		else
 		{
 			vm_error(vm, "No builtin method '%s::%s' for %s", namespace, function, o->proxy->tag);
 		}
-		nret = func(vm->ctx);
 	}
 	if(nret == 0)
 	{
@@ -2685,6 +2735,7 @@ bool vm_call_function_thread(VM *vm, const char *file, const char *function, siz
 	vm->thread->bp = 0;
 	vm->thread->return_value = NULL;
 	vm->thread->state = VM_THREAD_ACTIVE;
+	vm->thread->since = vm->event_seq;
 	// push self onto new thread
 	if(self)
 	{
@@ -2729,6 +2780,8 @@ void vm_notify_args(VM *vm, Object *object, const char *key, const Variable *arg
 	ev->object = object;
 	ev->name = name;
 	ev->active = 1;
+	ev->seq = vm->event_seq++;
+	ev->frame = vm->frame;
 	for(size_t i = 0; i < nargs && i < VM_MAX_EVENT_ARGS; ++i)
 		ev->arguments[i] = args[i];
 	ev->numargs = (int)nargs;
@@ -2783,7 +2836,8 @@ bool vm_run_threads(VM *vm, float dt)
 			if(!ev->active) continue;
 			for(size_t k = 0; k < t->endon_string_count; ++k)
 			{
-				if(ev->name == t->endon[k])
+				if(ev->name == t->endon[k] && ev->object == t->endon_object[k] &&
+				   ev->seq >= t->endon_since[k])
 				{
 					t->state = VM_THREAD_INACTIVE;
 					break;
@@ -2829,7 +2883,20 @@ bool vm_run_threads(VM *vm, float dt)
 			case VM_THREAD_ACTIVE:
 			{
 				vm->thread = t;
-				run_thread(vm);
+				if(t->started && !t->keep_since)
+					t->since = vm->event_seq;
+				t->started = true;
+				t->keep_since = false;
+				if(!setjmp(vm->thread_jmp))
+				{
+					vm->in_thread = true;
+					run_thread(vm);
+				}
+				else
+				{
+					t->state = VM_THREAD_INACTIVE;
+				}
+				vm->in_thread = false;
 				vm->thread = &vm->temp_thread;
 			}
 			break;
@@ -2840,7 +2907,8 @@ bool vm_run_threads(VM *vm, float dt)
 				{
 					VMEvent *ev = &vm->events[j];
 					if(!ev->active) continue;
-					if(ev->name == t->waittill.name && ev->object == t->waittill.object)
+					if(ev->name == t->waittill.name && ev->object == t->waittill.object &&
+					   ev->seq >= t->since)
 					{
 						int min = t->waittill.numargs;
 						if(ev->numargs < min)
@@ -2853,7 +2921,9 @@ bool vm_run_threads(VM *vm, float dt)
 							memcpy(&dst->u, &src->u, sizeof(dst->u));
 						}
 						t->state = VM_THREAD_ACTIVE;
-						ev->active = 0;
+						/* every waiting thread gets it, each only once */
+						t->since = ev->seq + 1;
+						t->keep_since = true;
 						break;
 					}
 				}
@@ -2868,7 +2938,9 @@ bool vm_run_threads(VM *vm, float dt)
 	int write = 0;
 	for(int j = 0; j < vm->event_count; j++)
 	{
-		if(vm->events[j].active)
+		/* A notification lasts until every thread has had one full turn to
+		   see it: the rest of this pass and all of the next one. */
+		if(vm->events[j].active && vm->events[j].frame >= vm->frame)
 			vm->events[write++] = vm->events[j];
 	}
 	vm->event_count = write;

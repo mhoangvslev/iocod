@@ -73,6 +73,10 @@ extern "C"
 		int thread_frame_size;  // 0 = VM_FRAME_SIZE
 		int max_events;         // 0 = VM_MAX_EVENTS
 		int ref_capacity;       // 0 = GSC_DEFAULT_REF_CAPACITY
+		/* Optional. If set, a call to a builtin that is not registered returns
+		   undefined instead of being a fatal error, and this is called the first
+		   time each name is seen. Calls naming a script file stay fatal. */
+		void (*unknown_builtin)(void *userdata, const char *name, int is_method);
 	} gsc_CreateOptions;
 
 	GSC_API gsc_Context *gsc_create(gsc_CreateOptions options);

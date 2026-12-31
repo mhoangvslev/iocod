@@ -17,5 +17,5 @@ set(MACOS_BUNDLE_ID org.iocod.${CLIENT_NAME})
 
 set(COPYRIGHT "Call of Duty engine port based on ioquake3")
 
-set(CONTACT_EMAIL "")
+set(CONTACT_EMAIL "iocod developers <https://github.com/mhoangvslev/iocod>")
 set(PROTOCOL_HANDLER_SCHEME quake3)

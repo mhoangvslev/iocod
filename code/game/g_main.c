@@ -499,7 +499,8 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	trap_LocateGameData( level.gentities, level.num_entities, sizeof( gentity_t ), 
 		&level.clients[0].ps, sizeof( level.clients[0] ) );
 
-	// reserve some spots for dead player bodies
+	// reserve some spots for dead player bodies (scripts fill them with
+	// clonePlayer)
 	InitBodyQue();
 
 	ClearRegisteredItems();
@@ -543,64 +544,12 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	/* Load CoD1 hit location damage multipliers */
 	G_ParseHitLocDmgTable();
 
+#ifdef STANDALONE
+	G_TestClientReset();
+#endif
+
 	/* Initialise GSC scripting — must be last so all entities are spawned */
 	G_Scr_Init();
-
-	{
-  gentity_t *ent = G_Spawn();
-	ent->s.modelindex = G_ModelIndex("xmodel/static_shipyacht_in_water");
-	VectorSet (ent->r.mins, -16, -16, -16);
-	VectorSet (ent->r.maxs, 16, 16, 16);
-	trap_LinkEntity(ent);
-	vec3_t pos1 = {0, 0, 0};
-	G_SetOrigin(ent, pos1);
-	}
-
-	{
-  gentity_t *ent = G_Spawn();
-	ent->s.modelindex = G_ModelIndex("xmodel/static_shipyacht_in_water");
-	VectorSet (ent->r.mins, -16, -16, -16);
-	VectorSet (ent->r.maxs, 16, 16, 16);
-	trap_LinkEntity(ent);
-	vec3_t pos1 = {300, -20, 100};
-	G_SetOrigin(ent, pos1);
-	}
-
-
-
-		int count = 20;
-    float angleStep = 360.0f / count;
-		angleStep *= 1.2; // 1.2 full rotations
-    float currentHeight = 40; // starting Z height
-    float angleDeg = 0;
-		int radius = 600;
-		int heightStep = 80;
-		int yachtModelIndex = G_ModelIndex("xmodel/static_shipyacht_in_water");
-    for (int i = 0; i < count; i++, angleDeg += angleStep, currentHeight += heightStep) {
-        float rad = angleDeg * (M_PI / 180.0f);
-        vec3_t pos;
-        pos[0] = cos(rad) * radius;
-        pos[1] = sin(rad) * radius;
-        pos[2] = currentHeight;
-
-/*
-        // --- spawn dynamic patch instance for collision ---
-        dynamicPatchInstance_t *dpi = CM_AddDynamicPatchInstance(yachtPatch, pos);
-        if (!dpi) {
-            G_Printf("Failed to add dynamic patch instance #%d\n", i);
-            continue;
-        }
-*/
-        // --- spawn a visible entity for clients ---
-        gentity_t *ent = G_Spawn();
-        ent->s.modelindex = yachtModelIndex;
-        VectorSet(ent->r.mins, -16, -16, -16);
-        VectorSet(ent->r.maxs, 16, 16, 16);
-        G_SetOrigin(ent, pos);
-        trap_LinkEntity(ent);
-    }
-
-
 
 	G_Printf("G_InitGame Done.\n");
 }
@@ -614,6 +563,7 @@ G_ShutdownGame
 */
 void G_ShutdownGame( int restart ) {
 	G_Printf ("==== ShutdownGame ====\n");
+	G_Printf ("Frames run: %i\n", level.framenum);
 
 	/* Shut down GSC scripting before anything else is torn down */
 	G_Scr_Shutdown();
@@ -1406,12 +1356,17 @@ ScoreIsTied
 =============
 */
 qboolean ScoreIsTied( void ) {
+#ifdef STANDALONE
+	/* CoD1: no tie-delay logic — map exit is fully script-driven.
+	   Returning false lets timelimit function without sudden-death delay. */
+	return qfalse;
+#else
 	int		a, b;
 
 	if ( level.numPlayingClients < 2 ) {
 		return qfalse;
 	}
-	
+
 	if ( g_gametype.integer >= GT_TEAM ) {
 		return level.teamScores[TEAM_RED] == level.teamScores[TEAM_BLUE];
 	}
@@ -1420,6 +1375,7 @@ qboolean ScoreIsTied( void ) {
 	b = level.clients[level.sortedClients[1]].ps.persistant[PERS_SCORE];
 
 	return a == b;
+#endif
 }
 
 /*
@@ -1894,6 +1850,9 @@ void G_RunFrame( int levelTime ) {
 
 	/* Advance all running GSC script threads */
 	G_Scr_Frame( (float)( levelTime - level.previousTime ) * 0.001f );
+#ifdef STANDALONE
+	G_TestClientFrame();
+#endif
 
 	// get any cvar changes
 	G_UpdateCvars();

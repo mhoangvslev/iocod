@@ -256,6 +256,8 @@ static void gsc_init_vm(gsc_Context *ctx, gsc_CreateOptions options)
 	vm->jmp = &ctx->jmp_oom;
 	vm->ctx = ctx;
 	vm->func_lookup = vm_func_lookup;
+	vm->unknown_builtin = options.unknown_builtin;
+	vm->unknown_builtin_userdata = options.userdata;
 	ctx->vm = vm;
 }
 
@@ -604,7 +606,8 @@ GSC_API int gsc_call_method(gsc_Context *ctx, const char *namespace, const char 
 	//TODO: handle args
 	CHECK_OOM(ctx);
 	Variable self = vm_pop(ctx->vm);
-	vm_call_function_thread(ctx->vm, namespace, function, nargs, &self);
+	/* threads keep these pointers, so they must outlive the caller's buffers */
+	vm_call_function_thread(ctx->vm, intern_string(ctx, namespace), intern_string(ctx, function), nargs, &self);
 	return GSC_OK; // TODO: FIXME
 }
 
@@ -617,7 +620,8 @@ GSC_API int gsc_call(gsc_Context *state, const char *namespace, const char *func
 		gsc_pop(state, nargs);
 		return GSC_NOT_FOUND;
 	}
-	vm_call_function_thread(state->vm, namespace, function, nargs, NULL);
+	/* threads keep these pointers, so they must outlive the caller's buffers */
+	vm_call_function_thread(state->vm, intern_string(state, namespace), intern_string(state, function), nargs, NULL);
 	return GSC_OK;
 }
 

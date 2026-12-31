@@ -782,6 +782,7 @@ static void SV_SendClientGameState( client_t *client ) {
 		Com_Error( ERR_DROP, "SV_SendClientGameState: gamestate overflowed (%d bytes max %d); "
 			"increase MAX_MSGLEN or reduce entity/configstring count", msg.cursize, MAX_MSGLEN );
 	}
+	Com_DPrintf( "Gamestate for %s: %d bytes\n", client->name, msg.cursize );
 	SV_SendMessageToClient( &msg, client );
 }
 

@@ -267,6 +267,7 @@ typedef struct {
   const char *onOpen;								// run when the menu is first opened
   const char *onClose;							// run when the menu is closed
   const char *onESC;								// run when the menu is closed
+  const char *onAnyKey;					// CoD: run on any key press
 	const char *soundName;						// background loop sound for menu
 
   vec4_t focusColor;								// focus color for items

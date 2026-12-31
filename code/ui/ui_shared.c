@@ -2783,6 +2783,14 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 		return;
 	}
 
+	// CoD "press any key" screens
+	if (down && menu->onAnyKey) {
+		itemDef_t it;
+		it.parent = menu;
+		Item_RunScript(&it, menu->onAnyKey);
+		return;
+	}
+
 	// see if the mouse is within the window bounds and if so is this a mouse click
 	if (down && !(menu->window.flags & WINDOW_POPUP) && !Rect_ContainsPoint(&menu->window.rect, DC->cursorx, DC->cursory)) {
 		static qboolean inHandleKey = qfalse;
@@ -5698,6 +5706,14 @@ qboolean MenuParse_onESC( itemDef_t *item, int handle ) {
 
 
 
+qboolean MenuParse_onAnyKey( itemDef_t *item, int handle ) {
+	menuDef_t *menu = (menuDef_t*)item;
+	if (!PC_Script_Parse(handle, &menu->onAnyKey)) {
+		return qfalse;
+	}
+	return qtrue;
+}
+
 qboolean MenuParse_border( itemDef_t *item, int handle ) {
 	menuDef_t *menu = (menuDef_t*)item;
 	if (!PC_Int_Parse(handle, &menu->window.border)) {
@@ -5943,6 +5959,7 @@ keywordHash_t menuParseKeywords[] = {
 	{"onOpen", MenuParse_onOpen, NULL},
 	{"onClose", MenuParse_onClose, NULL},
 	{"onESC", MenuParse_onESC, NULL},
+	{"onAnyKey", MenuParse_onAnyKey, NULL},
 	{"border", MenuParse_border, NULL},
 	{"borderSize", MenuParse_borderSize, NULL},
 	{"backcolor", MenuParse_backcolor, NULL},

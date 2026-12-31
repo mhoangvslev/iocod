@@ -539,8 +539,11 @@ ClientRespawn
 ================
 */
 void ClientRespawn( gentity_t *ent ) {
-
+#ifndef STANDALONE
+	/* Q3: leave a corpse entity behind using the body queue */
 	CopyToBodyQue (ent);
+#endif
+	/* CoD1: player entity is the corpse; just respawn it in-place */
 	ClientSpawn(ent);
 }
 
@@ -951,6 +954,14 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		client->pers.localClient = qtrue;
 	}
 
+#ifdef STANDALONE
+	// a test client holds a bot slot but is not an AI bot; it comes back
+	// through here as one after a map restart
+	if ( isBot && G_TestClientConnect( clientNum, userinfo ) ) {
+		isBot = qfalse;
+	}
+#endif
+
 	if( isBot ) {
 		ent->r.svFlags |= SVF_BOT;
 		ent->inuse = qtrue;
@@ -1049,9 +1060,18 @@ void ClientBegin( int clientNum ) {
 	// CoD1: ClientBegin always spawns the player directly, then notifies script.
 	// Unlike Q3, we don't put players into spectator waiting for scripts.
 	ClientSpawn( ent );
+
+	// Until the script spawns them, a scripted player is a spectator: its
+	// threads must not see one who has picked no team as alive.
+	if ( G_Scr_IsActive() ) {
+		client->sess.sessionTeam = TEAM_SPECTATOR;
+		client->sess.spectatorState = SPECTATOR_FREE;
+		client->ps.pm_type = PM_SPECTATOR;
+	}
+
 	G_Scr_PlayerBegin( clientNum );
 
-	if ( client->sess.sessionTeam != TEAM_SPECTATOR ) {
+	if ( G_Scr_IsActive() || client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		trap_SendServerCommand( -1, va("print \"%s" S_COLOR_WHITE " entered the game\n\"", client->pers.netname) );
 	}
 #else
@@ -1221,7 +1241,15 @@ void ClientSpawn(gentity_t *ent) {
 		}
 		client->currentWeaponSlot = -1;
 		client->spawnWeapon[0] = '\0';
+		client->cachedWeaponName[0] = '\0';
+		client->nextFireTime = 0;
+		client->nextMeleeTime = 0;
 	}
+	client->ps.leanf = 0.0f;
+	client->ps.landTime = 0;
+	client->ps.landSlowdown = 1.0f;
+	client->ps.shellshockTime = 0;
+	client->ps.shellshockDuration = 0;
 
 	// CoD1: health = max health exactly (no overheal)
 	ent->health = client->ps.stats[STAT_HEALTH] = client->ps.stats[STAT_MAX_HEALTH];
@@ -1274,6 +1302,7 @@ void ClientSpawn(gentity_t *ent) {
 #endif
 			// fire the targets of the spawn point
 			G_UseTargets(spawnPoint, ent);
+#ifndef STANDALONE
 			// select the highest weapon number available, after any spawn given items have fired
 			client->ps.weapon = 1;
 
@@ -1283,6 +1312,7 @@ void ClientSpawn(gentity_t *ent) {
 					break;
 				}
 			}
+#endif
 			// positively link the client, even if the command times are weird
 			VectorCopy(ent->client->ps.origin, ent->r.currentOrigin);
 
@@ -1350,11 +1380,12 @@ void ClientDisconnect( int clientNum ) {
 	}
 
 	// send effect if they were completely connected
-	if ( ent->client->pers.connected == CON_CONNECTED 
+	if ( ent->client->pers.connected == CON_CONNECTED
 		&& ent->client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		tent = G_TempEntity( ent->client->ps.origin, EV_PLAYER_TELEPORT_OUT );
 		tent->s.clientNum = ent->s.clientNum;
 
+#ifndef STANDALONE
 		// They don't get to take powerups with them!
 		// Especially important for stuff like CTF flags
 		TossClientItems( ent );
@@ -1364,7 +1395,7 @@ void ClientDisconnect( int clientNum ) {
 			TossClientCubes( ent );
 		}
 #endif
-
+#endif /* !STANDALONE */
 	}
 
 	G_LogPrintf( "ClientDisconnect: %i\n", clientNum );

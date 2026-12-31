@@ -1,0 +1,30 @@
+# Rendering
+
+`renderergl1` is removed; only `renderergl2` remains. Under `code/renderergl2/` unless noted.
+
+## World
+- **BSP v59** (`tr_bsp_cod1.c`): triangle soups, 512x512 lightmaps, vertex colour, submodels. No fog; every leaf marks every surface; opaque front-sided shaders are forced two-sided.
+- **Cells** (`tr_world.c` ~750): cells and cull groups are loaded, but surfaces are only frustum-culled. Portals, AABB trees and occluders are not implemented.
+
+## Materials
+- `tr_shader.c`: `map clamp`, `constLighting`, sorts `outerBlend` and `distortion`, decal offset. Parsed and ignored: `nextbundle`, `perlight`, `requires`, `waterMap`, `cubemap`, `texEnvCombine`, vendor blocks, `nofog`, `sunfile`.
+- Standalone only (~3611): alpha test or blend is guessed from the material name. Foliage draws as dark solid shapes.
+- `tr_image_dds.c`: DXT1 alpha, and software DXT decoding for GLES and WebGL (base mip only).
+
+## Models and animation
+- **XModel v14** (`tr_model_xmodel.c`): converted to the MD3 path. LOD 0 only, one bone per vertex, no tangents, fullbright.
+- **XAnim v14** (`tr_model_xanim.c`): CPU skinning, legs and torso blend, hand and gun pose. Root motion and note tracks are discarded. Pose data appears to be shared by all instances of a model.
+
+## Other
+- CoD font `.dat` files (`code/renderercommon/tr_font.c` ~375).
+- Rotated 2D pictures; first-person geometry is two-sided.
+- Limits: vertexes per batch 4096, poly vertexes 4096.
+
+## Not found
+Effects files (`.efx`), UO-specific model or BSP variants (vehicles). Whether static `misc_model` props draw correctly is unverified.
+
+## UO needs
+
+- **Seen:** on the unmodified tree `mp_foy` did not draw in the client. It drew terrain, trees and props with temporary hacks, and as a spectator since the load fixes. Foliage draws dark, as on CoD1.
+- **Missing:** vehicle models and animation.
+- **Unknown:** whether UO's models, materials and effects use anything the loaders ignore.

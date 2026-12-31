@@ -1,10 +1,21 @@
 name: Build
-on: [push, pull_request]
+# Pull requests build once; pushes build only on main and on release tags
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
+
+# A newer commit cancels the run it supersedes
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   version:
     name: Extract Version
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.extract-version.outputs.result }}
     steps:
@@ -20,6 +31,7 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     needs: version
     steps:
     - uses: actions/checkout@v4
@@ -42,6 +54,7 @@ jobs:
   windows-msvc:
     name: Windows MSVC
     runs-on: windows-2022
+    timeout-minutes: 10
     needs: version
     steps:
     - uses: actions/checkout@v4
@@ -62,6 +75,7 @@ jobs:
   windows-mingw:
     name: Windows MinGW
     runs-on: windows-2022
+    timeout-minutes: 10
     needs: version
     steps:
     - uses: actions/checkout@v4
@@ -82,11 +96,12 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-15
+    timeout-minutes: 10
     needs: version
     steps:
     - uses: actions/checkout@v4
     - name: Import Code Signing Certificate
-      if: github.ref_name == 'main'
+      if: github.ref_name == 'main' && !github.event.repository.fork
       run: |
         misc/macos/ci-macos-import-codesign-cert.sh
         echo "APPLE_CERTIFICATE_ID=${{ secrets.APPLE_CERTIFICATE_ID }}" >> $GITHUB_ENV
@@ -115,7 +130,7 @@ jobs:
         fi
         mv build/installer/*.dmg build/Release
     - name: Notarize
-      if: github.ref_name == 'main'
+      if: github.ref_name == 'main' && !github.event.repository.fork
       run: |
         misc/macos/ci-macos-notarize.sh build/Release/*.dmg
       env:
@@ -131,6 +146,7 @@ jobs:
   emscripten:
     name: Emscripten
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     needs: version
     steps:
     - uses: actions/checkout@v4
@@ -151,6 +167,7 @@ jobs:
   linux-external-libraries:
     name: Linux (USE_INTERNAL_LIBS OFF)
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
     - name: Install Dependencies
@@ -164,7 +181,10 @@ jobs:
         cmake --build build
   linux-32bit:
     name: Linux 32-bit
+    # Its i386 packages are a 250 MB download, too slow to hold up pull requests
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
     - name: Install Dependencies
@@ -179,6 +199,7 @@ jobs:
   freebsd:
     name: FreeBSD
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
     - name: Compile
@@ -192,6 +213,7 @@ jobs:
   openbsd:
     name: OpenBSD
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
     - name: Compile
@@ -203,10 +225,12 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build
 
+  # Forks never publish: skipping this job also skips the release job
   check-is-release:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !github.event.repository.fork
     name: Check For Release Tag
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: version
     outputs:
       is-release: ${{ steps.is-release-test.outputs.result }}
@@ -235,8 +259,9 @@ jobs:
 
   release:
     name: Release
-    if: github.event_name != 'pull_request' && needs.check-is-release.outputs.is-release == 'true'
+    if: github.event_name != 'pull_request' && !github.event.repository.fork && needs.check-is-release.outputs.is-release == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs:
       - version
       - check-is-release
