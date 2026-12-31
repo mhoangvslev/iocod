@@ -173,6 +173,11 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* Models */
     else if ( !Q_stricmp( key, "gunModel"            ) ) WFSTR( gunModel           );
     else if ( !Q_stricmp( key, "handModel"           ) ) WFSTR( handModel          );
+    else if ( !Q_stricmp( key, "reticleCenter"       ) ) WFSTR( reticleCenter      );
+    else if ( !Q_stricmp( key, "reticleSide"         ) ) WFSTR( reticleSide        );
+    else if ( !Q_stricmp( key, "reticleCenterSize"   ) ) WFFLT( reticleCenterSize  );
+    else if ( !Q_stricmp( key, "reticleSideSize"     ) ) WFFLT( reticleSideSize    );
+    else if ( !Q_stricmp( key, "reticleMinOfs"       ) ) WFFLT( reticleMinOfs      );
     else if ( !Q_stricmp( key, "worldModel"          ) ) WFSTR( worldModel         );
 
     /* Standing stance offsets */
