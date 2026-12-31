@@ -244,7 +244,7 @@ PROTOCOL
 ==============================================================
 */
 
-#define	PROTOCOL_VERSION	72	// 72: 32 bit fragment offsets
+#define	PROTOCOL_VERSION	73	// 72: 32 bit fragment offsets; 73: 20 button bits, movement state
 #ifdef STANDALONE
 #define PROTOCOL_LEGACY_VERSION	6	// CoD1 v1.5 protocol
 #else

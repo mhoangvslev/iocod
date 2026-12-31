@@ -499,10 +499,9 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	trap_LocateGameData( level.gentities, level.num_entities, sizeof( gentity_t ), 
 		&level.clients[0].ps, sizeof( level.clients[0] ) );
 
-#ifndef STANDALONE
-	// reserve some spots for dead player bodies
+	// reserve some spots for dead player bodies (scripts fill them with
+	// clonePlayer)
 	InitBodyQue();
-#endif
 
 	ClearRegisteredItems();
 
@@ -544,6 +543,10 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	/* Load CoD1 hit location damage multipliers */
 	G_ParseHitLocDmgTable();
+
+#ifdef STANDALONE
+	G_TestClientReset();
+#endif
 
 	/* Initialise GSC scripting — must be last so all entities are spawned */
 	G_Scr_Init();
@@ -1847,6 +1850,9 @@ void G_RunFrame( int levelTime ) {
 
 	/* Advance all running GSC script threads */
 	G_Scr_Frame( (float)( levelTime - level.previousTime ) * 0.001f );
+#ifdef STANDALONE
+	G_TestClientFrame();
+#endif
 
 	// get any cvar changes
 	G_UpdateCvars();

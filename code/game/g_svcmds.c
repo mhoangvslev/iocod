@@ -468,6 +468,13 @@ qboolean	ConsoleCommand( void ) {
 		return qtrue;
 	}
 
+#ifdef STANDALONE
+	if (Q_stricmp (cmd, "testclient") == 0) {
+		Svcmd_TestClient_f();
+		return qtrue;
+	}
+#endif
+
 	if (Q_stricmp (cmd, "addbot") == 0) {
 		Svcmd_AddBot_f();
 		return qtrue;

@@ -1252,6 +1252,8 @@ typedef struct playerState_s {
 #define BUTTON_LEAN_LEFT	262144		// lean left (Q key)
 #define BUTTON_LEAN_RIGHT	524288		// lean right (E key)
 
+#define USERCMD_BUTTON_BITS	20			// how many button bits go over the network
+
 #define	BUTTON_ANY			16384			// any key whatsoever (updated from 2048)
 
 #define	MOVE_RUN			120			// if forwardmove or rightmove are >= MOVE_RUN,

@@ -1532,7 +1532,12 @@ static int GScr_Field_SetSessionState( gsc_Context *ctx )
     }
 
     if ( ent && ent->client ) {
-        if ( !Q_stricmp( sessionState, "playing" ) ) {
+        ent->client->sess.scrIntermission = !Q_stricmp( sessionState, "intermission" );
+
+        if ( ent->client->sess.scrIntermission ) {
+            ent->client->ps.pm_type = PM_INTERMISSION;
+            VectorClear( ent->client->ps.velocity );
+        } else if ( !Q_stricmp( sessionState, "playing" ) ) {
             ent->client->ps.pm_type = PM_NORMAL;
             ent->client->sess.spectatorState = SPECTATOR_NOT;
             if ( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) {
@@ -1671,6 +1676,16 @@ static int GScr_Meth_PlaceSpawnpoint( gsc_Context *ctx )
     VectorCopy( ent->s.origin, ent->s.pos.trBase );
     VectorCopy( ent->s.origin, ent->r.currentOrigin );
     trap_LinkEntity( ent );
+    return 0;
+}
+
+static int GScr_Meth_SetTakeDamage( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) > 0 ) {
+        ent->takedamage = G_Scr_GetIntArg( ctx, 0, gsc_get_bool( ctx, 0 ) ) != 0;
+    }
     return 0;
 }
 
@@ -1920,7 +1935,24 @@ static int G_WeaponSlotForName( const char *slotName )
     if ( !Q_stricmp( slotName, "pistol" ) )        return 2;
     if ( !Q_stricmp( slotName, "grenade" ) )       return 3;
     if ( !Q_stricmp( slotName, "smokegrenade" ) )  return 4;
+    if ( !Q_stricmp( slotName, "satchel" ) )       return 5;
+    if ( !Q_stricmp( slotName, "binocular" ) )     return 6;
     return 0; /* default to primary */
+}
+
+/* Scripts hand out "one clip plus spare" as a clip count; a clip holds only so much */
+static int G_ClampClipAmmo( const char *weapName, int ammo )
+{
+    weaponDef_t wd;
+
+    if ( ammo < 0 ) {
+        return 0;
+    }
+    if ( weapName[0] && BG_ParseWeaponDef( weapName, &wd ) && wd.clipSize > 0 &&
+         ammo > wd.clipSize ) {
+        return wd.clipSize;
+    }
+    return ammo;
 }
 
 static int G_FindWeaponSlot( gclient_t *cl, const char *weapName )
@@ -1963,7 +1995,7 @@ static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
     int         slotIdx;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     if ( !G_IsValidWeaponName( weapName ) ) return 0;
 
     /* already have it? */
@@ -2023,7 +2055,7 @@ static int GScr_Meth_TakeWeapon( gsc_Context *ctx )
     int         slot;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 ) {
         ent->client->weaponSlots[slot].name[0] = '\0';
@@ -2063,7 +2095,7 @@ static int GScr_Meth_GiveMaxAmmo( gsc_Context *ctx )
     weaponDef_t wd;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
@@ -2086,7 +2118,7 @@ static int GScr_Meth_GiveStartAmmo( gsc_Context *ctx )
     weaponDef_t wd;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
@@ -2107,7 +2139,7 @@ static int GScr_Meth_GetFractionStartAmmo( gsc_Context *ctx )
         gsc_add_float( ctx, 1.0f );
         return 1;
     }
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot < 0 ) {
         gsc_add_float( ctx, 1.0f );
@@ -2134,7 +2166,7 @@ static int GScr_Meth_GetFractionMaxAmmo( gsc_Context *ctx )
         gsc_add_float( ctx, 1.0f );
         return 1;
     }
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot < 0 ) {
         gsc_add_float( ctx, 1.0f );
@@ -2156,7 +2188,7 @@ static int GScr_Meth_SetSpawnWeapon( gsc_Context *ctx )
     const char *weapName;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     if ( !G_IsValidWeaponName( weapName ) ) return 0;
     Q_strncpyz( ent->client->spawnWeapon, weapName,
                 sizeof( ent->client->spawnWeapon ) );
@@ -2185,7 +2217,7 @@ static int GScr_Meth_SwitchToWeapon( gsc_Context *ctx )
         gsc_add_bool( ctx, qfalse );
         return 1;
     }
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot < 0 ) {
         gsc_add_bool( ctx, qfalse );
@@ -2226,7 +2258,7 @@ static int GScr_Meth_HasWeapon( gsc_Context *ctx )
         gsc_add_bool( ctx, qfalse );
         return 1;
     }
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     gsc_add_bool( ctx, G_FindWeaponSlot( ent->client, weapName ) >= 0 );
     return 1;
 }
@@ -2242,7 +2274,7 @@ static int GScr_Meth_GetWeaponSlotWeapon( gsc_Context *ctx )
         gsc_add_string( ctx, "none" );
         return 1;
     }
-    slotName = gsc_to_string( ctx, 0 );
+    slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_WeaponSlotForName( slotName );
     if ( ent->client->weaponSlots[slot].name[0] )
         gsc_add_string( ctx, ent->client->weaponSlots[slot].name );
@@ -2260,8 +2292,8 @@ static int GScr_Meth_SetWeaponSlotWeapon( gsc_Context *ctx )
     weaponDef_t wd;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    slotName = gsc_to_string( ctx, 0 );
-    weapName = gsc_to_string( ctx, 1 );
+    slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 1, "" );
     slot = G_WeaponSlotForName( slotName );
 
     if ( !weapName[0] || !Q_stricmp( weapName, "none" ) ) {
@@ -2285,10 +2317,10 @@ static int GScr_Meth_SetWeaponSlotAmmo( gsc_Context *ctx )
     int         slot;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    slotName = gsc_to_string( ctx, 0 );
+    slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_WeaponSlotForName( slotName );
     if ( ent->client->weaponSlots[slot].name[0] )
-        ent->client->weaponSlots[slot].reserveAmmo = gsc_to_int( ctx, 1 );
+        ent->client->weaponSlots[slot].reserveAmmo = G_Scr_GetIntArg( ctx, 1, 0 );
     return 0;
 }
 
@@ -2300,10 +2332,11 @@ static int GScr_Meth_SetWeaponSlotClipAmmo( gsc_Context *ctx )
     int         slot;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    slotName = gsc_to_string( ctx, 0 );
+    slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_WeaponSlotForName( slotName );
     if ( ent->client->weaponSlots[slot].name[0] )
-        ent->client->weaponSlots[slot].clipAmmo = gsc_to_int( ctx, 1 );
+        ent->client->weaponSlots[slot].clipAmmo = G_ClampClipAmmo(
+            ent->client->weaponSlots[slot].name, G_Scr_GetIntArg( ctx, 1, 0 ) );
     return 0;
 }
 
@@ -2315,10 +2348,10 @@ static int GScr_Meth_SetWeaponClipAmmo( gsc_Context *ctx )
     int         slot;
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    weapName = gsc_to_string( ctx, 0 );
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 )
-        ent->client->weaponSlots[slot].clipAmmo = gsc_to_int( ctx, 1 );
+        ent->client->weaponSlots[slot].clipAmmo = G_ClampClipAmmo( weapName, G_Scr_GetIntArg( ctx, 1, 0 ) );
     return 0;
 }
 
@@ -2333,7 +2366,7 @@ static int GScr_Meth_GetWeaponSlotAmmo( gsc_Context *ctx )
         gsc_add_int( ctx, 0 );
         return 1;
     }
-    slotName = gsc_to_string( ctx, 0 );
+    slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_WeaponSlotForName( slotName );
     gsc_add_int( ctx, ent->client->weaponSlots[slot].reserveAmmo );
     return 1;
@@ -2350,7 +2383,7 @@ static int GScr_Meth_GetWeaponSlotClipAmmo( gsc_Context *ctx )
         gsc_add_int( ctx, 0 );
         return 1;
     }
-    slotName = gsc_to_string( ctx, 0 );
+    slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_WeaponSlotForName( slotName );
     gsc_add_int( ctx, ent->client->weaponSlots[slot].clipAmmo );
     return 1;
@@ -2367,7 +2400,7 @@ static int GScr_Meth_Shellshock( gsc_Context *ctx )
 
     if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
     /* arg 0: shellshock name (ignored for now, CoD1 has named presets) */
-    duration = gsc_to_float( ctx, 1 );
+    duration = gsc_get_float( ctx, 1 );
     if ( duration < 0.0f ) duration = 0.0f;
     ent->client->ps.shellshockDuration = (int)( duration * 1000.0f );
     ent->client->ps.shellshockTime = level.time + ent->client->ps.shellshockDuration;
@@ -3579,6 +3612,105 @@ static int GScr_Fn_Spawn( gsc_Context *ctx )
     return 1;
 }
 
+/* isValidPlayer( entity ) */
+static int GScr_Fn_IsValidPlayer( gsc_Context *ctx )
+{
+    gentity_t *ent = gsc_numargs( ctx ) > 0 ? G_Scr_GetEntityFromArg( ctx, 0 ) : NULL;
+
+    gsc_add_bool( ctx, ent && ent->client &&
+                  ent->client->pers.connected == CON_CONNECTED );
+    return 1;
+}
+
+static int GScr_Fn_DistanceSquared( gsc_Context *ctx )
+{
+    vec3_t a, b;
+
+    gsc_get_vec3( ctx, 0, a );
+    gsc_get_vec3( ctx, 1, b );
+    gsc_add_float( ctx, DistanceSquared( a, b ) );
+    return 1;
+}
+
+/* getFullClipAmmo( weaponName ) -- rounds in one clip */
+static int GScr_Fn_GetFullClipAmmo( gsc_Context *ctx )
+{
+    weaponDef_t wd;
+    int         clip = 0;
+
+    if ( gsc_numargs( ctx ) > 0 &&
+         BG_ParseWeaponDef( G_Scr_GetOptionalStringArg( ctx, 0, "" ), &wd ) ) {
+        clip = wd.clipSize;
+    }
+    gsc_add_int( ctx, clip );
+    return 1;
+}
+
+/* bulletTrace( start, end, hitCharacters, ignoreEntity ) */
+static int GScr_Fn_BulletTrace( gsc_Context *ctx )
+{
+    vec3_t     start, end;
+    trace_t    tr;
+    gentity_t *ignore = NULL;
+    int        mask = MASK_SHOT;
+    int        result;
+
+    if ( gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 0, start );
+    gsc_get_vec3( ctx, 1, end );
+    if ( gsc_numargs( ctx ) > 2 && !G_Scr_GetIntArg( ctx, 2, gsc_get_bool( ctx, 2 ) ) ) {
+        mask &= ~( CONTENTS_BODY | CONTENTS_CORPSE );
+    }
+    if ( gsc_numargs( ctx ) > 3 && gsc_get_type( ctx, 3 ) == GSC_TYPE_OBJECT ) {
+        ignore = G_Scr_GetEntityFromArg( ctx, 3 );
+    }
+
+    trap_Trace( &tr, start, NULL, NULL, end,
+                ignore ? ignore->s.number : ENTITYNUM_NONE, mask );
+
+    result = gsc_add_object( ctx );
+    gsc_add_float( ctx, tr.fraction );
+    gsc_object_set_field( ctx, result, "fraction" );
+    gsc_add_vec3( ctx, tr.endpos );
+    gsc_object_set_field( ctx, result, "position" );
+    gsc_add_vec3( ctx, tr.plane.normal );
+    gsc_object_set_field( ctx, result, "normal" );
+    gsc_add_string( ctx, "default" );
+    gsc_object_set_field( ctx, result, "surfacetype" );
+    if ( tr.fraction < 1.0f && tr.entityNum < ENTITYNUM_WORLD ) {
+        G_Scr_PushEntityObject( ctx, &g_entities[ tr.entityNum ] );
+        gsc_object_set_field( ctx, result, "entity" );
+    }
+    return 1;
+}
+
+/* radiusDamage( origin, radius, maxDamage, minDamage ) */
+static int GScr_Fn_RadiusDamage( gsc_Context *ctx )
+{
+    vec3_t     origin;
+    gentity_t *world = &g_entities[ ENTITYNUM_WORLD ];
+
+    if ( gsc_numargs( ctx ) < 4 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 0, origin );
+    G_RadiusDamage( origin, world, world, gsc_get_float( ctx, 2 ),
+                    gsc_get_float( ctx, 3 ), gsc_get_float( ctx, 1 ),
+                    NULL, MOD_TRIGGER_HURT );
+    return 0;
+}
+
+/* Vehicles are not implemented, so nobody is in one. */
+static int GScr_Meth_IsInVehicle( gsc_Context *ctx )      { return G_Scr_NoopFalse( ctx ); }
+static int GScr_Meth_GetVehicleOwner( gsc_Context *ctx )  { (void)ctx; return 0; }
+
+/* There is no archived snapshot history, so no killcam: scripts read this back
+   and respawn at once when it has been trimmed to nothing. */
+static int GScr_Field_GetArchiveTime( gsc_Context *ctx )  { return G_Scr_NoopZero( ctx ); }
+static int GScr_Field_SetArchiveTime( gsc_Context *ctx )  { (void)ctx; return 0; }
+
 static int GScr_Fn_MapRestart( gsc_Context *ctx )
 {
     (void)ctx;
@@ -3592,9 +3724,27 @@ static int GScr_Fn_SetClientNameMode( gsc_Context *ctx )
     return 0;
 }
 
+/* obituary( victim, attacker, weapon, meansOfDeath ) */
 static int GScr_Fn_Obituary( gsc_Context *ctx )
 {
-    (void)ctx;
+    gentity_t *victim, *attacker;
+
+    if ( gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    victim = G_Scr_GetEntityFromArg( ctx, 0 );
+    attacker = gsc_get_type( ctx, 1 ) == GSC_TYPE_OBJECT ? G_Scr_GetEntityFromArg( ctx, 1 ) : NULL;
+    if ( !victim || !victim->client ) {
+        return 0;
+    }
+
+    if ( attacker && attacker->client && attacker != victim ) {
+        trap_SendServerCommand( -1, va( "print \"%s^7 was killed by %s^7\n\"",
+            victim->client->pers.netname, attacker->client->pers.netname ) );
+    } else {
+        trap_SendServerCommand( -1, va( "print \"%s^7 died\n\"",
+            victim->client->pers.netname ) );
+    }
     return 0;
 }
 
@@ -3819,7 +3969,8 @@ static int GScr_Fn_GetEntArray( gsc_Context *ctx )
 static int GScr_Fn_ExitLevel( gsc_Context *ctx )
 {
     (void)ctx;
-    trap_SendConsoleCommand( EXEC_APPEND, "map_restart 0\n" );
+    // inserted, so that commands queued behind a "wait" do not delay the map change
+    trap_SendConsoleCommand( EXEC_INSERT, "map_restart 0\n" );
     return 0;
 }
 
@@ -4105,6 +4256,14 @@ static void G_Scr_RegisterFunctions( void )
     gsc_register_function( g_scrCtx, NULL, "exitlevel",    GScr_Fn_ExitLevel );
     gsc_register_function( g_scrCtx, NULL, "maprestart",   GScr_Fn_MapRestart );
     gsc_register_function( g_scrCtx, NULL, "mapexists",    GScr_Fn_MapExists );
+    gsc_register_function( g_scrCtx, NULL, "isvalidplayer", GScr_Fn_IsValidPlayer );
+    gsc_register_function( g_scrCtx, NULL, "distancesquared", GScr_Fn_DistanceSquared );
+    gsc_register_function( g_scrCtx, NULL, "getfullclipammo", GScr_Fn_GetFullClipAmmo );
+    gsc_register_function( g_scrCtx, NULL, "bullettrace",  GScr_Fn_BulletTrace );
+    gsc_register_function( g_scrCtx, NULL, "radiusdamage", GScr_Fn_RadiusDamage );
+    /* nothing to precache or show for these yet */
+    gsc_register_function( g_scrCtx, NULL, "precacheshellshock", GScr_Fn_PrecacheItem );
+    gsc_register_function( g_scrCtx, NULL, "precachevehicle", GScr_Fn_PrecacheItem );
     gsc_register_function( g_scrCtx, NULL, "setarchive",   GScr_Fn_SetArchive );
     gsc_register_function( g_scrCtx, NULL, "resettimeout", GScr_Fn_ResetTimeout );
     gsc_register_function( g_scrCtx, NULL, "setclientnamemode", GScr_Fn_SetClientNameMode );
@@ -4216,6 +4375,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "playlocalsound",  GScr_Meth_PlayLocalSound );
     G_Scr_AddMethod( entMethodsObj, "playloopsound",   GScr_Meth_PlayLoopSound );
     G_Scr_AddMethod( entMethodsObj, "stoploopsound",   GScr_Meth_StopLoopSound );
+    G_Scr_AddMethod( entMethodsObj, "settakedamage",   GScr_Meth_SetTakeDamage );
     gsc_object_set_field( g_scrCtx, entProxyObj, "__call" );
 
     entGetObj = gsc_add_object( g_scrCtx );
@@ -4283,6 +4443,8 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( playerMethodsObj, "dropitem",              GScr_Meth_DropItem );
     G_Scr_AddMethod( playerMethodsObj, "finishplayerdamage",    GScr_Meth_FinishPlayerDamage );
     G_Scr_AddMethod( playerMethodsObj, "allowspectateteam",     GScr_Meth_AllowSpectateTeam );
+    G_Scr_AddMethod( playerMethodsObj, "isinvehicle",           GScr_Meth_IsInVehicle );
+    G_Scr_AddMethod( playerMethodsObj, "getvehicleowner",       GScr_Meth_GetVehicleOwner );
     gsc_object_set_field( g_scrCtx, playerProxyObj, "__call" );
 
     playerGetObj = gsc_add_object( g_scrCtx );
@@ -4292,6 +4454,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( playerGetObj, "sessionteam",     GScr_Field_GetSessionTeam );
     G_Scr_AddMethod( playerGetObj, "sessionstate",    GScr_Field_GetSessionState );
     G_Scr_AddMethod( playerGetObj, "spectatorclient", GScr_Field_GetSpectatorClient );
+    G_Scr_AddMethod( playerGetObj, "archivetime",     GScr_Field_GetArchiveTime );
     gsc_object_set_field( g_scrCtx, playerProxyObj, "__get" );
 
     playerSetObj = gsc_add_object( g_scrCtx );
@@ -4301,6 +4464,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( playerSetObj, "sessionteam",     GScr_Field_SetSessionTeam );
     G_Scr_AddMethod( playerSetObj, "sessionstate",    GScr_Field_SetSessionState );
     G_Scr_AddMethod( playerSetObj, "spectatorclient", GScr_Field_SetSpectatorClient );
+    G_Scr_AddMethod( playerSetObj, "archivetime",     GScr_Field_SetArchiveTime );
     gsc_object_set_field( g_scrCtx, playerProxyObj, "__set" );
 
     /* ---- HUD element proxy ---- */
@@ -4316,6 +4480,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( hudMethodsObj, "setvalue",      GScr_Meth_Hud_SetValue );
     G_Scr_AddMethod( hudMethodsObj, "fadeovertime",  GScr_Meth_Hud_FadeOverTime );
     G_Scr_AddMethod( hudMethodsObj, "moveovertime",  GScr_Meth_Hud_MoveOverTime );
+    G_Scr_AddMethod( hudMethodsObj, "scaleovertime", GScr_Meth_Hud_MoveOverTime );
     G_Scr_AddMethod( hudMethodsObj, "destroy",       GScr_Meth_Hud_Destroy );
     G_Scr_AddMethod( hudMethodsObj, "delete",        GScr_Meth_Hud_Destroy );
     gsc_object_set_field( g_scrCtx, hudProxyObj, "__call" );
@@ -5036,6 +5201,15 @@ void G_Scr_PlayerSpawn( int clientNum )
     G_Scr_ExecPlayerCallback( clientNum, "CodeCallback_PlayerSpawn" );
 }
 
+/* The callbacks want the weapon's name; take the one the attacker holds */
+static const char *G_Scr_HeldWeapon( const gentity_t *attacker )
+{
+    if ( attacker && attacker->client && attacker->client->currentWeaponSlot >= 0 ) {
+        return attacker->client->weaponSlots[ attacker->client->currentWeaponSlot ].name;
+    }
+    return "none";
+}
+
 /*
  * CoD1 CodeCallback_PlayerKilled(eInflictor, eAttacker, iDamage, sMeansOfDeath,
  *                                sWeapon, vDir, sHitLoc)
@@ -5061,7 +5235,8 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
     G_Scr_SetSelfToPlayer( clientNum );
 
     /* eInflictor */
-    if ( inflictor && g_scrPlayerRefs[ inflictor->s.number ] != GSC_NOREF ) {
+    if ( inflictor && inflictor->client &&
+         g_scrPlayerRefs[ inflictor->s.number ] != GSC_NOREF ) {
         gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ inflictor->s.number ] );
     } else {
         gsc_add_int( g_scrCtx, inflictor ? inflictor->s.number : ENTITYNUM_WORLD );
@@ -5082,7 +5257,7 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
         gsc_add_string( g_scrCtx, "MOD_UNKNOWN" );
     }
     /* sWeapon */
-    gsc_add_string( g_scrCtx, weapon ? weapon : "" );
+    gsc_add_string( g_scrCtx, weapon && weapon[0] ? weapon : G_Scr_HeldWeapon( attacker ) );
     /* vDir */
     if ( dir ) { VectorCopy( dir, vdir ); }
     gsc_add_vec3( g_scrCtx, vdir );
@@ -5125,7 +5300,8 @@ void G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacke
     G_Scr_SetSelfToPlayer( clientNum );
 
     /* eInflictor */
-    if ( inflictor && g_scrPlayerRefs[ inflictor->s.number ] != GSC_NOREF ) {
+    if ( inflictor && inflictor->client &&
+         g_scrPlayerRefs[ inflictor->s.number ] != GSC_NOREF ) {
         gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ inflictor->s.number ] );
     } else {
         gsc_add_int( g_scrCtx, inflictor ? inflictor->s.number : ENTITYNUM_WORLD );
@@ -5148,7 +5324,7 @@ void G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacke
         gsc_add_string( g_scrCtx, "MOD_UNKNOWN" );
     }
     /* sWeapon */
-    gsc_add_string( g_scrCtx, weapon ? weapon : "" );
+    gsc_add_string( g_scrCtx, weapon && weapon[0] ? weapon : G_Scr_HeldWeapon( attacker ) );
     /* vPoint */
     if ( point ) { VectorCopy( point, vpoint ); }
     gsc_add_vec3( g_scrCtx, vpoint );

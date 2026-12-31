@@ -155,6 +155,8 @@ typedef struct
     Variable arguments[VM_MAX_EVENT_ARGS];
     int numargs;
     int active;
+    unsigned seq;           // order of notification
+    int frame;              // vm->frame when notified
 } VMEvent;
 
 #define VM_MAX_EVENTS (256)
@@ -190,6 +192,11 @@ typedef struct
     VMEvent waittill;
     int endon[VM_MAX_ENDON_STRINGS];
     int endon_string_count;
+    Object *endon_object[VM_MAX_ENDON_STRINGS];
+    unsigned endon_since[VM_MAX_ENDON_STRINGS];
+    // notifications older than this are none of this thread's business
+    unsigned since;
+    bool started, keep_since;
     struct{
 		const char *file, *function;
 	} caller;
@@ -214,6 +221,8 @@ enum { sizeof_Thread = sizeof(Thread) };
 struct VM
 {
     jmp_buf *jmp;
+    jmp_buf thread_jmp;     // vm_error returns here while a thread runs
+    bool in_thread;
     int max_threads;
     Thread **thread_buffer;//[VM_THREAD_POOL_SIZE];
     int thread_read_idx;
@@ -224,6 +233,7 @@ struct VM
     Thread temp_thread;
     VMEvent events[VM_MAX_EVENTS];
     int event_count;
+    unsigned event_seq;
 
 	int flags;
     // Variable globals[VAR_GLOB_MAX];

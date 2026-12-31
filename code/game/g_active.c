@@ -836,6 +836,12 @@ void ClientThink_real( gentity_t *ent ) {
 		return;
 	}
 
+	// a script has ended the map for this player
+	if ( client->sess.scrIntermission ) {
+		client->ps.pm_type = PM_INTERMISSION;
+		return;
+	}
+
 	// spectators don't do much
 	if ( client->sess.sessionTeam == TEAM_SPECTATOR ) {
 		if ( client->sess.spectatorState == SPECTATOR_SCOREBOARD ) {

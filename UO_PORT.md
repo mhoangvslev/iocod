@@ -3,22 +3,38 @@
 Baseline: `riicchhaarrd/iocod` main (9e7b9582), MSVC x64, 2026-12-31. `KILLTUBE/iocod` main does not link
 (`get_yacht` and `makeSpiralCollidePatch` are called but defined nowhere).
 
-## Since the baseline: `mp_foy` loads and stays up
+## Since the baseline: players join and play `dm` on `mp_foy`
 
 Dedicated server, x64. `python misc/load_test.py --data <game folder>` runs `mp_carentan` and `mp_foy`
-for about 600 game frames. Both pass under `dm`, `tdm`, `sd`, `re`, `hq` and `bel`, with no player.
-A spectating client over UDP and `+devmap` both get into `mp_foy`.
+for about 600 game frames with no player. With `--players` two server-side test clients play `dm` on
+`mp_foy`: team and weapon menus, spawn, kill, killcam, respawn, score limit, intermission, map
+restart, join again.
 
-- Unimplemented builtins return undefined and are logged once. `mp_foy` `dm` reports
-  `precachevehicle`, `precacheShellshock` and `settakedamage`; code that runs with players needs more.
+The `testclient` server command drives those clients through the same connect, menu response and
+usercmd paths as a real player (`add`, `<n> menu|move|buttons|look|aim|goto|status|remove`). It runs
+no client code, so it does not test menus, HUD or prediction on the client side. With `developer 1`
+it prints the server commands each test client receives.
+
+- Unimplemented builtins return undefined and are logged once. A `dm` match on `mp_foy` reports
+  `viewkick`.
+- A script error ends the thread it happened in, not the server.
+- `notify`, `waittill` and `endon` match on object and name, and only see events raised afterwards.
 - Map entity keys reach scripts, so gametypes now delete the objects of other gametypes.
-- Network protocol 72: 32 bit fragment offsets, 128 KB messages.
+- Network protocol 73: 32 bit fragment offsets, 128 KB messages, 20 usercmd button bits (melee, ADS,
+  lean) and the movement fields of `playerState_t`.
 
 Known gaps:
 
+- Only `dm` on `mp_foy` has been played. Other gametypes and maps are load-tested only.
+- A thread looping on `waittill` can miss a second `notify` of the same event raised in the same
+  server frame.
 - `ctf`, `dom` and `bas` are not recognised as gametype names and run `dm` instead.
-- A script error still aborts the whole server.
-- Joining a team and playing is untested.
+- No killcam: `archivetime` reads 0 and no history is replayed.
+- The engine applies damage before the script's damage callback, so `finishPlayerDamage` does
+  nothing and scripts cannot change or refuse a hit.
+- Vehicles and tree fall are largely unimplemented (`moveto`, `linkto` and others).
+- `\n` and other escapes in script strings are not processed.
+- Two menu responses sent in the same server frame lose the second.
 - `mp_foy` with 64 client slots needs a larger `com_hunkMegs`.
 
 ## Measured (dedicated server, map load + `status` + `quit`; no frames of play, no client)
@@ -36,20 +52,12 @@ Known gaps:
 
 ## Client (windowed, x64, 1280x720)
 
-- `mp_carentan`: renders with textures and lightmaps. Seen: tree foliage draws as solid dark shapes,
-  localised strings print raw (`MPSCRIPT_CONNECTED[object]`), spectator label and timer overlap.
-- `mp_foy`: does not draw on the unmodified tree. With temporary local hacks (not
-  committed) and an empty `maps/mp/mp_foy.gsc` in the home folder it enters the game and draws terrain,
-  trees and props from one viewpoint, then crashes within seconds on a script error in
-  `_rank_gmi::CheckPlayersForRankChanges`.
-
-What stood in the way, in order, each needing a proper fix:
-
-1. Missing builtin `precacheShellshock` (patch: stub).
-2. `_treefall_gmi` reads the entity field `spawnflags`, which is not set (worked around: empty map script).
-3. Gamestate larger than `MAX_MSGLEN` 65536 (patch: 131072; 262144 overflows the stack).
-4. Loopback queue of 16 packets (patch: 128; not shown to be needed on its own).
-5. Fragment offset sent as a signed 16-bit value (patch: 32-bit; a protocol change).
+- `mp_foy` `dm`, listen server: server info screen, team menu, weapon menu, spawn with the chosen
+  weapon (M1 carbine), shooting. Checked by hand once; no automated client test.
+- Menus draw raw string keys (`MPMENU_1_AMERICAN`), and the server info screen is badly laid out.
+- "Out of ammo" showed with 54 rounds left in reserve; not investigated.
+- `mp_carentan`: renders with textures and lightmaps. Seen earlier: tree foliage draws as solid dark
+  shapes, localised strings print raw (`MPSCRIPT_CONNECTED[object]`), spectator label and timer overlap.
 
 ## Builtins
 

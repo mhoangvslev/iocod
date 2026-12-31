@@ -227,6 +227,7 @@ typedef struct {
 	int			spectatorClient;	// for chasecam and follow mode
 	int			wins, losses;		// tournament stats
 	qboolean	teamLeader;			// true when this client is a team leader
+	qboolean	scrIntermission;	// a level script set sessionstate "intermission"
 } clientSession_t;
 
 //
@@ -614,6 +615,16 @@ int TeamCount( int ignoreClientNum, team_t team );
 int TeamLeader( int team );
 team_t PickTeam( int ignoreClientNum );
 void SetClientViewAngle( gentity_t *ent, vec3_t angle );
+
+#ifdef STANDALONE
+//
+// g_testclient.c
+//
+void G_TestClientReset( void );
+void G_TestClientFrame( void );
+qboolean G_TestClientConnect( int clientNum, const char *userinfo );
+void Svcmd_TestClient_f( void );
+#endif
 gentity_t *SelectSpawnPoint (vec3_t avoidPoint, vec3_t origin, vec3_t angles, qboolean isbot);
 void CopyToBodyQue( gentity_t *ent );
 void ClientRespawn(gentity_t *ent);

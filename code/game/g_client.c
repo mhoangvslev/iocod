@@ -954,6 +954,14 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		client->pers.localClient = qtrue;
 	}
 
+#ifdef STANDALONE
+	// a test client holds a bot slot but is not an AI bot; it comes back
+	// through here as one after a map restart
+	if ( isBot && G_TestClientConnect( clientNum, userinfo ) ) {
+		isBot = qfalse;
+	}
+#endif
+
 	if( isBot ) {
 		ent->r.svFlags |= SVF_BOT;
 		ent->inuse = qtrue;
@@ -1052,9 +1060,18 @@ void ClientBegin( int clientNum ) {
 	// CoD1: ClientBegin always spawns the player directly, then notifies script.
 	// Unlike Q3, we don't put players into spectator waiting for scripts.
 	ClientSpawn( ent );
+
+	// Until the script spawns them, a scripted player is a spectator: its
+	// threads must not see one who has picked no team as alive.
+	if ( G_Scr_IsActive() ) {
+		client->sess.sessionTeam = TEAM_SPECTATOR;
+		client->sess.spectatorState = SPECTATOR_FREE;
+		client->ps.pm_type = PM_SPECTATOR;
+	}
+
 	G_Scr_PlayerBegin( clientNum );
 
-	if ( client->sess.sessionTeam != TEAM_SPECTATOR ) {
+	if ( G_Scr_IsActive() || client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		trap_SendServerCommand( -1, va("print \"%s" S_COLOR_WHITE " entered the game\n\"", client->pers.netname) );
 	}
 #else
