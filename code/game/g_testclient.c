@@ -117,12 +117,14 @@ static int G_TestClientOther( int arg ) {
 }
 
 static void G_TestClientGoto( int n, int other ) {
-	static const int	offsets[][2] = { {96,0}, {-96,0}, {0,96}, {0,-96}, {48,0}, {-48,0}, {0,48}, {0,-48} };
+	static const float	distances[] = { 96.0f, 48.0f, 160.0f, 256.0f };
 	gentity_t	*ent = &g_entities[n];
 	gentity_t	*to = &g_entities[other];
 	int			i;
 
-	for ( i = 0; i < ARRAY_LEN( offsets ); i++ ) {
+	// eight directions at each distance
+	for ( i = 0; i < ARRAY_LEN( distances ) * 8; i++ ) {
+		float	angle = ( i % 8 ) * M_PI / 4.0f;
 		vec3_t	from, spot;
 		trace_t	tr;
 
@@ -130,8 +132,8 @@ static void G_TestClientGoto( int n, int other ) {
 		VectorCopy( to->client->ps.origin, from );
 		from[2] += STEPSIZE;
 		VectorCopy( from, spot );
-		spot[0] += offsets[i][0];
-		spot[1] += offsets[i][1];
+		spot[0] += distances[i / 8] * cos( angle );
+		spot[1] += distances[i / 8] * sin( angle );
 		// clear line from the other player, and room to stand
 		trap_Trace( &tr, from, ent->r.mins, ent->r.maxs, spot,
 			other, MASK_PLAYERSOLID );
