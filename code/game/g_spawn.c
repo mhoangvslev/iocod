@@ -280,7 +280,7 @@ spawn_t	spawns[] = {
 	{"script_origin", SP_info_notnull},
 	{"trigger_damage", SP_cod_trigger_damage},
 	{"trigger_use", SP_func_button},
-	{"trigger_lookat", SP_info_null},
+	{"trigger_lookat", SP_info_notnull},	// kept: scripts getent() it
 	{"misc_mg42", SP_misc_model},
 
 	{"info_grenade_hint", SP_info_null},

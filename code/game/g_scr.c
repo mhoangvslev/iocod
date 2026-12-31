@@ -568,6 +568,156 @@ static qboolean G_Scr_SetObjectProxy( gsc_Context *ctx, int objIdx, gsc_Ref prox
     return qtrue;
 }
 
+/* =========================================================================
+   Map entity key/values
+
+   Entities spawn before the script context exists, so each entity's spawn
+   vars are kept here and applied whenever its script object is created.
+   ========================================================================= */
+
+/* "key\0value\0 ... \0" per entity, malloc'd; NULL if it has none */
+static char *g_scrSpawnVars[ MAX_GENTITIES ];
+
+#define G_SCR_MAX_KEY_TYPES 256
+
+/* Numeric keys as declared by the game data; every other key is a string */
+typedef struct {
+    char     name[ 40 ];
+    qboolean isFloat;
+} G_ScrKeyType_t;
+
+static G_ScrKeyType_t g_scrKeyTypes[ G_SCR_MAX_KEY_TYPES ];
+static int            g_scrNumKeyTypes;
+
+static void G_Scr_LoadKeyTypes( const char *path )
+{
+    static char  text[ 32768 ];
+    fileHandle_t fh;
+    int          len;
+    char        *p;
+
+    len = trap_FS_FOpenFile( path, &fh, FS_READ );
+    if ( !fh ) {
+        return;
+    }
+    if ( len <= 0 || len >= (int)sizeof( text ) ) {
+        G_Printf( "GSC: ignoring %s (%d bytes)\n", path, len );
+        trap_FS_FCloseFile( fh );
+        return;
+    }
+    trap_FS_Read( text, len, fh );
+    trap_FS_FCloseFile( fh );
+    text[ len ] = '\0';
+
+    p = text;
+    while ( p && g_scrNumKeyTypes < G_SCR_MAX_KEY_TYPES ) {
+        char     *token = COM_Parse( &p );
+        qboolean  isFloat;
+
+        if ( !token[0] ) {
+            break;
+        }
+        isFloat = !Q_stricmp( token, "float" );
+        if ( isFloat || !Q_stricmp( token, "int" ) ) {
+            token = COM_ParseExt( &p, qfalse );
+            if ( token[0] ) {
+                G_ScrKeyType_t *type = &g_scrKeyTypes[ g_scrNumKeyTypes++ ];
+                Q_strncpyz( type->name, token, sizeof( type->name ) );
+                type->isFloat = isFloat;
+            }
+        }
+        if ( p ) {
+            SkipRestOfLine( &p );
+        }
+    }
+}
+
+static void G_Scr_ClearSpawnVars( int entNum )
+{
+    free( g_scrSpawnVars[ entNum ] );
+    g_scrSpawnVars[ entNum ] = NULL;
+}
+
+static void G_Scr_StoreSpawnVars( int entNum )
+{
+    size_t size = 1;
+    char  *out;
+    int    i;
+
+    G_Scr_ClearSpawnVars( entNum );
+
+    for ( i = 0; i < level.numSpawnVars; i++ ) {
+        size += strlen( level.spawnVars[i][0] ) + strlen( level.spawnVars[i][1] ) + 2;
+    }
+
+    out = (char *)malloc( size );
+    if ( !out ) {
+        return;
+    }
+    g_scrSpawnVars[ entNum ] = out;
+
+    for ( i = 0; i < level.numSpawnVars; i++ ) {
+        const char *key = level.spawnVars[i][0];
+        const char *value = level.spawnVars[i][1];
+
+        if ( !key[0] ) {
+            continue;
+        }
+        strcpy( out, key );
+        out += strlen( key ) + 1;
+        strcpy( out, value );
+        out += strlen( value ) + 1;
+    }
+    *out = '\0';
+}
+
+static void G_Scr_ApplySpawnVars( gsc_Context *ctx, int entObj, const gentity_t *ent, int entNum )
+{
+    /* These come from the gentity_t, see G_Scr_SetEntityObjectFields */
+    static const char *engineFields[] = {
+        "classname", "origin", "angles", "angle", "model", "targetname",
+        "target", "spawnflags", NULL
+    };
+    const char *p;
+
+    /* Scripts test spawnflags on entities whose map entry has none */
+    gsc_add_int( ctx, ent->spawnflags );
+    gsc_object_set_field( ctx, entObj, "spawnflags" );
+
+    for ( p = g_scrSpawnVars[ entNum ]; p && *p; ) {
+        const char *key = p;
+        const char *value = key + strlen( key ) + 1;
+        qboolean    skip = qfalse;
+        int         k;
+
+        p = value + strlen( value ) + 1;
+
+        for ( k = 0; engineFields[k]; k++ ) {
+            if ( !Q_stricmp( key, engineFields[k] ) ) {
+                skip = qtrue;
+                break;
+            }
+        }
+        if ( skip ) {
+            continue;
+        }
+
+        for ( k = 0; k < g_scrNumKeyTypes; k++ ) {
+            if ( !Q_stricmp( key, g_scrKeyTypes[k].name ) ) {
+                break;
+            }
+        }
+        if ( k == g_scrNumKeyTypes ) {
+            gsc_add_string( ctx, value );
+        } else if ( g_scrKeyTypes[k].isFloat ) {
+            gsc_add_float( ctx, atof( value ) );
+        } else {
+            gsc_add_int( ctx, atoi( value ) );
+        }
+        gsc_object_set_field( ctx, entObj, key );
+    }
+}
+
 static void G_Scr_SetEntityObjectFields( gsc_Context *ctx, int entObj, gentity_t *ent )
 {
     int entNum = -1;
@@ -706,6 +856,9 @@ static void G_Scr_CreateEntityObject( gentity_t *ent, qboolean keepOnStack )
     }
     gsc_object_set_userdata( g_scrCtx, entObj, ent );
     G_Scr_SetEntityObjectFields( g_scrCtx, entObj, ent );
+    if ( entNum >= MAX_CLIENTS ) {
+        G_Scr_ApplySpawnVars( g_scrCtx, entObj, ent, entNum );
+    }
 
     if ( entNum < MAX_CLIENTS ) {
         /* release old ref if any, then take a new one */
@@ -4273,6 +4426,13 @@ static void G_Scr_GetGametypeString( char *out, int outSize )
     }
 }
 
+static void G_Scr_UnknownBuiltin( void *ctx, const char *name, int isMethod )
+{
+    (void)ctx;
+    G_Printf( "GSC: builtin %s '%s' is not implemented, returning undefined\n",
+              isMethod ? "method" : "function", name );
+}
+
 /* =========================================================================
    G_Scr_Init  —  called at the end of G_InitGame
    ========================================================================= */
@@ -4349,18 +4509,23 @@ void G_Scr_Init( void )
     opts.allocate_memory          = G_Scr_AllocMem;
     opts.free_memory              = G_Scr_FreeMem;
     opts.read_file                = G_Scr_ReadFile;
+    opts.unknown_builtin          = G_Scr_UnknownBuiltin;
     opts.verbose                  = 0;
-    opts.main_memory_size         = 96 * 1024 * 1024; /* 96 MB */
+    opts.main_memory_size         = 192 * 1024 * 1024; /* mostly script threads */
     opts.temp_memory_size         = 16 * 1024 * 1024; /* 16 MB */
     opts.string_table_memory_size = 8  * 1024 * 1024; /*  8 MB */
     opts.default_self             = "self";
-    opts.max_threads              = 128;
+    opts.max_threads              = 1024; /* ~70 KB each; mp_foy needs over 128 */
 
     g_scrCtx = gsc_create( opts );
     if ( !g_scrCtx ) {
         G_Printf( "GSC: failed to create context\n" );
         return;
     }
+
+    g_scrNumKeyTypes = 0;
+    G_Scr_LoadKeyTypes( "radiant/keys.txt" );
+    G_Scr_LoadKeyTypes( "radiant/gmi_keys.txt" );
 
     G_Scr_RegisterFunctions();
     G_Scr_CreateGlobals();
@@ -4485,6 +4650,8 @@ void G_Scr_Init( void )
    ========================================================================= */
 void G_Scr_Shutdown( void )
 {
+    int i;
+
     if ( g_scrActive ) {
         G_Scr_Hud_ResetAll( qtrue );
     }
@@ -4495,6 +4662,9 @@ void G_Scr_Shutdown( void )
     }
     G_Scr_FreeSources();
     G_Scr_ResetRefs();
+    for ( i = 0; i < MAX_GENTITIES; i++ ) {
+        G_Scr_ClearSpawnVars( i );
+    }
     Com_Memset( g_scrEntityObjAlive, 0, sizeof( g_scrEntityObjAlive ) );
     Com_Memset( g_scrHudElems, 0, sizeof( g_scrHudElems ) );
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
@@ -4561,63 +4731,35 @@ void G_Scr_EntitySpawned( gentity_t *ent )
     G_Scr_CreateEntityObject( ent, qfalse );
 }
 
-/* Set arbitrary map entity key-value pairs (e.g. script_gameobjectname) as
-   string fields on the entity's GSC object.  Called from g_spawn.c after the
-   spawn function runs, while level.spawnVars[] is still populated.
-   Skips fields already reflected by G_Scr_SetEntityObjectFields. */
+/* Keep a map entity's key/values (e.g. script_gameobjectname) for its script
+   object.  Called from g_spawn.c after the spawn function runs, while
+   level.spawnVars[] is still populated. */
 void G_Scr_SetEntitySpawnVars( gentity_t *ent )
 {
     char globalName[ 32 ];
-    int  topBefore, entObjIdx, entNum;
-    int  i;
+    int  topBefore, entNum;
 
-    /* Skip fields set by G_Scr_SetEntityObjectFields; proxy handles the rest */
-    static const char *knownFields[] = {
-        "classname", "origin", "angles", "model", "targetname", "target", NULL
-    };
-
-    if ( !g_scrActive || !g_scrCtx || !ent ) {
+    /* the spawn function may have freed the entity (info_null and friends) */
+    if ( !ent || !ent->inuse || !G_Scr_GetEntityNum( ent, &entNum ) ||
+         entNum < MAX_CLIENTS ) {
         return;
     }
-    if ( !G_Scr_GetEntityNum( ent, &entNum ) || entNum < MAX_CLIENTS ) {
-        return;
-    }
-    if ( !g_scrEntityObjAlive[ entNum ] ) {
+
+    G_Scr_StoreSpawnVars( entNum );
+
+    if ( !g_scrActive || !g_scrCtx || !g_scrEntityObjAlive[ entNum ] ) {
         return;
     }
 
     G_Scr_GetEntityGlobalName( entNum, globalName, sizeof( globalName ) );
     topBefore = gsc_top( g_scrCtx );
     gsc_get_global( g_scrCtx, globalName );
-    if ( gsc_top( g_scrCtx ) <= topBefore ||
-         gsc_type( g_scrCtx, -1 ) != GSC_TYPE_OBJECT ) {
-        if ( gsc_top( g_scrCtx ) > topBefore )
-            gsc_pop( g_scrCtx, 1 );
+    if ( gsc_top( g_scrCtx ) <= topBefore ) {
         return;
     }
-    entObjIdx = gsc_top( g_scrCtx ) - 1;
-
-    for ( i = 0; i < level.numSpawnVars; i++ ) {
-        const char *key   = level.spawnVars[i][0];
-        const char *value = level.spawnVars[i][1];
-        int k;
-        qboolean skip = qfalse;
-
-        if ( !key || !key[0] || !value ) {
-            continue;
-        }
-        for ( k = 0; knownFields[k]; k++ ) {
-            if ( !Q_stricmp( key, knownFields[k] ) ) {
-                skip = qtrue;
-                break;
-            }
-        }
-        if ( skip ) continue;
-
-        gsc_add_string( g_scrCtx, value );
-        gsc_object_set_field( g_scrCtx, entObjIdx, key );
+    if ( gsc_type( g_scrCtx, -1 ) == GSC_TYPE_OBJECT ) {
+        G_Scr_ApplySpawnVars( g_scrCtx, gsc_top( g_scrCtx ) - 1, ent, entNum );
     }
-
     gsc_pop( g_scrCtx, 1 );
 }
 
@@ -4626,11 +4768,14 @@ void G_Scr_EntityFreed( gentity_t *ent )
     char globalName[ 32 ];
     int  entNum;
 
-    if ( !g_scrCtx || !ent ) {
+    if ( !G_Scr_GetEntityNum( ent, &entNum ) || entNum < MAX_CLIENTS ) {
         return;
     }
 
-    if ( !G_Scr_GetEntityNum( ent, &entNum ) || entNum < MAX_CLIENTS ) {
+    /* before the context check: entities are also freed while the map spawns */
+    G_Scr_ClearSpawnVars( entNum );
+
+    if ( !g_scrCtx ) {
         return;
     }
 
