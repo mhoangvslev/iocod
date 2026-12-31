@@ -20,7 +20,8 @@ it prints the server commands each test client receives.
 - A script error ends the thread it happened in, not the server.
 - `notify`, `waittill` and `endon` match on object and name, and only see events raised afterwards.
 - Map entity keys reach scripts, so gametypes now delete the objects of other gametypes.
-- Network protocol 72: 32 bit fragment offsets, 128 KB messages.
+- Network protocol 73: 32 bit fragment offsets, 128 KB messages, 20 usercmd button bits (melee, ADS,
+  lean) and the movement fields of `playerState_t`.
 
 Known gaps:
 
