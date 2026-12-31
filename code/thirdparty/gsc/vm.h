@@ -248,6 +248,9 @@ struct VM
 	void *ctx;
     StringTable *strings;
     HashTrie callback_functions;
+	void (*unknown_builtin)(void *userdata, const char *name, int is_method);
+	void *unknown_builtin_userdata;
+	HashTrie unknown_functions, unknown_methods; /* names already reported */
     // HashTrie callback_methods;
 	CompiledFunction *(*func_lookup)(void *ctx, const char *file, const char *function);
 

@@ -101,6 +101,31 @@ void Netchan_Setup(netsrc_t sock, netchan_t *chan, netadr_t adr, int qport, int 
 
 /*
 =================
+The fragment offset is 32 bits, so that messages can be larger than 32767
+bytes. The legacy protocol keeps its 16 bits.
+=================
+*/
+static void Netchan_WriteFragmentStart( const netchan_t *chan, msg_t *msg, int fragmentStart ) {
+#ifdef LEGACY_PROTOCOL
+	if ( chan->compat ) {
+		MSG_WriteShort( msg, fragmentStart );
+		return;
+	}
+#endif
+	MSG_WriteLong( msg, fragmentStart );
+}
+
+static int Netchan_ReadFragmentStart( const netchan_t *chan, msg_t *msg ) {
+#ifdef LEGACY_PROTOCOL
+	if ( chan->compat ) {
+		return MSG_ReadShort( msg );
+	}
+#endif
+	return MSG_ReadLong( msg );
+}
+
+/*
+=================
 Netchan_TransmitNextFragment
 
 Send one fragment of the current message
@@ -134,7 +159,7 @@ void Netchan_TransmitNextFragment( netchan_t *chan ) {
 		fragmentLength = chan->unsentLength - chan->unsentFragmentStart;
 	}
 
-	MSG_WriteShort( &send, chan->unsentFragmentStart );
+	Netchan_WriteFragmentStart( chan, &send, chan->unsentFragmentStart );
 	MSG_WriteShort( &send, fragmentLength );
 	MSG_WriteData( &send, chan->unsentBuffer + chan->unsentFragmentStart, fragmentLength );
 
@@ -279,7 +304,7 @@ qboolean Netchan_Process( netchan_t *chan, msg_t *msg ) {
 
 	// read the fragment information
 	if ( fragmented ) {
-		fragmentStart = MSG_ReadShort( msg );
+		fragmentStart = Netchan_ReadFragmentStart( chan, msg );
 		fragmentLength = MSG_ReadShort( msg );
 	} else {
 		fragmentStart = 0;		// stop warning message
@@ -420,8 +445,8 @@ LOOPBACK BUFFERS FOR LOCAL PLAYER
 */
 
 // there needs to be enough loopback messages to hold a complete
-// gamestate of maximum size
-#define	MAX_LOOPBACK	16
+// gamestate of maximum size (MAX_MSGLEN / FRAGMENT_SIZE), and a power of two
+#define	MAX_LOOPBACK	128
 
 typedef struct {
 	byte	data[MAX_PACKETLEN];

@@ -560,6 +560,7 @@ G_ShutdownGame
 */
 void G_ShutdownGame( int restart ) {
 	G_Printf ("==== ShutdownGame ====\n");
+	G_Printf ("Frames run: %i\n", level.framenum);
 
 	/* Shut down GSC scripting before anything else is torn down */
 	G_Scr_Shutdown();

@@ -3,6 +3,24 @@
 Baseline: `riicchhaarrd/iocod` main (9e7b9582), MSVC x64, 2026-12-31. `KILLTUBE/iocod` main does not link
 (`get_yacht` and `makeSpiralCollidePatch` are called but defined nowhere).
 
+## Since the baseline: `mp_foy` loads and stays up
+
+Dedicated server, x64. `python misc/load_test.py --data <game folder>` runs `mp_carentan` and `mp_foy`
+for about 600 game frames. Both pass under `dm`, `tdm`, `sd`, `re`, `hq` and `bel`, with no player.
+A spectating client over UDP and `+devmap` both get into `mp_foy`.
+
+- Unimplemented builtins return undefined and are logged once. `mp_foy` `dm` reports
+  `precachevehicle`, `precacheShellshock` and `settakedamage`; code that runs with players needs more.
+- Map entity keys reach scripts, so gametypes now delete the objects of other gametypes.
+- Network protocol 72: 32 bit fragment offsets, 128 KB messages.
+
+Known gaps:
+
+- `ctf`, `dom` and `bas` are not recognised as gametype names and run `dm` instead.
+- A script error still aborts the whole server.
+- Joining a team and playing is untested.
+- `mp_foy` with 64 client slots needs a larger `com_hunkMegs`.
+
 ## Measured (dedicated server, map load + `status` + `quit`; no frames of play, no client)
 
 - Build: client, server, `main` game modules build. `missionpack/ui` fails to link (`Localize_*`).
