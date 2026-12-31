@@ -1225,6 +1225,20 @@ static qboolean G_Scr_EntityMatchesFilter( gentity_t *ent, const char *value, co
     }
 }
 
+/* A spectating or dead player is not alive, whatever its health says */
+static qboolean G_Scr_EntityIsAlive( const gentity_t *ent )
+{
+    if ( !ent || ent->health <= 0 ) {
+        return qfalse;
+    }
+    if ( ent->client ) {
+        return ent->client->sess.sessionTeam != TEAM_SPECTATOR &&
+               ent->client->ps.pm_type != PM_SPECTATOR &&
+               ent->client->ps.pm_type != PM_DEAD;
+    }
+    return qtrue;
+}
+
 static int GScr_Meth_GetName( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
@@ -1610,7 +1624,7 @@ static int GScr_Meth_IsPlayer( gsc_Context *ctx )
 static int GScr_Meth_IsAlive( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
-    gsc_add_bool( ctx, ent && ent->health > 0 );
+    gsc_add_bool( ctx, G_Scr_EntityIsAlive( ent ) );
     return 1;
 }
 
@@ -3370,8 +3384,7 @@ static int GScr_Fn_IsPlayerGlobal( gsc_Context *ctx )
 
 static int GScr_Fn_IsAliveGlobal( gsc_Context *ctx )
 {
-    gentity_t *ent = G_Scr_GetEntityFromArg( ctx, 0 );
-    gsc_add_bool( ctx, ent && ent->health > 0 );
+    gsc_add_bool( ctx, G_Scr_EntityIsAlive( G_Scr_GetEntityFromArg( ctx, 0 ) ) );
     return 1;
 }
 
