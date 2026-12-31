@@ -2143,7 +2143,7 @@ void vm_init(VM *vm, Allocator *allocator, StringTable *strtab, const char *defa
 	snprintf(vm->default_self, sizeof(vm->default_self), "%s", default_self);
 	memset(vm->events, 0, sizeof(vm->events));
 	vm->event_count = 0;
-	if(!uo_init(&vm->pool.uo, (1 << 16), -1, allocator))
+	if(!uo_init(&vm->pool.uo, (1 << 19), -1, allocator))
 		vm_error(vm, "Failed to initialize union objects");
 	// variable_init(&vm->pool.variables, (1 << 19), -1, allocator);
 	// object_init(&vm->pool.objects, (1 << 19), -1, allocator);
