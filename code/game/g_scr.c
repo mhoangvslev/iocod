@@ -1930,7 +1930,24 @@ static int G_WeaponSlotForName( const char *slotName )
     if ( !Q_stricmp( slotName, "pistol" ) )        return 2;
     if ( !Q_stricmp( slotName, "grenade" ) )       return 3;
     if ( !Q_stricmp( slotName, "smokegrenade" ) )  return 4;
+    if ( !Q_stricmp( slotName, "satchel" ) )       return 5;
+    if ( !Q_stricmp( slotName, "binocular" ) )     return 6;
     return 0; /* default to primary */
+}
+
+/* Scripts hand out "one clip plus spare" as a clip count; a clip holds only so much */
+static int G_ClampClipAmmo( const char *weapName, int ammo )
+{
+    weaponDef_t wd;
+
+    if ( ammo < 0 ) {
+        return 0;
+    }
+    if ( weapName[0] && BG_ParseWeaponDef( weapName, &wd ) && wd.clipSize > 0 &&
+         ammo > wd.clipSize ) {
+        return wd.clipSize;
+    }
+    return ammo;
 }
 
 static int G_FindWeaponSlot( gclient_t *cl, const char *weapName )
@@ -2313,7 +2330,8 @@ static int GScr_Meth_SetWeaponSlotClipAmmo( gsc_Context *ctx )
     slotName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_WeaponSlotForName( slotName );
     if ( ent->client->weaponSlots[slot].name[0] )
-        ent->client->weaponSlots[slot].clipAmmo = G_Scr_GetIntArg( ctx, 1, 0 );
+        ent->client->weaponSlots[slot].clipAmmo = G_ClampClipAmmo(
+            ent->client->weaponSlots[slot].name, G_Scr_GetIntArg( ctx, 1, 0 ) );
     return 0;
 }
 
@@ -2328,7 +2346,7 @@ static int GScr_Meth_SetWeaponClipAmmo( gsc_Context *ctx )
     weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 )
-        ent->client->weaponSlots[slot].clipAmmo = G_Scr_GetIntArg( ctx, 1, 0 );
+        ent->client->weaponSlots[slot].clipAmmo = G_ClampClipAmmo( weapName, G_Scr_GetIntArg( ctx, 1, 0 ) );
     return 0;
 }
 

@@ -1845,6 +1845,10 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				vm_error(vm, "endon: key '%s' not found", key);
 			if(thr->endon_string_count >= VM_MAX_ENDON_STRINGS)
 				vm_error(vm, "endon: too many endon strings (%d)", VM_MAX_ENDON_STRINGS);
+			if(objVar.type != VAR_OBJECT)
+				vm_error(vm, "endon: '%s' is not an object", variable_type_names[objVar.type]);
+			thr->endon_object[thr->endon_string_count] = objVar.u.oval;
+			thr->endon_since[thr->endon_string_count] = thr->since;
 			thr->endon[thr->endon_string_count++] = idx;
 			push(vm, undef);
 		}
@@ -1959,6 +1963,7 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				memset(nt, 0, sizeof(Thread));
 				nt->bp = 0;
 				nt->state = VM_THREAD_ACTIVE;
+				nt->since = vm->event_seq;
 				pop_thread(vm, thr); //nargs
 				
 				for(size_t k = 0; k < nargs + 1; ++k)
@@ -1967,7 +1972,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 					push_thread(vm, nt, arg);
 				}
 				push_thread(vm, thr, undef); // return value for caller thread
-				nt->return_value = &thr->stack[thr->sp - 1]; // TODO: FIXME
+				/* A thread returns nothing to its caller.  Writing back when it ends would
+				   hit the caller's stack after the caller had ended and been reused. */
 				push_thread(vm, nt, integer(vm, nargs));
 				call_function(vm, nt, file, function_name, function, nargs, true, call_flags);
 				nt->caller.file = sf->file;
@@ -2727,6 +2733,7 @@ bool vm_call_function_thread(VM *vm, const char *file, const char *function, siz
 	vm->thread->bp = 0;
 	vm->thread->return_value = NULL;
 	vm->thread->state = VM_THREAD_ACTIVE;
+	vm->thread->since = vm->event_seq;
 	// push self onto new thread
 	if(self)
 	{
@@ -2771,6 +2778,8 @@ void vm_notify_args(VM *vm, Object *object, const char *key, const Variable *arg
 	ev->object = object;
 	ev->name = name;
 	ev->active = 1;
+	ev->seq = vm->event_seq++;
+	ev->frame = vm->frame;
 	for(size_t i = 0; i < nargs && i < VM_MAX_EVENT_ARGS; ++i)
 		ev->arguments[i] = args[i];
 	ev->numargs = (int)nargs;
@@ -2825,7 +2834,8 @@ bool vm_run_threads(VM *vm, float dt)
 			if(!ev->active) continue;
 			for(size_t k = 0; k < t->endon_string_count; ++k)
 			{
-				if(ev->name == t->endon[k])
+				if(ev->name == t->endon[k] && ev->object == t->endon_object[k] &&
+				   ev->seq >= t->endon_since[k])
 				{
 					t->state = VM_THREAD_INACTIVE;
 					break;
@@ -2871,6 +2881,10 @@ bool vm_run_threads(VM *vm, float dt)
 			case VM_THREAD_ACTIVE:
 			{
 				vm->thread = t;
+				if(t->started && !t->keep_since)
+					t->since = vm->event_seq;
+				t->started = true;
+				t->keep_since = false;
 				if(!setjmp(vm->thread_jmp))
 				{
 					vm->in_thread = true;
@@ -2891,7 +2905,8 @@ bool vm_run_threads(VM *vm, float dt)
 				{
 					VMEvent *ev = &vm->events[j];
 					if(!ev->active) continue;
-					if(ev->name == t->waittill.name && ev->object == t->waittill.object)
+					if(ev->name == t->waittill.name && ev->object == t->waittill.object &&
+					   ev->seq >= t->since)
 					{
 						int min = t->waittill.numargs;
 						if(ev->numargs < min)
@@ -2904,7 +2919,9 @@ bool vm_run_threads(VM *vm, float dt)
 							memcpy(&dst->u, &src->u, sizeof(dst->u));
 						}
 						t->state = VM_THREAD_ACTIVE;
-						ev->active = 0;
+						/* every waiting thread gets it, each only once */
+						t->since = ev->seq + 1;
+						t->keep_since = true;
 						break;
 					}
 				}
@@ -2919,7 +2936,9 @@ bool vm_run_threads(VM *vm, float dt)
 	int write = 0;
 	for(int j = 0; j < vm->event_count; j++)
 	{
-		if(vm->events[j].active)
+		/* A notification lasts until every thread has had one full turn to
+		   see it: the rest of this pass and all of the next one. */
+		if(vm->events[j].active && vm->events[j].frame >= vm->frame)
 			vm->events[write++] = vm->events[j];
 	}
 	vm->event_count = write;

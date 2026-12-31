@@ -674,13 +674,14 @@ void CM_TraceThroughLeaf( traceWork_t *tw, cLeaf_t *leaf ) {
 
 	// trace line against all brushes in the leaf
 	for ( k = 0 ; k < leaf->numLeafBrushes ; k++ ) {
-		if ( leaf->firstLeafBrush + k >= cm.numLeafBrushes ) {
+		// the temporary box model sits one past the end of both arrays
+		if ( leaf->firstLeafBrush + k >= cm.numLeafBrushes + 1 ) {
 			Com_DPrintf( "CM_TraceThroughLeaf: leafbrush %i out of range (%i)\n",
 				leaf->firstLeafBrush + k, cm.numLeafBrushes );
 			break;
 		}
 		brushnum = cm.leafbrushes[leaf->firstLeafBrush+k];
-		if ( brushnum < 0 || brushnum >= cm.numBrushes ) {
+		if ( brushnum < 0 || brushnum >= cm.numBrushes + 1 ) {
 			Com_DPrintf( "CM_TraceThroughLeaf: brush %i out of range (%i)\n",
 				brushnum, cm.numBrushes );
 			continue;

@@ -22,6 +22,7 @@ misc/load_test.py can play a match on a headless server.
 
 #include "g_local.h"
 #include "g_scr.h"
+#include "bg_local.h"
 
 typedef struct {
 	qboolean	active;
@@ -122,15 +123,17 @@ static void G_TestClientGoto( int n, int other ) {
 	int			i;
 
 	for ( i = 0; i < ARRAY_LEN( offsets ); i++ ) {
-		vec3_t	spot;
+		vec3_t	from, spot;
 		trace_t	tr;
 
-		VectorCopy( to->client->ps.origin, spot );
+		// a step up, so that uneven ground does not count as an obstacle
+		VectorCopy( to->client->ps.origin, from );
+		from[2] += STEPSIZE;
+		VectorCopy( from, spot );
 		spot[0] += offsets[i][0];
 		spot[1] += offsets[i][1];
-		spot[2] += 1;
 		// clear line from the other player, and room to stand
-		trap_Trace( &tr, to->client->ps.origin, ent->r.mins, ent->r.maxs, spot,
+		trap_Trace( &tr, from, ent->r.mins, ent->r.maxs, spot,
 			other, MASK_PLAYERSOLID );
 		if ( tr.fraction < 1.0f || tr.startsolid ) {
 			continue;
