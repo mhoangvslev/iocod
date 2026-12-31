@@ -8,7 +8,7 @@ typedef struct
 } Allocator;
 
 #ifdef ALLOCATOR_MALLOC_WRAPPER
-#include <malloc.h>
+#include <stdlib.h>
 static void *allocator_malloc_(void *ctx, size_t size)
 {
 	return malloc(size);

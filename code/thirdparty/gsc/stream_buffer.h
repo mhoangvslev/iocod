@@ -2,7 +2,7 @@
 
 #include "stream.h"
 #include <string.h>
-#include <malloc.h>
+#include <stdlib.h>
 
 typedef struct StreamBuffer_s
 {
