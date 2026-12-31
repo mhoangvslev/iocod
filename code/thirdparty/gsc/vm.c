@@ -1376,6 +1376,7 @@ static void op_load_field_object_(VM *vm, Variable obj, const char *prop)
 					push(vm, obj);
 					push(vm, integer(vm, 0));
 					vm->fsp = vm->thread->sp;
+					vm->nargs = 0;
 					if(func(vm->ctx) <= 0)
 					{
 						vm_pushundefined(vm);
@@ -1617,6 +1618,7 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				// push(vm, obj);
 				push(vm, integer(vm, 1));
 				vm->fsp = vm->thread->sp;
+				vm->nargs = 1; // the setter's one argument is the value being stored
 				if(dst.u.funval.native_function(vm->ctx) != 0)
 					vm_error(vm, "Must not return value");
 				pop(vm); //nargs

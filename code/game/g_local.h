@@ -227,6 +227,7 @@ typedef struct {
 	int			spectatorClient;	// for chasecam and follow mode
 	int			wins, losses;		// tournament stats
 	qboolean	teamLeader;			// true when this client is a team leader
+	qboolean	scrIntermission;	// a level script set sessionstate "intermission"
 } clientSession_t;
 
 //

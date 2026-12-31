@@ -1532,7 +1532,12 @@ static int GScr_Field_SetSessionState( gsc_Context *ctx )
     }
 
     if ( ent && ent->client ) {
-        if ( !Q_stricmp( sessionState, "playing" ) ) {
+        ent->client->sess.scrIntermission = !Q_stricmp( sessionState, "intermission" );
+
+        if ( ent->client->sess.scrIntermission ) {
+            ent->client->ps.pm_type = PM_INTERMISSION;
+            VectorClear( ent->client->ps.velocity );
+        } else if ( !Q_stricmp( sessionState, "playing" ) ) {
             ent->client->ps.pm_type = PM_NORMAL;
             ent->client->sess.spectatorState = SPECTATOR_NOT;
             if ( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) {
@@ -3964,7 +3969,8 @@ static int GScr_Fn_GetEntArray( gsc_Context *ctx )
 static int GScr_Fn_ExitLevel( gsc_Context *ctx )
 {
     (void)ctx;
-    trap_SendConsoleCommand( EXEC_APPEND, "map_restart 0\n" );
+    // inserted, so that commands queued behind a "wait" do not delay the map change
+    trap_SendConsoleCommand( EXEC_INSERT, "map_restart 0\n" );
     return 0;
 }
 
