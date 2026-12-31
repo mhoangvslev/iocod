@@ -19,6 +19,9 @@ python misc/load_test.py --data <game data folder>
 
 Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, script error or too few frames. It does not cover a client or a player.
 
+## Scoreboard
+`misc/scoreboard.py` loads every map and gametype pair and counts missing builtins; see [scoreboard.md](scoreboard.md).
+
 ## Platforms
 Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS are untested.
 

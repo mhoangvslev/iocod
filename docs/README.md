@@ -15,6 +15,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
 | [build-and-test.md](build-and-test.md) | build options, game data, load test |
+| [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |
 
 ## CoD1 and UO
 
