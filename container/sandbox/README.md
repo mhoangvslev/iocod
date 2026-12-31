@@ -11,6 +11,7 @@ python sandbox.py shot one shot.png
 python sandbox.py cmd one "cg_drawFPS 1"                    # console command
 python sandbox.py hold one w 2                              # walk for 2 seconds
 python sandbox.py key one Escape
+python sandbox.py click one 300 85                  # a menu item, at screenshot coordinates
 python sandbox.py logs one
 python sandbox.py down one
 ```
@@ -21,10 +22,21 @@ python sandbox.py down one
 | `--mode server` | `iocod-ded` |
 | `--mode retail` | the stock `CoDUOMP.exe` under Wine; `--data` is the stock install |
 
-- `up` compiles the checkout that holds this script, or `--source DIR`, into a
-  volume of its own. Uncommitted edits are included.
+- `up` compiles the checkout that holds this script, or `--source DIR`. Uncommitted
+  edits are included. Sandboxes of one checkout share the build, so a later `up`
+  only compiles what changed; `clean` deletes builds no sandbox is using.
 - The game folder is mounted read-only. Everything the game writes goes to the
   sandbox's own volume, and `down` deletes it.
+- On Docker Desktop, copy the game folder into a volume once and use its name; maps
+  then load several times faster than from a Windows folder:
+
+  ```sh
+  python sandbox.py import uo --from D:/Games/CoD
+  python sandbox.py up one --data uo --map mp_foy
+  ```
+
+  `list` shows the imported folders and `forget uo` deletes one. Import again after
+  the game files change.
 - Sandboxes have no network and publish no ports, so several can run at once.
   `--watch` adds a browser view on a random localhost port.
 - Extra `+set name value` arguments after `up NAME` reach the engine.
@@ -35,7 +47,6 @@ python sandbox.py down one
 
 - Rendering is done on the CPU (Mesa), so frame rates say nothing about speed.
   `--gpu` (client mode, Docker Desktop with WSL2) draws on the host GPU instead.
-  It has not been run on real hardware yet. `python sandbox.py logs NAME` shows
-  the renderer in use on the `GL_RENDERER` line.
+  `python sandbox.py logs NAME` shows the renderer in use on the `GL_RENDERER` line.
 - The iocod build is the Linux one. It does not test the Windows build.
 - Two sandboxes cannot reach each other yet: they have no shared network.

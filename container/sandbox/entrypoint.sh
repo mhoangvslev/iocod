@@ -29,6 +29,8 @@ if [ "$mode" = retail ]; then
             'for f; do cp --remove-destination "$(readlink "$f")" "$f"; done' sh {} +
         # mod loaders that sit next to the stock executable
         find "$game" -maxdepth 1 \( -iname 'opengl32.dll' -o -iname 'd3d9.dll' -o -iname 'winmm.dll' \) -delete
+        # left behind by a game that did not quit cleanly: it asks about safe mode in a dialog
+        rm -f "$game"/__CoDUOMP "$game"/__CoDMP
     fi
     # the sound library treats a missing sound device as fatal
     pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
