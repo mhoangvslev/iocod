@@ -8,8 +8,6 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -- -k 0
 ```
 
-`missionpack/ui` fails to link (`Localize_*`); this is known.
-
 ## Game data
 You need your own copy of the game; never commit its files. UO is selected with `+set fs_game uo`.
 

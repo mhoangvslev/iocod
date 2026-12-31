@@ -39,7 +39,7 @@ Known gaps:
 
 ## Measured (dedicated server, map load + `status` + `quit`; no frames of play, no client)
 
-- Build: client, server, `main` game modules build. `missionpack/ui` fails to link (`Localize_*`).
+- Build: client, server, `main` and `missionpack` game modules build.
 - `mp_carentan` (CoD1, `dm`): initialises and quits cleanly.
 - `mp_foy` (UO, `dm`): collision loads, game module starts, scripts run until
   `_shellshock_gmi::precacheShellshock`, a missing builtin. The process then crashes.
