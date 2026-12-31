@@ -214,6 +214,8 @@ enum { sizeof_Thread = sizeof(Thread) };
 struct VM
 {
     jmp_buf *jmp;
+    jmp_buf thread_jmp;     // vm_error returns here while a thread runs
+    bool in_thread;
     int max_threads;
     Thread **thread_buffer;//[VM_THREAD_POOL_SIZE];
     int thread_read_idx;

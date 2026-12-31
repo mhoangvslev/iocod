@@ -954,6 +954,14 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		client->pers.localClient = qtrue;
 	}
 
+#ifdef STANDALONE
+	// a test client holds a bot slot but is not an AI bot; it comes back
+	// through here as one after a map restart
+	if ( isBot && G_TestClientConnect( clientNum, userinfo ) ) {
+		isBot = qfalse;
+	}
+#endif
+
 	if( isBot ) {
 		ent->r.svFlags |= SVF_BOT;
 		ent->inuse = qtrue;

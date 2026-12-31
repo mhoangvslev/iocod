@@ -411,6 +411,15 @@ void vm_error(VM *vm, const char *fmt, ...)
 	}
 
 	printf("\n");
+
+	/* An error in a running script ends that thread only. Anywhere else
+	   there is no safe place to return to. */
+	if(vm->in_thread)
+	{
+		vm->in_thread = false;
+		longjmp(vm->thread_jmp, 1);
+	}
+	fflush(stdout);
 	abort();
 }
 
@@ -2862,7 +2871,16 @@ bool vm_run_threads(VM *vm, float dt)
 			case VM_THREAD_ACTIVE:
 			{
 				vm->thread = t;
-				run_thread(vm);
+				if(!setjmp(vm->thread_jmp))
+				{
+					vm->in_thread = true;
+					run_thread(vm);
+				}
+				else
+				{
+					t->state = VM_THREAD_INACTIVE;
+				}
+				vm->in_thread = false;
 				vm->thread = &vm->temp_thread;
 			}
 			break;
