@@ -51,20 +51,12 @@ Known gaps:
 
 ## Client (windowed, x64, 1280x720)
 
-- `mp_carentan`: renders with textures and lightmaps. Seen: tree foliage draws as solid dark shapes,
-  localised strings print raw (`MPSCRIPT_CONNECTED[object]`), spectator label and timer overlap.
-- `mp_foy`: does not draw on the unmodified tree. With temporary local hacks (not
-  committed) and an empty `maps/mp/mp_foy.gsc` in the home folder it enters the game and draws terrain,
-  trees and props from one viewpoint, then crashes within seconds on a script error in
-  `_rank_gmi::CheckPlayersForRankChanges`.
-
-What stood in the way, in order, each needing a proper fix:
-
-1. Missing builtin `precacheShellshock` (patch: stub).
-2. `_treefall_gmi` reads the entity field `spawnflags`, which is not set (worked around: empty map script).
-3. Gamestate larger than `MAX_MSGLEN` 65536 (patch: 131072; 262144 overflows the stack).
-4. Loopback queue of 16 packets (patch: 128; not shown to be needed on its own).
-5. Fragment offset sent as a signed 16-bit value (patch: 32-bit; a protocol change).
+- `mp_foy` `dm`, listen server: server info screen, team menu, weapon menu, spawn with the chosen
+  weapon (M1 carbine), shooting. Checked by hand once; no automated client test.
+- Menus draw raw string keys (`MPMENU_1_AMERICAN`), and the server info screen is badly laid out.
+- "Out of ammo" showed with 54 rounds left in reserve; not investigated.
+- `mp_carentan`: renders with textures and lightmaps. Seen earlier: tree foliage draws as solid dark
+  shapes, localised strings print raw (`MPSCRIPT_CONNECTED[object]`), spectator label and timer overlap.
 
 ## Builtins
 
