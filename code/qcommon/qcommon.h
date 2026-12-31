@@ -181,7 +181,7 @@ void		NET_LeaveMulticast6(void);
 void		NET_Sleep(int msec);
 
 
-#define	MAX_MSGLEN				65536		// max length of a message, which may
+#define	MAX_MSGLEN				131072		// max length of a message, which may
 											// be fragmented into multiple packets
 
 #define MAX_DOWNLOAD_WINDOW		48	// ACK window of 48 download chunks. Cannot set this higher, or clients
@@ -244,7 +244,7 @@ PROTOCOL
 ==============================================================
 */
 
-#define	PROTOCOL_VERSION	71
+#define	PROTOCOL_VERSION	72	// 72: 32 bit fragment offsets
 #ifdef STANDALONE
 #define PROTOCOL_LEGACY_VERSION	6	// CoD1 v1.5 protocol
 #else
