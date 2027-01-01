@@ -5,9 +5,22 @@
   - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.
   - `adsUp`/`adsDown` are layered over the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too.
   - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
-- **Third-person character** (`cl_character_cod1.c`): a local test path, drawn only with `cg_thirdPerson`. Other players have no CoD model.
+- **Third-person character** (`cl_character_cod1.c`): a local test path for your own body, drawn only with `cg_thirdPerson`. Other players are drawn by cgame, below.
 - Reload, melee, sights, lean and stance commands; CoD console font.
 - The compass turns with the map's `northyaw` key (server info `g_northYaw`). The dial is a damped spring as in the stock game (`cg_compass.c`, checked against United Offensive's cgame in `tests/test_compass.c`): it lags a turn, swings past and settles. It is rotated before it is stretched to the screen, so it keeps its shape on a wide screen; stock rotates screen pixels, which is the same at 4:3.
+
+## Other players
+
+The server runs the stock character scripts, so it knows what each player is made of: `setModel` for the body, `attach` for head, helmet and gear, and the weapon file's `worldModel` for the current weapon slot. It publishes this per client in the `CS_CHARACTERS` configstring (`bg_character.c`): one word per model, `<CS_MODELS index>[:<tag>]`, the body first.
+
+cgame (`cg_character.c`) poses the body with a stock animation and skins every other model on that pose (`tr_xmodel_attach.c`):
+
+- **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
+- **Named tag** (the weapon, `tag_weapon_right`): the root bone goes to that bone of the body.
+
+A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`).
+
+Known gaps: standing idle (`pb_stand_alert`) whatever the player does, dead players are not drawn, no corpses, no shadow or chat icon, lit fullbright like other xmodels. Not yet compared with the stock game.
 
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.

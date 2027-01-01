@@ -164,6 +164,7 @@ void R_StoreXModelBindPose( qhandle_t modelHandle,
         s_bindCount[idx] = 0;
     }
 
+    s_curCount[idx]  = 0;
     s_bindPose[idx]  = (xmBone_t *)ri.Malloc( sizeof(xmBone_t) * numBones );
     Com_Memcpy( s_bindPose[idx], bones, sizeof(xmBone_t) * numBones );
     s_bindCount[idx] = numBones;
@@ -186,7 +187,7 @@ static void R_CachePoseForModel( int idx, const xmBone_t *bones, int numBones )
         return;
     }
 
-    if ( !s_curPose[idx] || s_curCount[idx] < numBones ) {
+    if ( !s_curPose[idx] || s_curCount[idx] != numBones ) {
         if ( s_curPose[idx] ) {
             ri.Free( s_curPose[idx] );
         }
@@ -235,6 +236,20 @@ static void R_SkinAndTagModel( int idx, const xmBone_t *bones, int numBones )
     }
 
     mdvModel = sd->mdvModel;
+    if ( mdvModel && mdvModel->frames ) {
+        mdvFrame_t *f = mdvModel->frames;
+
+        ClearBounds( f->bounds[0], f->bounds[1] );
+        for ( i = 0; i < sd->numSurfaces; i++ ) {
+            for ( j = 0; j < sd->surfs[i].numVerts; j++ ) {
+                AddPointToBounds( sd->surfs[i].mdvVerts[j].xyz, f->bounds[0], f->bounds[1] );
+            }
+        }
+        VectorAdd( f->bounds[0], f->bounds[1], f->localOrigin );
+        VectorScale( f->localOrigin, 0.5f, f->localOrigin );
+        f->radius = RadiusFromBounds( f->bounds[0], f->bounds[1] );
+    }
+
     if ( mdvModel && mdvModel->numTags > 0 ) {
         int tagIdx = 0;
         for ( i = 0; i < numBones && tagIdx < mdvModel->numTags; i++ ) {
@@ -394,6 +409,29 @@ void R_UpdateXModelPoseBlend( qhandle_t modelHandle,
                           legsAnimHandle, legsFrame,
                           torsoAnimHandle, torsoFrame,
                           torsoRootBone, workBones );
+    R_CachePoseForModel( idx, workBones, numBones );
+    R_SkinAndTagModel( idx, workBones, numBones );
+}
+
+/* ===========================================================================
+   R_AttachXModelPose
+   Skins an attached model (head, gear, weapon) on the pose its parent was
+   last given.  Draw it with the parent's origin and axis.
+   =========================================================================== */
+
+void R_AttachXModelPose( qhandle_t modelHandle, qhandle_t parentHandle, const char *tagName )
+{
+    int      idx    = (int)modelHandle;
+    int      parent = (int)parentHandle;
+    int      numBones;
+    xmBone_t workBones[XMODEL_MAX_BONES];
+
+    if ( idx < 0 || idx >= BIND_TABLE_SIZE || parent < 0 || parent >= BIND_TABLE_SIZE ) return;
+    if ( !s_bindPose[idx] || s_bindCount[idx] <= 0 || !s_curPose[parent] ) return;
+
+    numBones = s_bindCount[idx];
+    Com_Memcpy( workBones, s_bindPose[idx], sizeof(xmBone_t) * numBones );
+    XModel_AttachBones( s_curPose[parent], s_curCount[parent], workBones, numBones, tagName );
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
 }

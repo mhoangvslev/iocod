@@ -564,13 +564,20 @@ qhandle_t R_RegisterXModel( const char *name, model_t *mod )
 	void		*buf;
 	int			 fSize;
 	xmR_t		 r;
+	char		 path[MAX_QPATH];
 	xmLod_t		 lods[XMODEL_MAX_LODS];
 	int			 numLods = 0;
 	xmBone_t	*bones;
 	int			 numBones;
 	mdvModel_t	*mdvModel;
 
-	fSize = ri.FS_ReadFile( name, &buf );
+	/* "?<n>" asks for a copy of the model with its own pose */
+	Q_strncpyz( path, name, sizeof( path ) );
+	if ( strchr( path, '?' ) ) {
+		*strchr( path, '?' ) = '\0';
+	}
+
+	fSize = ri.FS_ReadFile( path, &buf );
 	if ( !buf || fSize < 4 ) {
 		ri.Printf( PRINT_DEVELOPER, "R_RegisterXModel: could not load '%s'\n", name );
 		if ( buf ) ri.FS_FreeFile( buf );
@@ -648,8 +655,7 @@ qhandle_t R_RegisterXModel( const char *name, model_t *mod )
 				mdvModel->tags     = tags;
 				mdvModel->tagNames = tagNames;
 				/* Also point skinData so R_UpdateXModelPose can update tags */
-				skinData->mdvModel = mdvModel;
-			}
+					}
 		}
 
 		/* Cache bind pose and skin data for per-frame evaluation */

@@ -186,7 +186,14 @@ typedef enum {
 	CG_ACOS,
 
 	CG_CM_REGISTERXMODEL,	// ( const char *name );
-	CG_CM_XMODELTRACE		// ( trace_t *tr, int handle, origin, angles, start, mins, maxs, end, int mask );
+	CG_CM_XMODELTRACE,		// ( trace_t *tr, int handle, origin, angles, start, mins, maxs, end, int mask );
+
+	// standalone CoD models, appended so the numbers above stay
+	CG_R_REGISTERXANIM,
+	CG_R_XANIMNUMFRAMES,
+	CG_R_XANIMFRAMERATE,
+	CG_R_UPDATEXMODELPOSE,
+	CG_R_ATTACHXMODELPOSE
 } cgameImport_t;
 
 

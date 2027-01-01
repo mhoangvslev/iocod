@@ -115,6 +115,8 @@ typedef struct {
 	                                     qhandle_t legsAnim, float legsFrame,
 	                                     qhandle_t torsoAnim, float torsoFrame,
 	                                     const char *torsoRootBone );
+	/* skin a head, gear or weapon model on its parent's current pose */
+	void      (*AttachXModelPose)( qhandle_t model, qhandle_t parent, const char *tagName );
 	void      (*UpdateDObjPoseBlend)( qhandle_t hand, qhandle_t gun,
 	                                  qhandle_t legsAnim, float legsFrame,
 	                                  qhandle_t torsoAnim, float torsoFrame,
