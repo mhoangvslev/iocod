@@ -7,17 +7,23 @@ if(NOT BUILD_CLIENT)
 endif()
 
 include(utils/disable_warnings)
-include(utils/find_include_dirs)
+include(utils/submodule)
 
-set(INTERNAL_OPUS_DIR ${SOURCE_DIR}/thirdparty/opus-1.5.2)
-set(INTERNAL_OPUSFILE_DIR ${SOURCE_DIR}/thirdparty/opusfile-0.12)
+set(INTERNAL_OPUS_DIR ${SOURCE_DIR}/thirdparty/opus)
+set(INTERNAL_OPUSFILE_DIR ${SOURCE_DIR}/thirdparty/opusfile)
 
 if(USE_INTERNAL_OPUS)
-    file(GLOB_RECURSE OPUS_SOURCES ${INTERNAL_OPUS_DIR}/*.c)
-    file(GLOB_RECURSE OPUSFILE_SOURCES ${INTERNAL_OPUSFILE_DIR}/*.c)
+    require_submodule(${INTERNAL_OPUS_DIR})
+    require_submodule(${INTERNAL_OPUSFILE_DIR})
+    # Float build in plain C: no fixed point, no processor-specific code
+    submodule_sources(OPUS_SOURCES ${INTERNAL_OPUS_DIR}
+        "arm|_compare|_demo|fixed|mapping_matrix|mips|opus_projection_|tests|x86"
+        celt/*.c silk/*.c silk/float/*.c src/*.c)
+    submodule_sources(OPUSFILE_SOURCES ${INTERNAL_OPUSFILE_DIR} "" src/*.c)
     disable_warnings(${OPUS_SOURCES} ${OPUSFILE_SOURCES})
-    find_include_dirs(OPUS_INCLUDE_DIRS ${INTERNAL_OPUS_DIR})
-    find_include_dirs(OPUSFILE_INCLUDE_DIRS ${INTERNAL_OPUSFILE_DIR})
+    set(OPUS_INCLUDE_DIRS celt include silk silk/float src)
+    list(TRANSFORM OPUS_INCLUDE_DIRS PREPEND ${INTERNAL_OPUS_DIR}/)
+    set(OPUSFILE_INCLUDE_DIRS ${INTERNAL_OPUSFILE_DIR}/include ${INTERNAL_OPUSFILE_DIR}/src)
     set(OPUS_DEFINITIONS OPUS_BUILD HAVE_LRINTF FLOATING_POINT FLOAT_APPROX USE_ALLOCA)
     list(APPEND CLIENT_LIBRARY_SOURCES ${OPUS_SOURCES} ${OPUSFILE_SOURCES})
 else()

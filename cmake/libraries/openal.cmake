@@ -6,11 +6,14 @@ if(NOT BUILD_CLIENT)
     return()
 endif()
 
-set(INTERNAL_OPENAL_DIR ${SOURCE_DIR}/thirdparty/openal-soft-1.24.3)
+include(utils/submodule)
+
+set(INTERNAL_OPENAL_DIR ${SOURCE_DIR}/thirdparty/openal-soft)
 
 find_package(OpenAL QUIET)
 
 if(NOT OpenAL_FOUND)
+    require_submodule(${INTERNAL_OPENAL_DIR}/include)
     set(OPENAL_DEFINITIONS USE_INTERNAL_OPENAL_HEADERS)
     set(OPENAL_INCLUDE_DIR ${INTERNAL_OPENAL_DIR}/include)
     set(OPENAL_LIBRARY openal)

@@ -7,11 +7,14 @@ if(NOT BUILD_CLIENT)
 endif()
 
 include(utils/disable_warnings)
+include(utils/submodule)
 
-set(INTERNAL_VORBIS_DIR ${SOURCE_DIR}/thirdparty/libvorbis-1.3.7)
+set(INTERNAL_VORBIS_DIR ${SOURCE_DIR}/thirdparty/vorbis)
 
 if(USE_INTERNAL_VORBIS)
-    file(GLOB_RECURSE VORBIS_SOURCES ${INTERNAL_VORBIS_DIR}/*.c)
+    require_submodule(${INTERNAL_VORBIS_DIR})
+    submodule_sources(VORBIS_SOURCES ${INTERNAL_VORBIS_DIR}
+        "(barkmel|misc|psytune|tone|vorbisenc)\\.c$" lib/*.c)
     disable_warnings(${VORBIS_SOURCES})
     set(VORBIS_INCLUDE_DIRS ${INTERNAL_VORBIS_DIR}/include ${INTERNAL_VORBIS_DIR}/lib)
     list(APPEND CLIENT_LIBRARY_SOURCES ${VORBIS_SOURCES})

@@ -29,7 +29,7 @@ endif()
 
 if(WIN32)
     set(SDL_DIR ${THIRDPARTY}/libs/win64)
-    target_include_directories(rtspike PRIVATE ${THIRDPARTY}/SDL2-2.32.8/include)
+    target_include_directories(rtspike PRIVATE ${THIRDPARTY}/SDL2/include)
     target_link_libraries(rtspike PRIVATE ${SDL_DIR}/SDL2.lib)
     add_custom_command(TARGET rtspike POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy ${SDL_DIR}/SDL2.dll $<TARGET_FILE_DIR:rtspike>)

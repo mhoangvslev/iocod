@@ -81,7 +81,7 @@ iocod_test(default_cfg ${SOURCE_DIR}/qcommon/default_cfg.c)
 
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
-target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/gsc/include)
+target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/libgsc/include)
 iocod_test(impacts ${SOURCE_DIR}/qcommon/bg_impacts.c)
 iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c ${SOURCE_DIR}/qcommon/bg_impacts.c)
 target_compile_definitions(test_script_fx PRIVATE QAGAME)
@@ -118,7 +118,7 @@ iocod_test(sprint ${PMOVE_SOURCES})
 target_compile_definitions(test_sprint PRIVATE QAGAME)
 
 # The script VM builds on its own, without the engine sources the others need
-set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
+set(GSC_DIR ${SOURCE_DIR}/thirdparty/libgsc)
 iocod_test(script_number ${GSC_DIR}/visitor.c ${GSC_DIR}/compiler.c ${GSC_DIR}/traverse.c
     ${GSC_DIR}/parse.c ${GSC_DIR}/vm.c ${GSC_DIR}/precedence.c ${GSC_DIR}/library.c ${GSC_DIR}/main.c)
 target_include_directories(test_script_number PRIVATE ${GSC_DIR}/include)

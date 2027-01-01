@@ -9,7 +9,9 @@ if(EMSCRIPTEN)
     return()
 endif()
 
-set(INTERNAL_SDL_DIR ${SOURCE_DIR}/thirdparty/SDL2-2.32.8)
+include(utils/submodule)
+
+set(INTERNAL_SDL_DIR ${SOURCE_DIR}/thirdparty/SDL2)
 
 include(utils/arch)
 
@@ -19,6 +21,7 @@ if(WIN32 OR APPLE)
 endif()
 
 if(USE_INTERNAL_SDL AND HAVE_INTERNAL_SDL)
+    require_submodule(${INTERNAL_SDL_DIR})
     set(SDL2_INCLUDE_DIRS ${INTERNAL_SDL_DIR}/include)
     list(APPEND CLIENT_DEFINITIONS USE_INTERNAL_SDL_HEADERS)
     list(APPEND RENDERER_DEFINITIONS USE_INTERNAL_SDL_HEADERS)
