@@ -18,7 +18,7 @@ Most of it is standalone only. Tuning constants, player sizes and ladders are no
 ## Gaps
 - Prone limits pitch but not yaw.
 - Fall damage heights are hard-coded.
-- Not ported from retail: the gun's own bob, the view kick of `adsViewBobMult` on the sights, and the landing dip. Retail CoD1 was not checked for stairs or bob.
+- The weapon swings by angles against the view while walking. Not ported from retail: the weapon's steady offset while moving, the view kick of `adsViewBobMult` on the sights, and the landing dip. Retail CoD1 was not checked for stairs or bob.
 - Ladder code writes values that do not fit the 4-bit `movementDir`.
 
 ## Decisions

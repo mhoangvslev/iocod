@@ -49,7 +49,27 @@ static void TheCameraBobIsCapped(void) {
 	CHECK(v == 0 && s == 0);
 }
 
+static void Gun(int cycle, float pitch, float yaw, float roll) {
+	vec3_t a;
+
+	BG_GunBob(cycle, 190, 0.007f, a);
+	CHECK(fabs(a[PITCH] - pitch) < 0.01f);
+	CHECK(fabs(a[YAW] - yaw) < 0.01f);
+	CHECK(fabs(a[ROLL] - roll) < 0.01f);
+}
+
+static void TheGunSwingsAsRetail(void) {
+	vec3_t a;
+
+	Gun(0, -0.128f, -0.150f, 0);
+	Gun(64, 0.191f, -0.150f, 0);
+	Gun(160, -0.027f, 0.213f, -0.287f);	// it only rolls to one side
+	BG_GunBob(64, 100000, 0.007f, a);
+	CHECK(fabs(a[YAW]) <= 10.01f);
+}
+
 int main(void) {
+	TheGunSwingsAsRetail();
 	TheCycleFollowsStanceAndDirection();
 	TheCycleFollowsTheSpeed();
 	TheCameraSwingsAsRetail();

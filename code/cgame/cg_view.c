@@ -413,7 +413,7 @@ static void CG_OffsetFirstPersonView( void ) {
 #ifdef STANDALONE
 	{
 		float	amplitude, vert, side;
-		vec3_t	right;
+		vec3_t	right, swing;
 
 		if ( cg.predictedPlayerState.pm_flags & PMF_PRONE ) {
 			amplitude = cg_bobAmplitudeProne.value;
@@ -429,6 +429,10 @@ static void CG_OffsetFirstPersonView( void ) {
 		AngleVectors( angles, NULL, right, NULL );
 		origin[2] += vert;
 		VectorMA( origin, side, right, origin );
+
+		// the client draws the weapon, so hand it the swing
+		BG_GunBob( cg.predictedPlayerState.bobCycle, speed, amplitude, swing );
+		trap_Cvar_Set( "cg_gunBob", va( "%f %f %f", swing[PITCH], swing[YAW], swing[ROLL] ) );
 	}
 #else
 	// add bob height
