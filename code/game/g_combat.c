@@ -1037,10 +1037,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	}
 
 	// CoD1: compute hit location for player targets
-	// (skip if caller already applied hitloc multiplier, e.g. G_FireBullet)
+	// (a blast has none; skip too if the caller already applied the
+	// multiplier, e.g. G_FireBullet)
 	{
 		int hitLoc = 0;
-		if ( client && point && !( dflags & DAMAGE_NO_HITLOC ) ) {
+		if ( client && point && !( dflags & ( DAMAGE_NO_HITLOC | DAMAGE_RADIUS ) ) ) {
 			hitLoc = G_CalcHitLocFromPoint( point, targ );
 			damage = (int)( (float)damage * g_fHitLocDamageMult[hitLoc] );
 		}

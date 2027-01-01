@@ -709,8 +709,16 @@ void CL_FinishMove( usercmd_t *cmd ) {
 	// can be determined without allowing cheating
 	cmd->serverTime = cl.serverTime;
 
-	for (i=0 ; i<3 ; i++) {
-		cmd->angles[i] = ANGLE2SHORT(cl.viewangles[i]);
+	{
+		vec3_t angles;
+
+		VectorCopy( cl.viewangles, angles );
+#ifdef STANDALONE
+		CL_WeaponAddKick( angles );
+#endif
+		for (i=0 ; i<3 ; i++) {
+			cmd->angles[i] = ANGLE2SHORT(angles[i]);
+		}
 	}
 }
 

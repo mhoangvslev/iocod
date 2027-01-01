@@ -219,6 +219,10 @@ void	trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum ) {
 	syscall( CG_S_PLAYALIAS, name, origin, entityNum );
 }
 
+void	trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum ) {
+	syscall( CG_S_PLAYWEAPON, weapon, act, origin, entityNum );
+}
+
 void	trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name ) {
 	syscall( CG_S_ADDLOOPALIAS, entityNum, origin, name );
 }

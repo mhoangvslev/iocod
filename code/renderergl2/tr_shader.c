@@ -2030,7 +2030,8 @@ static qboolean ParseShader( char **text )
 			continue;
 		}
 		// polygonOffset
-		else if ( !Q_stricmp( token, "polygonOffset" ) )
+		else if ( !Q_stricmp( token, "polygonOffset" ) ||
+			!Q_stricmp( token, "polygonOffset2" ) )	// CoD: effect marks
 		{
 			shader.polygonOffset = qtrue;
 			continue;
@@ -3601,6 +3602,28 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 	// if not defined in the in-memory shader descriptions,
 	// look for a single supported image file
 	//
+#ifdef STANDALONE
+	/* Images that effects draw over the scene, see FX_ShaderName in cgame:
+	 * "$b/" is blended by its alpha, "$a/" is added. No lighting, no depth write. */
+	if ( name[0] == '$' && ( name[1] == 'a' || name[1] == 'b' ) && name[2] == '/' ) {
+		image = R_FindImageFile( name + 3, IMGTYPE_COLORALPHA, IMGFLAG_MIPMAP | IMGFLAG_CLAMPTOEDGE );
+		if ( !image ) {
+			ri.Printf( PRINT_DEVELOPER, "Couldn't find effect image %s\n", name + 3 );
+			shader.defaultShader = qtrue;
+			return FinishShader();
+		}
+		stages[0].bundle[0].image[0] = image;
+		stages[0].active = qtrue;
+		stages[0].rgbGen = CGEN_EXACT_VERTEX;
+		stages[0].alphaGen = AGEN_VERTEX;
+		stages[0].stateBits = GLS_SRCBLEND_SRC_ALPHA |
+			( name[1] == 'a' ? GLS_DSTBLEND_ONE : GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+		shader.cullType = CT_TWO_SIDED;
+		shader.sort = SS_BLEND0;
+		return FinishShader();
+	}
+#endif
+
 	{
 		imgFlags_t flags;
 
@@ -3714,22 +3737,8 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 			ri.Printf( PRINT_DEVELOPER, "AutoAlpha(blend): %s (fmt=0x%x lm=%d)\n",
 			           shader.name, image->internalFormat, shader.lightmapIndex );
 
-			/* Soft alpha overlays should stay translucent; use vertex lighting to
-			 * avoid fullbright results from missing explicit shader scripts. */
-			stages[0].bundle[0].image[0] = image;
-			stages[0].active = qtrue;
-			stages[0].alphaGen = AGEN_SKIP;
-
-			if ( shader.lightmapIndex == LIGHTMAP_WHITEIMAGE )
-			{
-				stages[0].rgbGen = CGEN_IDENTITY_LIGHTING;
-			}
-			else
-			{
-				stages[0].rgbGen = CGEN_EXACT_VERTEX;
-			}
-
-			stages[0].stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
+			/* Soft alpha overlays stay translucent and are lit like what they lie on */
+			R_ImplicitBlendStage( &stages[0], image, tr.lightmaps, shader.lightmapIndex );
 			shader.sort = shader.polygonOffset ? SS_DECAL : SS_BLEND0;
 			return FinishShader();
 		}
@@ -4057,7 +4066,10 @@ a single large text block that can be scanned for shader names
 #define	MAX_SHADER_FILES	4096
 static void ScanAndLoadShaderFiles( void )
 {
-	char **shaderFiles;
+	char **shaderFiles, **effectFiles;
+	int numEffectFiles;
+	char *names[MAX_SHADER_FILES];
+	const char *dirs[MAX_SHADER_FILES];
 	char *buffers[MAX_SHADER_FILES] = {NULL};
 	char *p;
 	int numShaderFiles;
@@ -4070,6 +4082,8 @@ static void ScanAndLoadShaderFiles( void )
 	long sum = 0, summand;
 	// scan for shader files
 	shaderFiles = ri.FS_ListFiles( "scripts", ".shader", &numShaderFiles );
+	// CoD keeps the shaders of effects apart
+	effectFiles = ri.FS_ListFiles( "fxshaders", ".shader", &numEffectFiles );
 
 	if ( !shaderFiles || !numShaderFiles )
 	{
@@ -4077,8 +4091,19 @@ static void ScanAndLoadShaderFiles( void )
 		return;
 	}
 
-	if ( numShaderFiles > MAX_SHADER_FILES ) {
-		numShaderFiles = MAX_SHADER_FILES;
+	{
+		int count = 0;
+
+		// a later listed file wins a name, so one in scripts/ keeps its meaning
+		for ( i = 0; i < numEffectFiles && count < MAX_SHADER_FILES; i++, count++ ) {
+			names[count] = effectFiles[i];
+			dirs[count] = "fxshaders";
+		}
+		for ( i = 0; i < numShaderFiles && count < MAX_SHADER_FILES; i++, count++ ) {
+			names[count] = shaderFiles[i];
+			dirs[count] = "scripts";
+		}
+		numShaderFiles = count;
 	}
 
 	// load and parse shader files
@@ -4089,7 +4114,7 @@ static void ScanAndLoadShaderFiles( void )
 		// look for a .mtr file first
 		{
 			char *ext;
-			Com_sprintf( filename, sizeof( filename ), "scripts/%s", shaderFiles[i] );
+			Com_sprintf( filename, sizeof( filename ), "%s/%s", dirs[i], names[i] );
 			if ( (ext = strrchr(filename, '.')) )
 			{
 				strcpy(ext, ".mtr");
@@ -4097,7 +4122,7 @@ static void ScanAndLoadShaderFiles( void )
 
 			if ( ri.FS_ReadFile( filename, NULL ) <= 0 )
 			{
-				Com_sprintf( filename, sizeof( filename ), "scripts/%s", shaderFiles[i] );
+				Com_sprintf( filename, sizeof( filename ), "%s/%s", dirs[i], names[i] );
 			}
 		}
 		
@@ -4171,6 +4196,7 @@ static void ScanAndLoadShaderFiles( void )
 
 	// free up memory
 	ri.FS_FreeFileList( shaderFiles );
+	ri.FS_FreeFileList( effectFiles );
 
 	Com_Memset(shaderTextHashTableSizes, 0, sizeof(shaderTextHashTableSizes));
 	size = 0;

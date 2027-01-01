@@ -37,6 +37,8 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_weaponslot.h"
 #include "g_vehicle_def.h"
 #include "g_sound.h"
+#include "g_fx.h"
+#include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
@@ -128,9 +130,6 @@ static G_ScrAttachState_t g_scrAttachStates[ MAX_GENTITIES ];
 static char g_scrCharacterKeys[ MAX_CLIENTS ][ MAX_STRING_CHARS ];
 static char               g_scrViewModels[ MAX_GENTITIES ][ MAX_QPATH ];
 
-#define G_SCR_MAX_FX 256
-static char g_scrFxNames[ G_SCR_MAX_FX ][ MAX_QPATH ];
-static int  g_scrFxCount;
 
 #define G_SCR_MAX_OBJECTIVES 32
 typedef struct {
@@ -412,6 +411,23 @@ static void G_Scr_SetClientSessionTeam( gentity_t *ent, const char *sessionTeam 
     } else {
         ent->client->sess.sessionTeam = TEAM_FREE;
         ent->client->sess.spectatorState = SPECTATOR_NOT;
+    }
+
+    /* clients learn the team from the player's configstring */
+    {
+        int  clientNum = ent->client - level.clients;
+        char info[ MAX_INFO_STRING ];
+
+        /* the string starts without the backslash Info_SetValueForKey expects */
+        info[0] = '\\';
+        trap_GetConfigstring( CS_PLAYERS + clientNum, info + 1, sizeof( info ) - 1 );
+        if ( info[1] == '\\' ) {
+            memmove( info, info + 1, strlen( info + 1 ) + 1 );
+        }
+        if ( info[1] && atoi( Info_ValueForKey( info, "t" ) ) != ent->client->sess.sessionTeam ) {
+            Info_SetValueForKey( info, "t", va( "%i", ent->client->sess.sessionTeam ) );
+            trap_SetConfigstring( CS_PLAYERS + clientNum, info );
+        }
     }
 }
 
@@ -1248,6 +1264,139 @@ static int GScr_Meth_GetOrigin( gsc_Context *ctx )
     return 1;
 }
 
+/* =========================================================================
+   Script movers: moveTo, rotateTo and their kin
+   ========================================================================= */
+
+static gMove_t g_scrMoves[ MAX_GENTITIES ];
+static gMove_t g_scrTurns[ MAX_GENTITIES ];
+
+static void G_Scr_NotifyEntity( gentity_t *ent, const char *eventName );
+
+/* Riders are not carried and nothing blocks a move. */
+static void G_Scr_RunMoves( void )
+{
+    int       i;
+    qboolean  moved, turned;
+    vec3_t    v;
+    gentity_t *ent;
+
+    for ( i = 0; i < level.num_entities; i++ ) {
+        ent = &g_entities[ i ];
+        if ( !ent->inuse || ( !g_scrMoves[ i ].active && !g_scrTurns[ i ].active ) ) {
+            continue;
+        }
+        moved = turned = qfalse;
+        if ( g_scrMoves[ i ].active ) {
+            moved = G_MoveRun( &g_scrMoves[ i ], level.time, v );
+            G_SetOrigin( ent, v );
+            if ( !moved ) {
+                ent->s.pos.trType = TR_INTERPOLATE;    /* the clients smooth it */
+            }
+        }
+        if ( g_scrTurns[ i ].active ) {
+            turned = G_MoveRun( &g_scrTurns[ i ], level.time, v );
+            VectorCopy( v, ent->s.angles );
+            VectorCopy( v, ent->s.apos.trBase );
+            VectorCopy( v, ent->r.currentAngles );
+            ent->s.apos.trType = turned ? TR_STATIONARY : TR_INTERPOLATE;
+        }
+        trap_LinkEntity( ent );
+        if ( moved ) {
+            G_Scr_NotifyEntity( ent, "movedone" );
+        }
+        if ( turned ) {
+            G_Scr_NotifyEntity( ent, "rotatedone" );
+        }
+    }
+}
+
+static float G_Scr_OptionalFloat( gsc_Context *ctx, int arg )
+{
+    return gsc_numargs( ctx ) > arg ? gsc_get_float( ctx, arg ) : 0;
+}
+
+/* (target, seconds [, speed up seconds, slow down seconds]) */
+static int GScr_Meth_MoveTo( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    to;
+
+    if ( !ent || ent->client || gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 0, to );
+    G_MoveTo( &g_scrMoves[ ent - g_entities ], ent->r.currentOrigin, to, gsc_get_float( ctx, 1 ),
+              G_Scr_OptionalFloat( ctx, 2 ), G_Scr_OptionalFloat( ctx, 3 ), level.time );
+    return 0;
+}
+
+/* (velocity, seconds) */
+static int GScr_Meth_MoveGravity( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    velocity;
+
+    if ( !ent || ent->client || gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 0, velocity );
+    G_MoveGravity( &g_scrMoves[ ent - g_entities ], ent->r.currentOrigin, velocity,
+                   gsc_get_float( ctx, 1 ), level.time );
+    return 0;
+}
+
+static void G_Scr_Turn( gsc_Context *ctx, gentity_t *ent, const vec3_t to )
+{
+    G_MoveTo( &g_scrTurns[ ent - g_entities ], ent->r.currentAngles, to, gsc_get_float( ctx, 1 ),
+              G_Scr_OptionalFloat( ctx, 2 ), G_Scr_OptionalFloat( ctx, 3 ), level.time );
+}
+
+/* (angles, seconds [, speed up seconds, slow down seconds]) */
+static int GScr_Meth_RotateTo( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    to;
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) >= 2 ) {
+        gsc_get_vec3( ctx, 0, to );
+        G_Scr_Turn( ctx, ent, to );
+    }
+    return 0;
+}
+
+/* (degrees, seconds [, speed up seconds, slow down seconds]) */
+static int G_Scr_RotateAxis( gsc_Context *ctx, int axis )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    to;
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) >= 2 ) {
+        VectorCopy( ent->r.currentAngles, to );
+        to[ axis ] += gsc_get_float( ctx, 0 );
+        G_Scr_Turn( ctx, ent, to );
+    }
+    return 0;
+}
+
+static int GScr_Meth_RotatePitch( gsc_Context *ctx ) { return G_Scr_RotateAxis( ctx, PITCH ); }
+static int GScr_Meth_RotateYaw( gsc_Context *ctx )   { return G_Scr_RotateAxis( ctx, YAW ); }
+static int GScr_Meth_RotateRoll( gsc_Context *ctx )  { return G_Scr_RotateAxis( ctx, ROLL ); }
+
+/* (degrees per second on each axis, seconds) */
+static int GScr_Meth_RotateVelocity( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    velocity, to;
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) >= 2 ) {
+        gsc_get_vec3( ctx, 0, velocity );
+        VectorMA( ent->r.currentAngles, gsc_get_float( ctx, 1 ), velocity, to );
+        G_Scr_Turn( ctx, ent, to );
+    }
+    return 0;
+}
+
 static int GScr_Meth_SetOrigin( gsc_Context *ctx )
 {
     float     v[3];
@@ -1384,6 +1533,29 @@ static int GScr_Field_SetAngles( gsc_Context *ctx )
 
     G_Scr_SetSelfFieldVec3( ctx, "angles", angles );
     return 0;
+}
+
+/* A string field a script set on a player, such as statusicon; "" when unset. */
+void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize )
+{
+    int top;
+
+    out[0] = '\0';
+    if ( !g_scrCtx ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, &g_entities[ clientNum ] );
+    if ( gsc_top( g_scrCtx ) > top && gsc_type( g_scrCtx, -1 ) == GSC_TYPE_OBJECT ) {
+        gsc_object_get_field( g_scrCtx, gsc_top( g_scrCtx ) - 1, field );
+        if ( gsc_type( g_scrCtx, -1 ) == GSC_TYPE_STRING ||
+             gsc_type( g_scrCtx, -1 ) == GSC_TYPE_INTERNED_STRING ) {
+            Q_strncpyz( out, gsc_to_string( g_scrCtx, -1 ), outSize );
+        }
+    }
+    if ( gsc_top( g_scrCtx ) > top ) {
+        gsc_pop( g_scrCtx, gsc_top( g_scrCtx ) - top );
+    }
 }
 
 static int GScr_Field_GetScore( gsc_Context *ctx )
@@ -1974,28 +2146,23 @@ static void G_SendWeaponToClient( int clientNum, const char *weapName,
    GSC weapon methods — called on player entity objects
    ========================================================================= */
 
-/* self giveWeapon( weaponName ) */
-static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
+/* Put the weapon into a free slot.  Returns the slot, or -1. */
+static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *wd )
 {
-    gentity_t   *ent = G_Scr_GetSelf( ctx );
-    const char  *weapName;
-    weaponDef_t wd;
     int         slotIdx;
 
-    if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
-    if ( !G_IsValidWeaponName( weapName ) ) return 0;
+    if ( !G_IsValidWeaponName( weapName ) ) return -1;
 
     /* already have it? */
-    if ( G_FindWeaponSlot( ent->client, weapName ) >= 0 ) return 0;
+    if ( G_FindWeaponSlot( ent->client, weapName ) >= 0 ) return -1;
 
     /* parse weapon def to get slot type and ammo */
-    if ( !BG_ParseWeaponDef( weapName, &wd ) ) {
+    if ( !BG_ParseWeaponDef( weapName, wd ) ) {
         G_Printf( "GSC giveWeapon: unknown weapon '%s'\n", weapName );
-        return 0;
+        return -1;
     }
 
-    slotIdx = G_WeaponSlotForName( wd.weaponSlot );
+    slotIdx = G_WeaponSlotForName( wd->weaponSlot );
 
     /* if slot occupied, try next available of same type or overflow slots */
     if ( ent->client->weaponSlots[slotIdx].name[0] ) {
@@ -2015,21 +2182,56 @@ static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
         }
         if ( found < 0 ) {
             G_Printf( "GSC giveWeapon: no empty slot for '%s'\n", weapName );
-            return 0;
+            return -1;
         }
         slotIdx = found;
     }
 
     Q_strncpyz( ent->client->weaponSlots[slotIdx].name, weapName,
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
-    ent->client->weaponSlots[slotIdx].clipAmmo    = wd.clipSize;
-    ent->client->weaponSlots[slotIdx].reserveAmmo = wd.startAmmo;
+    ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
+    ent->client->weaponSlots[slotIdx].reserveAmmo = BG_WeaponReserve( wd, wd->startAmmo );
+
+    return slotIdx;
+}
+
+qboolean G_Scr_GiveWeaponInHand( gentity_t *ent, const char *weapName )
+{
+    weaponDef_t wd;
+    int         slot;
+
+    slot = G_FindWeaponSlot( ent->client, weapName );
+    if ( slot < 0 ) {
+        slot = G_Scr_AddWeapon( ent, weapName, &wd );
+    }
+    if ( slot < 0 ) {
+        return qfalse;
+    }
+    ent->client->currentWeaponSlot = slot;
+    G_SendWeaponToClient( ent->s.number, weapName,
+        ent->client->weaponSlots[slot].clipAmmo,
+        ent->client->weaponSlots[slot].reserveAmmo );
+    return qtrue;
+}
+
+/* self giveWeapon( weaponName ) */
+static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
+{
+    gentity_t   *ent = G_Scr_GetSelf( ctx );
+    const char  *weapName;
+    weaponDef_t wd;
+    int         slotIdx;
+
+    if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
+    slotIdx = G_Scr_AddWeapon( ent, weapName, &wd );
+    if ( slotIdx < 0 ) return 0;
 
     /* auto-switch if player has no current weapon */
     if ( ent->client->currentWeaponSlot < 0 ) {
         ent->client->currentWeaponSlot = slotIdx;
         G_SendWeaponToClient( ent->s.number, weapName,
-            wd.clipSize, wd.startAmmo );
+            wd.clipSize, BG_WeaponReserve( &wd, wd.startAmmo ) );
     }
 
     return 0;
@@ -2087,7 +2289,9 @@ static int GScr_Meth_GiveMaxAmmo( gsc_Context *ctx )
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
-        ent->client->weaponSlots[slot].reserveAmmo = wd.maxAmmo;
+        ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.maxAmmo );
+        if ( wd.clipOnly )
+            ent->client->weaponSlots[slot].clipAmmo = wd.clipSize;
         /* resend to client if this is the current weapon */
         if ( slot == ent->client->currentWeaponSlot ) {
             G_SendWeaponToClient( ent->s.number, weapName,
@@ -2110,7 +2314,7 @@ static int GScr_Meth_GiveStartAmmo( gsc_Context *ctx )
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
-        ent->client->weaponSlots[slot].reserveAmmo = wd.startAmmo;
+        ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
     return 0;
 }
@@ -2292,7 +2496,7 @@ static int GScr_Meth_SetWeaponSlotWeapon( gsc_Context *ctx )
                 sizeof( ent->client->weaponSlots[slot].name ) );
     if ( BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
-        ent->client->weaponSlots[slot].reserveAmmo = wd.startAmmo;
+        ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
     return 0;
 }
@@ -3982,41 +4186,31 @@ static int GScr_Fn_PrecacheShader( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheString( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheTurret( gsc_Context *ctx ) { (void)ctx; return 0; }
 
-static int G_Scr_FindFxHandle( const char *path )
-{
-    int i;
-
-    if ( !path || !path[0] ) {
-        return 0;
-    }
-
-    for ( i = 0; i < g_scrFxCount; i++ ) {
-        if ( !Q_stricmp( g_scrFxNames[ i ], path ) ) {
-            return i + 1;
-        }
-    }
-
-    if ( g_scrFxCount >= G_SCR_MAX_FX ) {
-        return 0;
-    }
-
-    Q_strncpyz( g_scrFxNames[ g_scrFxCount ], path, sizeof( g_scrFxNames[ g_scrFxCount ] ) );
-    g_scrFxCount++;
-    return g_scrFxCount;
-}
-
 /* CoD FX compatibility: keep stable effect handles for script logic. */
 static int GScr_Fn_LoadFx( gsc_Context *ctx )
 {
     const char *path = ( gsc_numargs( ctx ) > 0 ) ? gsc_get_string( ctx, 0 ) : "";
-    int         fxId = G_Scr_FindFxHandle( path );
+    int         fxId = G_FxRegister( path );
 
     gsc_add_int( ctx, fxId );
     return 1;
 }
 
-/* Server has no renderer-side FX playback; keep as non-fatal no-op. */
-static int GScr_Fn_PlayFx( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* playFx(effect, origin [, forward [, up]]); the up vector is not used */
+static int GScr_Fn_PlayFx( gsc_Context *ctx )
+{
+    vec3_t origin, forward;
+
+    if ( gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 1, origin );
+    if ( gsc_numargs( ctx ) > 2 ) {
+        gsc_get_vec3( ctx, 2, forward );
+    }
+    G_FxPlay( G_Scr_GetIntArg( ctx, 0, 0 ), origin, gsc_numargs( ctx ) > 2 ? forward : NULL );
+    return 0;
+}
 static int GScr_Fn_PlayFxOnTag( gsc_Context *ctx ) { (void)ctx; return 0; }
 
 /* gettime() — returns level time in seconds */
@@ -4526,6 +4720,13 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "getname",         GScr_Meth_GetName );
     G_Scr_AddMethod( entMethodsObj, "getorigin",       GScr_Meth_GetOrigin );
     G_Scr_AddMethod( entMethodsObj, "setorigin",       GScr_Meth_SetOrigin );
+    G_Scr_AddMethod( entMethodsObj, "moveto",          GScr_Meth_MoveTo );
+    G_Scr_AddMethod( entMethodsObj, "movegravity",     GScr_Meth_MoveGravity );
+    G_Scr_AddMethod( entMethodsObj, "rotateto",        GScr_Meth_RotateTo );
+    G_Scr_AddMethod( entMethodsObj, "rotatepitch",     GScr_Meth_RotatePitch );
+    G_Scr_AddMethod( entMethodsObj, "rotateyaw",       GScr_Meth_RotateYaw );
+    G_Scr_AddMethod( entMethodsObj, "rotateroll",      GScr_Meth_RotateRoll );
+    G_Scr_AddMethod( entMethodsObj, "rotatevelocity",  GScr_Meth_RotateVelocity );
     G_Scr_AddMethod( entMethodsObj, "gethealth",       GScr_Meth_GetHealth );
     G_Scr_AddMethod( entMethodsObj, "sethealth",       GScr_Meth_SetHealth );
     G_Scr_AddMethod( entMethodsObj, "getteam",         GScr_Meth_GetTeam );
@@ -4776,6 +4977,8 @@ static void G_Scr_UnknownBuiltin( void *ctx, const char *name, int isMethod )
    ========================================================================= */
 void G_Scr_Init( void )
 {
+    memset( g_scrMoves, 0, sizeof( g_scrMoves ) );
+    memset( g_scrTurns, 0, sizeof( g_scrTurns ) );
     gsc_CreateOptions opts;
     char              serverinfo[ MAX_INFO_STRING ];
     const char       *mapnameRaw;
@@ -4796,8 +4999,7 @@ void G_Scr_Init( void )
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
     Com_Memset( g_scrCharacterKeys, 0, sizeof( g_scrCharacterKeys ) );
-    Com_Memset( g_scrFxNames, 0, sizeof( g_scrFxNames ) );
-    g_scrFxCount = 0;
+    G_FxReset();
     g_scrDeferredMenuCount = 0;
 #ifdef STANDALONE
     /* Clear script menu configstrings from previous map */
@@ -4979,8 +5181,7 @@ void G_Scr_Shutdown( void )
     Com_Memset( g_scrHudElems, 0, sizeof( g_scrHudElems ) );
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
-    Com_Memset( g_scrFxNames, 0, sizeof( g_scrFxNames ) );
-    g_scrFxCount = 0;
+    G_FxReset();
     Com_Memset( g_scrObjectives, 0, sizeof( g_scrObjectives ) );
     g_scrCallbackFile[0] = '\0';
     g_scrActive = qfalse;
@@ -5086,6 +5287,7 @@ void G_Scr_Frame( float dt )
         }
     }
 
+    G_Scr_RunMoves();   /* before the scripts, so movedone resumes them this frame */
     gsc_update( g_scrCtx, dt );
     G_Scr_Hud_UpdateTimers();
     G_Scr_PublishCharacters();
@@ -5155,6 +5357,10 @@ void G_Scr_SetEntitySpawnVars( gentity_t *ent )
 
 void G_Scr_EntityFreed( gentity_t *ent )
 {
+    /* the next entity in this slot must not move as this one did */
+    g_scrMoves[ ent - g_entities ].active = qfalse;
+    g_scrTurns[ ent - g_entities ].active = qfalse;
+
     char globalName[ 32 ];
     int  entNum;
 
@@ -5206,6 +5412,19 @@ static void G_Scr_NotifyPlayer( int clientNum, const char *eventName, int numArg
 
     gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
     gsc_notify( g_scrCtx, gsc_top( g_scrCtx ) - 1, eventName, numArgs );
+    gsc_pop( g_scrCtx, 1 );
+}
+
+static void G_Scr_NotifyEntity( gentity_t *ent, const char *eventName )
+{
+    int entNum, top;
+
+    if ( !G_Scr_GetEntityNum( ent, &entNum ) || !g_scrEntityObjAlive[ entNum ] ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, ent );
+    gsc_notify( g_scrCtx, top, eventName, 0 );
     gsc_pop( g_scrCtx, 1 );
 }
 

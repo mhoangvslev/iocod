@@ -14,6 +14,8 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [stairs-and-view-bob.md](stairs-and-view-bob.md) | retail stair smoothing, walk bob and weapon swing, and how they were found |
 | [spawning.md](spawning.md) | spawn points and `placeSpawnpoint` |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
+| [effects.md](effects.md) | effect files |
+| [weapon-files.md](weapon-files.md) | every weapon file attribute: parsed, used, read by the stock game |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [vehicles.md](vehicles.md) | UO vehicle definitions, what retail does with each key, what iocod lacks |
 | [sound.md](sound.md) | sound alias files, which rows a map uses, how a row is picked |
@@ -21,6 +23,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [build-and-test.md](build-and-test.md) | build options, game data, unit tests, load test |
 | [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |
 | [test-maps.md](test-maps.md) | small maps for comparing with retail; map format and compiler |
+| [asset-coverage.md](asset-coverage.md) | every stock asset type, what iocod reads, ranked gaps |
 | [single-player.md](single-player.md) | how retail splits SP and MP, and the plan to share one codebase |
 | [ai.md](ai.md) | plan for shared bot and soldier AI, navigation mesh and one skeleton |
 | [merging.md](merging.md) | when a pull request may merge on its own |

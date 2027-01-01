@@ -7,7 +7,10 @@ Retail ships single player (SP) and multiplayer (MP) as separate programs. iocod
 - **MP first, then a thin SP slice (maintainer, 2027-01-01).** 1.0 is MP only.
 
 ## Order of work
-1. **Now, as part of MP:** posing skeletons on the server, starting scripts without assuming a gametype, and the interface of the shared AI module ([ai.md](ai.md)).
+1. **Groundwork, as part of MP. Merged:**
+   - Server-side posing of multiplayer players for bullet hits ([weapons-and-damage.md](weapons-and-damage.md#bullets-against-players)). SP bodies are not posed yet.
+   - Level startup without a gametype ([scripting.md](scripting.md#level-startup)).
+   - The interface of the shared AI module, with no pathfinding, sight or combat behind it ([ai.md](ai.md#interface)).
 2. **Once two people can play a full MP match:** one stock mission playable from start to finish, with soldiers and MP bots on the same AI core. It tests the shared AI, navigation mesh, skeletons, vehicle paths and script runtime harder than MP alone does.
 3. **After that mission:** decide whether full SP joins the roadmap, from what the slice cost. Co-op has no milestone.
 

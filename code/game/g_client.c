@@ -1250,8 +1250,10 @@ void ClientSpawn(gentity_t *ent) {
 		client->currentWeaponSlot = -1;
 		client->spawnWeapon[0] = '\0';
 		client->cachedWeaponName[0] = '\0';
-		client->nextFireTime = 0;
-		client->nextMeleeTime = 0;
+		client->weaponTime = 0;
+		memset( &client->reload, 0, sizeof( client->reload ) );
+		memset( &client->melee, 0, sizeof( client->melee ) );
+		client->reloadSlot = -1;
 	}
 	client->ps.leanf = 0.0f;
 	client->ps.landTime = 0;
