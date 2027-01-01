@@ -61,7 +61,8 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_RELOAD_START 12
 #define WA_RELOAD_END   13
 #define WA_RECHAMBER    14
-#define WA_COUNT        15
+#define WA_HOLDFIRE     15
+#define WA_COUNT        16
 
 /* ===========================================================================
    Weapon state struct
@@ -87,10 +88,12 @@ typedef struct {
     /* Reload state */
     reload_t    reload;
     qboolean    attackHeld;      /* the trigger, last frame */
+    qboolean    sightsHeld;      /* the sights button, last frame */
 
     /* Fire timing */
     int         weaponTime;     /* msec until the weapon can fire again  */
     melee_t     melee;
+    grenade_t   grenade;
 
     /* ADS */
     qboolean    adsActive;      /* currently aiming down sights          */
@@ -225,6 +228,7 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_LAST_SHOT]    = LoadAnim( d->anims.lastShotAnim    );
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
     cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
+    cl_weapon.anims[WA_HOLDFIRE]     = LoadAnim( d->anims.holdFireAnim    );
     if ( !cl_weapon.anims[WA_EMPTY_IDLE] )
         cl_weapon.anims[WA_EMPTY_IDLE] = cl_weapon.anims[WA_IDLE];
 
@@ -386,6 +390,30 @@ static void FireRound( qboolean inAds )
    CL_WeaponThink  -- called every frame from CL_WeaponSetViewFov
    =========================================================================== */
 
+/* A grenade, timed as on the server */
+static void CL_GrenadeThink( qboolean wantFire, qboolean canStart )
+{
+    usercmd_t *cmd = &cl.cmds[ (cl.cmdNumber - 1) & (CMD_BACKUP - 1) ];
+    qboolean   sights = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
+    int        was = cl_weapon.grenade.state, events;
+
+    BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
+                   qfalse, qfalse );
+    events = BG_GrenadeStep( &cl_weapon.def, &cl_weapon.grenade, cls.realFrametime,
+                             wantFire, sights != cl_weapon.sightsHeld,
+                             canStart && cl_weapon.weaponTime == 0 );
+    cl_weapon.sightsHeld = sights;
+
+    if ( events & GRENADE_EV_PULL && cl_weapon.anims[WA_HOLDFIRE] )
+        SetAnim( WA_HOLDFIRE );
+    if ( cl_weapon.grenade.state == GRENADE_THROWING && was != GRENADE_THROWING )
+        SetAnim( WA_FIRE );
+    if ( events & ( GRENADE_EV_THROW | GRENADE_EV_COOKOFF ) ) {
+        cl_weapon.clipAmmo--;
+        cl_weapon.weaponTime = BG_WeaponFireMsec( &cl_weapon.def );
+    }
+}
+
 static void CL_WeaponThink( void )
 {
     int       curPmType;
@@ -456,8 +484,13 @@ static void CL_WeaponThink( void )
         !cl_weapon.melee.time &&
         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
           cl_weapon.currentAnim == WA_ADS_FIRE || cl_weapon.currentAnim == WA_RECHAMBER );
-    shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
-                          wantFire, canFire );
+    if ( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) ) {
+        CL_GrenadeThink( wantFire, canFire );
+        shot = qfalse;
+    } else {
+        shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
+                              wantFire, canFire );
+    }
 
     /* ---- Reloading, run as on the server ---- */
     if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ) {
@@ -518,6 +551,12 @@ static void CL_WeaponThink( void )
         } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
+        break;
+
+    case WA_HOLDFIRE:
+        /* the pin is out until the throw, or the grenade goes off */
+        if ( cl_weapon.grenade.state == GRENADE_READY )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
 
     case WA_RECHAMBER:

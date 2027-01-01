@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 181 parsed, 121 used.
+Totals: 293 attributes, 184 parsed, 125 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Totals: 293 attributes, 181 parsed, 121 used.
 | `idleAnim` | yes | yes | not located |
 | `emptyIdleAnim` | yes | yes | not located |
 | `fireAnim` | yes | yes | not located |
-| `holdFireAnim` |  |  | not located |
+| `holdFireAnim` | yes | yes | not located |
 | `lastShotAnim` | yes | yes | not located |
 | `rechamberAnim` | yes | yes | not located |
 | `meleeAnim` | yes | yes | not located |
@@ -142,12 +142,12 @@ Totals: 293 attributes, 181 parsed, 121 used.
 | `damageInnerRadius` | yes | yes | game, client |
 | `damageOuterRadius` | yes | yes | shared, game, client |
 | `minDamagePercent` | yes | yes | game, client |
-| `fireDelay` | yes |  | reload, game, client |
+| `fireDelay` | yes | yes | reload, game, client |
 | `meleeDelay` | yes | yes | weapon state, game, client |
 | `fireTime` | yes | yes | weapon state, reload, game, client |
 | `rechamberTime` | yes | yes | reload, game, client |
 | `rechamberBoltTime` |  |  | reload, game, client |
-| `holdFireTime` |  |  | reload, game, client |
+| `holdFireTime` | yes | yes | reload, game, client |
 | `meleeTime` | yes | yes | weapon state, game, client |
 | `reloadTime` | yes | yes | reload, game, client |
 | `reloadEmptyTime` | yes | yes | reload, game, client |
@@ -187,7 +187,7 @@ Totals: 293 attributes, 181 parsed, 121 used.
 | `adsViewErrorMin` |  |  | game, client |
 | `adsViewErrorMax` |  |  | game, client |
 | `clipOnly` | yes | yes | reload, aim, shared, game, client |
-| `cookOffHold` |  |  | weapon state, reload, shared, game, client |
+| `cookOffHold` | yes | yes | weapon state, reload, shared, game, client |
 | `cloth` |  |  | game, client |
 | `wideListIcon` |  |  | game, client |
 | `adsFire` |  |  | weapon state, reload, aim, game, client |

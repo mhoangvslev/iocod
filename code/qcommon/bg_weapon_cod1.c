@@ -251,6 +251,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "fireAnim"            ) ) WFSTR( anims.fireAnim           );
     else if ( !Q_stricmp( key, "lastShotAnim"        ) ) WFSTR( anims.lastShotAnim       );
     else if ( !Q_stricmp( key, "rechamberAnim"       ) ) WFSTR( anims.rechamberAnim      );
+    else if ( !Q_stricmp( key, "holdFireAnim"        ) ) WFSTR( anims.holdFireAnim       );
     else if ( !Q_stricmp( key, "meleeAnim"           ) ) WFSTR( anims.meleeAnim          );
     else if ( !Q_stricmp( key, "reloadAnim"          ) ) WFSTR( anims.reloadAnim         );
     else if ( !Q_stricmp( key, "reloadEmptyAnim"     ) ) WFSTR( anims.reloadEmptyAnim    );
@@ -281,6 +282,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
     else if ( !Q_stricmp( key, "rechamberTime"       ) ) WFFLT( rechamberTime      );
+    else if ( !Q_stricmp( key, "holdFireTime"        ) ) WFFLT( holdFireTime       );
+    else if ( !Q_stricmp( key, "cookOffHold"         ) ) WFINT( cookOffHold        );
     else if ( !Q_stricmp( key, "boltAction"          ) ) WFINT( boltAction         );
     else if ( !Q_stricmp( key, "rechamberWhileAds"   ) ) WFINT( rechamberWhileAds  );
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
@@ -490,6 +493,62 @@ int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {
 
 qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo ) {
 	return def->clipOnly && clipAmmo <= 0 && reserveAmmo <= 0;
+}
+
+/*
+ * As United Offensive's PM_Weapon does it: the pin comes out, the grenade is
+ * held while the trigger is, and is thrown when it is let go. Its fuse runs
+ * from then, unless the sights button lets the spoon go while it is held.
+ */
+int BG_GrenadeStep( const weaponDef_t *def, grenade_t *grenade, int msec,
+	qboolean held, qboolean toggled, qboolean canStart ) {
+	int events = 0;
+
+	if ( grenade->state == GRENADE_READY ) {
+		if ( !held || !canStart ) {
+			return 0;
+		}
+		grenade->state = GRENADE_PULLING;
+		grenade->time = BG_Msec( def->holdFireTime );
+		grenade->fuse = def->fuseTime > 0 ? BG_Msec( def->fuseTime ) : 30000;
+		grenade->cooking = !def->cookOffHold;
+		return GRENADE_EV_PULL;
+	}
+
+	if ( toggled && !grenade->cooking ) {
+		grenade->cooking = qtrue;
+		events |= GRENADE_EV_COOK;
+	}
+	if ( grenade->cooking ) {
+		grenade->fuse -= msec;
+		if ( grenade->fuse <= 50 ) {
+			grenade->fuse = 50;
+			grenade->state = GRENADE_READY;
+			return events | GRENADE_EV_COOKOFF;
+		}
+	}
+
+	if ( grenade->state == GRENADE_THROWING ) {
+		grenade->time -= msec;
+		if ( grenade->time <= 0 ) {
+			grenade->state = GRENADE_READY;
+			events |= GRENADE_EV_THROW;
+		}
+		return events;
+	}
+
+	if ( grenade->state == GRENADE_PULLING ) {
+		grenade->time -= msec;
+		if ( grenade->time > 0 ) {
+			return events;
+		}
+		grenade->state = GRENADE_HELD;
+	}
+	if ( !held ) {
+		grenade->state = GRENADE_THROWING;
+		grenade->time = BG_Msec( def->fireDelay );
+	}
+	return events;
 }
 
 /*

@@ -131,6 +131,70 @@ static void ThrowsAwayASpentClipOnlyWeapon(void) {
 	CHECK(BG_WeaponReserve(&weapon, 60) == 60);
 }
 
+// the frag grenade's numbers
+static void FragGrenade(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.holdFireTime = 0.6f;
+	weapon.fireDelay = 0.1f;
+	weapon.fuseTime = 4.0f;
+	weapon.cookOffHold = 1;
+}
+
+// run the grenade for msec in steps of 50, as commands arrive; returns the events
+static int RunGrenade(grenade_t *g, int msec, qboolean held, qboolean toggled) {
+	int events = 0;
+
+	for (; msec > 0; msec -= 50) {
+		events |= BG_GrenadeStep(&weapon, g, 50, held, toggled, qtrue);
+		toggled = qfalse;
+	}
+	return events;
+}
+
+static void ThrowsAGrenadeWhenTheTriggerIsLetGo(void) {
+	grenade_t g = { 0 };
+
+	FragGrenade();
+	CHECK(RunGrenade(&g, 50, qtrue, qfalse) == GRENADE_EV_PULL);
+	// held for as long as the trigger is, and the fuse does not run
+	CHECK(RunGrenade(&g, 10000, qtrue, qfalse) == 0);
+	CHECK(RunGrenade(&g, 100, qfalse, qfalse) == 0);
+	CHECK(RunGrenade(&g, 100, qfalse, qfalse) == GRENADE_EV_THROW);
+	CHECK(g.fuse == 4000);
+	CHECK(RunGrenade(&g, 500, qfalse, qfalse) == 0);
+}
+
+// a tap still pulls the pin all the way before the arm moves
+static void PullsThePinBeforeThrowing(void) {
+	grenade_t g = { 0 };
+
+	FragGrenade();
+	CHECK(RunGrenade(&g, 50, qtrue, qfalse) == GRENADE_EV_PULL);
+	CHECK(RunGrenade(&g, 550, qfalse, qfalse) == 0);
+	CHECK(RunGrenade(&g, 200, qfalse, qfalse) == GRENADE_EV_THROW);
+}
+
+// as United Offensive does it: the sights button lets the spoon go
+static void CooksAGrenadeInTheHand(void) {
+	grenade_t g = { 0 };
+
+	FragGrenade();
+	RunGrenade(&g, 1000, qtrue, qfalse);
+	CHECK(RunGrenade(&g, 1000, qtrue, qtrue) == GRENADE_EV_COOK);
+	CHECK(RunGrenade(&g, 200, qfalse, qfalse) == GRENADE_EV_THROW);
+	CHECK(g.fuse < 3000 && g.fuse > 2700);
+}
+
+static void BlowsUpAGrenadeCookedTooLong(void) {
+	grenade_t g = { 0 };
+
+	FragGrenade();
+	RunGrenade(&g, 1000, qtrue, qfalse);
+	CHECK(RunGrenade(&g, 3950, qtrue, qtrue) == (GRENADE_EV_COOK | GRENADE_EV_COOKOFF));
+	CHECK(g.fuse == 50);
+	CHECK(g.state == GRENADE_READY);
+}
+
 // one weapon goes down before the next comes up
 static void SwitchesInTheOldDropAndTheNewRaiseTime(void) {
 	static weaponDef_t old;
@@ -300,6 +364,10 @@ int main(void) {
 	CyclesABoltActionAfterItsFireTime();
 	SwitchesInTheOldDropAndTheNewRaiseTime();
 	ThrowsAwayASpentClipOnlyWeapon();
+	ThrowsAGrenadeWhenTheTriggerIsLetGo();
+	PullsThePinBeforeThrowing();
+	CooksAGrenadeInTheHand();
+	BlowsUpAGrenadeCookedTooLong();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();
