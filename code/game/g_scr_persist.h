@@ -1,5 +1,5 @@
 // What map_restart(true) keeps for the next round: game[] and each player's pers[]
-#include "../thirdparty/gsc/include/gsc.h"
+#include "../thirdparty/libgsc/include/gsc.h"
 
 // Writes the fields of the object at obj (a stack index) into out. Numbers, strings,
 // vectors and arrays are kept; entities, HUD elements and functions are not.
