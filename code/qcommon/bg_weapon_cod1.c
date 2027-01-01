@@ -346,6 +346,11 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "gunMaxYaw"                ) ) WFFLT( gunMaxYaw                );
     else if ( !Q_stricmp( key, "aimDownSight"             ) ) WFINT( aimDownSight             );
 
+    else if ( !Q_stricmp( key, "segmentedReload"     ) ) WFINT( segmentedReload    );
+    else if ( !Q_stricmp( key, "reloadAmmoAdd"       ) ) WFINT( reloadAmmoAdd      );
+    else if ( !Q_stricmp( key, "reloadStartAdd"      ) ) WFINT( reloadStartAdd     );
+    else if ( !Q_stricmp( key, "noPartialReload"     ) ) WFINT( noPartialReload    );
+
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
     else if ( !Q_stricmp( key, "startAmmo"           ) ) WFINT( startAmmo          );
