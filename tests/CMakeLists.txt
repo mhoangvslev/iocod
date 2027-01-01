@@ -43,7 +43,8 @@ endforeach()
 iocod_test(hitloc ${SOURCE_DIR}/game/g_hitloc.c)
 target_compile_definitions(test_hitloc PRIVATE QAGAME)
 
-iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+	${SOURCE_DIR}/qcommon/bg_reload_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)

@@ -30,3 +30,6 @@ qboolean BG_WeaponCanReload( const weaponDef_t *def, int clip, int reserve );
 // the trigger, ready a weapon with no shot still in progress
 int BG_ReloadStep( const weaponDef_t *def, reload_t *reload, int *clip, int *reserve, int msec,
 	qboolean want, qboolean interrupt, qboolean ready );
+
+// what your own weapon is heard doing at these events; "" for nothing
+const char *BG_ReloadEventSound( const weaponDef_t *def, int events, int clip );
