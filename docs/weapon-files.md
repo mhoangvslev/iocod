@@ -304,3 +304,31 @@ Totals: 293 attributes, 206 parsed, 173 used.
 | `cooldownRate` |  |  | game |
 | `aiEffectiveRange` |  |  | none found |
 | `aiMissRange` |  |  | shared, game, client |
+
+## What stock does with the attributes iocod does not act on
+
+Read from the code of the stock UO multiplayer modules and the stock multiplayer weapon files (single player spot-checked). Nothing here was measured in the running game. "Used" in the table above does not mean ported: check behaviour against the stock module before relying on a row.
+
+### Multiplayer infantry, most noticeable first
+
+| Attributes | Stock behaviour |
+|---|---|
+| `viewFlashEffect`, `worldFlashEffect` | Muzzle flash in the view and in the world. |
+| `altWeapon`, `altRaiseTime`, `altDropTime`, `altSwitchSound`, `modeName`, `modeIcon` | The fire mode key switches to `altWeapon` (BAR, FG42), timed by the `alt*Time` values. |
+| `proneMove*`, `proneRot*`, `sprintMove*`, `*MinSpeed`, `pos*Rate` | The held gun moves and turns when prone or sprinting. Sprint: offset × clamp((speed − `sprintMoveMinSpeed`) / (top speed − it), 0, 1). The offset eases to its target by rate × difference each second (`posProne*` when prone). No MP file sets the stand, crouch or sprint rotations. |
+| `shellEjectEffect` | Played at `tag_brass` on each shot. |
+| `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
+| `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
+| `displayName`, `hudIcon`, `wideListIcon`, `killIcon`, `wideKillIcon` | Names and icons on the HUD and in obituaries; `wide*` doubles the width. |
+| `ammoName`, `clipName`, `sharedAmmoCap`, `sharedAmmoCapName` | Weapons of one name share reserve or magazine; a cap across a group (grenades: 3). |
+| `pullbackSound`, `pickupSound`, `ammoPickupSound` | Grenade pin or satchel cord, and pickups. |
+| `adsFire`, `adsReloadTransTime` | A Panzerfaust fired from the hip raises first; the sights come back for the last part of a reload. |
+| `dropAmmoMin/Max`, `doNotDrop`, `pickupModel`, `attachModel`, `radiantName` | What a dropped or placed weapon holds and looks like; the flamethrower's tank; the classname maps use. |
+| `adsViewErrorMin/Max`, `rechamberBoltTime`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; a delay within the bolt cycle; stronger sway when shell shocked. |
+| `ammoType`, `projectile{Count,Radius,Delay,SpacingMin,SpacingMax}`, `adsDeploy*`, `adsBreakdownAnim` | Tracer odds by class; the artillery binoculars. |
+
+### Not for multiplayer infantry
+
+- **Turrets and vehicles:** `leftArc`, `rightArc`, `topArc`, `bottomArc`, `vertTurnSpeed`, `horTurnSpeed`, `animHorRotateInc`, `stance`, `useHintString`, `turret_fov`, `minSpread`, `maxSpread`, `fireHeat`, `cooldownRate`, `vehiclescale`, `projectileSoundBlend1/2`.
+- **Single player and AI:** `accuracy`, `convergenceTime`, `maxRange`, `aiEffectiveRange`, `aiMissRange`, `twoHanded`, `slotStackable`, `script`, `AIOverlayDescription`, `projImpactExplode`.
+- **No effect in stock, or set by no MP file:** `adsSensitivity`, `adsTransBlendTime`, `playerPositionDist`, `projectileRed/Green/Blue`, `takedamage`, `fireEchoSound`, `noteTrackSoundA-D`, `lastShotEjectEffect`, `hipReticleSidePos`, `horizViewJitter`, `vertViewJitter`.
