@@ -25,6 +25,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // be a valid snapshot this frame
 
 #include "cg_local.h"
+#include "cg_scrcvar.h"
+
 #include "cg_scrmsg.h"
 #ifdef MISSIONPACK
 #include "../../ui/menudef.h"
@@ -63,24 +65,6 @@ static int CG_ValidOrder(const char *p) {
 void CG_ScrHud_Reset( void )
 {
 	memset( cgs.scrHudElems, 0, sizeof( cgs.scrHudElems ) );
-}
-
-static void CG_ScrSetCvar_ServerCommand( void )
-{
-	const char *name;
-	const char *value;
-
-	if ( trap_Argc() < 3 ) {
-		return;
-	}
-
-	name = CG_Argv( 1 );
-	value = CG_Argv( 2 );
-	if ( !name || !name[0] || !value ) {
-		return;
-	}
-
-	trap_Cvar_Set( name, value );
 }
 
 static void CG_ScrMenu_ServerCommand( void )
