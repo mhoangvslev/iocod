@@ -2124,6 +2124,7 @@ void RB_CheckOverflow( int verts, int indexes );
 void R_DrawElements( int numIndexes, int firstIndex );
 void RB_StageIteratorGeneric( void );
 void RB_StageIteratorSky( void );
+void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits );
 void RB_StageIteratorVertexLitTexture( void );
 void RB_StageIteratorLightmappedMultitexture( void );
 
