@@ -36,9 +36,19 @@ cgame picks the movement type from the entity:
 - **Direction and speed** come from the velocity against the view yaw. Under 10 units a second is idle. A player aiming walks, otherwise runs; prone only crawls. The script never strafes a player moving backwards. The angles that split forward, back and strafe are iocod's choice, not measured.
 - **Jump and land**: leaving the ground going up plays `jump` (`jumpbk` when backing up), held on its last frame until the ground, then `land` for the script's `duration`. A fall longer than 0.3 s lands too.
 
-The server is to pose the same skeleton for hit detection, so none of this depends on the renderer or cgame: parsing, selection, the jump, landing and death rules (`BG_PlayerAnimTrack`, `BG_PlayerAnimPose`, `BG_PlayerAnimDeath`) are in `bg_playeranim.c`, the bone math in `qcommon/xpose.c`, and the game module builds both. Reading the model and animation files is still in the renderer.
+The server poses the same skeleton for hit detection (`docs/weapons-and-damage.md`), so none of this depends on the renderer or cgame: parsing, selection, the jump, landing and death rules (`BG_PlayerAnimTrack`, `BG_PlayerAnimPose`, `BG_PlayerAnimDeath`) are in `bg_playeranim.c`, the bone math in `qcommon/xpose.c`, and the game module builds both. The model and animation files are read in `qcommon`.
 
 A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`) keys `bip01 spine` and everything below it in the skeleton, so that subtree takes the torso pose (`XModel_MergeTorso`).
+
+### Firing, reloading, melee and switching
+
+`BG_PlayerAnimAction` plays the script's `fireweapon`, `reload`, `meleeattack` and `dropweapon` events over the movement (and over a jump, for the torso), choosing by the weapon and the movement at that moment. The script decides what shows: firing on the move plays nothing, a `torso` line leaves the legs running, a `both` line (a thrown grenade standing still) takes the legs too. A new action ends the one before it; the end of a reload ends only a reload.
+
+- An action lasts the script's `duration` (automatic fire, melee), else the length of its animation. A reload plays once, cut short if the reload ends first; its length is not scaled to the weapon's reload time.
+- Melee takes the block's lines in turn.
+- `dropweapon` is a single pose, held for 500 ms (`PA_POSE_TIME`). `raiseweapon` is empty in the stock script.
+
+The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's, and the server's hit detection.
 
 ### Death
 
@@ -46,7 +56,7 @@ The server sets one of three death animation numbers and the time of death (`ent
 
 A body stays until eight newer ones have taken every place in the queue (`g_corpse.c`). That is what the retail modules do, read from `cloneplayer` in both the Call of Duty and United Offensive `game_mp`: a queue of eight, the oldest reused, and one think 250 ms later that only clears a flag. No timer removes a body. Quake 3's sinking after five seconds and gibbing of bodies are off in the standalone build.
 
-Known gaps: firing, reloading, weapon switching, melee and pain are not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
+Known gaps: pain is not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 
 ## Default config and key bindings
 - At startup the engine runs `default_mp.cfg` when the game data has one, else `default.cfg` (`qcommon/default_cfg.c`). In the stock data `default.cfg` holds the single player binds: F5/F9 saves, and no chat, vote or smoke, satchel and binocular keys. The retail multiplayer game runs `default_mp.cfg`, `language.cfg` (not in the stock packs), its saved `config_mp.cfg` (`uoconfig_mp.cfg` in UO), then `autoexec_mp.cfg`, as read from `CoDUOMP.exe`.

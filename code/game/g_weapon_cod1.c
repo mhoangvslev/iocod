@@ -686,6 +686,7 @@ static void G_WeaponEvent( gentity_t *ent, weaponAct_t act )
 
     if ( act != WEAPON_ACT_NONE ) {
         G_AddEvent( ent, event[act], 0 );
+        G_HitboxEvent( ent, event[act] );
     }
 }
 

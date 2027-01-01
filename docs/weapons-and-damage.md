@@ -121,7 +121,7 @@ Read from the Call of Duty 1 `game_mp` module and the multiplayer executable on 
 
 Not done:
 - Clients draw a snapshot behind the server, and there is no lag compensation.
-- Weapon actions (fire, reload, melee, switch) are not posed on the server, so the arms can differ from what is drawn during them.
+- Weapon actions (fire, reload, melee, switch) are posed on the server from the same events clients get. A melee block with several animations takes them in turn, counted separately by each client and the server, so a swing can be posed with a different one from the one drawn.
 - Rifle bullets stop at the first player; retail's penetration is not implemented.
 - Melee still uses the box and the height guess.
 - Nothing was compared shot for shot with the retail game.

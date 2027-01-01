@@ -37,6 +37,7 @@ typedef struct {
 	char				text[MAX_INFO_STRING];	// CS_CHARACTERS as last read
 	character_t			character;
 	playerAnimTrack_t	track;
+	int					action;		// since the last frame, PAA_*
 } hitPlayer_t;
 
 // the retail modules' maps, by hit location
@@ -185,6 +186,15 @@ static qboolean IsTarget( const gentity_t *ent ) {
 		&& ent->client->ps.pm_type == PM_NORMAL && ent->health > 0;
 }
 
+void G_HitboxEvent( const gentity_t *ent, int event ) {
+	int action = BG_PlayerAnimEventAction( event );
+
+	// kept for the frame, to follow the movement as it does in cgame
+	if ( ent->client && action != PAA_NONE ) {
+		players[ent->s.number].action = action;
+	}
+}
+
 void G_HitboxFrame( void ) {
 	playerAnimInput_t	in;
 	int					i;
@@ -206,6 +216,7 @@ void G_HitboxFrame( void ) {
 		char		text[MAX_INFO_STRING];
 
 		if ( !IsTarget( ent ) ) {
+			p->action = PAA_NONE;
 			continue;
 		}
 		trap_GetConfigstring( CS_CHARACTERS + i, text, sizeof( text ) );
@@ -221,6 +232,10 @@ void G_HitboxFrame( void ) {
 		in.weapon = p->character.weapon;
 		in.weaponClass = p->character.weaponClass;
 		BG_PlayerAnimTrack( &animScript, &p->track, &in, level.time );
+		if ( p->action != PAA_NONE ) {
+			BG_PlayerAnimAction( &animScript, &p->track, p->action, level.time );
+			p->action = PAA_NONE;
+		}
 	}
 }
 
