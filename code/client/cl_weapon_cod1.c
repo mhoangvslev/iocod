@@ -841,6 +841,10 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     if ( !cl.snap.valid )                         return;
     if ( Cvar_VariableIntegerValue( "cg_thirdPerson" ) ) return;
     if ( cl.snap.ps.pm_type != 0 )                return;
+    /* a spent grenade or launcher tube is gone: its putaway only takes time */
+    if ( cl_weapon.currentAnim == WA_DROP &&
+         BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) )
+        return;
 
     /* --- ADS overlay --- */
     if ( cl_weapon.adsActive && cl_weapon.adsFrac > 0.5f && cl_weapon.adsOverlay ) {
