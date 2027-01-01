@@ -67,8 +67,9 @@ Read from the stock UO game module, with the numbers taken from the weapon file:
 - A grenade leaves at `projectileSpeed` along the aim, plus `projectileSpeedUp` upwards, plus the thrower's speed along that line. A rocket flies straight at `projectileSpeed`.
 - A grenade explodes after `fuseTime` and bounces off players. A rocket explodes on what it hits, and a direct hit does `damage`.
 - The blast falls in a straight line from `explosionInnerDamage` at the centre to `explosionOuterDamage` at `explosionRadius`, measured to the nearest point of the target's box. No radius means no damage (smoke). A blast has no hit location, so no multiplier applies to it.
+- The missile entity and its events carry `WP_GRENADE_LAUNCHER` or `WP_ROCKET_LAUNCHER`, so the client can tell the two blasts apart.
 
-Not done: the stock blast is scaled by how much of the target is in sight, iocod's is all or nothing. A grenade is thrown on the press, without the pin pull, the hold or cooking.
+Not done: the stock blast is scaled by how much of the target is in sight, iocod's is all or nothing.
 
 ## Damage
 A bullet does the weapon's `damage` up to `damageInnerRadius`, falls in a straight line to `minDamagePercent` of it at `damageOuterRadius`, and stays there. The result is truncated, then the hit location multiplier applies. Read from the bullet code of the stock UO game module.

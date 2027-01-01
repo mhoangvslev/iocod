@@ -1,5 +1,7 @@
 // CoD1 weapon definition files
 #include "q_shared.h"
+#include "bg_public.h"
+#include "q_shared.h"
 #include "bg_weapon_cod1.h"
 #include "test.h"
 
@@ -347,6 +349,14 @@ static void ThrowsAndExplodesAsTheWeaponFileSays(void) {
 	CHECK(missile.inner == 0 && missile.outer == 0);	// no radius, no blast
 }
 
+// cgame picks what an explosion looks and sounds like by the event's weapon
+static void NumbersGrenadesAndRocketsForTheClient(void) {
+	CHECK(BG_MissileWeapon("grenade") == WP_GRENADE_LAUNCHER);
+	CHECK(BG_MissileWeapon("projectile") == WP_ROCKET_LAUNCHER);
+	CHECK(BG_MissileWeapon("rocket") == WP_ROCKET_LAUNCHER);
+	CHECK(BG_MissileWeapon("bullet") == WP_NONE);
+}
+
 int main(void) {
 	ReadsSoundAliases();
 	ThrowsAndExplodesAsTheWeaponFileSays();
@@ -368,6 +378,7 @@ int main(void) {
 	PullsThePinBeforeThrowing();
 	CooksAGrenadeInTheHand();
 	BlowsUpAGrenadeCookedTooLong();
+	NumbersGrenadesAndRocketsForTheClient();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();
