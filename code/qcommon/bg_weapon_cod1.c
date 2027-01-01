@@ -308,6 +308,37 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "hipIdleAmount"       ) ) WFFLT( hipIdleAmount      );
     else if ( !Q_stricmp( key, "moveSpeedScale"      ) ) WFFLT( moveSpeedScale     );
 
+    /* Recoil */
+    else if ( !Q_stricmp( key, "hipViewKickPitchMin"      ) ) WFFLT( hipViewKickPitchMin      );
+    else if ( !Q_stricmp( key, "hipViewKickPitchMax"      ) ) WFFLT( hipViewKickPitchMax      );
+    else if ( !Q_stricmp( key, "hipViewKickYawMin"        ) ) WFFLT( hipViewKickYawMin        );
+    else if ( !Q_stricmp( key, "hipViewKickYawMax"        ) ) WFFLT( hipViewKickYawMax        );
+    else if ( !Q_stricmp( key, "hipViewKickCenterSpeed"   ) ) WFFLT( hipViewKickCenterSpeed   );
+    else if ( !Q_stricmp( key, "hipGunKickPitchMin"       ) ) WFFLT( hipGunKickPitchMin       );
+    else if ( !Q_stricmp( key, "hipGunKickPitchMax"       ) ) WFFLT( hipGunKickPitchMax       );
+    else if ( !Q_stricmp( key, "hipGunKickYawMin"         ) ) WFFLT( hipGunKickYawMin         );
+    else if ( !Q_stricmp( key, "hipGunKickYawMax"         ) ) WFFLT( hipGunKickYawMax         );
+    else if ( !Q_stricmp( key, "hipGunKickAccel"          ) ) WFFLT( hipGunKickAccel          );
+    else if ( !Q_stricmp( key, "hipGunKickSpeedMax"       ) ) WFFLT( hipGunKickSpeedMax       );
+    else if ( !Q_stricmp( key, "hipGunKickSpeedDecay"     ) ) WFFLT( hipGunKickSpeedDecay     );
+    else if ( !Q_stricmp( key, "hipGunKickStaticDecay"    ) ) WFFLT( hipGunKickStaticDecay    );
+    else if ( !Q_stricmp( key, "adsViewKickPitchMin"      ) ) WFFLT( adsViewKickPitchMin      );
+    else if ( !Q_stricmp( key, "adsViewKickPitchMax"      ) ) WFFLT( adsViewKickPitchMax      );
+    else if ( !Q_stricmp( key, "adsViewKickYawMin"        ) ) WFFLT( adsViewKickYawMin        );
+    else if ( !Q_stricmp( key, "adsViewKickYawMax"        ) ) WFFLT( adsViewKickYawMax        );
+    else if ( !Q_stricmp( key, "adsViewKickCenterSpeed"   ) ) WFFLT( adsViewKickCenterSpeed   );
+    else if ( !Q_stricmp( key, "adsGunKickPitchMin"       ) ) WFFLT( adsGunKickPitchMin       );
+    else if ( !Q_stricmp( key, "adsGunKickPitchMax"       ) ) WFFLT( adsGunKickPitchMax       );
+    else if ( !Q_stricmp( key, "adsGunKickYawMin"         ) ) WFFLT( adsGunKickYawMin         );
+    else if ( !Q_stricmp( key, "adsGunKickYawMax"         ) ) WFFLT( adsGunKickYawMax         );
+    else if ( !Q_stricmp( key, "adsGunKickAccel"          ) ) WFFLT( adsGunKickAccel          );
+    else if ( !Q_stricmp( key, "adsGunKickSpeedMax"       ) ) WFFLT( adsGunKickSpeedMax       );
+    else if ( !Q_stricmp( key, "adsGunKickSpeedDecay"     ) ) WFFLT( adsGunKickSpeedDecay     );
+    else if ( !Q_stricmp( key, "adsGunKickStaticDecay"    ) ) WFFLT( adsGunKickStaticDecay    );
+    else if ( !Q_stricmp( key, "gunMaxPitch"              ) ) WFFLT( gunMaxPitch              );
+    else if ( !Q_stricmp( key, "gunMaxYaw"                ) ) WFFLT( gunMaxYaw                );
+    else if ( !Q_stricmp( key, "aimDownSight"             ) ) WFINT( aimDownSight             );
+
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
     else if ( !Q_stricmp( key, "startAmmo"           ) ) WFINT( startAmmo          );
