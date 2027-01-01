@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #include "g_scr.h"
 #include "g_hitloc.h"
+#include "g_hitbox.h"
 
 level_locals_t	level;
 
@@ -572,6 +573,9 @@ void G_ShutdownGame( int restart ) {
 
 	/* Shut down GSC scripting before anything else is torn down */
 	G_Scr_Shutdown();
+#ifdef STANDALONE
+	G_HitboxShutdown();
+#endif
 
 	if ( level.logFile ) {
 		G_LogPrintf("ShutdownGame:\n" );
@@ -1932,6 +1936,9 @@ void G_RunFrame( int levelTime ) {
 			ClientEndFrame( ent );
 		}
 	}
+#ifdef STANDALONE
+	G_HitboxFrame();
+#endif
 
 	// see if it is time to do a tournement restart
 	CheckTournament();

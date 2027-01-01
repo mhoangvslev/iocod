@@ -105,3 +105,102 @@ void XModel_OffsetPose( const xmBone_t *bind, int numBones,
 		VectorAdd( out[i].lTrans, bind[i].lTrans, out[i].lTrans );
 	}
 }
+
+#define NUM_PART_CLASSES	19
+
+void XModel_ClearHit( xmHit_t *hit ) {
+	hit->bone = -1;
+	hit->hitLoc = 0;
+	hit->priority = 2;		// retail: a part of priority 0 or 1 is never hit
+	hit->fraction = 1.0f;
+}
+
+// where the segment enters a box, as a fraction of it; false if it does not
+static qboolean SegmentEntersBox( const vec3_t start, const vec3_t end, const vec3_t mins,
+                                  const vec3_t maxs, float *fraction ) {
+	float	enter = 0.0f, leave = 1.0f;
+	int		i;
+
+	for ( i = 0; i < 3; i++ ) {
+		float	d = end[i] - start[i];
+		float	t0, t1, swap;
+
+		if ( d == 0.0f ) {
+			if ( start[i] < mins[i] || start[i] > maxs[i] ) {
+				return qfalse;
+			}
+			continue;
+		}
+		t0 = ( mins[i] - start[i] ) / d;
+		t1 = ( maxs[i] - start[i] ) / d;
+		if ( t0 > t1 ) {
+			swap = t0;
+			t0 = t1;
+			t1 = swap;
+		}
+		enter = t0 > enter ? t0 : enter;
+		leave = t1 < leave ? t1 : leave;
+		if ( enter > leave ) {
+			return qfalse;
+		}
+	}
+	*fraction = enter;
+	return qtrue;
+}
+
+void XModel_TraceBones( const xmBone_t *bones, const xmBoneBox_t *boxes, int numBones,
+                        const byte *priorityMap, const vec3_t start, const vec3_t end,
+                        xmHit_t *best ) {
+	byte	classes[XMODEL_MAX_BONES];
+	int		i;
+
+	for ( i = 0; i < numBones && i < XMODEL_MAX_BONES; i++ ) {
+		const xmBone_t	*bone = &bones[i];
+		int				cls = boxes[i].partClass < NUM_PART_CLASSES ? boxes[i].partClass : 0;
+		int				priority;
+		vec4_t			inverse;
+		vec3_t			offset, localStart, localEnd;
+		float			fraction;
+
+		// as retail: a bone with no part of its own counts as its parent's
+		if ( priorityMap[cls] == 1 && bone->parent >= 0 && bone->parent < i ) {
+			cls = classes[bone->parent];
+		}
+		classes[i] = cls;
+
+		priority = priorityMap[cls];
+		if ( priority < best->priority || VectorCompare( boxes[i].mins, boxes[i].maxs ) ) {
+			continue;
+		}
+		inverse[0] = bone->wRot[0];
+		inverse[1] = -bone->wRot[1];
+		inverse[2] = -bone->wRot[2];
+		inverse[3] = -bone->wRot[3];
+		VectorSubtract( start, bone->wTrans, offset );
+		Quat_RotVec( inverse, offset, localStart );
+		VectorSubtract( end, bone->wTrans, offset );
+		Quat_RotVec( inverse, offset, localEnd );
+
+		if ( SegmentEntersBox( localStart, localEnd, boxes[i].mins, boxes[i].maxs, &fraction )
+			&& ( priority > best->priority || fraction < best->fraction ) ) {
+			best->bone = i;
+			best->hitLoc = cls;
+			best->priority = priority;
+			best->fraction = fraction;
+		}
+	}
+}
+
+void XModel_PlayerPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        int legsAnim, float legsFrame, int torsoAnim, float torsoFrame,
+                        xmBone_t *out ) {
+	XModel_OffsetPose( bind, numBones, eval, legsAnim, legsFrame, out );
+	if ( torsoAnim > 0 && ( torsoAnim != legsAnim || torsoFrame != legsFrame ) ) {
+		xmBone_t torso[XMODEL_MAX_BONES];
+
+		XModel_OffsetPose( bind, numBones, eval, torsoAnim, torsoFrame, torso );
+		XModel_MergeTorso( out, torso, numBones, "bip01 spine" );
+	}
+	XModel_ComputeWorldBones( out, numBones );
+}

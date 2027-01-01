@@ -34,4 +34,4 @@ Measured on the stock player and soldier models on 2027-01-01, from bone names, 
 
 Proposed: use the MP skeleton for both, adding the seven bones to SP bodies when they load, without changing any asset. SP animations are expected to play unchanged, since the added bones stay at rest. This has not been tried.
 
-The server cannot pose a skeleton yet: animation loading is in the renderer, and hit locations are guessed from impact height ([weapons-and-damage.md](weapons-and-damage.md#gaps)). Both AI and model hit detection need it.
+The game module poses multiplayer players for bullet hits ([weapons-and-damage.md](weapons-and-damage.md#bullets-against-players)), with the model and animation reading it shares with the renderer (`qcommon/xmodel_file.c`, `xanim_file.c`). AI will need the same for single player bodies.

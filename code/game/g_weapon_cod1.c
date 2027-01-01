@@ -21,6 +21,7 @@ The weapon name is derived from the classname by stripping the leading
 
 #include "g_local.h"
 #include "g_hitloc.h"
+#include "g_hitbox.h"
 #include "../qcommon/bg_weapon_cod1.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
@@ -374,8 +375,7 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
     VectorMA( end, rndR, right, end );
     VectorMA( end, rndU, up, end );
 
-    trap_Trace( &tr, muzzle, NULL, NULL, end,
-                attacker->s.number, MASK_SHOT );
+    G_BulletTrace( &tr, muzzle, end, attacker );
 
     if ( tr.fraction >= 1.0f ) return;
 

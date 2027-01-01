@@ -15,89 +15,24 @@ files; R_EvalXAnimBones evaluates bone transforms per frame.
 
 #define COD1_RIGGED		65535	/* bone index meaning per-vertex skinning */
 
-/* ===========================================================================
-   xmodelparts/<lodName>  (CoD1 V14 = 0x0E)
-
-   Layout after version u16:
-     u16  bone_count       (non-root / relative bones)
-     u16  root_bone_count  (root / absolute bones, identity transform)
-     for each non-root bone:
-       i8    parent
-       f32[3] position
-       i16[3] rotation  (compact quat)
-     for all (root + non-root) bones in order:
-       string name
-       skip 24 bytes   <- CoD1 V14 only
-       -> compute world transform if parent != -1
-   =========================================================================== */
-
 static int XModel_LoadParts( const char *lodName, xmBone_t *bones, int maxBones )
 {
 	void	*buf;
-	int		 fSize, i, boneCount, rootBoneCount, totalBones;
-	xmR_t	 r;
+	int		 fSize, numBones;
 	char	 path[MAX_QPATH];
-	char	 boneName[64];
 
 	Com_sprintf( path, sizeof(path), "xmodelparts/%s", lodName );
 	fSize = ri.FS_ReadFile( path, &buf );
-	if ( !buf || fSize < 6 ) {
+	if ( !buf ) {
 		ri.Printf( PRINT_WARNING, "XModel_LoadParts: could not load '%s'\n", path );
-		if ( buf ) ri.FS_FreeFile( buf );
 		return -1;
 	}
-
-	xmR_init( &r, (const byte *)buf, fSize );
-
-	if ( xmR_u16( &r ) != COD1_XMODEL_VERSION ) {
-		ri.Printf( PRINT_WARNING, "XModel_LoadParts: bad version in '%s'\n", path );
-		ri.FS_FreeFile( buf );
-		return -1;
-	}
-
-	boneCount     = (int)xmR_u16( &r );
-	rootBoneCount = (int)xmR_u16( &r );
-	totalBones    = boneCount + rootBoneCount;
-
-	if ( totalBones <= 0 ) {
-		ri.Printf( PRINT_WARNING, "XModel_LoadParts: no bones in '%s'\n", path );
-		ri.FS_FreeFile( buf );
-		return -1;
-	}
-	if ( totalBones > maxBones )
-		totalBones = maxBones;
-
-	/* Default all to identity (root bones keep this) */
-	Com_Memset( bones, 0, sizeof(xmBone_t) * totalBones );
-	for ( i = 0; i < totalBones; i++ ) {
-		bones[i].parent  = -1;
-		bones[i].lRot[0] = 1.0f;	/* identity: w=1 */
-		bones[i].wRot[0] = 1.0f;
-		bones[i].name[0] = '\0';
-	}
-
-	/* Non-root bone transforms at [rootBoneCount .. totalBones-1] */
-	for ( i = 0; i < boneCount; i++ ) {
-		int idx = rootBoneCount + i;
-		if ( idx >= maxBones ) break;
-		bones[idx].parent = (int)xmR_s8( &r );
-		xmR_vec3( &r, bones[idx].lTrans );
-		xmR_quat( &r, bones[idx].lRot   );
-	}
-
-	/* All bone names (root first) + 24-byte skip per bone + world transform */
-	for ( i = 0; i < totalBones && i < maxBones; i++ ) {
-		xmR_str ( &r, boneName, sizeof(boneName) );
-		xmR_skip( &r, 24 );	/* CoD1 V14: 24 extra bytes after each bone name */
-
-		Q_strncpyz( bones[i].name, boneName, sizeof(bones[i].name) );
-	}
-
-	/* Compute world transforms from local after all names are read */
-	XModel_ComputeWorldBones( bones, totalBones );
-
+	numBones = XModel_ReadParts( (const byte *)buf, fSize, bones, NULL, maxBones );
 	ri.FS_FreeFile( buf );
-	return totalBones;
+	if ( numBones < 0 ) {
+		ri.Printf( PRINT_WARNING, "XModel_LoadParts: bad file '%s'\n", path );
+	}
+	return numBones;
 }
 
 /* ===========================================================================
@@ -112,7 +47,6 @@ static int XModel_LoadParts( const char *lodName, xmBone_t *bones, int maxBones 
      for each LOD: u16 mat_count, then mat_count strings
    =========================================================================== */
 
-#define XMODEL_MAX_LODS	3
 #define XMODEL_MAX_MATS	32
 
 typedef struct {
@@ -130,30 +64,17 @@ static qboolean XModel_LoadHeader(
 	int          i, j;
 	unsigned int numCollSurfs;
 
-	if ( xmR_u16( r ) != COD1_XMODEL_VERSION ) {
-		ri.Printf( PRINT_WARNING, "XModel_LoadHeader: bad version\n" );
-		return qfalse;
-	}
+	{
+		char names[XMODEL_MAX_LODS][MAX_QPATH];
 
-	/* Model bounds */
-	xmR_vec3( r, coll->mins );
-	xmR_vec3( r, coll->maxs );
-
-	*numLods = 0;
-	for ( i = 0; i < XMODEL_MAX_LODS; i++ ) {
-		char name[MAX_QPATH];
-		xmR_float( r );		/* lod switch distance */
-		xmR_str( r, name, sizeof(name) );
-		if ( name[0] && *numLods < XMODEL_MAX_LODS ) {
-			Q_strncpyz( lods[ *numLods ].name, name, MAX_QPATH );
-			lods[ *numLods ].numMats = 0;
-			(*numLods)++;
+		if ( !XModel_ReadLods( r, names, numLods, coll->mins, coll->maxs ) ) {
+			ri.Printf( PRINT_WARNING, "XModel_LoadHeader: bad version or no LOD\n" );
+			return qfalse;
 		}
-	}
-
-	if ( *numLods == 0 ) {
-		ri.Printf( PRINT_WARNING, "XModel_LoadHeader: no valid LODs\n" );
-		return qfalse;
+		for ( i = 0; i < *numLods; i++ ) {
+			Q_strncpyz( lods[i].name, names[i], MAX_QPATH );
+			lods[i].numMats = 0;
+		}
 	}
 
 	xmR_skip( r, 4 );		/* collision LOD enum (i32) */

@@ -1053,7 +1053,8 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		// Suicide and telefrag always kill, whatever the script says
 		if ( client && mod != MOD_SUICIDE && mod != MOD_TELEFRAG &&
 				G_Scr_PlayerDamage( targ->s.number, inflictor, attacker,
-					take, dflags, mod, "", point, dir, hitLoc ) ) {
+					take, dflags, mod, "", point, dir,
+					hitLoc ? hitLoc : G_TracedHitLoc( targ, point ) ) ) {
 			return;
 		}
 	}

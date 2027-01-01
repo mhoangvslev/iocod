@@ -542,3 +542,21 @@ int BG_PlayerStanceFlags( int pmFlags, int buttons ) {
 }
 
 #endif // STANDALONE
+
+int BG_PlayerAnimLength( int numFrames, int frameRate ) {
+	// a single frame is a pose, with no length of its own
+	return frameRate > 0 && numFrames > 1 ? numFrames * 1000 / frameRate : 0;
+}
+
+float BG_PlayerAnimFrame( int time, int start, qboolean loop, int numFrames, int frameRate ) {
+	float frame;
+
+	if ( numFrames <= 1 ) {
+		return 0.0f;
+	}
+	frame = ( time - start ) * 0.001f * frameRate;
+	if ( loop ) {
+		return fmod( frame, numFrames );
+	}
+	return frame > numFrames - 1 ? numFrames - 1 : frame;
+}
