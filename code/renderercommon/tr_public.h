@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "tr_types.h"
 
-#define	REF_API_VERSION		8
+#define	REF_API_VERSION		9
 
 //
 // these are the functions exported by the refresh module
@@ -171,6 +171,8 @@ typedef struct {
 	void	(*Cmd_ExecuteText) (int exec_when, const char *text);
 
 	byte	*(*CM_ClusterPVS)(int cluster);
+	void	(*CM_BoxTrace)( trace_t *results, const vec3_t start, const vec3_t end,
+				vec3_t mins, vec3_t maxs, clipHandle_t model, int brushmask, int capsule );
 
 	// visualization for debugging collision detection
 	void	(*CM_DrawDebugSurface)( void (*drawPoly)(int color, int numPoints, float *points) );
