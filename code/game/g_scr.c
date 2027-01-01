@@ -2611,8 +2611,30 @@ static int GScr_Meth_PlayLocalSound( gsc_Context *ctx )
         trap_SendServerCommand( clientNum, command );
     return 0;
 }
-static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_StopLoopSound( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
+/* ent playLoopSound( alias ): the entity carries it until stopLoopSound */
+static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )
+{
+    gentity_t  *ent = G_Scr_GetSelf( ctx );
+    const char *alias = G_Scr_GetOptionalStringArg( ctx, 0, "" );
+
+    if ( !ent || !alias[0] )
+        return 0;
+
+    ent->s.loopSound = G_SoundIndex( (char *)alias );
+    // heard past what can be seen: the client fades it by distance
+    ent->r.svFlags |= SVF_BROADCAST;
+    trap_LinkEntity( ent );    // only linked entities reach the clients
+    return 0;
+}
+
+static int GScr_Meth_StopLoopSound( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent )
+        ent->s.loopSound = 0;
+    return 0;
+}
 
 static int GScr_Meth_ClonePlayer( gsc_Context *ctx )
 {

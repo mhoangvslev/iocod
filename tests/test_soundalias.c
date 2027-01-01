@@ -208,6 +208,31 @@ static void DrawsVolumeAndPitch(void) {
 	CHECK(fabs(SA_Pitch(SA_Find("v", NULL), 0.5f) - 1.0f) < 0.001f);
 }
 
+// a looping sound is added again every frame and must not be drawn again
+static void KeepsALoop(void) {
+	soundLoop_t loop;
+	const soundAlias_t *a;
+
+	memset(&loop, 0, sizeof(loop));
+	Load(HEADER
+		"hum,1,one.wav,0.2,0.8,1,1,10,100,auto,,1,looping,,,,,\r\n"
+		"hum,2,two.wav,0.2,0.8,1,1,10,100,auto,,1,looping,,,,,\r\n"
+		"drip,1,drip.wav,0.5,0.5,1,1,10,100,auto,,1,looping,,,,,\r\n");
+	randomValue = 0;
+	a = SA_Loop(&loop, "hum", Random);
+	CHECK(a && !strcmp(a->file, "two.wav"));	// a roll of 0 draws the last row
+	CHECK(fabsf(loop.volume - SA_Volume(a, 0)) < 0.001f);
+	randomValue = 0.99f;
+	CHECK(SA_Loop(&loop, "HUM", Random) == a);
+	CHECK(fabsf(loop.volume - SA_Volume(a, 0)) < 0.001f);
+	CHECK(!strcmp(SA_Loop(&loop, "drip", Random)->file, "drip.wav"));
+	CHECK(SA_Loop(&loop, "nothing", Random) == NULL);
+
+	// the aliases of the next map replace these rows
+	Load(HEADER "drip,1,other.wav,0.5,0.5,1,1,10,100,auto,,1,looping,,,,,\r\n");
+	CHECK(!strcmp(SA_Loop(&loop, "drip", Random)->file, "other.wav"));
+}
+
 int main(void) {
 	FadesLinearlyWithDistance();
 	DrawsVolumeAndPitch();
@@ -222,5 +247,6 @@ int main(void) {
 	AvoidsRepeats();
 	LoadsTheFilesOfTheMap();
 	LoadsEveryFileWithoutASpec();
+	KeepsALoop();
 	return TEST_RESULT();
 }

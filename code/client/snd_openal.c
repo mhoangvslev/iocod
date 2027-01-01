@@ -650,6 +650,8 @@ typedef struct sentity_s
 	alSrcPriority_t	loopPriority;
 	sfxHandle_t			loopSfx;
 	qboolean				startLoopingSound;
+	qboolean				loopShaped;		// a sound alias: loopShape holds its fall-off
+	soundShape_t			loopShape;
 } sentity_t;
 
 static sentity_t entityList[MAX_GENTITIES];
@@ -1516,7 +1518,23 @@ S_AL_AddLoopingSound
 */
 static void S_AL_AddLoopingSound(int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx)
 {
+	entityList[entityNum].loopShaped = qfalse;
 	S_AL_SrcLoop(SRCPRI_ENTITY, sfx, origin, velocity, entityNum);
+}
+
+/*
+=================
+S_AL_AddShapedLoopingSound
+=================
+*/
+static void S_AL_AddShapedLoopingSound( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	if(S_AL_CheckInput(entityNum, sfx))
+		return;
+
+	entityList[entityNum].loopShaped = qtrue;
+	entityList[entityNum].loopShape = *shape;
+	S_AL_SrcLoop(SRCPRI_ENTITY, sfx, origin, vec3_origin, entityNum);
 }
 
 /*
@@ -1526,6 +1544,7 @@ S_AL_AddRealLoopingSound
 */
 static void S_AL_AddRealLoopingSound(int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx)
 {
+	entityList[entityNum].loopShaped = qfalse;
 	S_AL_SrcLoop(SRCPRI_AMBIENT, sfx, origin, velocity, entityNum);
 }
 
@@ -1608,6 +1627,17 @@ void S_AL_SrcUpdate( void )
 				}
 				
 				curSfx = &knownSfx[curSource->sfx];
+
+				if(sent->loopShaped)
+				{
+					// as for one-shots, the position only gives the direction
+					curSource->volume = sent->loopShape.volume;
+					curSource->curGain = s_alGain->value * s_volume->value * curSource->volume;
+					curSource->distMin = sent->loopShape.distMin;
+					curSource->distMax = sent->loopShape.distMax;
+					qalSourcef(curSource->alSource, AL_ROLLOFF_FACTOR, 0.0f);
+					qalSourcef(curSource->alSource, AL_PITCH, sent->loopShape.pitch);
+				}
 
 				S_AL_ScaleGain(curSource, curSource->loopSpeakerPos);
 				if(!curSource->scaleGain)
@@ -2837,6 +2867,7 @@ qboolean S_AL_Init( soundInterface_t *si )
 	si->StopAllSounds = S_AL_StopAllSounds;
 	si->ClearLoopingSounds = S_AL_ClearLoopingSounds;
 	si->AddLoopingSound = S_AL_AddLoopingSound;
+	si->AddShapedLoopingSound = S_AL_AddShapedLoopingSound;
 	si->AddRealLoopingSound = S_AL_AddRealLoopingSound;
 	si->StopLoopingSound = S_AL_StopLoopingSound;
 	si->Respatialize = S_AL_Respatialize;

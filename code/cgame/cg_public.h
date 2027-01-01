@@ -166,6 +166,7 @@ typedef enum {
 	// 1.32
 	CG_FS_SEEK,
 	CG_S_PLAYALIAS,
+	CG_S_ADDLOOPALIAS,
 
 /*
 	CG_LOADCAMERA,

@@ -825,6 +825,7 @@ void S_Base_AddLoopingSound( int entityNum, const vec3_t origin, const vec3_t ve
 	loopSounds[entityNum].oldDopplerScale = 1.0;
 	loopSounds[entityNum].dopplerScale = 1.0;
 	loopSounds[entityNum].sfx = sfx;
+	loopSounds[entityNum].distMin = loopSounds[entityNum].distMax = 0;
 
 	if (s_doppler->integer && VectorLengthSquared(velocity)>0.0) {
 		vec3_t	out;
@@ -882,12 +883,31 @@ void S_Base_AddRealLoopingSound( int entityNum, const vec3_t origin, const vec3_
 	VectorCopy( origin, loopSounds[entityNum].origin );
 	VectorCopy( velocity, loopSounds[entityNum].velocity );
 	loopSounds[entityNum].sfx = sfx;
+	loopSounds[entityNum].distMin = loopSounds[entityNum].distMax = 0;
 	loopSounds[entityNum].active = qtrue;
 	loopSounds[entityNum].kill = qfalse;
 	loopSounds[entityNum].doppler = qfalse;
 }
 
 
+
+// a looping sound alias: its own fall-off and volume. Pitch is not applied here.
+static void S_Base_AddShapedLoopingSound( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape ) {
+	S_Base_AddLoopingSound( entityNum, origin, vec3_origin, sfx );
+	loopSounds[entityNum].distMin = shape->distMin;
+	loopSounds[entityNum].distMax = shape->distMax;
+	loopSounds[entityNum].volume = shape->volume;
+}
+
+static void S_SpatializeLoop( loopSound_t *loop, int *left, int *right ) {
+	if ( loop->distMax > 0 ) {
+		S_SpatializeShaped( loop->origin, 127 * loop->volume, loop->distMin, loop->distMax, left, right );
+	} else if ( loop->kill ) {
+		S_SpatializeOrigin( loop->origin, 127, left, right );			// 3d
+	} else {
+		S_SpatializeOrigin( loop->origin, 90, left, right );			// sphere
+	}
+}
 
 /*
 ==================
@@ -917,11 +937,7 @@ void S_AddLoopSounds (void) {
 			continue;	// already merged into an earlier sound
 		}
 
-		if (loop->kill) {
-			S_SpatializeOrigin( loop->origin, 127, &left_total, &right_total);			// 3d
-		} else {
-			S_SpatializeOrigin( loop->origin, 90,  &left_total, &right_total);			// sphere
-		}
+		S_SpatializeLoop( loop, &left_total, &right_total );
 
 		loop->sfx->lastTimeUsed = time;
 
@@ -932,11 +948,7 @@ void S_AddLoopSounds (void) {
 			}
 			loop2->mergeFrame = loopFrame;
 
-			if (loop2->kill) {
-				S_SpatializeOrigin( loop2->origin, 127, &left, &right);				// 3d
-			} else {
-				S_SpatializeOrigin( loop2->origin, 90,  &left, &right);				// sphere
-			}
+			S_SpatializeLoop( loop2, &left, &right );
 
 			loop2->sfx->lastTimeUsed = time;
 			left_total += left;
@@ -1626,6 +1638,7 @@ qboolean S_Base_Init( soundInterface_t *si ) {
 	si->StopAllSounds = S_Base_StopAllSounds;
 	si->ClearLoopingSounds = S_Base_ClearLoopingSounds;
 	si->AddLoopingSound = S_Base_AddLoopingSound;
+	si->AddShapedLoopingSound = S_Base_AddShapedLoopingSound;
 	si->AddRealLoopingSound = S_Base_AddRealLoopingSound;
 	si->StopLoopingSound = S_Base_StopLoopingSound;
 	si->Respatialize = S_Base_Respatialize;
