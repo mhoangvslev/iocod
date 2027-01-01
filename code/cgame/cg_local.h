@@ -1491,6 +1491,11 @@ void CG_DrawInformation( void );
 // cg_scoreboard.c
 //
 qboolean CG_DrawOldScoreboard( void );
+
+// cg_codscoreboard.c
+qboolean CG_DrawCodScoreboard( void );
+qboolean CG_CodScoreboardShowing( void );
+void CG_LoadScoreboardStrings( void );
 void CG_DrawTourneyScoreboard( void );
 
 //

@@ -833,7 +833,8 @@ void CL_CGameRendering( stereoFrame_t stereo ) {
 #ifdef STANDALONE
 	/*
 	 * CoD1 client-side viewmodel path.  cgame draws only the 3D view above;
-	 * its HUD comes after the weapon so that the weapon cannot cover it.
+	 * its HUD comes after the weapon so that the weapon cannot cover it;
+	 * the scoreboard goes over both.
 	 */
 	CL_DrawViewModel( stereo );
 	CL_DrawWeaponHud();

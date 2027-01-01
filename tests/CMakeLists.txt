@@ -36,6 +36,8 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 
+iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
+
 iocod_test(scr_message ${SOURCE_DIR}/cgame/cg_scrmsg.c)
 
 iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)

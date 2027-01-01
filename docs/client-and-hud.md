@@ -28,6 +28,10 @@ Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and
 - Script HUD elements honour `alignX`, `alignY` and the `bigfixed` font (match clock).
 - Not like retail yet: the reticle does not widen with movement or fire, the clock uses the console font, the health bar's colour below full health is a guess, and no weapon name shows on switching.
 
+## Scoreboard
+
+The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. Missing: rank icons and grouping by team (the server only knows playing or spectating).
+
 ## Menus (`code/ui`)
 Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_localize.c`, English only) and script menus. Several menu keywords are ignored.
 
