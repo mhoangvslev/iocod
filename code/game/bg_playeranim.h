@@ -130,6 +130,12 @@ void		BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *t
 void		BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
 				int time, int (*animTime)( const char *name ), playerAnimPose_t *pose );
 
+// an animation's length in msec, 0 for a single pose
+int			BG_PlayerAnimLength( int numFrames, int frameRate );
+
+// the frame of an animation started at start, looping or held on the last one
+float		BG_PlayerAnimFrame( int time, int start, qboolean loop, int numFrames, int frameRate );
+
 // whether the track holds how the player moved just before dying at deathTime
 qboolean	BG_PlayerAnimSawDeath( const playerAnimTrack_t *track, int deathTime );
 

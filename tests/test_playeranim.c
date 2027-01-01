@@ -210,6 +210,18 @@ static void TestTrack( void ) {
 	CHECK( BG_PlayerAnimSawDeath( &track, 6050 ) );
 }
 
+// an animation's frame at a time, as clients draw it and the server poses it
+static void TestFrames( void ) {
+	CHECK( BG_PlayerAnimFrame( 1000, 1000, qfalse, 31, 30 ) == 0.0f );
+	CHECK( BG_PlayerAnimFrame( 1500, 1000, qfalse, 31, 30 ) == 15.0f );
+	CHECK( BG_PlayerAnimFrame( 9000, 1000, qfalse, 31, 30 ) == 30.0f );
+	CHECK( BG_PlayerAnimFrame( 2100, 1000, qtrue, 30, 30 ) == 3.0f );
+	CHECK( BG_PlayerAnimFrame( 2000, 1000, qtrue, 1, 30 ) == 0.0f );
+	CHECK( BG_PlayerAnimLength( 31, 30 ) == 1033 );
+	CHECK( BG_PlayerAnimLength( 1, 30 ) == 0 );
+	CHECK( BG_PlayerAnimLength( 31, 0 ) == 0 );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -305,6 +317,7 @@ int main( void ) {
 	CHECK( BG_PlayerStanceFlags( PMF_DUCKED, BUTTON_WALKING ) == ( EF_CROUCHING | EF_ADS ) );
 
 	TestTrack();
+	TestFrames();
 
 	return TEST_RESULT();
 }

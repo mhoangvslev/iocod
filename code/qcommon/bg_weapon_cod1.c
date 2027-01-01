@@ -179,6 +179,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reticleSideSize"     ) ) WFFLT( reticleSideSize    );
     else if ( !Q_stricmp( key, "reticleMinOfs"       ) ) WFFLT( reticleMinOfs      );
     else if ( !Q_stricmp( key, "worldModel"          ) ) WFSTR( worldModel         );
+    else if ( !Q_stricmp( key, "rifleBullet"         ) ) WFINT( rifleBullet        );
 
     /* Standing stance offsets */
     else if ( !Q_stricmp( key, "standMoveF"          ) ) WFFLT( standMoveF         );

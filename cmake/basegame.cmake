@@ -109,9 +109,12 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_hitloc.c
+        ${SOURCE_DIR}/game/g_hitbox.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
         ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/qcommon/xpose.c
+        ${SOURCE_DIR}/qcommon/xmodel_file.c
+        ${SOURCE_DIR}/qcommon/xanim_file.c
         ${GAME_GSC_SOURCES}
     )
 

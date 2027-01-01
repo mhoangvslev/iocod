@@ -167,29 +167,16 @@ static qboolean CG_HasBody( const entityState_t *player ) {
 // an animation's length in msec
 static int CG_AnimTime( const char *name ) {
 	qhandle_t	anim = trap_R_RegisterXAnim( name );
-	int			rate = trap_R_XAnimFramerate( anim );
 
-	return rate > 0 ? trap_R_XAnimNumFrames( anim ) * 1000 / rate : 0;
+	return BG_PlayerAnimLength( trap_R_XAnimNumFrames( anim ), trap_R_XAnimFramerate( anim ) );
 }
 
 // an animation and its frame, since start; looping or held on the last frame
 static qhandle_t CG_AnimFrame( const char *name, int start, qboolean loop, float *frame ) {
-	qhandle_t	anim;
-	int			frames;
-	float		f;
+	qhandle_t	anim = trap_R_RegisterXAnim( name );
 
-	*frame = 0.0f;
-	anim = trap_R_RegisterXAnim( name );
-	frames = trap_R_XAnimNumFrames( anim );
-	if ( frames > 1 ) {
-		f = ( cg.time - start ) * 0.001f * trap_R_XAnimFramerate( anim );
-		if ( loop ) {
-			f = fmod( f, frames );
-		} else if ( f > frames - 1 ) {
-			f = frames - 1;
-		}
-		*frame = f;
-	}
+	*frame = BG_PlayerAnimFrame( cg.time, start, loop, trap_R_XAnimNumFrames( anim ),
+		trap_R_XAnimFramerate( anim ) );
 	return anim;
 }
 

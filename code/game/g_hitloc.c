@@ -158,6 +158,9 @@ int G_CalcHitLocFromPoint( vec3_t point, gentity_t *target )
 	if ( !target || !point ) {
 		return HITLOC_NONE;
 	}
+	if ( G_TracedHitLoc( target, point ) != HITLOC_NONE ) {
+		return G_TracedHitLoc( target, point );
+	}
 
 	targetZ = target->r.currentOrigin[2];
 	hitZ = point[2] - targetZ;
@@ -186,6 +189,25 @@ int G_CalcHitLocFromPoint( vec3_t point, gentity_t *target )
 	} else {
 		return HITLOC_RIGHT_FOOT;
 	}
+}
+
+static const gentity_t	*tracedTarget;
+static vec3_t			tracedPoint;
+static int				tracedHitLoc;
+
+void G_SetTracedHitLoc( const gentity_t *target, const vec3_t point, int hitLoc )
+{
+	tracedTarget = target;
+	VectorCopy( point, tracedPoint );
+	tracedHitLoc = hitLoc;
+}
+
+int G_TracedHitLoc( const gentity_t *target, const vec3_t point )
+{
+	if ( !target || target != tracedTarget || !VectorCompare( point, tracedPoint ) ) {
+		return HITLOC_NONE;
+	}
+	return tracedHitLoc;
 }
 
 #endif /* STANDALONE */

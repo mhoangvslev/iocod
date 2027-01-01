@@ -52,4 +52,33 @@ void XModel_OffsetPose( const xmBone_t *bind, int numBones,
                         void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
                         int anim, float frame, xmBone_t *out );
 
+// the box of a bone, in the bone's space, and the body part it belongs to
+typedef struct {
+	vec3_t	mins, maxs;
+	byte	partClass;		// a hit location, 0 for none
+} xmBoneBox_t;
+
+// the best bone a bullet's path crosses
+typedef struct {
+	int		bone;			// -1 for none
+	int		hitLoc;
+	int		priority;
+	float	fraction;		// of the way from start to end
+} xmHit_t;
+
+void XModel_ClearHit( xmHit_t *hit );
+
+// Tests the segment, in model space, against the posed bones and keeps the
+// better of each and `best`.  priorityMap is indexed by part class.
+void XModel_TraceBones( const xmBone_t *bones, const xmBoneBox_t *boxes, int numBones,
+                        const byte *priorityMap, const vec3_t start, const vec3_t end,
+                        xmHit_t *best );
+
+// a player's pose: the legs animation, with the spine and above from the torso
+// one, on the bind pose
+void XModel_PlayerPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        int legsAnim, float legsFrame, int torsoAnim, float torsoFrame,
+                        xmBone_t *out );
+
 #endif
