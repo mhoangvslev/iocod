@@ -121,7 +121,7 @@ Read from the Call of Duty 1 `game_mp` module and the multiplayer executable on 
 
 Not done:
 - Clients draw a snapshot behind the server, and there is no lag compensation.
-- Weapon actions (fire, reload, melee, switch) are not posed on the server, so the arms can differ from what is drawn during them.
+- Weapon actions (fire, reload, melee, switch) are posed on the server from the same events clients get. A melee block with several animations takes them in turn, counted separately by each client and the server, so a swing can be posed with a different one from the one drawn.
 - Rifle bullets stop at the first player; retail's penetration is not implemented.
 - Melee still uses the box and the height guess.
 - Nothing was compared shot for shot with the retail game.
@@ -165,6 +165,14 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 ## The use key
 
 `+activate` is sent as the Quake III holdable-item button. CoD has no holdable items, so movement does not act on it; only the server does, to use what the player faces.
+## A spent launcher
+
+From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; not watched in the running game.
+
+- The Panzerfaust leaves the inventory in the move that fires it, but stays drawn for `fireTime` (1 s). Its fire animation throws the tube away, and the last frame stays.
+- Then `dropTime` (0.33 s) passes with no putaway animation or sound, and the next weapon is raised: the first with ammunition in slot order.
+- No tube lands on the ground, also when the player dies in that second.
+- iocod takes it from the inventory at the end of that second, or at once when the player switches or dies. Not done: the stock game holds a switch until `fireTime` is over, and other players play a throwing animation.
 
 ## Dropped weapons
 

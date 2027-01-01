@@ -907,6 +907,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_CHANGE_WEAPON:
 		DEBUGNAME("EV_CHANGE_WEAPON");
 #ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_CHANGE_WEAPON );
 		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_SWITCH ) ) {
 			break;
 		}
@@ -918,18 +919,28 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_RELOAD_START:
 		DEBUGNAME("EV_RELOAD_START");
 #ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_RELOAD_START );
 		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_RELOAD_START );
 #endif
 		break;
 	case EV_RELOAD_END:
 		DEBUGNAME("EV_RELOAD_END");
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_RELOAD_END );
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_RELOAD_END );
+#endif
 		break;
 	case EV_MELEE:
 		DEBUGNAME("EV_MELEE");
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_MELEE );
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_MELEE );
+#endif
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
 #ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_FIRE_WEAPON );
 		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_FIRE ) ) {
 			break;
 		}
@@ -1306,6 +1317,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_DEATH2:
 	case EV_DEATH3:
 		DEBUGNAME("EV_DEATHx");
+#ifdef STANDALONE
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_NONE );
+#endif
 
 		if (CG_WaterLevel(cent) == 3) {
 			trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*drown.wav"));

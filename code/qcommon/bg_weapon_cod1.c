@@ -176,6 +176,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "lastShotSound"       ) ) WFSTR( lastShotSound      );
     else if ( !Q_stricmp( key, "reloadSound"         ) ) WFSTR( reloadSound        );
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
+    else if ( !Q_stricmp( key, "rechamberSound"      ) ) WFSTR( rechamberSound     );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
@@ -489,6 +490,10 @@ int BG_WeaponFireMsec( const weaponDef_t *def ) {
 	return msec > 0 ? msec : 100;
 }
 
+int BG_WeaponBoltDelayMsec( const weaponDef_t *def ) {
+	return def->boltAction && def->rechamberSound[0] ? BG_Msec( def->fireTime ) : -1;
+}
+
 qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
 	return def->boltAction && weaponTime > 0 && weaponTime <= BG_Msec( def->rechamberTime );
 }
@@ -580,6 +585,11 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	}
 	*weaponTime = BG_WeaponFireMsec( def );
 	return qtrue;
+}
+
+// after the last shot: with no empty pose, the end of the fire animation stays
+qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo ) {
+	return clipAmmo <= 0 && !def->anims.emptyIdleAnim[0];
 }
 
 qboolean BG_WeaponDeploys( const weaponDef_t *def ) {

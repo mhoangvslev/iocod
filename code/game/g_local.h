@@ -629,6 +629,7 @@ void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
 float G_WeaponSpeedScale( gclient_t *client );
 void G_WeaponThink( gentity_t *ent, int msec );
+void G_SendSlotWeapon( gentity_t *ent, int slot );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
 void G_DropCurrentWeapon( gentity_t *ent );

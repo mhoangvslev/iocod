@@ -42,7 +42,7 @@ static void FadesMoveOffsetsWhileAiming(void) {
 static void ReadsSoundAliases(void) {
 	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\fireSound\\weap_test_fire"
 		"\\lastShotSound\\weap_test_last\\reloadSound\\weap_test_reload"
-		"\\reloadEmptySound\\weap_test_empty\\raiseSound\\weap_raise"
+		"\\reloadEmptySound\\weap_test_empty\\raiseSound\\weap_raise\\rechamberSound\\weap_bolt"
 		"\\putawaySound\\weap_away");
 	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
 	CHECK(!strcmp(weapon.fireSound, "weap_test_fire"));
@@ -50,6 +50,7 @@ static void ReadsSoundAliases(void) {
 	CHECK(!strcmp(weapon.reloadSound, "weap_test_reload"));
 	CHECK(!strcmp(weapon.reloadEmptySound, "weap_test_empty"));
 	CHECK(!strcmp(weapon.raiseSound, "weap_raise"));
+	CHECK(!strcmp(weapon.rechamberSound, "weap_bolt"));
 	CHECK(!strcmp(weapon.putawaySound, "weap_away"));
 }
 
@@ -389,6 +390,17 @@ static void TestActionSound(void) {
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
 }
 
+// a spent launcher's fire animation throws the tube away; going back to the
+// idle pose would put it in the hands again
+static void KeepsTheShotPoseWithNothingLeftAndNoEmptyPose(void) {
+	weaponDef_t def = {0};
+
+	CHECK(BG_WeaponHoldsShotPose(&def, 0));
+	CHECK(!BG_WeaponHoldsShotPose(&def, 1));
+	Q_strncpyz(def.anims.emptyIdleAnim, "empty", sizeof(def.anims.emptyIdleAnim));
+	CHECK(!BG_WeaponHoldsShotPose(&def, 0));
+}
+
 static void NamesItsExplosionEffect(void) {
 	weaponDef_t def;
 
@@ -440,6 +452,7 @@ int main(void) {
 	FiresAnAutomaticAtItsFireTime();
 	FiresASemiAutomaticOncePerPull();
 	WaitsWhenTheWeaponCannotFire();
+	KeepsTheShotPoseWithNothingLeftAndNoEmptyPose();
 	HoldsASemiAutomaticBroughtUpWithTheTriggerHeld();
 	CyclesABoltActionAfterItsFireTime();
 	SwitchesInTheOldDropAndTheNewRaiseTime();

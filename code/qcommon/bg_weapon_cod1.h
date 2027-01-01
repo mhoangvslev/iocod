@@ -224,6 +224,7 @@ typedef struct {
     /* Sound aliases */
     char  fireSound[MAX_QPATH];
     char  lastShotSound[MAX_QPATH];
+    char  rechamberSound[MAX_QPATH];
     char  reloadSound[MAX_QPATH];
     char  reloadEmptySound[MAX_QPATH];
     char  raiseSound[MAX_QPATH];
@@ -254,6 +255,7 @@ typedef struct {
 
 void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 	const vec3_t ownerVelocity, missile_t *missile );
+qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );
 /* The weapon_t that cgame knows a grenade or rocket by, WP_NONE for others */
@@ -284,6 +286,8 @@ typedef enum {
 
 weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
 	int reload, qboolean shot );
+// msec from a shot to the sound of its bolt being worked, -1 for no such sound
+int BG_WeaponBoltDelayMsec( const weaponDef_t *def );
 const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act );
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
 float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );

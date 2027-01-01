@@ -1403,6 +1403,18 @@ static void S_AL_StartShapedSound( vec3_t origin, int entnum, int entchannel, sf
 	qalSourcePlay(curSource->alSource);
 }
 
+static void S_AL_StopShapedSound( int entnum, int sfx, qboolean local )
+{
+	int i;
+
+	for(i = 0; i < srcCount; i++)
+	{
+		if(srcList[i].isPlaying && !srcList[i].isLooping && srcList[i].sfx == sfx &&
+				srcList[i].entity == (local ? -1 : entnum))
+			S_AL_SrcKill(i);
+	}
+}
+
 /*
 =================
 S_AL_ClearLoopingSounds
@@ -2860,6 +2872,7 @@ qboolean S_AL_Init( soundInterface_t *si )
 	si->Shutdown = S_AL_Shutdown;
 	si->StartSound = S_AL_StartSound;
 	si->StartShapedSound = S_AL_StartShapedSound;
+	si->StopShapedSound = S_AL_StopShapedSound;
 	si->StartLocalSound = S_AL_StartLocalSound;
 	si->StartBackgroundTrack = S_AL_StartBackgroundTrack;
 	si->StopBackgroundTrack = S_AL_StopBackgroundTrack;
