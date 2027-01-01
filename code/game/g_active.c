@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #include "g_scr.h"
 #include "g_respawn.h"
+#include "bg_playeranim.h"
 
 
 /*
@@ -983,6 +984,12 @@ void ClientThink_real( gentity_t *ent ) {
 		Pmove (&pm);
 #else
 		Pmove (&pm);
+#endif
+
+#ifdef STANDALONE
+	// the stance, for the animation other players see
+	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS ) )
+		| BG_PlayerStanceFlags( client->ps.pm_flags, client->buttons );
 #endif
 
 	// save results of pmove

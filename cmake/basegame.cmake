@@ -40,6 +40,7 @@ if(BUILD_STANDALONE)
     list(APPEND CGAME_SOURCES
         ${SOURCE_DIR}/cgame/cg_codscoreboard.c
         ${SOURCE_DIR}/cgame/cg_character.c
+        ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
         ${SOURCE_DIR}/ui/ui_localize.c)
 endif()
@@ -67,6 +68,7 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/g_arenas.c
     ${SOURCE_DIR}/game/g_bot.c
     ${SOURCE_DIR}/game/g_client.c
+    ${SOURCE_DIR}/game/g_corpse.c
     ${SOURCE_DIR}/game/g_cmds.c
     ${SOURCE_DIR}/game/g_combat.c
     ${SOURCE_DIR}/game/g_items.c
@@ -108,6 +110,8 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+        ${SOURCE_DIR}/game/bg_playeranim.c
+        ${SOURCE_DIR}/qcommon/xpose.c
         ${GAME_GSC_SOURCES}
     )
 

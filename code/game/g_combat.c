@@ -471,6 +471,9 @@ player_die
 void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath ) {
 	gentity_t	*ent;
 	int			anim;
+#ifdef STANDALONE
+	int			death;			// which of the three death animations
+#endif
 	int			contents;
 	int			killer;
 	int			i;
@@ -638,6 +641,23 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 		}
 	}
 
+#ifdef STANDALONE
+	/* the death animation is set before the callback, which clones the body */
+	{
+		static int lastDeath;
+
+		// names this death to the clients: the body made of the player has it too
+		self->s.time2 = level.time;
+		death = lastDeath;
+		lastDeath = ( lastDeath + 1 ) % 3;
+		anim = death == 0 ? BOTH_DEATH1 : death == 1 ? BOTH_DEATH2 : BOTH_DEATH3;
+		self->client->ps.legsAnim =
+			( ( self->client->ps.legsAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
+		self->client->ps.torsoAnim =
+			( ( self->client->ps.torsoAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
+	}
+#endif
+
 	/* Fire GSC player killed callback */
 	{
 		int hitLoc = 0;
@@ -686,36 +706,12 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 #ifdef STANDALONE
 	/* CoD1: no gib system — always use normal death animation path.
 	   Die callback cleared after death (CoD1 corpses are non-interactive). */
-	{
-		static int lastDeath;
+	G_AddEvent( self, EV_DEATH1 + death, killer );
 
-		switch ( lastDeath ) {
-		case 0:
-			anim = BOTH_DEATH1;
-			break;
-		case 1:
-			anim = BOTH_DEATH2;
-			break;
-		case 2:
-		default:
-			anim = BOTH_DEATH3;
-			break;
-		}
-
-		self->client->ps.legsAnim =
-			( ( self->client->ps.legsAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
-		self->client->ps.torsoAnim =
-			( ( self->client->ps.torsoAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
-
-		G_AddEvent( self, EV_DEATH1 + lastDeath, killer );
-
-		/* CoD1: clear die/think — corpse is passive, not gibable */
-		self->die = NULL;
-		self->think = NULL;
-		self->nextthink = 0;
-
-		lastDeath = ( lastDeath + 1 ) % 3;
-	}
+	/* CoD1: clear die/think — corpse is passive, not gibable */
+	self->die = NULL;
+	self->think = NULL;
+	self->nextthink = 0;
 #else
 	// never gib in a nodrop
 	contents = trap_PointContents( self->r.currentOrigin, -1 );

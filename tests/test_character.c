@@ -49,5 +49,15 @@ int main( void ) {
 	BG_CharacterEncode( &in, small, sizeof( small ) );
 	CHECK( !strcmp( small, "3 4" ) );
 
+	// the weapon's name and class travel with it, for the animation to choose
+	Q_strncpyz( in.weapon, "kar98k_mp", sizeof( in.weapon ) );
+	Q_strncpyz( in.weaponClass, "rifle", sizeof( in.weaponClass ) );
+	BG_CharacterEncode( &in, text, sizeof( text ) );
+	CHECK( !strcmp( text, "3 4 7:tag_weapon_right @kar98k_mp:rifle" ) );
+	CHECK( BG_CharacterDecode( text, &out ) );
+	CHECK( out.numParts == 3 );
+	CHECK( !strcmp( out.weapon, "kar98k_mp" ) );
+	CHECK( !strcmp( out.weaponClass, "rifle" ) );
+
 	return TEST_RESULT();
 }

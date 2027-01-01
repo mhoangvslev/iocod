@@ -14,9 +14,11 @@ typedef struct {
 typedef struct {
 	int				numParts;		// parts[0] is the body
 	characterPart_t	parts[CHARACTER_MAX_PARTS];
+	char			weapon[CHARACTER_MAX_TAG];		// weapon file in hand, or empty
+	char			weaponClass[CHARACTER_MAX_TAG];	// its weaponClass
 } character_t;
 
-// "3 4 7:tag_weapon_right"
+// "3 4 7:tag_weapon_right @kar98k_mp:rifle"
 void		BG_CharacterEncode( const character_t *ch, char *out, int outSize );
 qboolean	BG_CharacterDecode( const char *text, character_t *ch );
 

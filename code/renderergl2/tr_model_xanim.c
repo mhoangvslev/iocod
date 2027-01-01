@@ -7,7 +7,6 @@ Loads xanim binary files (CoD1 V14 / 0x0E format) and provides:
   R_EvalXAnimBones -- evaluate bones at a given frame
 
 Also owns:
-  XModel_ComputeWorldBones  -- recompute world transforms from local
   R_StoreXModelBindPose     -- cache bind-pose bones by model handle
 
 Binary format (little-endian, version 0x0E):
@@ -126,27 +125,6 @@ static byte           s_blendTorsoMask[ XMODEL_MAX_BONES * 2 ];
 
 static int R_FindBoneByNames( const xmBone_t *bones, int numBones,
                               const char *const *names, int numNames );
-
-/* ===========================================================================
-   XModel_ComputeWorldBones
-   =========================================================================== */
-
-void XModel_ComputeWorldBones( xmBone_t *bones, int numBones )
-{
-    int i;
-    for ( i = 0; i < numBones; i++ ) {
-        int p = bones[i].parent;
-        if ( p >= 0 && p < i ) {           /* parent must already be processed */
-            vec3_t rotTrans;
-            Quat_Mul   ( bones[p].wRot, bones[i].lRot,   bones[i].wRot  );
-            Quat_RotVec( bones[p].wRot, bones[i].lTrans, rotTrans        );
-            VectorAdd  ( bones[p].wTrans, rotTrans,       bones[i].wTrans );
-        } else {
-            VectorCopy ( bones[i].lTrans, bones[i].wTrans );
-            Vector4Copy( bones[i].lRot,   bones[i].wRot   );
-        }
-    }
-}
 
 /* ===========================================================================
    Bind-pose storage
@@ -397,7 +375,9 @@ void R_UpdateXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
    the bind pose.
    =========================================================================== */
 
-void R_UpdatePlayerPose( qhandle_t modelHandle, qhandle_t animHandle, float frame )
+void R_UpdatePlayerPose( qhandle_t modelHandle,
+                         qhandle_t legsAnimHandle, float legsFrame,
+                         qhandle_t torsoAnimHandle, float torsoFrame )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -408,7 +388,16 @@ void R_UpdatePlayerPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
 
     numBones = s_bindCount[idx];
 
-    XModel_OffsetPose( s_bindPose[idx], numBones, R_EvalXAnimBones, animHandle, frame, workBones );
+    XModel_OffsetPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legsAnimHandle, legsFrame,
+                       workBones );
+    if ( torsoAnimHandle > 0 &&
+         ( torsoAnimHandle != legsAnimHandle || torsoFrame != legsFrame ) ) {
+        xmBone_t torsoBones[XMODEL_MAX_BONES];
+
+        XModel_OffsetPose( s_bindPose[idx], numBones, R_EvalXAnimBones, torsoAnimHandle,
+                           torsoFrame, torsoBones );
+        XModel_MergeTorso( workBones, torsoBones, numBones, "bip01 spine" );
+    }
     XModel_ComputeWorldBones( workBones, numBones );
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
