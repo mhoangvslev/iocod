@@ -60,7 +60,7 @@ Each play picks one row among those in range of the listener, weighted by `proba
 
 ## MP3
 
-`code/client/snd_codec_mp3.c` decodes with libmpg123 (LGPL 2.1), chosen by the maintainer on 2027-01-01. CMake downloads a pinned release and links it statically (`cmake/libraries/mpg123.cmake`). `USE_INTERNAL_MPG123=OFF` uses the system's `libmpg123` if pkg-config finds one, and `USE_CODEC_MP3=OFF` leaves MP3 out, which is the default for Emscripten. Configuring needs network access the first time.
+`code/client/snd_codec_mp3.c` decodes with libmpg123 (LGPL 2.1), chosen by the maintainer on 2027-01-01. CMake downloads a pinned release and links it statically (`cmake/libraries/mpg123.cmake`). `USE_INTERNAL_MPG123=OFF` uses the system's `libmpg123` if pkg-config finds one, and `USE_CODEC_MP3=OFF` leaves MP3 out, which is the default for Emscripten. Configuring needs network access the first time. With MSVC, the download is patched to leave out the generic ASM language, which its CMake project enables and MSVC cannot build.
 
 ## Footsteps and landings
 

@@ -17,12 +17,17 @@ endif()
 
 if(NOT MPG123_FOUND)
     include(FetchContent)
+    set(MPG123_PATCH "")
+    if(MSVC)
+        set(MPG123_PATCH ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/mpg123_msvc.cmake)
+    endif()
     # SOURCE_SUBDIR names no CMake project, so this only downloads
     FetchContent_Declare(mpg123
         URL https://downloads.sourceforge.net/project/mpg123/mpg123/1.34.1/mpg123-1.34.1.tar.bz2
             https://www.mpg123.de/download/mpg123-1.34.1.tar.bz2
         URL_HASH SHA256=e96ff1978a60511fa2e23c06bcd056d81f57e2a11de7d3dcbbaca71975fcb0ad
-        SOURCE_SUBDIR none)
+        SOURCE_SUBDIR none
+        PATCH_COMMAND "${MPG123_PATCH}")
     FetchContent_MakeAvailable(mpg123)
 
     function(add_mpg123)
