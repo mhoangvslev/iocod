@@ -25,6 +25,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // be a valid snapshot this frame
 
 #include "cg_local.h"
+#include "cg_scrcvar.h"
+#include "cg_scoredeaths.h"
+
+#include "cg_scrmsg.h"
 #ifdef MISSIONPACK
 #include "../../ui/menudef.h"
 
@@ -62,24 +66,6 @@ static int CG_ValidOrder(const char *p) {
 void CG_ScrHud_Reset( void )
 {
 	memset( cgs.scrHudElems, 0, sizeof( cgs.scrHudElems ) );
-}
-
-static void CG_ScrSetCvar_ServerCommand( void )
-{
-	const char *name;
-	const char *value;
-
-	if ( trap_Argc() < 3 ) {
-		return;
-	}
-
-	name = CG_Argv( 1 );
-	value = CG_Argv( 2 );
-	if ( !name || !name[0] || !value ) {
-		return;
-	}
-
-	trap_Cvar_Set( name, value );
 }
 
 static void CG_ScrMenu_ServerCommand( void )
@@ -135,7 +121,7 @@ static void CG_ScrHud_ServerCommand( void )
 		cgScrHudElem_t *elem;
 		char            oldShader[MAX_QPATH];
 
-		if ( trap_Argc() < 14 ) {
+		if ( trap_Argc() < 15 ) {
 			return;
 		}
 
@@ -158,7 +144,7 @@ static void CG_ScrHud_ServerCommand( void )
 		elem->color[3] = (float)atof( CG_Argv( 9 ) );
 		elem->width = atoi( CG_Argv( 10 ) );
 		elem->height = atoi( CG_Argv( 11 ) );
-		Q_strncpyz( elem->text, CG_Argv( 12 ), sizeof( elem->text ) );
+		CG_FormatScriptMessage( CG_Argv( 12 ), elem->text, sizeof( elem->text ) );
 		Q_strncpyz( elem->shader, CG_Argv( 13 ), sizeof( elem->shader ) );
 		elem->align = atoi( CG_Argv( 14 ) );
 
@@ -346,6 +332,7 @@ void CG_SetConfigValues( void ) {
 	}
 #endif
 	cg.warmup = atoi( CG_ConfigString( CS_WARMUP ) );
+	trap_Cvar_Set( "r_sceneFog", CG_ConfigString( CS_SCENEFOG ) );
 }
 
 /*
@@ -422,6 +409,8 @@ static void CG_ConfigStringModified( void ) {
 		CG_StartMusic();
 	} else if ( num == CS_SERVERINFO ) {
 		CG_ParseServerinfo();
+	} else if ( num == CS_SCENEFOG ) {
+		trap_Cvar_Set( "r_sceneFog", str );
 	} else if ( num == CS_WARMUP ) {
 		CG_ParseWarmup();
 	} else if ( num == CS_SCORES1 ) {
@@ -1175,10 +1164,17 @@ static void CG_ServerCommand( void ) {
 	/* CoD1 commands: 'f' for left-bottom, 'g' for center (bold) */
 	if ( !strcmp( cmd, "f" ) ) {
 		/* iprintln - show in on-screen chat area (left bottom) */
+#ifdef STANDALONE
+		char msg[MAX_STRING_CHARS];
+#else
 		const char *msg = CG_Argv(1);
+#endif
 		int len;
 		int i;
 
+#ifdef STANDALONE
+		CG_FormatScriptMessage( CG_Argv(1), msg, sizeof( msg ) );
+#endif
 		CG_Printf( "%s\n", msg );
 
 		/* Add to iprintln message queue */
@@ -1196,7 +1192,14 @@ static void CG_ServerCommand( void ) {
 	}
 	if ( !strcmp( cmd, "g" ) ) {
 		/* iprintlnbold - show in center */
-		CG_CenterPrint( CG_Argv(1), SCREEN_HEIGHT * 0.30, BIGCHAR_WIDTH );
+#ifdef STANDALONE
+		char msg[MAX_STRING_CHARS];
+
+		CG_FormatScriptMessage( CG_Argv(1), msg, sizeof( msg ) );
+#else
+		const char *msg = CG_Argv(1);
+#endif
+		CG_CenterPrint( msg, SCREEN_HEIGHT * 0.30, BIGCHAR_WIDTH );
 		return;
 	}
 
@@ -1258,6 +1261,13 @@ static void CG_ServerCommand( void ) {
 
 	if ( !strcmp( cmd, "vtell" ) ) {
 		CG_VoiceChat( SAY_TELL );
+		return;
+	}
+#endif
+
+#ifdef STANDALONE
+	if ( !strcmp( cmd, "sbdeaths" ) ) {
+		CG_ParseScoreDeaths();
 		return;
 	}
 #endif

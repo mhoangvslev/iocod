@@ -3251,7 +3251,8 @@ static int GScr_Fn_Print( gsc_Context *ctx )
     return 0;
 }
 
-/* Helper: build message from GSC args */
+/* Helper: build message from GSC args.  They are sent apart (\x15) so that the
+   client can translate them; a player is sent as their name. */
 static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize )
 {
     int  i, n = gsc_numargs( ctx );
@@ -3259,8 +3260,19 @@ static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize )
     int  offset = 0;
 
     buffer[ 0 ] = '\0';
-    for ( i = 0; i < n && offset < bufferSize - 1; i++ ) {
-        const char *arg = G_Scr_StringifyArg( ctx, i, buf, sizeof( buf ) );
+    for ( i = 0; i < n && offset < bufferSize - 2; i++ ) {
+        const gentity_t *ent = gsc_get_type( ctx, i ) == GSC_TYPE_OBJECT ?
+            G_Scr_GetEntityFromArg( ctx, i ) : NULL;
+        const char *arg;
+
+        if ( ent >= g_entities && ent < g_entities + MAX_CLIENTS && ent->client ) {
+            arg = ent->client->pers.netname;
+        } else {
+            arg = G_Scr_StringifyArg( ctx, i, buf, sizeof( buf ) );
+        }
+        if ( i ) {
+            buffer[ offset++ ] = '\x15';
+        }
         Q_strncpyz( buffer + offset, arg, bufferSize - offset );
         offset += strlen( buffer + offset );
     }
@@ -4023,8 +4035,27 @@ static int GScr_Fn_GetCvar( gsc_Context *ctx )
 static int GScr_Fn_AmbientPlay( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_AmbientStop( gsc_Context *ctx ) { (void)ctx; return 0; }
 
-/* setCullFog — client-side, no-op on server */
-static int GScr_Fn_SetCullFog( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* setCullFog / setExpFog — the client draws it, see g_fog.c */
+void G_FogString( qboolean exponential, const float *args, int numArgs, char *out, int outSize );
+
+static void G_Scr_SetFog( gsc_Context *ctx, qboolean exponential )
+{
+    float args[ 6 ];
+    char  fog[ MAX_STRING_CHARS ];
+    int   i, n = gsc_numargs( ctx );
+
+    if ( n > (int)ARRAY_LEN( args ) ) {
+        n = ARRAY_LEN( args );
+    }
+    for ( i = 0; i < n; i++ ) {
+        args[ i ] = gsc_get_float( ctx, i );
+    }
+    G_FogString( exponential, args, n, fog, sizeof( fog ) );
+    trap_SetConfigstring( CS_SCENEFOG, fog );
+}
+
+static int GScr_Fn_SetCullFog( gsc_Context *ctx ) { G_Scr_SetFog( ctx, qfalse ); return 0; }
+static int GScr_Fn_SetExpFog( gsc_Context *ctx ) { G_Scr_SetFog( ctx, qtrue ); return 0; }
 
 /* =========================================================================
    Team score functions for CoD1 GSC compatibility
@@ -4306,6 +4337,7 @@ static void G_Scr_RegisterFunctions( void )
     gsc_register_function( g_scrCtx, NULL, "ambientplay",  GScr_Fn_AmbientPlay );
     gsc_register_function( g_scrCtx, NULL, "ambientstop",  GScr_Fn_AmbientStop );
     gsc_register_function( g_scrCtx, NULL, "setcullfog",   GScr_Fn_SetCullFog );
+    gsc_register_function( g_scrCtx, NULL, "setexpfog",    GScr_Fn_SetExpFog );
     gsc_register_function( g_scrCtx, NULL, "loadfx",       GScr_Fn_LoadFx );
     gsc_register_function( g_scrCtx, NULL, "playfx",       GScr_Fn_PlayFx );
     gsc_register_function( g_scrCtx, NULL, "playfxontag",  GScr_Fn_PlayFxOnTag );
@@ -4690,6 +4722,9 @@ void G_Scr_Init( void )
     }
 
     G_Scr_GetGametypeString( gametype, sizeof( gametype ) );
+    // g_gametype holds Q3's numbers, clients need the script's name
+    trap_Cvar_Register( NULL, "g_scriptGametype", "", CVAR_SERVERINFO | CVAR_ROM );
+    trap_Cvar_Set( "g_scriptGametype", gametype );
 
     /*
      Script namespaces (no .gsc extension — the read_file callback adds it).

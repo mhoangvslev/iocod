@@ -16,6 +16,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
 | [build-and-test.md](build-and-test.md) | build options, game data, unit tests, load test |
 | [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |
+| [test-maps.md](test-maps.md) | small maps for comparing with retail; map format and compiler |
 | [merging.md](merging.md) | when a pull request may merge on its own |
 
 ## CoD1 and UO

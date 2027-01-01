@@ -784,6 +784,37 @@ UI_DrawProportionalString
 =================
 */
 void UI_DrawProportionalString( int x, int y, const char* str, int style, vec4_t color ) {
+#ifdef STANDALONE
+	// CoD's data has no Quake menu fonts: write in the game's font
+	float		scale = ( style & UI_SMALLFONT ? 0.25f : 0.4f ) * cgs.hudFont.glyphScale;
+	float		width = 0, xx, yy;
+	glyphInfo_t	*glyph;
+	const char	*s;
+	vec4_t		shadow = { 0, 0, 0, 1 };
+	int			pass;
+
+	for ( s = str; *s; s++ ) {
+		width += cgs.hudFont.glyphs[*s & 255].xSkip * scale;
+	}
+	if ( ( style & UI_FORMATMASK ) == UI_CENTER ) {
+		x -= width / 2;
+	} else if ( ( style & UI_FORMATMASK ) == UI_RIGHT ) {
+		x -= width;
+	}
+	shadow[3] = color[3];
+	for ( pass = style & UI_DROPSHADOW ? 0 : 1; pass < 2; pass++ ) {
+		trap_R_SetColor( pass ? color : shadow );
+		xx = x + ( pass ? 0 : 1 );
+		yy = y + ( pass ? 0 : 1 ) + 16 * 0.25f * cgs.hudFont.glyphScale;	// the baseline
+		for ( s = str; *s; s++ ) {
+			glyph = &cgs.hudFont.glyphs[*s & 255];
+			CG_Text_PaintChar( xx, yy - scale * glyph->top, glyph->imageWidth, glyph->imageHeight,
+				scale, glyph->s, glyph->t, glyph->s2, glyph->t2, glyph->glyph );
+			xx += glyph->xSkip * scale;
+		}
+	}
+	trap_R_SetColor( NULL );
+#else
 	vec4_t	drawcolor;
 	int		width;
 	float	sizeScale;
@@ -837,4 +868,5 @@ void UI_DrawProportionalString( int x, int y, const char* str, int style, vec4_t
 	}
 
 	UI_DrawProportionalString2( x, y, str, color, sizeScale, cgs.media.charsetProp );
+#endif
 }
