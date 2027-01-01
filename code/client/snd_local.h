@@ -90,6 +90,8 @@ typedef struct loopSound_s {
 	float		dopplerScale;
 	float		oldDopplerScale;
 	int			framenum;
+	float		distMin, distMax;	// of a sound alias; distMax 0: engine fall-off
+	float		volume;
 } loopSound_t;
 
 typedef struct
@@ -137,6 +139,7 @@ typedef struct
 	void (*StopAllSounds)( void );
 	void (*ClearLoopingSounds)( qboolean killall );
 	void (*AddLoopingSound)( int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx );
+	void (*AddShapedLoopingSound)( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape );
 	void (*AddRealLoopingSound)( int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx );
 	void (*StopLoopingSound)(int entityNum );
 	void (*Respatialize)( int entityNum, const vec3_t origin, vec3_t axis[3], int inwater );

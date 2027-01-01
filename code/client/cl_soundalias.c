@@ -80,6 +80,36 @@ void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 		sfx, &shape );
 }
 
+// The loop sound of an entity, added again every frame it plays. The name is an
+// alias, or a sound file as the engine has it.
+void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name ) {
+	static soundLoop_t	loops[MAX_GENTITIES];
+	const soundAlias_t	*a;
+	soundShape_t		shape;
+	sfxHandle_t			sfx;
+
+	if ( entnum < 0 || entnum >= MAX_GENTITIES || !name[0] ) {
+		return;
+	}
+	a = SA_Loop( &loops[entnum], name, Roll );
+	if ( !a ) {
+		if ( strchr( name, '.' ) ) {
+			S_AddLoopingSound( entnum, origin, vec3_origin, S_RegisterSound( name, qfalse ) );
+		}
+		return;
+	}
+	sfx = S_RegisterSound( va( "sound/%s", a->file ), qfalse );
+	if ( !sfx ) {
+		return;
+	}
+	Com_Memset( &shape, 0, sizeof( shape ) );
+	shape.volume = loops[entnum].volume;
+	shape.pitch = loops[entnum].pitch;
+	shape.distMin = a->distMin;
+	shape.distMax = a->distMax;
+	S_AddShapedLoopingSound( entnum, origin, sfx, &shape );
+}
+
 // snd "<alias>" [entity x y z]
 void CL_SoundCommand( void ) {
 	vec3_t	origin;

@@ -70,7 +70,11 @@ cgame turns the footstep and fall events into `step_run_<surface>` and `land_<su
 
 The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
 
-Movement raises events only when running, so `step_walk_*`, `step_sprint_*`, crouch and prone sounds and `gear_rattle_*` are not used.
+Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. `step_sprint_*` and `gear_rattle_*` are not used.
+
+## Loop sounds
+
+`ent playLoopSound(alias)` puts the alias name in a `CS_SOUNDS` configstring and its index in the entity's `loopSound`, and `stopLoopSound` clears it. The entity is sent to everyone wherever they are; the client fades it by the alias's distances. Each client draws one row, volume and pitch when the loop starts and keeps them (`SA_Loop`). A name with a dot is a sound file, as movers of the engine use. Players' entities take their loop sound from the player state, so a script's loop on a player is lost.
 
 ## Script sounds
 
@@ -85,7 +89,7 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 ## Known gaps
 
 - Other players' weapons are silent.
-- `playLoopSound` and `stopLoopSound` do nothing. The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
+- The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
 - Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
 - OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.

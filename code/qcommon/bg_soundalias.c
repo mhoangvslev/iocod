@@ -37,8 +37,11 @@ static const char *channelNames[SA_NUM_CHANNELS] = {
 	"announcer", "shellshock"
 };
 
+static int saLoad;
+
 void SA_Clear( void ) {
 	saCount = 0;
+	saLoad++;
 }
 
 int SA_Count( void ) {
@@ -469,4 +472,17 @@ float SA_Volume( const soundAlias_t *alias, float roll ) {
 
 float SA_Pitch( const soundAlias_t *alias, float roll ) {
 	return alias->pitchMin + roll * ( alias->pitchMax - alias->pitchMin );
+}
+
+const soundAlias_t *SA_Loop( soundLoop_t *loop, const char *name, float (*roll)( void ) ) {
+	if ( loop->load != saLoad || Q_stricmp( loop->name, name ) ) {
+		Q_strncpyz( loop->name, name, sizeof( loop->name ) );
+		loop->load = saLoad;
+		loop->alias = SA_Pick( name, -1, roll );
+		if ( loop->alias ) {
+			loop->volume = SA_Volume( loop->alias, roll() );
+			loop->pitch = SA_Pitch( loop->alias, roll() );
+		}
+	}
+	return loop->alias;
 }

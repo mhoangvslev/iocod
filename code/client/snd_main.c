@@ -53,6 +53,7 @@ static qboolean S_ValidSoundInterface( soundInterface_t *pSi )
 	if( !pSi->StopAllSounds ) return qfalse;
 	if( !pSi->ClearLoopingSounds ) return qfalse;
 	if( !pSi->AddLoopingSound ) return qfalse;
+	if( !pSi->AddShapedLoopingSound ) return qfalse;
 	if( !pSi->AddRealLoopingSound ) return qfalse;
 	if( !pSi->StopLoopingSound ) return qfalse;
 	if( !pSi->Respatialize ) return qfalse;
@@ -177,6 +178,18 @@ void S_AddLoopingSound( int entityNum, const vec3_t origin,
 {
 	if( si.AddLoopingSound ) {
 		si.AddLoopingSound( entityNum, origin, velocity, sfx );
+	}
+}
+
+/*
+=================
+S_AddShapedLoopingSound
+=================
+*/
+void S_AddShapedLoopingSound( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	if( si.AddShapedLoopingSound ) {
+		si.AddShapedLoopingSound( entityNum, origin, sfx, shape );
 	}
 }
 

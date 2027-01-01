@@ -746,6 +746,11 @@ static void CG_RegisterSounds( void ) {
 		if ( soundName[0] == '*' ) {
 			continue;	// custom sound
 		}
+#ifdef STANDALONE
+		if ( !strchr( soundName, '.' ) ) {
+			continue;	// a sound alias, not a file
+		}
+#endif
 		cgs.gameSounds[i] = trap_S_RegisterSound( soundName, qfalse );
 	}
 
