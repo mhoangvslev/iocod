@@ -38,6 +38,8 @@ iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
 
+iocod_test(corpse ${SOURCE_DIR}/game/g_corpse.c)
+
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 

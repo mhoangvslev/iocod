@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#include "g_corpse.h"
 #include "g_scr.h"
 
 // g_client.c -- client functions that don't happen every frame
@@ -502,17 +503,14 @@ void CopyToBodyQue( gentity_t *ent ) {
 	body->r.contents = CONTENTS_CORPSE;
 	body->r.ownerNum = ent->s.number;
 
-	body->nextthink = level.time + 5000;
+	// a reused place in the queue may still have the think of the body before
+	body->nextthink = G_CorpseRemovalDelay() ? level.time + G_CorpseRemovalDelay() : 0;
 	body->think = BodySink;
 
 	body->die = body_die;
 
 	// don't take more damage if already gibbed
-	if ( ent->health <= GIB_HEALTH ) {
-		body->takedamage = qfalse;
-	} else {
-		body->takedamage = qtrue;
-	}
+	body->takedamage = G_CorpseTakesDamage( ent->health );
 
 
 	VectorCopy ( body->s.pos.trBase, body->r.currentOrigin );
