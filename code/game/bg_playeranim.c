@@ -1,0 +1,537 @@
+// mp/playeranim.script: which animation a player's body plays.
+//
+//   DEFINES      set <condition> <name> = <value> AND <value> ...
+//   ANIMATIONS   STATE COMBAT { <movetype> { <conditions> { <commands> } } }
+//   EVENTS       <event> { <conditions> { <commands> } }
+//
+// Conditions are separated by commas and all hold; values joined by AND are
+// alternatives.  A command is one line, "both <anim>" or "legs <anim> torso
+// <anim>", and a block with several offers a choice.
+#include "../qcommon/q_shared.h"
+#include "bg_public.h"
+#include "bg_playeranim.h"
+
+#ifdef STANDALONE
+
+// below this speed a player is standing still
+#define PA_STILL_SPEED		10.0f
+
+#define PA_MAX_SETS			32
+#define PA_MAX_SET_VALUES	32
+
+enum {
+	PAC_NEVER,			// about something not drawn yet: mounted, vehicle, firing
+	PAC_DEFAULT,
+	PAC_WEAPONS,
+	PAC_WEAPONCLASS,
+	PAC_POSITION,
+	PAC_STRAFING,
+	PAC_MOVETYPE
+};
+
+static const char *listNames[PAL_NUM_LISTS] = {
+	"idle", "idlecr", "idleprone", "walk", "walkbk", "walkcr", "walkcrbk",
+	"walkprone", "walkpronebk", "run", "runbk", "runcr", "runcrbk",
+	"jump", "jumpbk", "land", "death"
+};
+
+typedef struct {
+	int		type;
+	char	name[MAX_QPATH];
+	int		numValues;
+	short	values[PA_MAX_SET_VALUES];
+} paSet_t;
+
+typedef struct {
+	playerAnimScript_t	*script;
+	char				*p;
+	paSet_t				sets[PA_MAX_SETS];
+	int					numSets;
+	qboolean			full;
+} paParser_t;
+
+static int PA_ConditionType( const char *s ) {
+	if ( !Q_stricmp( s, "default" ) )			return PAC_DEFAULT;
+	if ( !Q_stricmp( s, "weapons" ) )			return PAC_WEAPONS;
+	if ( !Q_stricmp( s, "weaponclass" ) )		return PAC_WEAPONCLASS;
+	if ( !Q_stricmp( s, "weapon_position" ) )	return PAC_POSITION;
+	if ( !Q_stricmp( s, "strafing" ) )			return PAC_STRAFING;
+	if ( !Q_stricmp( s, "movetype" ) )			return PAC_MOVETYPE;
+	return PAC_NEVER;
+}
+
+static int PA_ListForName( const char *s, int first, int end ) {
+	int i;
+
+	for ( i = first; i < end; i++ ) {
+		if ( !Q_stricmp( s, listNames[i] ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// an offset into the script's strings, which holds each one once, in lower case
+static int PA_String( paParser_t *pa, const char *s ) {
+	playerAnimScript_t	*sc = pa->script;
+	int					i, len = strlen( s ) + 1;
+
+	for ( i = 0; i < sc->numChars; i += strlen( sc->strings + i ) + 1 ) {
+		if ( !Q_stricmp( sc->strings + i, s ) ) {
+			return i;
+		}
+	}
+	if ( sc->numChars + len > PA_MAX_STRINGS ) {
+		pa->full = qtrue;
+		return -1;
+	}
+	Q_strncpyz( sc->strings + sc->numChars, s, len );
+	Q_strlwr( sc->strings + sc->numChars );
+	i = sc->numChars;
+	sc->numChars += len;
+	return i;
+}
+
+// the next token, without a trailing comma; *comma says whether it had one
+static const char *PA_Token( paParser_t *pa, qboolean newLines, qboolean *comma ) {
+	static char	token[MAX_TOKEN_CHARS];
+	int			len;
+
+	Q_strncpyz( token, COM_ParseExt( &pa->p, newLines ), sizeof( token ) );
+	len = strlen( token );
+	if ( comma ) {
+		*comma = qfalse;
+	}
+	if ( len && token[len - 1] == ',' ) {
+		token[len - 1] = '\0';
+		if ( comma ) {
+			*comma = qtrue;
+		}
+	}
+	return token;
+}
+
+// skips to the brace closing the one already read
+static void PA_SkipBraced( paParser_t *pa ) {
+	int depth = 1;
+
+	while ( depth ) {
+		const char *token = PA_Token( pa, qtrue, NULL );
+
+		if ( !token[0] ) {
+			return;
+		}
+		if ( !strcmp( token, "{" ) ) {
+			depth++;
+		} else if ( !strcmp( token, "}" ) ) {
+			depth--;
+		}
+	}
+}
+
+static void PA_AddValue( paParser_t *pa, playerAnimCondition_t *cond, int string ) {
+	playerAnimScript_t *sc = pa->script;
+
+	if ( sc->numValues >= PA_MAX_VALUES || string < 0 ) {
+		pa->full = qtrue;
+		return;
+	}
+	sc->values[sc->numValues++] = string;
+	cond->numValues++;
+}
+
+// a value, or the values of the DEFINES set it names
+static void PA_AddNamedValue( paParser_t *pa, playerAnimCondition_t *cond, const char *name ) {
+	int i, j;
+
+	for ( i = 0; i < pa->numSets; i++ ) {
+		if ( pa->sets[i].type == cond->type && !Q_stricmp( pa->sets[i].name, name ) ) {
+			for ( j = 0; j < pa->sets[i].numValues; j++ ) {
+				PA_AddValue( pa, cond, pa->sets[i].values[j] );
+			}
+			return;
+		}
+	}
+	PA_AddValue( pa, cond, PA_String( pa, name ) );
+}
+
+// "set <condition> <name> = a AND b", after "set"
+static void PA_ParseSet( paParser_t *pa ) {
+	paSet_t		scratch, *set;
+	const char	*token;
+
+	set = pa->numSets < PA_MAX_SETS ? &pa->sets[pa->numSets++] : &scratch;
+	memset( set, 0, sizeof( *set ) );
+	set->type = PA_ConditionType( PA_Token( pa, qfalse, NULL ) );
+	Q_strncpyz( set->name, PA_Token( pa, qfalse, NULL ), sizeof( set->name ) );
+	while ( ( token = PA_Token( pa, qfalse, NULL ) )[0] ) {
+		if ( !strcmp( token, "=" ) || !Q_stricmp( token, "AND" ) ) {
+			continue;
+		}
+		if ( set->numValues < PA_MAX_SET_VALUES ) {
+			set->values[set->numValues++] = PA_String( pa, token );
+		}
+	}
+}
+
+// the conditions of a block, from its first token to its brace
+static void PA_ParseConditions( paParser_t *pa, playerAnimBlock_t *block, const char *token,
+		qboolean comma ) {
+	playerAnimScript_t		*sc = pa->script;
+	playerAnimCondition_t	*cond = NULL;
+
+	block->firstCondition = sc->numConditions;
+	while ( token[0] && strcmp( token, "{" ) ) {
+		if ( !cond ) {
+			if ( sc->numConditions >= PA_MAX_CONDITIONS ) {
+				pa->full = qtrue;
+				PA_SkipBraced( pa );
+				return;
+			}
+			cond = &sc->conditions[sc->numConditions++];
+			cond->type = PA_ConditionType( token );
+			cond->firstValue = sc->numValues;
+			cond->numValues = 0;
+			block->numConditions++;
+		} else if ( Q_stricmp( token, "AND" ) ) {
+			PA_AddNamedValue( pa, cond, token );
+		}
+		if ( comma ) {
+			cond = NULL;
+		}
+		token = PA_Token( pa, qtrue, &comma );
+	}
+}
+
+// the command lines of a block, up to its closing brace
+static void PA_ParseCommands( paParser_t *pa, playerAnimBlock_t *block ) {
+	playerAnimScript_t	*sc = pa->script;
+	const char			*token;
+
+	block->firstCommand = sc->numCommands;
+	while ( ( token = PA_Token( pa, qtrue, NULL ) )[0] && strcmp( token, "}" ) ) {
+		playerAnimCommand_t	cmd = { -1, -1, 0 };
+
+		// one line: parts and their options
+		while ( token[0] ) {
+			qboolean	legs = !Q_stricmp( token, "both" ) || !Q_stricmp( token, "legs" );
+			qboolean	torso = !Q_stricmp( token, "both" ) || !Q_stricmp( token, "torso" );
+
+			if ( legs || torso ) {
+				int name = PA_String( pa, PA_Token( pa, qfalse, NULL ) );
+
+				if ( legs ) {
+					cmd.legs = name;
+				}
+				if ( torso ) {
+					cmd.torso = name;
+				}
+			} else if ( !Q_stricmp( token, "duration" ) ) {
+				cmd.duration = atoi( PA_Token( pa, qfalse, NULL ) );
+			}
+			token = PA_Token( pa, qfalse, NULL );
+		}
+
+		if ( cmd.legs < 0 && cmd.torso < 0 ) {
+			continue;		// turret animations
+		}
+		if ( sc->numCommands >= PA_MAX_COMMANDS ) {
+			pa->full = qtrue;
+			continue;
+		}
+		sc->commands[sc->numCommands++] = cmd;
+		block->numCommands++;
+	}
+}
+
+// the blocks of a movement type or event, after its opening brace
+static void PA_ParseList( paParser_t *pa, int list ) {
+	playerAnimScript_t	*sc = pa->script;
+	const char			*token;
+	qboolean			comma;
+
+	while ( ( token = PA_Token( pa, qtrue, &comma ) )[0] && strcmp( token, "}" ) ) {
+		playerAnimBlock_t *block;
+
+		if ( sc->numBlocks >= PA_MAX_BLOCKS ) {
+			pa->full = qtrue;
+			PA_SkipBraced( pa );
+			return;
+		}
+		block = &sc->blocks[sc->numBlocks++];
+		memset( block, 0, sizeof( *block ) );
+		block->list = list;
+		PA_ParseConditions( pa, block, token, comma );
+		PA_ParseCommands( pa, block );
+	}
+}
+
+// names of lists in braces: the movement types of a state, or the events
+static void PA_ParseLists( paParser_t *pa, int first, int end ) {
+	const char *token;
+
+	while ( ( token = PA_Token( pa, qtrue, NULL ) )[0] && strcmp( token, "}" ) ) {
+		int list = PA_ListForName( token, first, end );
+
+		PA_Token( pa, qtrue, NULL );		// {
+		if ( list < 0 ) {
+			PA_SkipBraced( pa );
+		} else {
+			PA_ParseList( pa, list );
+		}
+	}
+}
+
+qboolean BG_ParsePlayerAnimScript( playerAnimScript_t *script, const char *text ) {
+	static paParser_t	pa;
+	const char			*token;
+
+	memset( script, 0, sizeof( *script ) );
+	memset( &pa, 0, sizeof( pa ) );
+	pa.script = script;
+	pa.p = (char *)text;
+
+	COM_BeginParseSession( "playeranim.script" );
+	while ( ( token = PA_Token( &pa, qtrue, NULL ) )[0] ) {
+		if ( !Q_stricmp( token, "set" ) ) {
+			PA_ParseSet( &pa );
+		} else if ( !Q_stricmp( token, "STATE" ) ) {
+			// players are always in the combat state
+			qboolean combat = !Q_stricmp( PA_Token( &pa, qtrue, NULL ), "COMBAT" );
+
+			PA_Token( &pa, qtrue, NULL );	// {
+			if ( combat ) {
+				PA_ParseLists( &pa, 0, PAL_NUM_MOVETYPES );
+			} else {
+				PA_SkipBraced( &pa );
+			}
+		} else if ( !Q_stricmp( token, "EVENTS" ) ) {
+			// the rest of the file, with no braces around it
+			PA_ParseLists( &pa, PAL_NUM_MOVETYPES, PAL_NUM_LISTS );
+		}
+	}
+
+	if ( pa.full ) {
+		Com_Printf( "WARNING: playeranim.script is too big, part of it is ignored\n" );
+	}
+	return script->numBlocks > 0;
+}
+
+static qboolean PA_ConditionHolds( const playerAnimScript_t *sc, const playerAnimCondition_t *cond,
+		const playerAnimState_t *state ) {
+	static const char	*strafeNames[] = { "not", "left", "right" };
+	const char			*have;
+	int					i;
+
+	switch ( cond->type ) {
+	case PAC_DEFAULT:
+		return qtrue;
+	case PAC_WEAPONS:
+		have = state->weapon[0] ? state->weapon : "none";
+		break;
+	case PAC_WEAPONCLASS:
+		have = state->weaponClass;
+		break;
+	case PAC_POSITION:
+		have = state->ads ? "ads" : "hip";
+		break;
+	case PAC_STRAFING:
+		have = strafeNames[state->strafe];
+		break;
+	case PAC_MOVETYPE:
+		have = listNames[state->moveType];
+		break;
+	default:
+		return qfalse;
+	}
+
+	for ( i = 0; i < cond->numValues; i++ ) {
+		if ( !Q_stricmp( sc->strings + sc->values[cond->firstValue + i], have ) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+qboolean BG_PlayerAnimSelect( const playerAnimScript_t *script, int list,
+		const playerAnimState_t *state, int variant, playerAnimChoice_t *out ) {
+	int i, j;
+
+	memset( out, 0, sizeof( *out ) );
+	for ( i = 0; i < script->numBlocks; i++ ) {
+		const playerAnimBlock_t		*block = &script->blocks[i];
+		const playerAnimCommand_t	*cmd;
+
+		if ( block->list != list ) {
+			continue;
+		}
+		for ( j = 0; j < block->numConditions; j++ ) {
+			if ( !PA_ConditionHolds( script, &script->conditions[block->firstCondition + j], state ) ) {
+				break;
+			}
+		}
+		if ( j < block->numConditions ) {
+			continue;
+		}
+		if ( !block->numCommands ) {
+			return qfalse;
+		}
+		cmd = &script->commands[block->firstCommand + abs( variant ) % block->numCommands];
+		out->legs = cmd->legs < 0 ? NULL : script->strings + cmd->legs;
+		out->torso = cmd->torso < 0 ? NULL : script->strings + cmd->torso;
+		out->duration = cmd->duration;
+		return qtrue;
+	}
+	return qfalse;
+}
+
+void BG_PlayerAnimMovement( int eFlags, float forward, float right, playerAnimState_t *state ) {
+	qboolean	back, moving;
+
+	state->ads = ( eFlags & EF_ADS ) != 0;
+	state->strafe = PAS_NOT;
+	moving = forward * forward + right * right >= PA_STILL_SPEED * PA_STILL_SPEED;
+	// the script never strafes a player who is moving backwards
+	back = moving && forward < 0 && -forward >= 0.5f * fabs( right );
+	if ( moving && !back && fabs( right ) > fabs( forward ) ) {
+		state->strafe = right > 0 ? PAS_RIGHT : PAS_LEFT;
+	}
+
+	if ( eFlags & EF_PRONE ) {
+		state->moveType = !moving ? PAL_IDLEPRONE : back ? PAL_WALKPRONEBK : PAL_WALKPRONE;
+	} else if ( !moving ) {
+		state->moveType = ( eFlags & EF_CROUCHING ) ? PAL_IDLECR : PAL_IDLE;
+	} else if ( eFlags & EF_CROUCHING ) {
+		// a player aiming walks
+		if ( state->ads ) {
+			state->moveType = back ? PAL_WALKCRBK : PAL_WALKCR;
+		} else {
+			state->moveType = back ? PAL_RUNCRBK : PAL_RUNCR;
+		}
+	} else if ( state->ads ) {
+		state->moveType = back ? PAL_WALKBK : PAL_WALK;
+	} else {
+		state->moveType = back ? PAL_RUNBK : PAL_RUN;
+	}
+}
+
+// not seen for this long: what was known is old
+#define PA_SEEN_GAP			500
+// a fall this long ends in a landing even without a jump
+#define PA_FALL_TIME		300
+
+void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *track,
+		const playerAnimInput_t *in, int time ) {
+	qboolean			inAir = !in->onGround;
+	playerAnimState_t	now;
+	vec3_t				angles, forward, right;
+
+	VectorClear( angles );
+	angles[YAW] = in->yaw;
+	AngleVectors( angles, forward, right, NULL );
+	memset( &now, 0, sizeof( now ) );
+	BG_PlayerAnimMovement( in->eFlags, DotProduct( in->velocity, forward ),
+		DotProduct( in->velocity, right ), &now );
+	now.weapon = in->weapon;
+	now.weaponClass = in->weaponClass;
+
+	if ( !track->seenTime || time - track->seenTime > PA_SEEN_GAP || time < track->seenTime ) {
+		track->event = 0;
+		track->inAir = inAir;
+		track->state = now;
+		track->airTime = time;
+	}
+	track->seenTime = time;
+	// the weapon can change in the air; the movement is the one left the ground with
+	track->state.weapon = now.weapon;
+	track->state.weaponClass = now.weaponClass;
+	track->state.ads = now.ads;
+
+	if ( inAir && !track->inAir ) {
+		track->airTime = time;
+		// going up is a jump; stepping off a ledge is not
+		if ( in->velocity[2] > 50 ) {
+			int list = ( track->state.moveType == PAL_RUNBK || track->state.moveType == PAL_WALKBK )
+				? PAL_JUMPBK : PAL_JUMP;
+
+			if ( BG_PlayerAnimSelect( script, list, &track->state, 0, &track->eventChoice ) ) {
+				track->event = PAL_JUMP;
+				track->eventTime = time;
+			}
+		}
+	} else if ( !inAir && track->inAir ) {
+		if ( ( track->event == PAL_JUMP || time - track->airTime > PA_FALL_TIME )
+			&& BG_PlayerAnimSelect( script, PAL_LAND, &now, 0, &track->eventChoice ) ) {
+			track->event = PAL_LAND;
+			track->eventTime = time;
+		} else {
+			track->event = 0;
+		}
+	}
+	track->inAir = inAir;
+	if ( !inAir ) {
+		track->state = now;
+	}
+}
+
+void BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
+		int time, int (*animTime)( const char *name ), playerAnimPose_t *pose ) {
+	playerAnimChoice_t	move;
+
+	if ( !BG_PlayerAnimSelect( script, track->state.moveType, &track->state, 0, &move )
+		|| !move.legs ) {
+		move.legs = "pb_stand_alert";
+		move.torso = NULL;
+	}
+	pose->legs = move.legs;
+	pose->torso = move.torso ? move.torso : move.legs;
+	pose->legsStart = pose->torsoStart = 0;
+	pose->legsLoop = pose->torsoLoop = qtrue;
+
+	// a landing lasts as long as the script says, or as its animation
+	if ( track->event == PAL_LAND ) {
+		int duration = track->eventChoice.duration;
+
+		if ( !duration && track->eventChoice.legs ) {
+			duration = animTime( track->eventChoice.legs );
+		}
+		if ( time - track->eventTime >= duration ) {
+			track->event = 0;
+		}
+	}
+	if ( !track->event ) {
+		return;
+	}
+	if ( track->eventChoice.legs ) {
+		pose->legs = track->eventChoice.legs;
+		pose->legsStart = track->eventTime;
+		pose->legsLoop = qfalse;
+	}
+	if ( track->eventChoice.torso ) {
+		pose->torso = track->eventChoice.torso;
+		pose->torsoStart = track->eventTime;
+		pose->torsoLoop = qfalse;
+	}
+}
+
+qboolean BG_PlayerAnimDeath( const playerAnimScript_t *script, const playerAnimState_t *state,
+		int death, int clientNum, playerAnimChoice_t *out ) {
+	// the three numbers reach all of a longer list through the client number
+	return BG_PlayerAnimSelect( script, PAL_DEATH, state, death + 3 * clientNum, out );
+}
+
+int BG_PlayerStanceFlags( int pmFlags, int buttons ) {
+	int flags = 0;
+
+	if ( pmFlags & PMF_PRONE ) {
+		flags = EF_PRONE;
+	} else if ( pmFlags & PMF_DUCKED ) {
+		flags = EF_CROUCHING;
+	}
+	if ( buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) {
+		flags |= EF_ADS;
+	}
+	return flags;
+}
+
+#endif // STANDALONE

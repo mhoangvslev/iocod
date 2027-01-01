@@ -617,7 +617,7 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_XANIMFRAMERATE:
 		return re.XAnimFramerate( args[1] );
 	case CG_R_UPDATEXMODELPOSE:
-		re.UpdatePlayerPose( args[1], args[2], VMF(3) );
+		re.UpdatePlayerPose( args[1], args[2], VMF(3), args[4], VMF(5) );
 		return 0;
 	case CG_R_ATTACHXMODELPOSE:
 		re.AttachXModelPose( args[1], args[2], VMA(3) );

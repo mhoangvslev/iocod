@@ -1,0 +1,302 @@
+// mp/playeranim.script: parsing it and choosing an animation.  The script here
+// is made up, in the stock file's format.
+#include "q_shared.h"
+#include "bg_public.h"
+#include "bg_playeranim.h"
+#include "test.h"
+
+static const char *script =
+"// a comment\r\n"
+"DEFINES\r\n"
+"set weapons sticks = stick_mp AND other_stick_mp\r\n"
+"set weaponclass autofire = mg AND smg\r\n"
+"set movetype crouching = idlecr AND runcr\r\n"
+"ANIMATIONS\r\n"
+"STATE RELAXED\r\n"
+"{\r\n"
+"}\r\n"
+"STATE COMBAT\r\n"
+"{\r\n"
+"	idle\r\n"
+"	{\r\n"
+"		mounted mg42, firing\r\n"
+"		{\r\n"
+"			both turret_anim turretanim\r\n"
+"		}\r\n"
+"		weapons none\r\n"
+"		{\r\n"
+"			both stand_unarmed\r\n"
+"		}\r\n"
+"		weaponclass pistol AND grenade, weapon_position ads // a comment\r\n"
+"		{\r\n"
+"			BOTH Stand_Pistol_ADS\r\n"
+"		}\r\n"
+"		weapons sticks\r\n"
+"		{\r\n"
+"			both stand_stick\r\n"
+"		}\r\n"
+"		weaponclass lmg\r\n"
+"		{\r\n"
+"			legs stand_legs torso lmg_torso\r\n"
+"		}\r\n"
+"		weaponclass autofire\r\n"
+"		{\r\n"
+"			both stand_auto\r\n"
+"		}\r\n"
+"		default // rifles\r\n"
+"		{\r\n"
+"			both stand\r\n"
+"		}\r\n"
+"	}\r\n"
+"	walk\r\n"
+"	{\r\n"
+"		strafing left\r\n"
+"		{\r\n"
+"			both walk_left\r\n"
+"		}\r\n"
+"		strafing right\r\n"
+"		{\r\n"
+"			both walk_right\r\n"
+"		}\r\n"
+"		strafing not\r\n"
+"		{\r\n"
+"			both walk_forward\r\n"
+"		}\r\n"
+"	}\r\n"
+"	climbup\r\n"
+"	{\r\n"
+"		default\r\n"
+"		{\r\n"
+"			both climb\r\n"
+"		}\r\n"
+"	}\r\n"
+"}\r\n"
+"EVENTS\r\n"
+"fireweapon\r\n"
+"{\r\n"
+"	default\r\n"
+"	{\r\n"
+"		torso shoot\r\n"
+"	}\r\n"
+"}\r\n"
+"jump\r\n"
+"{\r\n"
+"	movetype run\r\n"
+"	{\r\n"
+"		legs runjump duration 5 blendtime 100\r\n"
+"	}\r\n"
+"	default\r\n"
+"	{\r\n"
+"		legs standjump duration 7\r\n"
+"	}\r\n"
+"}\r\n"
+"/*\r\n"
+"jumpbk { default { legs no } }\r\n"
+"*/\r\n"
+"land\r\n"
+"{\r\n"
+"	default\r\n"
+"	{\r\n"
+"		// nothing to play\r\n"
+"	}\r\n"
+"}\r\n"
+"DEATH\r\n"
+"{\r\n"
+"	movetype crouching\r\n"
+"	{\r\n"
+"		both crouch_death\r\n"
+"	}\r\n"
+"	default\r\n"
+"	{\r\n"
+"		both death_a\r\n"
+"		both death_b\r\n"
+"		both death_c\r\n"
+"	}\r\n"
+"}\r\n";
+
+static playerAnimScript_t parsed;
+
+// the legs animation chosen, "" if none
+static const char *Legs( int list, int strafe, qboolean ads, const char *weapon,
+		const char *weaponClass, int variant ) {
+	static playerAnimChoice_t	choice;
+	playerAnimState_t			state;
+
+	memset( &state, 0, sizeof( state ) );
+	state.moveType = list < PAL_NUM_MOVETYPES ? list : PAL_IDLE;
+	state.strafe = strafe;
+	state.ads = ads;
+	state.weapon = weapon;
+	state.weaponClass = weaponClass;
+	if ( !BG_PlayerAnimSelect( &parsed, list, &state, variant, &choice ) || !choice.legs ) {
+		return "";
+	}
+	return choice.legs;
+}
+
+static void CheckMovement( int eFlags, float forward, float right, int moveType, int strafe ) {
+	playerAnimState_t state;
+
+	memset( &state, 0, sizeof( state ) );
+	BG_PlayerAnimMovement( eFlags, forward, right, &state );
+	if ( state.moveType != moveType || state.strafe != strafe ) {
+		printf( "movement %i %g %g: got %i %i, want %i %i\n", eFlags, forward, right,
+			state.moveType, state.strafe, moveType, strafe );
+		testFailures++;
+	}
+}
+
+// every made up animation lasts half a second
+static int AnimTime( const char *name ) {
+	return 500;
+}
+
+// one snapshot of a player facing north
+static playerAnimPose_t Step( playerAnimTrack_t *track, int time, float north, float up,
+		qboolean onGround ) {
+	playerAnimInput_t	in;
+	playerAnimPose_t	pose;
+
+	memset( &in, 0, sizeof( in ) );
+	in.yaw = 90;
+	in.velocity[1] = north;
+	in.velocity[2] = up;
+	in.onGround = onGround;
+	in.weapon = "kar98k_mp";
+	in.weaponClass = "rifle";
+	BG_PlayerAnimTrack( &parsed, track, &in, time );
+	BG_PlayerAnimPose( &parsed, track, time, AnimTime, &pose );
+	return pose;
+}
+
+// what the player does over time: movement, jumps and death, for whoever poses them
+static void TestTrack( void ) {
+	playerAnimTrack_t	track;
+	playerAnimPose_t	pose;
+	playerAnimChoice_t	choice;
+
+	memset( &track, 0, sizeof( track ) );
+	pose = Step( &track, 1000, 0, 0, qtrue );
+	CHECK( !strcmp( pose.legs, "stand" ) && !strcmp( pose.torso, "stand" ) );
+	CHECK( pose.legsLoop && pose.torsoLoop );
+
+	// a jump from standing: the legs jump, once, and the torso carries on
+	pose = Step( &track, 1050, 0, 250, qfalse );
+	CHECK( !strcmp( pose.legs, "standjump" ) && !strcmp( pose.torso, "stand" ) );
+	CHECK( !pose.legsLoop && pose.torsoLoop && pose.legsStart == 1050 );
+	// held until the ground, whatever the speed does on the way
+	pose = Step( &track, 1500, 0, -250, qfalse );
+	CHECK( !strcmp( pose.legs, "standjump" ) );
+	// the script has no landing block here, so movement takes over
+	pose = Step( &track, 1650, 0, 0, qtrue );
+	CHECK( !strcmp( pose.legs, "stand" ) );
+
+	// stepping off a ledge is not a jump
+	pose = Step( &track, 1700, 0, -20, qfalse );
+	CHECK( !strcmp( pose.legs, "stand" ) );
+
+	// shot: the death goes by how they moved before the shot pushed them
+	memset( &track, 0, sizeof( track ) );
+	Step( &track, 2000, 0, 0, qtrue );
+	CHECK( BG_PlayerAnimDeath( &parsed, &track.state, 2, 0, &choice ) );
+	CHECK( !strcmp( choice.legs, "death_c" ) );
+}
+
+int main( void ) {
+	playerAnimChoice_t	choice;
+	playerAnimState_t	state;
+
+	CHECK( BG_ParsePlayerAnimScript( &parsed, script ) );
+
+	// the first matching block wins, and the weapon decides which one that is
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qfalse, "kar98k_mp", "rifle", 0 ), "stand" ) );
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qfalse, "", "", 0 ), "stand" ) == 0 );
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qfalse, "", "", 0 ), "stand_unarmed" ) );
+	// values joined by AND are alternatives; conditions split by commas all hold
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qtrue, "colt_mp", "pistol", 0 ), "stand_pistol_ads" ) );
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qtrue, "frag_mp", "grenade", 0 ), "stand_pistol_ads" ) );
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qfalse, "colt_mp", "pistol", 0 ), "stand" ) );
+	// sets from DEFINES, and names whatever their case
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qfalse, "Other_Stick_mp", "grenade", 0 ), "stand_stick" ) );
+	CHECK( !strcmp( Legs( PAL_IDLE, PAS_NOT, qfalse, "mp40_mp", "SMG", 0 ), "stand_auto" ) );
+
+	// legs and torso named apart
+	memset( &state, 0, sizeof( state ) );
+	state.weapon = "mg34_mp";
+	state.weaponClass = "lmg";
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( choice.legs && !strcmp( choice.legs, "stand_legs" ) );
+	CHECK( choice.torso && !strcmp( choice.torso, "lmg_torso" ) );
+	// "both" is legs and torso
+	state.weaponClass = "rifle";
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( choice.torso && !strcmp( choice.torso, "stand" ) );
+
+	CHECK( !strcmp( Legs( PAL_WALK, PAS_LEFT, qtrue, "x", "rifle", 0 ), "walk_left" ) );
+	CHECK( !strcmp( Legs( PAL_WALK, PAS_RIGHT, qtrue, "x", "rifle", 0 ), "walk_right" ) );
+	CHECK( !strcmp( Legs( PAL_WALK, PAS_NOT, qtrue, "x", "rifle", 0 ), "walk_forward" ) );
+	// a movement the script says nothing about
+	CHECK( !Legs( PAL_RUN, PAS_NOT, qfalse, "x", "rifle", 0 )[0] );
+
+	// events: legs alone leaves the torso to the movement
+	memset( &state, 0, sizeof( state ) );
+	state.moveType = PAL_RUN;
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_JUMP, &state, 0, &choice ) );
+	CHECK( choice.legs && !strcmp( choice.legs, "runjump" ) );
+	CHECK( !choice.torso );
+	CHECK( choice.duration == 5 );
+	state.moveType = PAL_IDLE;
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_JUMP, &state, 0, &choice ) );
+	CHECK( !strcmp( choice.legs, "standjump" ) && choice.duration == 7 );
+	// commented out, and an empty block
+	CHECK( !Legs( PAL_JUMPBK, PAS_NOT, qfalse, "x", "rifle", 0 )[0] );
+	CHECK( !BG_PlayerAnimSelect( &parsed, PAL_LAND, &state, 0, &choice ) );
+
+	// the variant picks among a block's lines, round and round
+	CHECK( !strcmp( Legs( PAL_DEATH, PAS_NOT, qfalse, "x", "rifle", 0 ), "death_a" ) );
+	CHECK( !strcmp( Legs( PAL_DEATH, PAS_NOT, qfalse, "x", "rifle", 2 ), "death_c" ) );
+	CHECK( !strcmp( Legs( PAL_DEATH, PAS_NOT, qfalse, "x", "rifle", 4 ), "death_b" ) );
+	// a movetype condition naming a set
+	state.moveType = PAL_RUNCR;
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_DEATH, &state, 0, &choice ) );
+	CHECK( !strcmp( choice.legs, "crouch_death" ) );
+
+	// standing still, running and walking (a player aiming walks)
+	CheckMovement( 0, 0, 0, PAL_IDLE, PAS_NOT );
+	CheckMovement( 0, 4, 3, PAL_IDLE, PAS_NOT );
+	CheckMovement( 0, 190, 0, PAL_RUN, PAS_NOT );
+	CheckMovement( EF_ADS, 80, 0, PAL_WALK, PAS_NOT );
+	CheckMovement( 0, 0, -190, PAL_RUN, PAS_LEFT );
+	CheckMovement( 0, 0, 190, PAL_RUN, PAS_RIGHT );
+	CheckMovement( 0, 134, 134, PAL_RUN, PAS_NOT );
+	CheckMovement( 0, -190, 0, PAL_RUNBK, PAS_NOT );
+	// never strafing while moving backwards
+	CheckMovement( 0, -134, -134, PAL_RUNBK, PAS_NOT );
+	CheckMovement( EF_ADS, -80, 10, PAL_WALKBK, PAS_NOT );
+	// crouched
+	CheckMovement( EF_CROUCHING, 0, 0, PAL_IDLECR, PAS_NOT );
+	CheckMovement( EF_CROUCHING, 120, 0, PAL_RUNCR, PAS_NOT );
+	CheckMovement( EF_CROUCHING, -120, 0, PAL_RUNCRBK, PAS_NOT );
+	CheckMovement( EF_CROUCHING | EF_ADS, 60, 0, PAL_WALKCR, PAS_NOT );
+	CheckMovement( EF_CROUCHING | EF_ADS, -60, 0, PAL_WALKCRBK, PAS_NOT );
+	// prone has no running
+	CheckMovement( EF_PRONE, 0, 0, PAL_IDLEPRONE, PAS_NOT );
+	CheckMovement( EF_PRONE, 40, 0, PAL_WALKPRONE, PAS_NOT );
+	CheckMovement( EF_PRONE, 0, 40, PAL_WALKPRONE, PAS_RIGHT );
+	CheckMovement( EF_PRONE, -40, 0, PAL_WALKPRONEBK, PAS_NOT );
+	// aiming is reported for the conditions
+	memset( &state, 0, sizeof( state ) );
+	BG_PlayerAnimMovement( EF_ADS, 0, 0, &state );
+	CHECK( state.ads );
+
+	// the bits the server puts in eFlags; prone is also ducked
+	CHECK( BG_PlayerStanceFlags( 0, 0 ) == 0 );
+	CHECK( BG_PlayerStanceFlags( PMF_DUCKED, 0 ) == EF_CROUCHING );
+	CHECK( BG_PlayerStanceFlags( PMF_DUCKED | PMF_PRONE, 0 ) == EF_PRONE );
+	CHECK( BG_PlayerStanceFlags( 0, BUTTON_ADS ) == EF_ADS );
+	CHECK( BG_PlayerStanceFlags( PMF_DUCKED, BUTTON_WALKING ) == ( EF_CROUCHING | EF_ADS ) );
+
+	TestTrack();
+
+	return TEST_RESULT();
+}

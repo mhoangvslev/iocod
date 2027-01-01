@@ -270,6 +270,13 @@ typedef enum {
 #define	EF_FIRING			0x00000100		// for lightning gun
 #define	EF_KAMIKAZE			0x00000200
 #define	EF_MOVER_STOP		0x00000400		// will push otherwise
+#ifdef STANDALONE
+// A player's stance, for the animation others draw.  These take the bits of
+// EF_TICKING, EF_KAMIKAZE and EF_MOVER_STOP, which no CoD1 player has.
+#define	EF_CROUCHING		0x00000002
+#define	EF_PRONE			0x00000200
+#define	EF_ADS				0x00000400		// aiming down the sights, or walking
+#endif
 #define EF_AWARD_CAP		0x00000800		// draw the capture sprite
 #define	EF_TALK				0x00001000		// draw a talk balloon
 #define	EF_CONNECTION		0x00002000		// draw a connection trouble sprite

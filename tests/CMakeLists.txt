@@ -99,5 +99,6 @@ endif()
 
 iocod_test(character ${SOURCE_DIR}/game/bg_character.c)
 
-iocod_test(xmodel_attach ${SOURCE_DIR}/renderergl2/tr_xmodel_attach.c)
-target_include_directories(test_xmodel_attach PRIVATE ${SOURCE_DIR}/renderergl2)
+iocod_test(playeranim ${SOURCE_DIR}/game/bg_playeranim.c)
+
+iocod_test(xmodel_attach ${SOURCE_DIR}/qcommon/xpose.c)
