@@ -599,7 +599,14 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		DEBUGNAME("EV_FOOTSTEP");
 #ifdef STANDALONE
 		if (cg_footsteps.integer) {
-			CG_SurfaceSound( cent, "step_run" );
+			// only the own player's state says whether it sprints
+			if ( es->number == cg.predictedPlayerState.clientNum
+				&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ) ) {
+				CG_SurfaceSound( cent, "step_sprint" );
+				trap_S_PlayAlias( "gear_rattle_sprint", NULL, es->number );
+			} else {
+				CG_SurfaceSound( cent, "step_run" );
+			}
 		}
 		break;
 #endif

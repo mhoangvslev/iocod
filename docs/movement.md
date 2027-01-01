@@ -36,7 +36,18 @@ Retail UO, from `uo_game_mp_x86.dll` and from runs of the stock game on a flat t
 
 Choices made where nothing was measured: diagonal speeds combine the backwards and sideways factors per axis, and ladders and water deeper than the waist stop a sprint.
 
-Not done: the weapon's side (lowering it with `sprintMove*`, no firing or reload, widest spread), the fatigue figure and running man on the HUD stance item, the sprint and breathing sounds, the winded state below half, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
+### Seen and heard
+
+From stock `ui_mp/hud.menu`, the sound aliases and `uo_cgame_mp_x86.dll`, read and not run. The HUD has no separate stamina bar: the stance item (`CG_PLAYER_STANCE`) is both.
+
+- The figure is the shader `hudStance<Stand|Crouch|Prone|Sprint>` (no folder; `scripts/gmi_hud.shader`), the running man while sprinting.
+- Over it the white `hudFatigue<...>` of the same pose shows the stamina left, cut off from the top down.
+- A sprinting step plays `step_sprint_<surface>` and `gear_rattle_sprint` together. The stride is longer, so steps come about as often as running (retail about every 382 ms, inferred).
+- Spending more than half while sprinting leaves the player winded until fully rested: `fatigue_breath` every 1.7 s. This is worked out in cgame (`cg_sprint.c`), so the protocol does not carry it.
+
+Only your own sprint sounds different: other players' entity states do not say they sprint. Retail also asks for a breath on each step below half, with an effect that was not worked out, and names a `sprint_breath_last` that has no alias and is never played.
+
+Not done: the weapon's side (lowering it with `sprintMove*`, no firing or reload, widest spread), the 1 s flash of the stance figure on crouching and going prone, `gear_rattle` when walking and running, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
 
 ## Steep banks
 
