@@ -236,6 +236,13 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "proneRotR"           ) ) WFFLT( proneRotR          );
 
     /* Movement interpolation */
+    else if ( !Q_stricmp( key, "sprintMoveF" ) ) WFFLT( sprintMoveF );
+    else if ( !Q_stricmp( key, "sprintMoveR" ) ) WFFLT( sprintMoveR );
+    else if ( !Q_stricmp( key, "sprintMoveU" ) ) WFFLT( sprintMoveU );
+    else if ( !Q_stricmp( key, "sprintRotP" ) ) WFFLT( sprintRotP );
+    else if ( !Q_stricmp( key, "sprintRotY" ) ) WFFLT( sprintRotY );
+    else if ( !Q_stricmp( key, "sprintRotR" ) ) WFFLT( sprintRotR );
+    else if ( !Q_stricmp( key, "sprintMoveMinSpeed" ) ) WFFLT( sprintMoveMinSpeed );
     else if ( !Q_stricmp( key, "posMoveRate"         ) ) WFFLT( posMoveRate        );
     else if ( !Q_stricmp( key, "posRotRate"          ) ) WFFLT( posRotRate         );
     else if ( !Q_stricmp( key, "posProneMoveRate"    ) ) WFFLT( posProneMoveRate   );
