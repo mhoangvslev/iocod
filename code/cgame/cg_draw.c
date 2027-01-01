@@ -2682,6 +2682,12 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 
 		CG_DrawCrosshairNames();
 	} else {
+#ifdef STANDALONE
+		// stock keeps the HUD up under the scoreboard
+		if ( cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg_drawStatus.integer ) {
+			Menu_PaintAll();
+		}
+#endif
 		// don't draw any status if dead or the scoreboard is being explicitly shown
 		if ( !cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
 
@@ -2811,7 +2817,13 @@ void CG_Draw2DOnly( stereoFrame_t stereoView ) {
 	// CG_DrawActive showed the tournament scoreboard instead of the view
 	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
 		( cg.snap->ps.pm_flags & PMF_SCOREBOARD ) ) {
+#ifdef STANDALONE
+		CG_DrawCodScoreboard();
+#endif
 		return;
 	}
 	CG_Draw2D( stereoView );
+#ifdef STANDALONE
+	CG_DrawCodScoreboard();
+#endif
 }

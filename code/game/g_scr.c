@@ -4722,6 +4722,9 @@ void G_Scr_Init( void )
     }
 
     G_Scr_GetGametypeString( gametype, sizeof( gametype ) );
+    // g_gametype holds Q3's numbers, clients need the script's name
+    trap_Cvar_Register( NULL, "g_scriptGametype", "", CVAR_SERVERINFO | CVAR_ROM );
+    trap_Cvar_Set( "g_scriptGametype", gametype );
 
     /*
      Script namespaces (no .gsc extension — the read_file callback adds it).

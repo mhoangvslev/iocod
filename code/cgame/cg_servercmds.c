@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "cg_scrcvar.h"
+#include "cg_scoredeaths.h"
 
 #include "cg_scrmsg.h"
 #ifdef MISSIONPACK
@@ -1260,6 +1261,13 @@ static void CG_ServerCommand( void ) {
 
 	if ( !strcmp( cmd, "vtell" ) ) {
 		CG_VoiceChat( SAY_TELL );
+		return;
+	}
+#endif
+
+#ifdef STANDALONE
+	if ( !strcmp( cmd, "sbdeaths" ) ) {
+		CG_ParseScoreDeaths();
 		return;
 	}
 #endif

@@ -1968,6 +1968,9 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 #if defined(MISSIONPACK) || defined(STANDALONE)
 	CG_AssetCache();
 	CG_LoadHudMenu();      // load new hud stuff
+#ifdef STANDALONE
+	CG_LoadScoreboardStrings();
+#endif
 #endif
 
 	cg.loading = qfalse;	// future players will be deferred
