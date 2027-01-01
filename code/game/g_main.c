@@ -561,7 +561,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 #endif
 
 	/* Initialise GSC scripting — must be last so all entities are spawned */
-	G_Scr_Init();
+	G_Scr_Init( restart );
 
 	G_Printf("G_InitGame Done.\n");
 }

@@ -125,6 +125,8 @@ extern "C"
 	GSC_API void gsc_object_set_field(gsc_Context *ctx, int obj_index, const char *name);
 	GSC_API void gsc_object_get_field(gsc_Context *ctx, int obj_index, const char *name);
 	GSC_API const char *gsc_object_get_tag(gsc_Context *ctx, int obj_index);
+	/* the name of the n-th field in the order they were set, NULL past the last */
+	GSC_API const char *gsc_object_field_name(gsc_Context *ctx, int obj_index, int n);
 
 	GSC_API int gsc_top(gsc_Context *ctx);
 	GSC_API int gsc_type(gsc_Context *ctx, int index);

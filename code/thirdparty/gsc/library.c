@@ -390,6 +390,17 @@ GSC_API void gsc_object_get_field(gsc_Context *state, int obj_index, const char 
 	vm_get_object_field(state->vm, obj_index, name);
 }
 
+GSC_API const char *gsc_object_field_name(gsc_Context *ctx, int obj_index, int n)
+{
+	Variable *ov = vm_stack(ctx->vm, obj_index);
+	ObjectField *field;
+	if(ov->type != VAR_OBJECT)
+		vm_error(ctx->vm, "'%s' is not an object", variable_type_names[ov->type]);
+	for(field = ov->u.oval->fields; field && n > 0; field = field->next)
+		n--;
+	return field ? field->key : NULL;
+}
+
 GSC_API void gsc_set_global(gsc_Context *ctx, const char *name)
 {
 	void set_object_field(VM *vm, Variable *ov, const char *key);
