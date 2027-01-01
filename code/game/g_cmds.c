@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#include "g_weaponslot.h"
 #include "g_scr.h"
 
 #ifdef MISSIONPACK
@@ -667,8 +668,7 @@ static void Cmd_WeapSlot_f( gentity_t *ent ) {
 
 /*
  * Cmd_WeaponSlot_f — CoD1-style "weaponslot <slotname>" command.
- * Accepts: primary, primaryb, pistol, grenade, smokegrenade
- * This is the command used in CoD1's default.cfg.
+ * Takes a slot name or number; bound to the number keys in CoD's default configs.
  */
 static void Cmd_WeaponSlot_f( gentity_t *ent ) {
 	gclient_t *cl = ent->client;
@@ -677,12 +677,7 @@ static void Cmd_WeaponSlot_f( gentity_t *ent ) {
 	if ( !cl ) return;
 	trap_Argv( 1, arg, sizeof(arg) );
 
-	if ( !Q_stricmp( arg, "primary" ) )         slot = 0;
-	else if ( !Q_stricmp( arg, "primaryb" ) )    slot = 1;
-	else if ( !Q_stricmp( arg, "pistol" ) )      slot = 2;
-	else if ( !Q_stricmp( arg, "grenade" ) )     slot = 3;
-	else if ( !Q_stricmp( arg, "smokegrenade" )) slot = 4;
-	else slot = atoi( arg );
+	slot = G_WeaponSlotNumber( arg );
 
 	if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return;
 	if ( !cl->weaponSlots[slot].name[0] ) return;
