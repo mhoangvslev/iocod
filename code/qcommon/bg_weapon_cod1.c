@@ -600,6 +600,11 @@ qboolean BG_WeaponReady( const weaponDef_t *def, qboolean deployed, float adsFra
 	return !BG_WeaponDeploys( def ) || ( deployed && adsFrac >= 0.99f );
 }
 
+qboolean BG_ReloadInterrupted( const weaponDef_t *def, qboolean dropping, qboolean melee,
+	qboolean deployed ) {
+	return dropping || melee || ( BG_WeaponDeploys( def ) && !deployed );
+}
+
 // the loop lasts from a shot until the weapon is ready again with no next one
 qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean shot,
 	int weaponTime ) {
@@ -607,6 +612,13 @@ qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean sho
 
 	*firing = def->loopFireSound[0] && ( shot || ( was && weaponTime > 0 ) );
 	return was && !*firing;
+}
+
+// the stock UO game's bounce: the reflected velocity, and whether it rests here
+qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out ) {
+	VectorMA( velocity, -2 * DotProduct( velocity, normal ), normal, out );
+	VectorScale( out, 0.4f, out );
+	return normal[2] > 0.7f && VectorLength( out ) < 20;
 }
 
 // a weapon has just come up: a trigger held through the raise counts as used

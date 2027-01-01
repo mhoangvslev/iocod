@@ -23,3 +23,18 @@ typedef struct {
 void CL_BoltSoundQueue( int entnum, const char *alias, const float *origin, int at );
 // takes one sound that is due
 qboolean CL_BoltSoundNext( int now, boltSound_t *out );
+
+// Another player's machine gun: we only hear of its shots, so its loop lasts
+// until no further one has come in time.  Switching, a melee or death drop it.
+typedef struct {
+	int		until;
+	vec3_t	origin;
+	char	loop[MAX_QPATH];	// empty when it is not firing
+	char	stop[MAX_QPATH];
+} loopFire_t;
+
+typedef enum { LOOPFIRE_SILENT, LOOPFIRE_PLAYING, LOOPFIRE_ENDED } loopFireState_t;
+
+void CL_LoopFireShot( int entnum, const char *loop, const char *stop, const float *origin, int until );
+// once a frame for each player; out is filled unless silent
+loopFireState_t CL_LoopFireFrame( int entnum, int now, loopFire_t *out );

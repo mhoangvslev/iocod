@@ -256,6 +256,7 @@ typedef struct {
 void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 	const vec3_t ownerVelocity, missile_t *missile );
 qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo );
+qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );
 /* The weapon_t that cgame knows a grenade or rocket by, WP_NONE for others */
@@ -286,6 +287,10 @@ typedef enum {
 
 weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
 	int reload, qboolean shot );
+// whether a reload cannot go on: the weapon is being lowered, a melee, or a
+// machine gun that is not set down
+qboolean BG_ReloadInterrupted( const weaponDef_t *def, qboolean dropping, qboolean melee,
+	qboolean deployed );
 // msec from a shot to the sound of its bolt being worked, -1 for no such sound
 int BG_WeaponBoltDelayMsec( const weaponDef_t *def );
 const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act );

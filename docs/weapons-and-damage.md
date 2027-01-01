@@ -95,7 +95,7 @@ Not done: the stock blast is scaled by how much of the target is in sight, iocod
 A bullet does the weapon's `damage` up to `damageInnerRadius`, falls in a straight line to `minDamagePercent` of it at `damageOuterRadius`, and stays there. The result is truncated, then the hit location multiplier applies. Read from the bullet code of the stock UO game module.
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
-- Death: CoD means of death, weapon drop, no gibs, no engine scoring.
+- Death: CoD means of death, weapon drop, no gibs, no engine scoring. The killed callback gets the `sHitLoc` that the killing damage was applied with: what the damage callback passed to `finishPlayerDamage`, or the engine's own when no script decides. A suicide or telefrag reports `none`.
 - Use key: 128 units, facing dot 0.76.
 
 ## Bullets against players
@@ -145,6 +145,8 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - With `cookOffHold` (every MP grenade) the fuse runs only from the throw, unless the sights button is pressed or released while the grenade is held: that starts the cooking. A cooked grenade flies with what is left of `fuseTime`, and one held to the end goes off in the hand.
 - The grenade is not drawn once the last one has left the hand, and the putaway of a spent grenade or launcher before the next weapon takes its time unseen.
 - A semi-automatic that comes up with the trigger still held does not fire until it is pulled again.
+- A bounce keeps 0.4 of the speed. The grenade rests once it is under 20 units a second on ground with a normal above 0.7 (`BG_GrenadeBounce`), read from the stock UO game module. With Quake III's bounce, a grenade thrown straight down on a slope of `mp_foy` ended 720 to 800 units away, so it seemed never to go off.
+- Not done: the stock game keeps only 0.1 in water and on one kind of surface, and pushes the grenade 0.1 unit off what it hit where iocod pushes 1.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
 ## Picking up
@@ -162,6 +164,9 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 - Use takes what is within 128 units and roughly where the player looks.
 - Not done: the on-screen hint for the use key; weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more; the stock game's choice between several usable things also scores how centred each is.
 
+## The use key
+
+`+activate` is sent as the Quake III holdable-item button. CoD has no holdable items, so movement does not act on it; only the server does, to use what the player faces.
 ## A spent launcher
 
 From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; not watched in the running game.

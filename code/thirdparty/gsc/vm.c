@@ -2698,11 +2698,10 @@ static bool call_function(VM *vm, Thread *thr, const char *file, const char *fun
 	{
 		Variable arg = pop_thread(vm, thr);
 		// decref(vm, &arg);
-		if(i < vmf->parameter_count + 1)
-		{
-			size_t local_idx = reversed ? (nargs + 1) - i - 1 : i;
+		// self and the parameters; arguments past the last one are dropped
+		size_t local_idx = reversed ? nargs - i : i;
+		if(local_idx < vmf->parameter_count + 1)
 			*sf->locals[local_idx] = arg;
-		}
 	}
 	sf->file = file;
     sf->function = function;

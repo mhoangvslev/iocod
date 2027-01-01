@@ -210,4 +210,12 @@ int G_TracedHitLoc( const gentity_t *target, const vec3_t point )
 	return tracedHitLoc;
 }
 
+int G_KillHitLoc( int lastHitLoc, int mod )
+{
+	if ( mod == MOD_SUICIDE || mod == MOD_TELEFRAG ) {
+		return HITLOC_NONE;
+	}
+	return lastHitLoc;
+}
+
 #endif /* STANDALONE */

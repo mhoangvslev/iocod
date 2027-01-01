@@ -458,7 +458,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
-    qboolean   canFire, shot;
+    qboolean   canFire, shot, interrupted;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -543,17 +543,10 @@ static void CL_WeaponThink( void )
                           cl_weapon.weaponTime ) ) {
         CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
     }
-    if ( cl_weapon.loopFiring ) {
-        vec3_t eye;
-
-        VectorCopy( cl.snap.ps.origin, eye );
-        eye[2] += cl.snap.ps.viewheight;
-        CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
-    }
-
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ||
-         ( BG_WeaponDeploys( &cl_weapon.def ) && !cl_weapon.deployed ) ) {
+    interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
+        cl_weapon.melee.time > 0, cl_weapon.deployed );
+    if ( interrupted ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
@@ -563,9 +556,9 @@ static void CL_WeaponThink( void )
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
-    /* lowering the weapon or meleeing cuts the sound of a reload or of the
-     * bolt; either that runs its time is left to ring out */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time )
+    /* an interruption cuts the sound of a reload or of the bolt; either that
+     * runs its time is left to ring out */
+    if ( interrupted )
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
     else if ( cl_weapon.reload.state == RELOAD_NONE &&
               !( cl_weapon.def.boltAction && cl_weapon.weaponTime > 0 ) )
@@ -836,6 +829,19 @@ static float CL_WeaponBaseFov( void )
     float fov = Cvar_VariableValue( "cg_fov" );
 
     return fov > 1.0f ? fov : 80.0f;
+}
+
+/* Your machine gun's loop, added again every frame it fires.  cgame's frame
+ * starts by clearing the loops, so this has to come after it. */
+void CL_WeaponLoopSound( void )
+{
+    vec3_t eye;
+
+    if ( !cl_weapon.loopFiring || !cl.snap.valid )
+        return;
+    VectorCopy( cl.snap.ps.origin, eye );
+    eye[2] += cl.snap.ps.viewheight;
+    CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
 }
 
 /* Called before cgame draws the world, so the world, the zoom and the gun of a
@@ -1202,6 +1208,11 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
         Q_strncpyz( cache[i].name, weapon, sizeof( cache[i].name ) );
         memset( &cache[i].def, 0, sizeof( cache[i].def ) );
         BG_ParseWeaponDef( weapon, &cache[i].def );
+    }
+    /* a shot is only heard of now and then: allow for the snapshot it rides in */
+    if ( act == WEAPON_ACT_FIRE && cache[i].def.loopFireSound[0] ) {
+        CL_LoopFireShot( entnum, cache[i].def.loopFireSound, cache[i].def.stopFireSound,
+            origin, cls.realtime + BG_WeaponFireMsec( &cache[i].def ) + 150 );
     }
     alias = BG_WeaponActionSound( &cache[i].def, act );
     if ( !alias[0] ) {

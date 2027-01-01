@@ -39,6 +39,19 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace ) {
 	// reflect the velocity on the trace plane
 	hitTime = level.previousTime + ( level.time - level.previousTime ) * trace->fraction;
 	BG_EvaluateTrajectoryDelta( &ent->s.pos, hitTime, velocity );
+#ifdef STANDALONE
+	if ( ent->s.eFlags & EF_BOUNCE_HALF ) {
+		if ( BG_GrenadeBounce( velocity, trace->plane.normal, ent->s.pos.trDelta ) ) {
+			G_SetOrigin( ent, trace->endpos );
+			ent->s.time = level.time / 4;
+			return;
+		}
+		VectorAdd( ent->r.currentOrigin, trace->plane.normal, ent->r.currentOrigin );
+		VectorCopy( ent->r.currentOrigin, ent->s.pos.trBase );
+		ent->s.pos.trTime = level.time;
+		return;
+	}
+#endif
 	dot = DotProduct( velocity, trace->plane.normal );
 	VectorMA( velocity, -2*dot, trace->plane.normal, ent->s.pos.trDelta );
 
