@@ -70,3 +70,15 @@ void RT_Lighting(const rtMapSun_t *map, float hour, rtLighting_t *out) {
 
 	out->lampScale = 1 - Smooth(-6, 6, elevation);
 }
+
+float RT_Exposure(float average, float lampScale) {
+	const float plain = Mix(0.8f, 1.2f, lampScale);
+	const float most = Mix(4.5f, 2.2f, lampScale);
+	float e;
+
+	if (average < 1e-4f)
+		average = 1e-4f;
+	// part of the way only, so a dim room still reads as dim
+	e = plain * powf(RT_EXPOSURE_REFERENCE / average, 0.6f);
+	return e < 0.4f ? 0.4f : e > most ? most : e;
+}

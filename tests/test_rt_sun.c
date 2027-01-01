@@ -59,5 +59,13 @@ int main(void) {
 		prev = now;
 	}
 
+	// The eye adapts: dim places are brightened, but never all the way, and night stays night
+	CHECK(NEAR(RT_Exposure(RT_EXPOSURE_REFERENCE, 0), 0.8f));
+	CHECK(RT_Exposure(RT_EXPOSURE_REFERENCE / 10, 0) > 2.0f);
+	CHECK(RT_Exposure(RT_EXPOSURE_REFERENCE / 10, 0) < 8.0f);		// less than the ten-fold it lost
+	CHECK(RT_Exposure(RT_EXPOSURE_REFERENCE * 10, 0) < 0.8f);
+	CHECK(RT_Exposure(0, 0) <= 6.0f);								// a black picture stays finite
+	CHECK(RT_Exposure(0, 1) <= 3.0f);
+
 	return TEST_RESULT();
 }

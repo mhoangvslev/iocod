@@ -15,3 +15,8 @@ typedef struct {
 
 float RT_MapHour(const rtMapSun_t *map);
 void RT_Lighting(const rtMapSun_t *map, float hour, rtLighting_t *out);
+
+// Average brightness at which a daylight picture is shown at the plain exposure
+#define RT_EXPOSURE_REFERENCE 0.25f
+
+float RT_Exposure(float average, float lampScale);

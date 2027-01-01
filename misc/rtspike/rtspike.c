@@ -2,7 +2,7 @@
 Ray tracing spike: draws one exported CoD map with Vulkan ray queries and a time of day.
 Not part of the game. See docs/ray-tracing-spike.md.
 
-    rtspike <scene.rts> [--hour H] [--pos x y z] [--angles pitch yaw] [--baked]
+    rtspike <scene.rts> [--hour H] [--pos x y z] [--angles pitch yaw] [--baked] [--no-bounce] [--no-bumps]
             [--size W H] [--shot out.ppm] [--samples N]
 */
 #include <math.h>
@@ -24,6 +24,10 @@ Not part of the game. See docs/ray-tracing-spike.md.
 #define PI 3.14159265f
 #define LIGHTMAP_SIZE 512
 #define HFOV 80.0f
+#define FLAG_BOUNCE 1
+#define FLAG_BUMPS 2
+#define FLAG_MAPS 4
+#define WINDOW_SAMPLES 4		// per displayed frame, against grain
 
 static void Die(const char *what) {
 	fprintf(stderr, "rtspike: %s\n", what);
@@ -518,7 +522,7 @@ static VkAccelerationStructureKHR BuildStructure(VkAccelerationStructureTypeKHR 
 }
 
 typedef struct {
-	buffer_t verts, indices, triangles, materials, lamps;
+	buffer_t verts, indices, triangles, materials, lamps, meter;
 	image_t lightmaps, *textures;
 	VkAccelerationStructureKHR top;
 } gpuScene_t;
@@ -529,7 +533,17 @@ static int Group(const scene_t *s, uint32_t tri) {
 
 	memcpy(&material, s->triangles + tri * 8, 4);
 	memcpy(&flags, s->materials + material * 8 + 4, 4);
-	return tri >= s->numOpaque ? 2 : flags ? 1 : 0;
+	return tri >= s->numOpaque ? 2 : flags & 7 ? 1 : 0;
+}
+
+static int32_t *meter;		// the shader's Meter block
+
+// Reads and clears the brightness of the picture just drawn
+static float TakeAverage(void) {
+	const float average = meter[1] ? expf(meter[0] / 256.0f / meter[1]) : RT_EXPOSURE_REFERENCE;
+
+	meter[0] = meter[1] = 0;
+	return average;
 }
 
 static void UploadScene(const scene_t *s, gpuScene_t *g) {
@@ -560,6 +574,10 @@ static void UploadScene(const scene_t *s, gpuScene_t *g) {
 	g->lamps = Upload(s->lamps, (VkDeviceSize)s->numLamps * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 	free(indices);
 	free(triangles);
+	// read back by the host every frame
+	g->meter = CreateBuffer(8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 1);
+	VK(vkMapMemory(device, g->meter.memory, 0, VK_WHOLE_SIZE, 0, (void **)&meter));
+	meter[0] = meter[1] = 0;
 
 	for (group = 0; group < 3; group++) {
 		VkAccelerationStructureGeometryKHR geometry = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR };
@@ -666,7 +684,7 @@ static void UploadScene(const scene_t *s, gpuScene_t *g) {
 typedef struct {
 	float origin[4], forward[4], right[4], up[4];
 	float sunDir[4], sunColour[4], skyColour[4];
-	uint32_t frame, mode, lampCount, pad;
+	uint32_t frame, mode, lampCount, flags;
 } push_t;
 
 static VkPipeline pipeline;
@@ -674,20 +692,21 @@ static VkPipelineLayout pipelineLayout;
 static VkDescriptorSet set;
 
 static void CreatePipeline(const scene_t *s, const gpuScene_t *g, image_t accum, image_t picture) {
-	static const VkDescriptorType types[10] = {
+	static const VkDescriptorType types[11] = {
 		VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
 		VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
 		VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-		VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+		VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+		VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
 	};
-	VkDescriptorSetLayoutBinding bindings[10] = { { 0 } };
-	VkDescriptorBindingFlags bindingFlags[10] = { 0 };
+	VkDescriptorSetLayoutBinding bindings[11] = { { 0 } };
+	VkDescriptorBindingFlags bindingFlags[11] = { 0 };
 	VkDescriptorSetLayoutBindingFlagsCreateInfo flagsInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO };
 	VkDescriptorSetLayoutCreateInfo layoutInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
 	VkPipelineLayoutCreateInfo pipelineLayoutInfo = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
 	VkShaderModuleCreateInfo moduleInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
 	VkComputePipelineCreateInfo pipelineInfo = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
-	VkDescriptorPoolSize poolSizes[10];
+	VkDescriptorPoolSize poolSizes[11];
 	VkDescriptorPoolCreateInfo poolInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
 	VkDescriptorSetVariableDescriptorCountAllocateInfo variable = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO };
 	VkDescriptorSetAllocateInfo allocInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
@@ -707,19 +726,19 @@ static void CreatePipeline(const scene_t *s, const gpuScene_t *g, image_t accum,
 	samplerInfo.addressModeU = samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 	VK(vkCreateSampler(device, &samplerInfo, NULL, &clamp));
 
-	for (i = 0; i < 10; i++) {
+	for (i = 0; i < 11; i++) {
 		bindings[i].binding = i;
 		bindings[i].descriptorType = types[i];
-		bindings[i].descriptorCount = i == 9 ? s->numTextures : 1;
+		bindings[i].descriptorCount = i == 10 ? s->numTextures : 1;
 		bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 		poolSizes[i].type = types[i];
 		poolSizes[i].descriptorCount = bindings[i].descriptorCount;
 	}
-	bindingFlags[9] = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT;
-	flagsInfo.bindingCount = 10;
+	bindingFlags[10] = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT;
+	flagsInfo.bindingCount = 11;
 	flagsInfo.pBindingFlags = bindingFlags;
 	layoutInfo.pNext = &flagsInfo;
-	layoutInfo.bindingCount = 10;
+	layoutInfo.bindingCount = 11;
 	layoutInfo.pBindings = bindings;
 	VK(vkCreateDescriptorSetLayout(device, &layoutInfo, NULL, &layout));
 
@@ -740,7 +759,7 @@ static void CreatePipeline(const scene_t *s, const gpuScene_t *g, image_t accum,
 	VK(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &pipelineInfo, NULL, &pipeline));
 
 	poolInfo.maxSets = 1;
-	poolInfo.poolSizeCount = 10;
+	poolInfo.poolSizeCount = 11;
 	poolInfo.pPoolSizes = poolSizes;
 	VK(vkCreateDescriptorPool(device, &poolInfo, NULL, &pool));
 	variable.descriptorSetCount = 1;
@@ -756,15 +775,15 @@ static void CreatePipeline(const scene_t *s, const gpuScene_t *g, image_t accum,
 	buffers[2] = &g->triangles;
 	buffers[3] = &g->materials;
 	buffers[4] = &g->lamps;
-	for (i = 0; i < 9 + s->numTextures; i++) {
+	for (i = 0; i < 10 + s->numTextures; i++) {
 		VkDescriptorBufferInfo bufferInfo = { 0, 0, VK_WHOLE_SIZE };
 		VkDescriptorImageInfo imageInfo = { 0 };
 
 		memset(&write, 0, sizeof(write));
 		write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 		write.dstSet = set;
-		write.dstBinding = i < 9 ? i : 9;
-		write.dstArrayElement = i < 9 ? 0 : i - 9;
+		write.dstBinding = i < 10 ? i : 10;
+		write.dstArrayElement = i < 10 ? 0 : i - 10;
 		write.descriptorCount = 1;
 		write.descriptorType = types[write.dstBinding];
 		if (i == 0) {
@@ -778,9 +797,12 @@ static void CreatePipeline(const scene_t *s, const gpuScene_t *g, image_t accum,
 		} else if (i <= 7) {
 			bufferInfo.buffer = buffers[i - 3]->buffer;
 			write.pBufferInfo = &bufferInfo;
+		} else if (i == 9) {
+			bufferInfo.buffer = g->meter.buffer;
+			write.pBufferInfo = &bufferInfo;
 		} else {
 			imageInfo.sampler = i == 8 ? clamp : repeat;
-			imageInfo.imageView = i == 8 ? g->lightmaps.view : g->textures[i - 9].view;
+			imageInfo.imageView = i == 8 ? g->lightmaps.view : g->textures[i - 10].view;
 			imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 			write.pImageInfo = &imageInfo;
 		}
@@ -796,8 +818,9 @@ static void Trace(const push_t *push, uint32_t width, uint32_t height) {
 	vkCmdPushConstants(cmd, pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(*push), push);
 	vkCmdDispatch(cmd, (width + 7) / 8, (height + 7) / 8, 1);
 	barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-	barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_SHADER_READ_BIT;
-	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+	barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_READ_BIT;
+	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+		VK_PIPELINE_STAGE_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_HOST_BIT,
 		0, 1, &barrier, 0, NULL, 0, NULL);
 }
 
@@ -805,7 +828,7 @@ static void Trace(const push_t *push, uint32_t width, uint32_t height) {
 
 typedef struct {
 	float pos[3], pitch, yaw, hour;
-	int baked;
+	int baked, flags;		// FLAG_ bits, as in the shader
 } view_t;
 
 static void FillPush(const scene_t *s, const rtMapSun_t *map, const view_t *v, uint32_t width,
@@ -837,6 +860,7 @@ static void FillPush(const scene_t *s, const rtMapSun_t *map, const view_t *v, u
 	push->up[3] = light.lampScale;
 	push->mode = v->baked;
 	push->lampCount = s->numLamps;
+	push->flags = v->flags;
 }
 
 static void SaveShot(const char *path, image_t picture, uint32_t width, uint32_t height) {
@@ -913,6 +937,7 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const scene_t *s, cons
 	push_t push, last = { { 0 } };
 	Uint32 before = SDL_GetTicks(), titled = 0;
 	uint32_t frame = 0, index, frames = 0;
+	float exposure = 0.8f;
 	int running = 1, cycle = 0, sliding = 0;
 
 	VK(vkCreateSemaphore(device, &semaphoreInfo, NULL, &acquired));
@@ -940,6 +965,10 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const scene_t *s, cons
 				cycle = !cycle;
 			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_l)
 				view.baked = !view.baked;
+			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_b)
+				view.flags ^= FLAG_BOUNCE;
+			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_n)
+				view.flags ^= FLAG_BUMPS;
 			if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
 				sliding = e.button.y > windowH - 44;
 			if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT)
@@ -969,9 +998,13 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const scene_t *s, cons
 
 		// Samples add up while nothing moves
 		FillPush(s, map, &view, width, height, &push);
+		push.flags |= WINDOW_SAMPLES << 8;
 		frame = memcmp(&push, &last, sizeof(push)) ? 0 : frame + 1;
 		last = push;
 		push.frame = frame;
+		// set after the comparison: adapting must not restart the adding up
+		exposure += (RT_Exposure(TakeAverage(), push.up[3]) - exposure) * (dt * 3 > 1 ? 1 : dt * 3);
+		push.sunDir[3] = exposure;
 
 		result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &index);
 		if (result != VK_ERROR_OUT_OF_DATE_KHR) {
@@ -1008,9 +1041,10 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const scene_t *s, cons
 		if (now - titled >= 500) {
 			char title[128];
 
-			snprintf(title, sizeof(title), "rtspike | %02d:%02d | %s | %.0f fps",
+			snprintf(title, sizeof(title), "rtspike | %02d:%02d | %s | bounce %s | bumps %s | %.0f fps",
 				(int)view.hour % 24, (int)(fmodf(view.hour, 1) * 60),
-				view.baked ? "baked lightmaps" : "ray traced", frames * 1000.0f / (now - titled));
+				view.baked ? "baked lightmaps" : "ray traced",
+				view.flags & FLAG_BOUNCE ? "on" : "off", view.flags & FLAG_BUMPS ? "on" : "off", frames * 1000.0f / (now - titled));
 			SDL_SetWindowTitle(window, title);
 			printf("%s  pos %.0f %.0f %.0f angles %.0f %.0f\n", title, view.pos[0], view.pos[1],
 				view.pos[2], view.pitch, view.yaw);
@@ -1033,6 +1067,7 @@ int main(int argc, char **argv) {
 	image_t accum, picture;
 	int a, havePos = 0, haveAngles = 0, haveHour = 0;
 
+	view.flags = FLAG_BOUNCE | FLAG_BUMPS;
 	setvbuf(stdout, NULL, _IONBF, 0);
 	SDL_SetMainReady();
 	for (a = 1; a < argc; a++) {
@@ -1056,6 +1091,12 @@ int main(int argc, char **argv) {
 			shot = argv[++a];
 		} else if (!strcmp(argv[a], "--baked")) {
 			view.baked = 1;
+		} else if (!strcmp(argv[a], "--no-bounce")) {
+			view.flags &= ~FLAG_BOUNCE;
+		} else if (!strcmp(argv[a], "--maps")) {
+			view.flags = (view.flags & ~FLAG_BUMPS) | FLAG_MAPS;
+		} else if (!strcmp(argv[a], "--no-bumps")) {
+			view.flags &= ~FLAG_BUMPS;
 		} else {
 			path = argv[a];
 		}
@@ -1110,15 +1151,18 @@ int main(int argc, char **argv) {
 	if (shot) {
 		push_t push;
 		Uint32 start = SDL_GetTicks();
+		float exposure = 0.8f;
 
 		for (i = 0; i < samples; i++) {
 			FillPush(&s, &map, &view, width, height, &push);
 			push.frame = i;
+			push.sunDir[3] = exposure;
 			Begin();
 			Trace(&push, width, height);
 			SubmitAndWait(VK_NULL_HANDLE, VK_NULL_HANDLE);
+			exposure = RT_Exposure(TakeAverage(), push.up[3]);
 		}
-		printf("%.1f ms per sample\n", (SDL_GetTicks() - start) / (double)samples);
+		printf("%.1f ms per sample, exposure %.2f\n", (SDL_GetTicks() - start) / (double)samples, exposure);
 		SaveShot(shot, picture, width, height);
 	} else {
 		Run(window, surface, &s, &map, view, picture, width, height);
