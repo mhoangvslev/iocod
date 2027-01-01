@@ -98,6 +98,12 @@ typedef struct {
 	int   minDamagePercent;		/* falloff, see BG_WeaponDamageAt */
 	float damageInnerRadius;
 	float damageOuterRadius;
+	float projectileSpeed;		/* grenades and rockets, see BG_WeaponMissile */
+	float projectileSpeedUp;
+	float fuseTime;				/* seconds */
+	float explosionRadius;
+	int   explosionInnerDamage;
+	int   explosionOuterDamage;
 	int   meleeDamage;
 	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
@@ -224,6 +230,15 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+typedef struct {
+	vec3_t	velocity;
+	int		fuseMsec;
+	float	radius;		/* of the blast; damage runs from inner to outer */
+	int		inner, outer;
+} missile_t;
+
+void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
+	const vec3_t ownerVelocity, missile_t *missile );
 float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting );
 int BG_WeaponDamageAt( const weaponDef_t *def, float dist );
 

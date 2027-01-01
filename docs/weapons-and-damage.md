@@ -55,6 +55,14 @@ The server raises one entity event on the player for each weapon action: `EV_FIR
 ## Movement speed
 The weapon in hand multiplies the player's speed by its `moveSpeedScale` (ignored when not above zero), as the stock `PM_CmdScale` does. The server puts it into `ps.speed`, which the client predicts with. The stock game leaves the scale out while sprinting, and so does the server, going by `PMF_SPRINTING` from the move before, so the speed changes one frame after the sprint starts or ends.
 
+## Grenades and rockets
+Read from the stock UO game module, with the numbers taken from the weapon file:
+- A grenade leaves at `projectileSpeed` along the aim, plus `projectileSpeedUp` upwards, plus the thrower's speed along that line. A rocket flies straight at `projectileSpeed`.
+- A grenade explodes after `fuseTime` and bounces off players. A rocket explodes on what it hits, and a direct hit does `damage`.
+- The blast falls in a straight line from `explosionInnerDamage` at the centre to `explosionOuterDamage` at `explosionRadius`, measured to the nearest point of the target's box. No radius means no damage (smoke). A blast has no hit location, so no multiplier applies to it.
+
+Not done: the stock blast is scaled by how much of the target is in sight, iocod's is all or nothing. A grenade is thrown on the press, without the pin pull, the hold or cooking.
+
 ## Damage
 A bullet does the weapon's `damage` up to `damageInnerRadius`, falls in a straight line to `minDamagePercent` of it at `damageOuterRadius`, and stays there. The result is truncated, then the hit location multiplier applies. Read from the bullet code of the stock UO game module.
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
@@ -93,7 +101,6 @@ Not done:
 ## Gaps
 - Hits that are not bullets (melee, and blasts) still guess the location from impact height, for a standing player.
 - Explosions appear to be scaled by a hit location taken from the blast height.
-- Rocket and grenade speeds are hard-coded.
 - `give <weapon>` fills no server slot.
 - `g_weapon.c` holds a second fire path that appears unused.
 

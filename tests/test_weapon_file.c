@@ -212,8 +212,45 @@ static void WeaponWeightSlowsThePlayer(void) {
 	CHECK(BG_WeaponSpeedScale(&weapon, qtrue) == 1.0f);
 }
 
+// measured from the stock UO game module: a grenade leaves at projectileSpeed
+// along the aim plus projectileSpeedUp, with the thrower's own speed along that
+// line; the fuse is fuseTime, and the blast falls from inner to outer damage
+static void ThrowsAndExplodesAsTheWeaponFileSays(void) {
+	missile_t missile;
+	vec3_t forward = { 1, 0, 0 };
+	vec3_t still = { 0, 0, 0 };
+	vec3_t back = { -100, 0, 0 };
+
+	memset(&weapon, 0, sizeof(weapon));
+	strcpy(weapon.weaponType, "grenade");
+	weapon.projectileSpeed = 960;
+	weapon.projectileSpeedUp = 120;
+	weapon.fuseTime = 4;
+	weapon.explosionRadius = 350;
+	weapon.explosionInnerDamage = 120;
+	weapon.explosionOuterDamage = 5;
+	BG_WeaponMissile(&weapon, forward, still, &missile);
+	CHECK(missile.velocity[0] == 960 && missile.velocity[2] == 120);
+	CHECK(missile.fuseMsec == 4000);
+	CHECK(missile.radius == 350 && missile.inner == 120 && missile.outer == 5);
+	// running backwards takes away from the throw
+	BG_WeaponMissile(&weapon, forward, back, &missile);
+	CHECK(missile.velocity[0] < 870 && missile.velocity[0] > 860);
+	// a rocket flies straight and does not take the shooter's speed
+	strcpy(weapon.weaponType, "projectile");
+	weapon.projectileSpeed = 2800;
+	weapon.projectileSpeedUp = 0;
+	weapon.fuseTime = 0;
+	weapon.explosionRadius = 0;
+	BG_WeaponMissile(&weapon, forward, back, &missile);
+	CHECK(missile.velocity[0] == 2800 && missile.velocity[2] == 0);
+	CHECK(missile.fuseMsec == 30000);
+	CHECK(missile.inner == 0 && missile.outer == 0);	// no radius, no blast
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	ThrowsAndExplodesAsTheWeaponFileSays();
 	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();
 	PicksWhatOtherPlayersSee();
