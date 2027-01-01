@@ -420,7 +420,8 @@ float G_WeaponSpeedScale( gclient_t *client )
 {
     weaponDef_t  wd;
 
-    return G_CurrentWeaponDef( client, &wd ) ? BG_WeaponSpeedScale( &wd ) : 1.0f;
+    return G_CurrentWeaponDef( client, &wd ) ?
+        BG_WeaponSpeedScale( &wd, ( client->ps.pm_flags & PMF_SPRINTING ) != 0 ) : 1.0f;
 }
 
 /* Spread grows with moving, turning and jumping and recovers at rest.

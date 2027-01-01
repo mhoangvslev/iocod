@@ -572,6 +572,9 @@ int BG_WeaponDamageAt( const weaponDef_t *def, float dist ) {
 	return (int)( def->damage * percent * 0.01f );
 }
 
-float BG_WeaponSpeedScale( const weaponDef_t *def ) {
+float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting ) {
+	if ( sprinting ) {
+		return 1.0f;
+	}
 	return def->moveSpeedScale > 0 ? def->moveSpeedScale : 1.0f;
 }

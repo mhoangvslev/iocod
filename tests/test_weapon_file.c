@@ -203,11 +203,13 @@ static void DamageFallsOffWithRange(void) {
 // and is ignored when it is not above zero
 static void WeaponWeightSlowsThePlayer(void) {
 	memset(&weapon, 0, sizeof(weapon));
-	CHECK(BG_WeaponSpeedScale(&weapon) == 1.0f);
+	CHECK(BG_WeaponSpeedScale(&weapon, qfalse) == 1.0f);
 	weapon.moveSpeedScale = 0.9f;
-	CHECK(BG_WeaponSpeedScale(&weapon) == 0.9f);
+	CHECK(BG_WeaponSpeedScale(&weapon, qfalse) == 0.9f);
 	weapon.moveSpeedScale = 1.2f;
-	CHECK(BG_WeaponSpeedScale(&weapon) == 1.2f);
+	CHECK(BG_WeaponSpeedScale(&weapon, qfalse) == 1.2f);
+	// the weight of the weapon does not count while sprinting
+	CHECK(BG_WeaponSpeedScale(&weapon, qtrue) == 1.0f);
 }
 
 int main(void) {
