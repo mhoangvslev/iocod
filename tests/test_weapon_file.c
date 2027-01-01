@@ -94,7 +94,36 @@ static void HoldsABoltActionForItsRechamberTime(void) {
 	CHECK(BG_WeaponFireMsec(&weapon) == 1000);
 }
 
+// as United Offensive's cgame does it: only the last part of raising the sights
+// zooms, and lowering them has a part of its own
+static void ZoomsWithTheSights(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.adsZoomFov = 40;
+	weapon.adsZoomInFrac = 0.5f;
+	weapon.adsZoomOutFrac = 0.25f;
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.0f, qtrue) == 80);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.5f, qtrue) == 80);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.75f, qtrue) == 60);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 1.0f, qtrue) == 40);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.875f, qfalse) == 60);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.75f, qfalse) == 80);
+	weapon.adsZoomFov = 0;
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 1.0f, qtrue) == 80);
+}
+
+static void RaisesAndLowersTheSightsInTheirOwnTimes(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.adsTransInTime = 0.2f;
+	weapon.adsTransOutTime = 0.4f;
+	CHECK(BG_WeaponAdsStep(&weapon, 0.0f, 50, qtrue) == 0.25f);
+	CHECK(BG_WeaponAdsStep(&weapon, 0.9f, 50, qtrue) == 1.0f);
+	CHECK(BG_WeaponAdsStep(&weapon, 1.0f, 100, qfalse) == 0.75f);
+	CHECK(BG_WeaponAdsStep(&weapon, 0.1f, 100, qfalse) == 0.0f);
+}
+
 int main(void) {
+	ZoomsWithTheSights();
+	RaisesAndLowersTheSightsInTheirOwnTimes();
 	ReadsSemiAuto();
 	FiresAnAutomaticAtItsFireTime();
 	FiresASemiAutomaticOncePerPull();
