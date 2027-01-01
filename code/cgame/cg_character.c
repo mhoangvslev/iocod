@@ -221,6 +221,9 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	VectorCopy( cent->lerpOrigin, ent.origin );
 	VectorCopy( cent->lerpOrigin, ent.oldorigin );
 	VectorCopy( cent->lerpOrigin, ent.lightingOrigin );
+	// the height stock lights a character at, by stance
+	ent.lightingOrigin[2] += ( cent->currentState.eFlags & EF_PRONE ) ? 12
+		: ( cent->currentState.eFlags & EF_CROUCHING ) ? 20 : 32;
 	VectorClear( angles );
 	angles[YAW] = cent->lerpAngles[YAW];
 	AnglesToAxis( angles, ent.axis );
