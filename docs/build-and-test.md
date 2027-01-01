@@ -20,7 +20,7 @@ cmake --build build-tests --config Release
 ctest --test-dir build-tests -C Release --output-on-failure
 ```
 
-A new test is a `tests/test_<name>.c` and an `iocod_test(<name> <sources>)` line in `tests/CMakeLists.txt`. Tests of the Python tools (`tests/test_testmap.py`) run from the same `ctest` when Python 3 is found. What may merge without the owner is in [merging.md](merging.md).
+A new test is a `tests/test_<name>.c` and its own `tests/cases/<name>.cmake` holding `iocod_test(<name> <sources>)` and any settings for `test_<name>`. Do not add it to `tests/CMakeLists.txt`: branches that append to that list conflict with each other. The older tests are still listed there. Tests of the Python tools (`tests/test_testmap.py`) run from the same `ctest` when Python 3 is found. What may merge without the owner is in [merging.md](merging.md).
 
 ## Load test
 
