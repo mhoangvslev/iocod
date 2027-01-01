@@ -89,6 +89,7 @@ typedef struct {
     /* ADS */
     qboolean    adsActive;      /* currently aiming down sights          */
     float       adsFrac;        /* 0.0=hip, 1.0=full ADS                 */
+    qboolean    adsRaising;     /* sights on their way up, or up         */
     qhandle_t   adsOverlay;     /* registered overlay shader handle      */
 } clWeapon_t;
 
@@ -106,7 +107,6 @@ static int   s_pendingReserveAmmo = -1;
 /* Track player state to detect spawns */
 static int  s_prevPmType  = -1;
 static int  s_spawnSerial =  0;
-static int  s_lastThinkTime = 0;   /* for dt computation */
 
 /* ===========================================================================
    Helpers
@@ -352,7 +352,7 @@ static void FireRound( qboolean inAds )
 }
 
 /* ===========================================================================
-   CL_WeaponThink  -- called every frame from CL_DrawViewModel
+   CL_WeaponThink  -- called every frame from CL_WeaponSetViewFov
    =========================================================================== */
 
 static void CL_WeaponThink( void )
@@ -394,41 +394,16 @@ static void CL_WeaponThink( void )
     /* CoD1 ADS: either +ads button OR "toggle cl_run" (BUTTON_WALKING) */
     wantAds    = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ? qtrue : qfalse;
 
-    /* ---- ADS fraction interpolation ---- */
-    {
-        float dt;
-        float inRate, outRate;
-        if ( s_lastThinkTime > 0 )
-            dt = (float)( cls.realtime - s_lastThinkTime ) / 1000.0f;
-        else
-            dt = 0.016f;
-        s_lastThinkTime = cls.realtime;
+    /* ---- Sights: reloading and meleeing lower them ---- */
+    cl_weapon.adsRaising = wantAds && cl_weapon.currentAnim != WA_RELOAD &&
+        cl_weapon.currentAnim != WA_RELOAD_EMPTY && cl_weapon.currentAnim != WA_MELEE;
+    cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
+                                          cls.realFrametime, cl_weapon.adsRaising );
 
-        inRate  = ( cl_weapon.def.adsTransInTime  > 0.001f )
-                  ? ( 1.0f / cl_weapon.def.adsTransInTime  ) : 8.0f;
-        outRate = ( cl_weapon.def.adsTransOutTime > 0.001f )
-                  ? ( 1.0f / cl_weapon.def.adsTransOutTime ) : 8.0f;
-        if ( wantAds )
-            cl_weapon.adsFrac += dt * inRate;
-        else
-            cl_weapon.adsFrac -= dt * outRate;
-        if ( cl_weapon.adsFrac < 0.0f ) cl_weapon.adsFrac = 0.0f;
-        if ( cl_weapon.adsFrac > 1.0f ) cl_weapon.adsFrac = 1.0f;
-    }
-
-    /* ---- ADS active flag ---
-     * adsActive just gates firing/reload/melee while in ADS.
-     * The animation is driven purely by adsFrac in CL_DrawViewModel —
-     * no WA_ADS_UP / WA_ADS_DOWN states needed in the state machine.
-     */
+    /* adsActive just gates the ADS fire animation and the overlay.
+     * The gun is posed by adsFrac in CL_DrawViewModel, so no
+     * WA_ADS_UP / WA_ADS_DOWN states are needed in the state machine. */
     cl_weapon.adsActive = ( cl_weapon.adsFrac > 0.0f ) ? qtrue : qfalse;
-
-    /* Force adsFrac to zero while firing/reloading/meleeing */
-    if ( cl_weapon.currentAnim == WA_FIRE || cl_weapon.currentAnim == WA_RELOAD ||
-         cl_weapon.currentAnim == WA_RELOAD_EMPTY || cl_weapon.currentAnim == WA_MELEE ) {
-        cl_weapon.adsFrac   = 0.0f;
-        cl_weapon.adsActive = qfalse;
-    }
 
     /* ---- The trigger, timed as on the server ---- */
     canFire = cl_weapon.clipAmmo > 0 &&
@@ -563,9 +538,7 @@ static void CL_WeaponThink( void )
  */
 static qhandle_t CL_WeaponPoseAnim( float *frame )
 {
-    usercmd_t *cmd = &cl.cmds[ cl.cmdNumber & (CMD_BACKUP - 1) ];
-    qboolean   entering = ( cl_weapon.adsFrac > 0.0f &&
-                            ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ) ? qtrue : qfalse;
+    qboolean   entering = cl_weapon.adsRaising && cl_weapon.adsFrac > 0.0f;
     qhandle_t  h = cl_weapon.anims[ entering ? WA_ADS_UP : WA_ADS_DOWN ];
     int        nf = ( h && re.XAnimNumFrames ) ? re.XAnimNumFrames( h ) : 1;
 
@@ -687,15 +660,25 @@ static void AddViewmodelEnt( qhandle_t hModel,
 
 /* Sights zoom the world as well as the weapon; cgame draws the world, so it
  * gets the field of view through cg_adsFov (0: not aiming). */
+static float CL_WeaponBaseFov( void )
+{
+    float fov = Cvar_VariableValue( "cg_fov" );
+
+    return fov > 1.0f ? fov : 80.0f;
+}
+
+/* Called before cgame draws the world, so the world, the zoom and the gun of a
+ * frame all come from the same step of the sights. */
 void CL_WeaponSetViewFov( void )
 {
     float fov = 0.0f;
 
+    CL_WeaponThink();
+
     if ( cl_weapon.active && cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL &&
          cl_weapon.adsFrac > 0.0f && cl_weapon.def.adsZoomFov > 1.0f ) {
-        float base = Cvar_VariableValue( "cg_fov" );
-        if ( base <= 1.0f ) base = 80.0f;
-        fov = base + ( cl_weapon.def.adsZoomFov - base ) * cl_weapon.adsFrac;
+        fov = BG_WeaponZoomFov( &cl_weapon.def, CL_WeaponBaseFov(),
+                                cl_weapon.adsFrac, cl_weapon.adsRaising );
     }
     if ( fov != Cvar_VariableValue( "cg_adsFov" ) ) {
         Cvar_SetValue( "cg_adsFov", fov );
@@ -761,16 +744,13 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     refdef_t    refdef;
     vec3_t      viewAngles, gunAngles;
     vec3_t      axis[3];
-    float       gunFov, adsFov;
+    float       gunFov;
     float       animFrame;
     qhandle_t   curAnim;
     vec3_t      cameraOrigin, modelOrigin;
     vec3_t      entityAxis[3];
     qboolean    prone, ducked;
     float       ofsF, ofsR, ofsU;
-
-    /* Per-frame weapon logic */
-    CL_WeaponThink();
 
     if ( !cl_drawGun || !cl_drawGun->integer )   return;
     if ( !cl_weapon.active )                      return;
@@ -900,11 +880,9 @@ void CL_DrawViewModel( stereoFrame_t stereo )
                     cl_weapon.clipAmmo, cl_weapon.reserveAmmo,
                     cl_weapon.adsFrac );
 
-    /* --- ADS FOV interpolation --- */
-    gunFov = ( cl_viewmodelFov && cl_viewmodelFov->value > 1.0f ) ? cl_viewmodelFov->value : Cvar_VariableValue( "cg_fov" );
-    if ( gunFov <= 1.0f ) gunFov = 80.0f;
-    adsFov = ( cl_weapon.def.adsZoomFov > 1.0f ) ? cl_weapon.def.adsZoomFov : gunFov * 0.6f;
-    gunFov = gunFov + ( adsFov - gunFov ) * cl_weapon.adsFrac;
+    /* --- The gun zooms with the world --- */
+    gunFov = ( cl_viewmodelFov && cl_viewmodelFov->value > 1.0f ) ? cl_viewmodelFov->value : CL_WeaponBaseFov();
+    gunFov = BG_WeaponZoomFov( &cl_weapon.def, gunFov, cl_weapon.adsFrac, cl_weapon.adsRaising );
 
     /* --- Build refdef --- */
     Com_Memset( &refdef, 0, sizeof(refdef) );
@@ -1017,7 +995,6 @@ void CL_WeaponCod1_Init( void )
     s_pendingReserveAmmo  = -1;
     s_prevPmType    = -1;
     s_spawnSerial   =  0;
-    s_lastThinkTime =  0;
 }
 
 void CL_WeaponCod1_Shutdown( void )
@@ -1030,7 +1007,6 @@ void CL_WeaponCod1_Shutdown( void )
     s_pendingClipAmmo     = -1;
     s_pendingReserveAmmo  = -1;
     s_prevPmType  = -1;
-    s_lastThinkTime = 0;
 }
 
 /* ===========================================================================
