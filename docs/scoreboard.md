@@ -34,6 +34,9 @@ The full matrix is a few hundred server starts. To narrow it:
 Of the 71 pairs that did not load, 43 ran `dm` instead. The others are `mp_bocage` (script does not
 compile), `mp_depot` (script error in most gametypes) and `mp_uo_stanjel` (`_birdbush` does not compile).
 
+Until 2027-01-01 the calls to `G_Scr_Noop*` helpers were counted as having a body, so the builtin
+figure in the table above is too high.
+
 ## What it measures
 
 - **Content:** maps, gametypes, vehicles, weapon and effect files counted in the stock packs. Other
@@ -42,7 +45,7 @@ compile), `mp_depot` (script error in most gametypes) and `mp_uo_stanjel` (`_bir
 - **Gametypes recognised:** the names `G_Scr_GetGametypeString` accepts.
 - **Builtins:** engine calls in the stock multiplayer scripts and the files they reference, against
   the registrations in `g_scr.c`. *Missing* is not registered. *Empty* ignores its arguments and
-  returns nothing or a constant; some of those, such as precaches, may be all a server needs.
+  returns nothing or a constant, itself or through a `G_Scr_Noop*` helper; some of those, such as precaches, may be all a server needs.
 - **Load matrix:** every map and gametype pair in the `.arena` files, loaded on the dedicated server
   with no players. A pair counts only if the server ran the requested gametype with no crash or
   script error.
