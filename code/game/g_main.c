@@ -100,6 +100,8 @@ vmCvar_t	g_proxMineTimeout;
 
 static cvarTable_t		gameCvarTable[] = {
 #ifdef STANDALONE
+	// the stock character scripts attach webbing, pouches and canisters only with this set
+	{ NULL, "g_useGear", "1", 0, 0, qfalse },
 	{ NULL, "g_northYaw", "0", CVAR_SERVERINFO | CVAR_ROM, 0, qfalse },
 #endif
 	// don't override the cheat state set by the system
