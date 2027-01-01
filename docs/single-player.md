@@ -1,10 +1,15 @@
 # Single player and multiplayer
 
-Retail ships single player (SP) and multiplayer (MP) as separate programs. iocod plans to serve both from one engine and one game module. **Only MP is being developed.** This page records the plan so that MP work does not close the door on SP.
+Retail ships single player (SP) and multiplayer (MP) as separate programs. iocod plans to serve both from one engine and one game module. **MP is developed first**; SP starts as one mission. This page records the plan so that MP work does not close the door on SP.
 
 ## Decisions
 - **One codebase, unlike retail (maintainer, 2027-01-01).** SP is treated as MP on a host: a local server with one player, with MP adding the network side. Each can then use the other's work.
-- **Current scope is MP only (maintainer, 2027-01-01).** SP and co-op have no milestone, and 1.0 does not include them.
+- **MP first, then a thin SP slice (maintainer, 2027-01-01).** 1.0 is MP only.
+
+## Order of work
+1. **Now, as part of MP:** posing skeletons on the server, starting scripts without assuming a gametype, and the interface of the shared AI module ([ai.md](ai.md)).
+2. **Once two people can play a full MP match:** one stock mission playable from start to finish, with soldiers and MP bots on the same AI core. It tests the shared AI, navigation mesh, skeletons, vehicle paths and script runtime harder than MP alone does.
+3. **After that mission:** decide whether full SP joins the roadmap, from what the slice cost. Co-op has no milestone.
 
 ## How retail splits them
 Read from the maintainer's retail copy (CoD and UO) on 2027-01-01, stock packs only. Counts come from text matching and file names, so treat them as approximate.
@@ -25,7 +30,7 @@ Read at `b43943c`.
 - Of the 215 builtins that only SP scripts call, about 10 are registered.
 
 ## Designing for both
-Guidance for MP work now. It asks for no SP code.
+Guidance for MP work now. It asks for no SP features.
 
 - Put what is common in shared code, and let the mode choose rules and data: script startup, weapon folder, death and respawn, scoring.
 - Do not assume that a level always has a gametype, teams or respawning.
@@ -33,7 +38,7 @@ Guidance for MP work now. It asks for no SP code.
 - Keep a local game with one player working without a remote connection.
 
 ## What SP would need
-- AI: pathfinding on the map's nodes, cover, sight, and `animscripts` driving animation trees.
+- AI: pathfinding, cover, sight and animation ([ai.md](ai.md)).
 - The SP-only builtins, including objectives, vehicle paths and scripted animation.
 - Level start without a gametype, level changes, save games and checkpoints, cinematics.
 - SP menus, HUD and weapon rules.
@@ -44,6 +49,7 @@ Guidance for MP work now. It asks for no SP code.
 - **Network:** actors and their animation sent to clients. A snapshot holds 256 entities ([networking.md](networking.md#snapshot-size)).
 
 ## Open questions
-- When SP starts, and whether it comes before co-op or co-op starts with a few adapted or new missions.
+- Which mission the slice uses.
+- Whether co-op comes after full SP or starts with a few adapted or new missions.
 - Whether stock missions must run unmodified in SP, as stock scripts must in MP.
 - How co-op adapts stock missions: script patches, or an engine rule for what `level.player` means.
