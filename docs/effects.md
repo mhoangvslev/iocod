@@ -19,6 +19,16 @@ Keys are matched without case. A key that the file does not give is left marked 
 
 All 2198 files in the stock packs (the low detail copies included) read with nothing skipped: 9209 primitives (2027-01-01). The most in one file is 22 primitives and 69 names, against limits of 32 and 96.
 
+## How a particle behaves
+
+`code/cgame/cg_fxsim.c` (tests in `tests/test_fxsim.c`). None of this has been compared with retail yet; each line is a reading of the file format that a side by side capture can correct.
+
+- `origin`, `velocity` and `acceleration` are in effect space, x along the effect's direction. `absoluteVel` and `absoluteAccel` put them in world space.
+- `gravity` is added to the acceleration along world z, so negative values fall.
+- `orgOnSphere` and `orgOnCylinder` move the start by `radius` (and `height`) at random.
+- `linear` goes from `start` to `end` over the life. `nonlinear` holds `start` until `parm` percent of the life. `clamp` reaches `end` at `parm` percent and holds it. `wave` and `random` are treated as `linear`. Without a flag the value stays at `start`.
+- Defaults when a key is missing: one particle, 50 ms, white, opaque, size 1, `end` equal to `start`.
+
 ## What else points at effects
 
 - Scripts: `loadfx`, `playfx`, `playfxontag`, `playloopedfx`, mostly through `maps/mp/<map>_fx.gsc` and `maps/mp/_fx.gsc`.

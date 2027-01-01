@@ -1,0 +1,144 @@
+#include "cg_fxsim.h"
+
+static float Pick( const efxRange_t *range, float fallback, fxRandom_t rnd ) {
+	if ( !range->set ) {
+		return fallback;
+	}
+	return range->min + ( range->max - range->min ) * rnd();
+}
+
+static void PickVector( const efxVecRange_t *range, float fallback, vec3_t out, fxRandom_t rnd ) {
+	int		i;
+
+	for ( i = 0; i < 3; i++ ) {
+		out[i] = range->set ? range->min[i] + ( range->max[i] - range->min[i] ) * rnd() : fallback;
+	}
+}
+
+static void PickCurve( const efxCurve_t *curve, fxCurve_t *out, fxRandom_t rnd ) {
+	out->start = Pick( &curve->start, 1.0f, rnd );
+	out->end = Pick( &curve->end, out->start, rnd );
+	out->parm = Pick( &curve->parm, 0.0f, rnd );
+	out->flags = curve->flags;
+}
+
+// from effect space to the world: x along the effect's direction
+static void ToWorld( const vec3_t in, vec3_t axis[3], vec3_t out ) {
+	int		i;
+
+	for ( i = 0; i < 3; i++ ) {
+		out[i] = in[0] * axis[0][i] + in[1] * axis[1][i] + in[2] * axis[2][i];
+	}
+}
+
+int FX_SpawnCount( const efxPrim_t *prim, fxRandom_t rnd ) {
+	return (int)( Pick( &prim->count, 1.0f, rnd ) + 0.5f );
+}
+
+void FX_SpawnParticle( fxParticle_t *particle, const efxPrim_t *prim, const vec3_t origin,
+	vec3_t axis[3], int time, fxRandom_t rnd ) {
+	vec3_t		local, offset;
+	float		yaw, z, flat, radius;
+	int			count;
+
+	memset( particle, 0, sizeof( *particle ) );
+	particle->prim = prim;
+	particle->born = time + (int)Pick( &prim->delay, 0.0f, rnd );
+	particle->life = (int)Pick( &prim->life, 50.0f, rnd );
+
+	PickVector( &prim->origin, 0.0f, local, rnd );
+	ToWorld( local, axis, offset );
+	VectorAdd( origin, offset, particle->origin );
+
+	if ( prim->spawnFlags & ( EFXS_ORGONSPHERE | EFXS_ORGONCYLINDER ) ) {
+		radius = Pick( &prim->radius, 0.0f, rnd );
+		yaw = rnd() * 2.0f * M_PI;
+		if ( prim->spawnFlags & EFXS_ORGONSPHERE ) {
+			z = rnd() * 2.0f - 1.0f;
+			flat = sqrt( 1.0f - z * z );
+			VectorSet( local, z * radius, cos( yaw ) * flat * radius, sin( yaw ) * flat * radius );
+		} else {
+			z = ( rnd() - 0.5f ) * Pick( &prim->height, 0.0f, rnd );
+			VectorSet( local, z, cos( yaw ) * radius, sin( yaw ) * radius );
+		}
+		ToWorld( local, axis, offset );
+		VectorAdd( particle->origin, offset, particle->origin );
+	}
+
+	PickVector( &prim->velocity, 0.0f, local, rnd );
+	if ( prim->spawnFlags & EFXS_ABSOLUTEVEL ) {
+		VectorCopy( local, particle->velocity );
+	} else {
+		ToWorld( local, axis, particle->velocity );
+	}
+	PickVector( &prim->acceleration, 0.0f, local, rnd );
+	if ( prim->spawnFlags & EFXS_ABSOLUTEACCEL ) {
+		VectorCopy( local, particle->acceleration );
+	} else {
+		ToWorld( local, axis, particle->acceleration );
+	}
+	// negative gravity pulls down
+	particle->acceleration[2] += Pick( &prim->gravity, 0.0f, rnd );
+
+	PickVector( &prim->rgbStart, 1.0f, particle->rgbStart, rnd );
+	if ( prim->rgbEnd.set ) {
+		PickVector( &prim->rgbEnd, 1.0f, particle->rgbEnd, rnd );
+	} else {
+		VectorCopy( particle->rgbStart, particle->rgbEnd );
+	}
+	particle->rgbParm = Pick( &prim->rgbParm, 0.0f, rnd );
+	PickCurve( &prim->alpha, &particle->alpha, rnd );
+	PickCurve( &prim->size, &particle->size, rnd );
+	PickCurve( &prim->length, &particle->length, rnd );
+	particle->rotation = Pick( &prim->rotation, 0.0f, rnd );
+	particle->rotationDelta = Pick( &prim->rotationDelta, 0.0f, rnd );
+
+	count = prim->lists[EFXL_SHADERS].count;
+	if ( count > 0 ) {
+		particle->item = (int)( rnd() * count );
+		if ( particle->item >= count ) {
+			particle->item = count - 1;
+		}
+	}
+}
+
+// How far a value is from its start to its end, 0 to 1, at a part of the life
+static float Progress( int flags, float parm, float age ) {
+	float	turn = parm * 0.01f;
+
+	if ( flags & EFXC_CLAMP ) {
+		return turn > 0 && age < turn ? age / turn : 1.0f;
+	}
+	if ( flags & EFXC_NONLINEAR ) {
+		return age <= turn || turn >= 1.0f ? 0.0f : ( age - turn ) / ( 1.0f - turn );
+	}
+	return flags & ( EFXC_LINEAR | EFXC_WAVE | EFXC_RANDOM ) ? age : 0.0f;
+}
+
+static float Value( const fxCurve_t *curve, float age ) {
+	return curve->start + ( curve->end - curve->start ) * Progress( curve->flags, curve->parm, age );
+}
+
+qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state ) {
+	float	seconds, age, part;
+	int		i;
+
+	if ( time < particle->born || time >= particle->born + particle->life ) {
+		return qfalse;
+	}
+	seconds = ( time - particle->born ) * 0.001f;
+	age = (float)( time - particle->born ) / particle->life;
+	part = Progress( particle->prim->rgbFlags, particle->rgbParm, age );
+
+	for ( i = 0; i < 3; i++ ) {
+		state->origin[i] = particle->origin[i] + particle->velocity[i] * seconds
+			+ 0.5f * particle->acceleration[i] * seconds * seconds;
+		state->velocity[i] = particle->velocity[i] + particle->acceleration[i] * seconds;
+		state->rgb[i] = particle->rgbStart[i] + ( particle->rgbEnd[i] - particle->rgbStart[i] ) * part;
+	}
+	state->alpha = Value( &particle->alpha, age );
+	state->size = Value( &particle->size, age );
+	state->length = Value( &particle->length, age );
+	state->rotation = particle->rotation + particle->rotationDelta * seconds;
+	return qtrue;
+}

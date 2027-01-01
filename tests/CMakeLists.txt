@@ -91,6 +91,8 @@ iocod_test(step_sound ${SOURCE_DIR}/cgame/cg_stepsound.c)
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 
 iocod_test(efx ${SOURCE_DIR}/qcommon/bg_efx.c)
+iocod_test(fxsim ${SOURCE_DIR}/cgame/cg_fxsim.c ${SOURCE_DIR}/qcommon/bg_efx.c)
+target_include_directories(test_fxsim PRIVATE ${SOURCE_DIR}/cgame)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
