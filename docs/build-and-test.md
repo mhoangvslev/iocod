@@ -43,6 +43,8 @@ Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, s
 ## Platforms
 Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS are untested.
 
+Pull requests build only Linux and Windows MSVC, which also run the unit tests. Windows MinGW, Linux with system libraries, Emscripten, FreeBSD and OpenBSD build after the merge, on `main` and on tags; on a pull request they show as skipped, which GitHub counts as passed for a required check. A break on one of them therefore shows only after the merge, as a failed run on `main`. A newer push to `main` cancels the run before it, so the break may have come from any merge since the last run that finished.
+
 CI does not build for macOS, and releases have no `.dmg`: the job is commented out in `.github/workflows/build.yml` because macOS runners left jobs queued for a long time. A stand-in job that is always skipped keeps the required `macOS` check passing.
 
 ## UO needs
