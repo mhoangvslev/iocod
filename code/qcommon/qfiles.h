@@ -665,4 +665,12 @@ typedef struct {
 	uint32_t	d;		 // firstRow / firstIndex
 } cod1_dcollisionheader_t;
 
+// The surface flags of a collision patch: the low 16 bits of the header's flags
+// index the materials lump. Footsteps and impacts go by these.
+static ID_INLINE int CM_Cod1PatchSurfaceFlags( uint32_t flags, const dshader_t *shaders, int numShaders ) {
+	int		material = flags & 0xffff;
+
+	return material < numShaders ? shaders[material].surfaceFlags : 0;
+}
+
 #endif

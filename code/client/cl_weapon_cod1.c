@@ -218,6 +218,7 @@ void CL_GiveWeapon( const char *name )
     /* Start with raise animation if available */
     SetAnim( cl_weapon.anims[WA_RAISE] ? WA_RAISE : WA_IDLE );
     cl_weapon.active = qtrue;
+    CL_PlaySoundAlias( d->raiseSound, NULL, 0 );
 
     Com_Printf( "Weapon: %s  gun=%s hands=%s  clip=%d reserve=%d\n",
                 cl_weapon.name,
@@ -243,6 +244,12 @@ void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo )
         }
         s_pendingWeapon[0] = '\0';
         return;
+    }
+
+    if ( !cl_weapon.active || Q_stricmp( cl_weapon.name, name ) != 0 ) {
+        /* the putaway sound of the weapon in hand */
+        if ( cl_weapon.active )
+            CL_PlaySoundAlias( cl_weapon.def.putawaySound, NULL, 0 );
     }
 
     /* If already holding a different weapon, play drop first then switch */
@@ -303,6 +310,8 @@ static void StartReload( void )
     if ( !cl_weapon.anims[anim] ) return;
     cl_weapon.reloadAmmoAdded = qfalse;
     SetAnim( anim );
+    CL_PlaySoundAlias( empty && cl_weapon.def.reloadEmptySound[0]
+        ? cl_weapon.def.reloadEmptySound : cl_weapon.def.reloadSound, NULL, 0 );
 }
 
 /* Start melee */
@@ -339,6 +348,8 @@ static void FireRound( qboolean inAds )
         fireAnim = WA_IDLE;
 
     SetAnim( fireAnim );
+    CL_PlaySoundAlias( cl_weapon.clipAmmo == 0 && cl_weapon.def.lastShotSound[0]
+        ? cl_weapon.def.lastShotSound : cl_weapon.def.fireSound, NULL, 0 );
 }
 
 /* ===========================================================================

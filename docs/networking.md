@@ -1,8 +1,10 @@
 # Networking
 
+Script sounds travel as the server command `snd` and `ambientPlay` as `CS_MUSIC`; see [sound.md](sound.md#script-sounds).
+
 ## What is added
-- **Protocol 73:** 32-bit fragment offsets (`code/qcommon/net_chan.c`), 128 KB messages, loopback queue 128, 12-bit entity numbers. Not gated; builds on older protocols cannot connect.
-- **`usercmd` buttons** are sent as 20 bits (`USERCMD_BUTTON_BITS`), so melee, sights and lean reach the server.
+- **Protocol 74:** 32-bit fragment offsets (`code/qcommon/net_chan.c`), 128 KB messages, loopback queue 128, 12-bit entity numbers. Not gated; builds on older protocols cannot connect.
+- **`usercmd` buttons** are sent as 21 bits (`USERCMD_BUTTON_BITS`), so melee, sights, lean and sprint reach the server. `playerState` also carries the sprint flag and fatigue.
 - **Movement state** (lean, jump, landing and shellshock fields of `playerState_t`) is sent in standalone builds so the client can predict it. `tests/test_net_delta.c` covers both.
 - **CoD1 legacy protocol 6** keeps its wire format. Parsing is partial: entity baselines stop with an error. Retail network compatibility is not a goal.
 

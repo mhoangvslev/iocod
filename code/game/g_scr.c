@@ -34,9 +34,13 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_weaponslot.h"
+#include "g_vehicle_def.h"
+#include "g_sound.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
+#include "g_scr_startup.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "bg_character.h"
@@ -139,6 +143,8 @@ typedef struct {
 
 static G_ScrObjective_t g_scrObjectives[ G_SCR_MAX_OBJECTIVES ];
 
+static g_scrMode_t g_scrMode;
+
 /* The GSC file namespace (path without .gsc) where CodeCallback_* live.   */
 static char         g_scrCallbackFile[ MAX_QPATH ];
 
@@ -212,36 +218,6 @@ static void G_Scr_NormalizePathSlashes( char *path )
         if ( path[i] == '\\' ) {
             path[i] = '/';
         }
-    }
-}
-
-static void G_Scr_NormalizeMapName( const char *rawMapName, char *out, int outSize )
-{
-    char        cleaned[ MAX_QPATH ];
-    char        noExt[ MAX_QPATH ];
-    const char *name;
-
-    if ( !rawMapName ) {
-        out[0] = '\0';
-        return;
-    }
-
-    Q_strncpyz( cleaned, rawMapName, sizeof( cleaned ) );
-    G_Scr_NormalizePathSlashes( cleaned );
-
-    name = cleaned;
-    if ( !Q_stricmpn( name, "maps/", 5 ) ) {
-        name += 5;
-    }
-    if ( !Q_stricmpn( name, "mp/", 3 ) ) {
-        name += 3;
-    }
-
-    Q_strncpyz( out, name, outSize );
-
-    if ( !Q_stricmp( COM_GetExtension( out ), "bsp" ) ) {
-        COM_StripExtension( out, noExt, sizeof( noExt ) );
-        Q_strncpyz( out, noExt, outSize );
     }
 }
 
@@ -1947,14 +1923,9 @@ static int GScr_Meth_IsOnGround( gsc_Context *ctx )
    ========================================================================= */
 static int G_WeaponSlotForName( const char *slotName )
 {
-    if ( !Q_stricmp( slotName, "primary" ) )       return 0;
-    if ( !Q_stricmp( slotName, "primaryb" ) )      return 1;
-    if ( !Q_stricmp( slotName, "pistol" ) )        return 2;
-    if ( !Q_stricmp( slotName, "grenade" ) )       return 3;
-    if ( !Q_stricmp( slotName, "smokegrenade" ) )  return 4;
-    if ( !Q_stricmp( slotName, "satchel" ) )       return 5;
-    if ( !Q_stricmp( slotName, "binocular" ) )     return 6;
-    return 0; /* default to primary */
+    int slot = G_WeaponSlotNumber( slotName );
+
+    return slot < 0 ? 0 : slot; /* default to primary */
 }
 
 /* Scripts hand out "one clip plus spare" as a clip count; a clip holds only so much */
@@ -2603,10 +2574,67 @@ static int GScr_Meth_GetAttachIgnoreCollision( gsc_Context *ctx )
     return 1;
 }
 
-static int GScr_Meth_PlaySound( gsc_Context *ctx )           { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_PlayLocalSound( gsc_Context *ctx )      { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_StopLoopSound( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
+/* ent playSound( alias ): heard by everyone, from where the entity is */
+static int GScr_Meth_PlaySound( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    char       command[MAX_STRING_CHARS];
+    vec3_t     origin;
+
+    if ( !ent || gsc_numargs( ctx ) < 1 )
+        return 0;
+
+    // a brush model's origin is not where it is
+    if ( ent->r.bmodel ) {
+        VectorAdd( ent->r.absmin, ent->r.absmax, origin );
+        VectorScale( origin, 0.5f, origin );
+    } else {
+        VectorCopy( ent->r.currentOrigin, origin );
+    }
+
+    if ( G_SoundCommand( command, sizeof( command ), G_Scr_GetOptionalStringArg( ctx, 0, "" ),
+            ent->s.number, origin ) )
+        trap_SendServerCommand( -1, command );
+    return 0;
+}
+
+/* player playLocalSound( alias ): only that player hears it */
+static int GScr_Meth_PlayLocalSound( gsc_Context *ctx )
+{
+    char command[MAX_STRING_CHARS];
+    int  clientNum;
+
+    if ( gsc_numargs( ctx ) < 1 || !G_Scr_GetClientNumForEntity( G_Scr_GetSelf( ctx ), &clientNum ) )
+        return 0;
+
+    if ( G_SoundCommand( command, sizeof( command ), G_Scr_GetOptionalStringArg( ctx, 0, "" ), 0, NULL ) )
+        trap_SendServerCommand( clientNum, command );
+    return 0;
+}
+/* ent playLoopSound( alias ): the entity carries it until stopLoopSound */
+static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )
+{
+    gentity_t  *ent = G_Scr_GetSelf( ctx );
+    const char *alias = G_Scr_GetOptionalStringArg( ctx, 0, "" );
+
+    if ( !ent || !alias[0] )
+        return 0;
+
+    ent->s.loopSound = G_SoundIndex( (char *)alias );
+    // heard past what can be seen: the client fades it by distance
+    ent->r.svFlags |= SVF_BROADCAST;
+    trap_LinkEntity( ent );    // only linked entities reach the clients
+    return 0;
+}
+
+static int GScr_Meth_StopLoopSound( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent )
+        ent->s.loopSound = 0;
+    return 0;
+}
 
 static int GScr_Meth_ClonePlayer( gsc_Context *ctx )
 {
@@ -3873,7 +3901,7 @@ static int GScr_Fn_MapExists( gsc_Context *ctx )
         return 1;
     }
 
-    G_Scr_NormalizeMapName( name, mapName, sizeof( mapName ) );
+    G_ScrNormalizeMapName( name, mapName, sizeof( mapName ) );
     Com_sprintf( path, sizeof( path ), "maps/%s.bsp", mapName );
 
     len = trap_FS_FOpenFile( path, &fh, FS_READ );
@@ -3930,6 +3958,17 @@ static int GScr_Fn_PrecacheMenu( gsc_Context *ctx )
 static int GScr_Fn_PrecacheStatusIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheItem( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* Nothing drives yet, but a map that names a vehicle the data lacks is told so */
+static int GScr_Fn_PrecacheVehicle( gsc_Context *ctx )
+{
+    const char  *name = gsc_get_string( ctx, 0 );
+    vehicleDef_t def;
+
+    if ( name && name[0] && !G_LoadVehicleDef( name, &def ) ) {
+        G_Printf( S_COLOR_YELLOW "precacheVehicle: no vehicle definition '%s'\n", name );
+    }
+    return 0;
+}
 static int GScr_Fn_PrecacheModel( gsc_Context *ctx )
 {
     const char *model = gsc_get_string( ctx, 0 );
@@ -4103,9 +4142,20 @@ static int GScr_Fn_GetCvar( gsc_Context *ctx )
     return GScr_Fn_GetDvar( ctx );
 }
 
-/* ambientPlay / ambientStop — sound stubs (not yet implemented) */
-static int GScr_Fn_AmbientPlay( gsc_Context *ctx ) { (void)ctx; return 0; }
-static int GScr_Fn_AmbientStop( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* ambientPlay( alias [, fade] ) / ambientStop: a configstring, so that late joiners hear it */
+static int GScr_Fn_AmbientPlay( gsc_Context *ctx )
+{
+    if ( gsc_numargs( ctx ) >= 1 )
+        trap_SetConfigstring( CS_MUSIC, G_Scr_GetOptionalStringArg( ctx, 0, "" ) );
+    return 0;
+}
+
+static int GScr_Fn_AmbientStop( gsc_Context *ctx )
+{
+    (void)ctx;
+    trap_SetConfigstring( CS_MUSIC, "" );
+    return 0;
+}
 
 /* setCullFog / setExpFog — the client draws it, see g_fog.c */
 void G_FogString( qboolean exponential, const float *args, int numArgs, char *out, int outSize );
@@ -4394,7 +4444,7 @@ static void G_Scr_RegisterFunctions( void )
     gsc_register_function( g_scrCtx, NULL, "radiusdamage", GScr_Fn_RadiusDamage );
     /* nothing to precache or show for these yet */
     gsc_register_function( g_scrCtx, NULL, "precacheshellshock", GScr_Fn_PrecacheItem );
-    gsc_register_function( g_scrCtx, NULL, "precachevehicle", GScr_Fn_PrecacheItem );
+    gsc_register_function( g_scrCtx, NULL, "precachevehicle", GScr_Fn_PrecacheVehicle );
     gsc_register_function( g_scrCtx, NULL, "setarchive",   GScr_Fn_SetArchive );
     gsc_register_function( g_scrCtx, NULL, "resettimeout", GScr_Fn_ResetTimeout );
     gsc_register_function( g_scrCtx, NULL, "setclientnamemode", GScr_Fn_SetClientNameMode );
@@ -4707,33 +4757,11 @@ static void G_Scr_ExecPlayerCallback( int clientNum, const char *fnName )
     G_Scr_ExecCallback( fnName );
 }
 
-/* =========================================================================
-   G_Scr_GetGametypeString
-   Returns the CoD1 MP gametype name ("dm", "tdm", "hq", "sd", "re", "bel").
-   g_gametype in Q3 is an integer (0=FFA, 3=TDM, 4=CTF…).
-   In CoD1 MP it is a string cvar set by the server: +set g_gametype dm
-   We read the raw string; if it looks like a CoD1 name we use it directly,
-   otherwise we map Q3 integers to CoD1 names.
-   ========================================================================= */
-static void G_Scr_GetGametypeString( char *out, int outSize )
+// looks for a script where G_Scr_ReadFile would; the source is freed with the rest
+static qboolean G_Scr_ScriptExists( const char *script )
 {
-    char buf[ 64 ];
-    trap_Cvar_VariableStringBuffer( "g_gametype", buf, sizeof( buf ) );
-
-    /* If already a known CoD1 MP gametype name, use it */
-    if ( Q_stricmp( buf, "dm"  ) == 0 || Q_stricmp( buf, "tdm" ) == 0 ||
-         Q_stricmp( buf, "hq"  ) == 0 || Q_stricmp( buf, "sd"  ) == 0 ||
-         Q_stricmp( buf, "re"  ) == 0 || Q_stricmp( buf, "bel" ) == 0 ) {
-        Q_strncpyz( out, buf, outSize );
-        return;
-    }
-
-    /* Q3 integer → CoD1 name fallback */
-    switch ( atoi( buf ) ) {
-        case 3: /* GT_TEAM */ Q_strncpyz( out, "tdm", outSize ); break;
-        case 4: /* GT_CTF  */ Q_strncpyz( out, "sd",  outSize ); break;
-        default:              Q_strncpyz( out, "dm",  outSize ); break;
-    }
+    int status;
+    return G_Scr_ReadFile( NULL, script, &status ) != NULL;
 }
 
 static void G_Scr_UnknownBuiltin( void *ctx, const char *name, int isMethod )
@@ -4751,12 +4779,8 @@ void G_Scr_Init( void )
     gsc_CreateOptions opts;
     char              serverinfo[ MAX_INFO_STRING ];
     const char       *mapnameRaw;
-    char              mapname[ MAX_QPATH ];
-    char              gametype[ 16 ];
-    char              gametypeScript[ MAX_QPATH ];  /* maps/mp/gametypes/<gt>    */
-    char              callbackScript[ MAX_QPATH ];  /* maps/mp/gametypes/_cbsetup */
-    char              mapScript[ MAX_QPATH ];       /* maps/mp/<mapname>          */
-    char              mapScriptSP[ MAX_QPATH ];     /* maps/<mapname> (SP fallback) */
+    char              gametypeCvar[ 64 ];
+    g_scrStartup_t    plan;
     int               i;
     int               status;
     qboolean          gametypeOk;
@@ -4788,35 +4812,25 @@ void G_Scr_Init( void )
     /* Determine map name and gametype */
     trap_GetServerinfo( serverinfo, sizeof( serverinfo ) );
     mapnameRaw = Info_ValueForKey( serverinfo, "mapname" );
-    G_Scr_NormalizeMapName( mapnameRaw, mapname, sizeof( mapname ) );
-    if ( !mapname[0] ) {
+    trap_Cvar_VariableStringBuffer( "g_gametype", gametypeCvar, sizeof( gametypeCvar ) );
+    G_ScrPlanStartup( mapnameRaw, gametypeCvar, G_Scr_ScriptExists, &plan );
+    if ( !plan.mapName[0] ) {
         G_Printf( "GSC: no mapname in serverinfo, scripting disabled\n" );
         return;
     }
+    g_scrMode = plan.mode;
 
-    G_Scr_GetGametypeString( gametype, sizeof( gametype ) );
     // g_gametype holds Q3's numbers, clients need the script's name
     trap_Cvar_Register( NULL, "g_scriptGametype", "", CVAR_SERVERINFO | CVAR_ROM );
-    trap_Cvar_Set( "g_scriptGametype", gametype );
+    trap_Cvar_Set( "g_scriptGametype", plan.gametype );
 
-    /*
-     Script namespaces (no .gsc extension — the read_file callback adds it).
-     CoD1 MP maps live under  maps/mp/<mapname>.gsc
-     CoD1 SP maps live under  maps/<mapname>.gsc
-     Gametypes live under     maps/mp/gametypes/<gametype>.gsc
-     _callbacksetup is at     maps/mp/gametypes/_callbacksetup.gsc
-                                                                             */
-    Com_sprintf( gametypeScript, sizeof( gametypeScript ),
-                 "maps/mp/gametypes/%s", gametype );
-    Com_sprintf( callbackScript, sizeof( callbackScript ),
-                 "maps/mp/gametypes/_callbacksetup" );
-    Com_sprintf( mapScript,      sizeof( mapScript ),
-                 "maps/mp/%s",   mapname );
-    Com_sprintf( mapScriptSP,    sizeof( mapScriptSP ),
-                 "maps/%s",      mapname );
-
-    G_Printf( "GSC: map '%s' (raw '%s')  gametype '%s'\n",
-              mapname, mapnameRaw ? mapnameRaw : "", gametype );
+    if ( plan.mode == G_SCR_MODE_GAMETYPE ) {
+        G_Printf( "GSC: map '%s' (raw '%s')  gametype '%s'\n",
+                  plan.mapName, mapnameRaw ? mapnameRaw : "", plan.gametype );
+    } else {
+        G_Printf( "GSC: map '%s' (raw '%s')  level script, no gametype\n",
+                  plan.mapName, mapnameRaw ? mapnameRaw : "" );
+    }
 
     /* Create context */
     Com_Memset( &opts, 0, sizeof( opts ) );
@@ -4852,22 +4866,26 @@ void G_Scr_Init( void )
        2. _callbacksetup   — always compile explicitly too, as the GSC library
           may not yet resolve the CoD-style :: cross-file dependency notation
        3. Map script       — sets game["allies"]/["axis"], loads _load/_fx etc.
-          Try maps/MP/<name>.gsc first (MP), fall back to maps/<name>.gsc (SP)
+     A single player level has only the map script.
     */
-    gametypeOk = G_Scr_CompileScript( gametypeScript );
-    callbackOk = G_Scr_CompileScript( callbackScript );  /* explicit, safe to dup */
+    gametypeOk = qfalse;
+    callbackOk = qfalse;
+    if ( plan.mode == G_SCR_MODE_GAMETYPE ) {
+        gametypeOk = G_Scr_CompileScript( plan.gametypeScript );
+        callbackOk = G_Scr_CompileScript( plan.callbackScript ); /* explicit, safe to dup */
+    }
 
-    mapOk      = G_Scr_CompileScript( mapScript );
-    if ( !mapOk ) {
-        mapOk = G_Scr_CompileScript( mapScriptSP );      /* SP fallback */
+    mapOk = G_Scr_CompileScript( plan.mapScript );
+    if ( !mapOk && plan.mapScriptFallback[0] ) {
+        mapOk = G_Scr_CompileScript( plan.mapScriptFallback );
         if ( mapOk ) {
-            Q_strncpyz( mapScript, mapScriptSP, sizeof( mapScript ) );
+            Q_strncpyz( plan.mapScript, plan.mapScriptFallback, sizeof( plan.mapScript ) );
         }
     }
 
     if ( !gametypeOk && !callbackOk && !mapOk ) {
         G_Printf( "GSC: no scripts found for map '%s' gametype '%s', "
-                  "scripting disabled\n", mapname, gametype );
+                  "scripting disabled\n", plan.mapName, plan.gametype );
         gsc_destroy( g_scrCtx );
         G_Scr_FreeSources();
         g_scrCtx = NULL;
@@ -4890,22 +4908,25 @@ void G_Scr_Init( void )
      _callbacksetup is the canonical location; fall back to gametype or map.
     */
     if ( gametypeOk && callbackOk ) {
-        Q_strncpyz( g_scrCallbackFile, callbackScript,
+        Q_strncpyz( g_scrCallbackFile, plan.callbackScript,
                     sizeof( g_scrCallbackFile ) );
     } else if ( gametypeOk ) {
-        Q_strncpyz( g_scrCallbackFile, gametypeScript,
+        Q_strncpyz( g_scrCallbackFile, plan.gametypeScript,
                     sizeof( g_scrCallbackFile ) );
     } else if ( mapOk ) {
-        Q_strncpyz( g_scrCallbackFile, mapScript,
+        Q_strncpyz( g_scrCallbackFile, plan.mapScript,
                     sizeof( g_scrCallbackFile ) );
     } else {
         g_scrCallbackFile[0] = '\0';
     }
 
+    /* no gametype, no CodeCallback_* hooks */
     if ( !gametypeOk ) {
-        G_Printf( "GSC: gametype '%s' unavailable; CodeCallback_* hooks disabled\n",
-                  gametypeScript );
         g_scrCallbackFile[0] = '\0';
+    }
+    if ( !gametypeOk && plan.mode == G_SCR_MODE_GAMETYPE ) {
+        G_Printf( "GSC: gametype '%s' unavailable; CodeCallback_* hooks disabled\n",
+                  plan.gametypeScript );
     }
 
     g_scrActive = qtrue;
@@ -4925,7 +4946,7 @@ void G_Scr_Init( void )
 
     /* Map main(), then gametype main(), then CodeCallback_StartGameType(),
        which calls level.callbackStartGameType() */
-    G_Scr_RunLevelMains( g_scrCtx, mapScript, mapOk, gametypeScript, gametypeOk );
+    G_Scr_RunLevelMains( g_scrCtx, plan.mapScript, mapOk, plan.gametypeScript, gametypeOk );
 
     if ( g_scrCallbackFile[0] ) {
         G_Scr_ExecCallback( "CodeCallback_StartGameType" );
@@ -5073,6 +5094,11 @@ void G_Scr_Frame( float dt )
 qboolean G_Scr_IsActive( void )
 {
     return g_scrActive && g_scrCtx;
+}
+
+qboolean G_Scr_HasGametype( void )
+{
+    return G_Scr_IsActive() && g_scrMode == G_SCR_MODE_GAMETYPE;
 }
 
 /* =========================================================================

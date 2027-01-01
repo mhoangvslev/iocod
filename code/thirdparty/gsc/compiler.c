@@ -760,6 +760,8 @@ IMPL_VISIT(ASTUnaryExpr)
 		break;
 		case '!':
 		case '~':
+		case 'i':	/* (int) */
+		case 'f':	/* (float) */
 		{
 			visit(n->argument);
 			emit4(c, OP_UNARY, integer(n->op), NONE, NONE, NONE);

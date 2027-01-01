@@ -1632,6 +1632,9 @@ int			trap_CM_MarkFragments( int numPoints, const vec3_t *points,
 // moves and the listener moves
 void		trap_S_StartSound( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfx );
 void		trap_S_StopLoopingSound(int entnum);
+// play a sound alias; origin NULL: the listener's own sound
+void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
+void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );

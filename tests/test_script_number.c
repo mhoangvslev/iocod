@@ -16,13 +16,19 @@ static const char script[] =
 	"	report( -2 );\n"
 	"	v = -(1, 0, -3);\n"
 	"	report( v[0] + \" \" + v[2] );\n"
+	"	y = 7;\n"
+	"	report( (int)2.75 );\n"
+	"	report( (float)y / 2 );\n"
+	"	report( (int)(y * 0.5) + 1 );\n"
+	"	int = 4;\n"
+	"	report( (int) + 1 );\n"
 	"}\n";
 
-static char reported[7][64];
+static char reported[11][64];
 static int reports;
 
 static int Report(gsc_Context *ctx) {
-	if (reports < 7)
+	if (reports < 11)
 		snprintf(reported[reports], sizeof(reported[0]), "%s", gsc_get_string(ctx, 0));
 	reports++;
 	return 0;
@@ -62,7 +68,7 @@ int main(void) {
 	CHECK(gsc_call(ctx, "test", "main", 0) == GSC_OK);
 	gsc_update(ctx, 0.05f);
 
-	CHECK(reports == 7);
+	CHECK(reports == 11);
 	CHECK(!strcmp(reported[0], "30"));
 	CHECK(!strcmp(reported[1], "30"));
 	CHECK(!strcmp(reported[2], "0.5 s"));
@@ -70,6 +76,10 @@ int main(void) {
 	CHECK(!strcmp(reported[4], "-2.25"));
 	CHECK(!strcmp(reported[5], "-2"));
 	CHECK(!strcmp(reported[6], "-1 3"));
+	CHECK(!strcmp(reported[7], "2"));
+	CHECK(!strcmp(reported[8], "3.5"));
+	CHECK(!strcmp(reported[9], "4"));
+	CHECK(!strcmp(reported[10], "5"));	/* a variable in brackets, not a cast */
 
 	gsc_destroy(ctx);
 	return TEST_RESULT();
