@@ -127,10 +127,13 @@ static void TestNames(void) {
 	FX_EffectPath("fx/fire/a.efx.efx", out, sizeof(out));
 	CHECK(!strcmp(out, "fx/fire/a.efx"));
 
-	FX_ShaderName("smoke/puff", EFXF_USEALPHA, out, sizeof(out));
+	FX_ShaderName("smoke/puff", EFX_PARTICLE, EFXF_USEALPHA, out, sizeof(out));
 	CHECK(!strcmp(out, "$b/gfx/efx_assets/smoke/puff"));
-	FX_ShaderName("gfx/effects/spark", 0, out, sizeof(out));
+	FX_ShaderName("gfx/effects/spark", EFX_PARTICLE, 0, out, sizeof(out));
 	CHECK(!strcmp(out, "$a/gfx/effects/spark"));
+	// a decal names a shader of fxshaders/, not an image
+	FX_ShaderName("impact/scorch_wood_a", EFX_DECAL, 0, out, sizeof(out));
+	CHECK(!strcmp(out, "impact/scorch_wood_a"));
 }
 
 // evenDistribution: the delays of one play are spread over the range, not picked at random

@@ -41,6 +41,6 @@ qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state )
 // The path of a child effect as named inside an effect file
 void FX_EffectPath( const char *name, char *out, int outSize );
 
-// The shader to register for a name of a shader list: an image drawn over the scene,
-// "$b/" blended by its alpha or "$a/" added to what is behind it
-void FX_ShaderName( const char *name, int primFlags, char *out, int outSize );
+// The shader to register for a name of a shader list. A decal's is a shader script. Anything
+// else is an image drawn over the scene, "$b/" blended by its alpha or "$a/" added
+void FX_ShaderName( const char *name, efxType_t type, int primFlags, char *out, int outSize );

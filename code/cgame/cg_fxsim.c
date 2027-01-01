@@ -152,7 +152,11 @@ void FX_EffectPath( const char *name, char *out, int outSize ) {
 	}
 }
 
-void FX_ShaderName( const char *name, int primFlags, char *out, int outSize ) {
+void FX_ShaderName( const char *name, efxType_t type, int primFlags, char *out, int outSize ) {
+	if ( type == EFX_DECAL ) {
+		Q_strncpyz( out, name, outSize );
+		return;
+	}
 	Com_sprintf( out, outSize, "%s%s%s", primFlags & EFXF_USEALPHA ? "$b/" : "$a/",
 		Q_stricmpn( name, "gfx/", 4 ) ? "gfx/efx_assets/" : "", name );
 }

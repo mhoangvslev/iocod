@@ -2030,7 +2030,8 @@ static qboolean ParseShader( char **text )
 			continue;
 		}
 		// polygonOffset
-		else if ( !Q_stricmp( token, "polygonOffset" ) )
+		else if ( !Q_stricmp( token, "polygonOffset" ) ||
+			!Q_stricmp( token, "polygonOffset2" ) )	// CoD: effect marks
 		{
 			shader.polygonOffset = qtrue;
 			continue;
