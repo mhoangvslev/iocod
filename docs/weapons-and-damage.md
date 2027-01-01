@@ -116,6 +116,14 @@ Not done:
 - **Missing:** vehicles and mounted turrets, binoculars, artillery.
 - **Unchecked:** whether all UO weapon files parse, since unknown keys are silently ignored, and whether UO damage rules differ.
 
+## Grenades
+
+Read from the stock UO `PM_Weapon`, and timed the same on server and client.
+
+- Pressing the trigger pulls the pin (`holdFireTime`). The grenade stays in the hand while the trigger is held and is thrown when it is let go, leaving the hand `fireDelay` later.
+- With `cookOffHold` (every MP grenade) the fuse runs only from the throw, unless the sights button is pressed or released while the grenade is held: that starts the cooking. A cooked grenade flies with what is left of `fuseTime`, and one held to the end goes off in the hand.
+- Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
+
 ## Dropped weapons
 
 - A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.

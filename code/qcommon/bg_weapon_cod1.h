@@ -15,6 +15,7 @@ typedef struct {
 	char fireAnim[MAX_QPATH];
 	char lastShotAnim[MAX_QPATH];
 	char rechamberAnim[MAX_QPATH];
+	char holdFireAnim[MAX_QPATH];	/* a grenade's pin pull */
 	char meleeAnim[MAX_QPATH];
 	char reloadAnim[MAX_QPATH];
 	char reloadEmptyAnim[MAX_QPATH];
@@ -108,6 +109,8 @@ typedef struct {
 	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
 	float rechamberTime;
+	float holdFireTime;
+	int   cookOffHold;	/* the fuse runs only once cooking has started */
 	int   boltAction;
 	int   rechamberWhileAds;
 	float meleeTime;
@@ -277,6 +280,27 @@ qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime );
 int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def );
 // the ammo carried outside the weapon, for a file that says to give this much
 int BG_WeaponReserve( const weaponDef_t *def, int ammo );
+
+/* a hand grenade between the trigger being pulled and leaving the hand */
+typedef enum {
+	GRENADE_READY, GRENADE_PULLING, GRENADE_HELD, GRENADE_THROWING
+} grenadeState_t;
+
+typedef struct {
+	int			state;		/* grenadeState_t */
+	int			time;		/* msec left of the pull or the throw */
+	int			fuse;		/* msec left */
+	qboolean	cooking;
+} grenade_t;
+
+#define GRENADE_EV_PULL		1
+#define GRENADE_EV_COOK		2
+#define GRENADE_EV_THROW	4	/* it leaves the hand now, with fuse left */
+#define GRENADE_EV_COOKOFF	8	/* it goes off in the hand */
+
+/* held: the trigger is down. toggled: the sights button changed this step. */
+int BG_GrenadeStep( const weaponDef_t *def, grenade_t *grenade, int msec,
+	qboolean held, qboolean toggled, qboolean canStart );
 qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo );
 qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	qboolean triggerHeld, qboolean canFire );

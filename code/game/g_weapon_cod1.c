@@ -578,6 +578,14 @@ static void G_FireWeapon( gentity_t *attacker )
         gentity_t *ent;
 
         BG_WeaponMissile( &wd, forward, client->ps.velocity, &m );
+        /* a grenade has what is left of its fuse, and one cooked to the end
+         * never leaves the hand */
+        if ( thrown && client->grenade.fuse > 0 ) {
+            m.fuseMsec = client->grenade.fuse;
+            if ( client->grenade.fuse <= 50 ) {
+                VectorClear( m.velocity );
+            }
+        }
 
         ent = G_Spawn();
         ent->classname     = thrown ? "grenade_projectile" : "rocket_projectile";
@@ -657,7 +665,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
 {
     gclient_t   *client = ent->client;
     weaponDef_t  wd, old;
-    qboolean     normal, held, loaded, pulled, button, switched, shot;
+    qboolean     normal, held, loaded, pulled, button, switched, shot, toggled;
     int          events, melee, oldReload, *clip, *reserve;
 
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
@@ -677,6 +685,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
             switched && G_SlotWeaponDef( client, client->reloadSlot, &old ) ? &old : NULL, &wd );
         client->reloadSlot = client->currentWeaponSlot;
         client->discardWeapon = qfalse;
+        memset( &client->grenade, 0, sizeof( client->grenade ) );
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
@@ -685,6 +694,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
     melee = BG_MeleeStep( &wd, &client->melee, msec, button );
     if ( melee & MELEE_EV_START ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
+        memset( &client->grenade, 0, sizeof( client->grenade ) );
     }
     if ( melee & MELEE_EV_HIT ) {
         G_MeleeDamage( ent, wd.meleeDamage );
@@ -692,7 +702,20 @@ void G_WeaponThink( gentity_t *ent, int msec )
 
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
     loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time;
-    shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
+    if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
+        /* thrown when the trigger is let go, not when it is pulled */
+        BG_WeaponStep( &wd, &client->weaponTime, msec, qfalse, qfalse );
+        toggled = normal && ( ( client->buttons ^ client->oldbuttons ) &
+            ( BUTTON_ADS | BUTTON_WALKING ) );
+        events = BG_GrenadeStep( &wd, &client->grenade, msec, held, toggled,
+            loaded && client->weaponTime == 0 );
+        shot = ( events & ( GRENADE_EV_THROW | GRENADE_EV_COOKOFF ) ) != 0;
+        if ( shot ) {
+            client->weaponTime = BG_WeaponFireMsec( &wd );
+        }
+    } else {
+        shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
+    }
     if ( shot ) {
         G_FireWeapon( ent );
         client->discardWeapon = BG_WeaponSpent( &wd, *clip, *reserve );
