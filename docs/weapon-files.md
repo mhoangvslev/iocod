@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 172 parsed, 109 used.
+Totals: 293 attributes, 178 parsed, 116 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -159,8 +159,8 @@ Totals: 293 attributes, 172 parsed, 109 used.
 | `raiseTime` | yes | yes | reload, game, client |
 | `altDropTime` | yes |  | reload, game, client |
 | `altRaiseTime` | yes |  | reload, game, client |
-| `fuseTime` |  |  | weapon state, reload, shared, game, client |
-| `moveSpeedScale` | yes |  | shared, game, client |
+| `fuseTime` | yes | yes | weapon state, reload, shared, game, client |
+| `moveSpeedScale` | yes | yes | shared, game, client |
 | `idleCrouchFactor` | yes |  | weapon state, game, client |
 | `idleProneFactor` | yes |  | weapon state, game, client |
 | `gunMaxPitch` | yes | yes | weapon state, game, client |
@@ -203,11 +203,11 @@ Totals: 293 attributes, 172 parsed, 109 used.
 | `dropAmmoMax` | yes |  | game |
 | `takedamage` |  |  | game, client |
 | `vehiclescale` |  |  | game |
-| `explosionRadius` |  |  | game |
-| `explosionInnerDamage` |  |  | weapon state, game, client |
-| `explosionOuterDamage` |  |  | shared, game, client |
-| `projectileSpeed` |  |  | shared, game, client |
-| `projectileSpeedUp` |  |  | game |
+| `explosionRadius` | yes | yes | game |
+| `explosionInnerDamage` | yes | yes | weapon state, game, client |
+| `explosionOuterDamage` | yes | yes | shared, game, client |
+| `projectileSpeed` | yes | yes | shared, game, client |
+| `projectileSpeedUp` | yes | yes | game |
 | `projectileModel` |  |  | game, client |
 | `projExplosionType` |  |  | game, client |
 | `projExplosionEffect` |  |  | game, client |

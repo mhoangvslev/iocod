@@ -268,6 +268,12 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
 
     /* Damage / timing */
     else if ( !Q_stricmp( key, "damage"              ) ) WFINT( damage             );
+    else if ( !Q_stricmp( key, "projectileSpeed"     ) ) WFFLT( projectileSpeed    );
+    else if ( !Q_stricmp( key, "projectileSpeedUp"   ) ) WFFLT( projectileSpeedUp  );
+    else if ( !Q_stricmp( key, "fuseTime"            ) ) WFFLT( fuseTime           );
+    else if ( !Q_stricmp( key, "explosionRadius"     ) ) WFFLT( explosionRadius    );
+    else if ( !Q_stricmp( key, "explosionInnerDamage") ) WFINT( explosionInnerDamage );
+    else if ( !Q_stricmp( key, "explosionOuterDamage") ) WFINT( explosionOuterDamage );
     else if ( !Q_stricmp( key, "minDamagePercent"    ) ) WFINT( minDamagePercent   );
     else if ( !Q_stricmp( key, "damageInnerRadius"   ) ) WFFLT( damageInnerRadius  );
     else if ( !Q_stricmp( key, "damageOuterRadius"   ) ) WFFLT( damageOuterRadius  );
@@ -577,4 +583,25 @@ float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting ) {
 		return 1.0f;
 	}
 	return def->moveSpeedScale > 0 ? def->moveSpeedScale : 1.0f;
+}
+
+/* What a grenade or rocket weapon launches */
+void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
+		const vec3_t ownerVelocity, missile_t *missile ) {
+	qboolean	grenade = !Q_stricmp( def->weaponType, "grenade" );
+	vec3_t		dir;
+
+	VectorScale( forward, def->projectileSpeed, missile->velocity );
+	missile->velocity[2] += def->projectileSpeedUp;
+	if ( grenade ) {
+		VectorCopy( missile->velocity, dir );
+		VectorNormalize( dir );
+		VectorMA( missile->velocity, DotProduct( ownerVelocity, dir ), dir,
+			missile->velocity );
+	}
+
+	missile->fuseMsec = def->fuseTime > 0 ? (int)( def->fuseTime * 1000.0f + 0.5f ) : 30000;
+	missile->radius = def->explosionRadius;
+	missile->inner = def->explosionRadius > 0 ? def->explosionInnerDamage : 0;
+	missile->outer = def->explosionRadius > 0 ? def->explosionOuterDamage : 0;
 }

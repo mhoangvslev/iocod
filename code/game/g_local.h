@@ -151,6 +151,7 @@ struct gentity_s {
 
 	int			damage;
 	int			splashDamage;	// quad will increase this without increasing radius
+	int			splashMinDamage;	// damage at the edge of splashRadius
 	int			splashRadius;
 	int			methodOfDeath;
 	int			splashMethodOfDeath;

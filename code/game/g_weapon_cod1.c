@@ -514,91 +514,42 @@ static void G_FireWeapon( gentity_t *attacker )
     }
 
     /* Fire based on weapon type (CoD1: bullet / grenade / rocket) */
-    if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
-        /* Grenade: launch a bouncing projectile with timed fuse.
-         * Reference: GAME_MP_.c fire_grenade + Weapon_RocketLauncher_Fire */
-        gentity_t *grenade;
-        vec3_t    vel;
+    if ( !Q_stricmp( wd.weaponType, "grenade" ) ||
+         !Q_stricmp( wd.weaponType, "projectile" ) ||
+         !Q_stricmp( wd.weaponType, "rocket" ) ) {
+        /* A grenade bounces until its fuse runs out; a rocket flies straight
+         * and explodes on what it hits. */
+        qboolean   thrown = !Q_stricmp( wd.weaponType, "grenade" );
+        missile_t  m;
+        gentity_t *ent;
 
-        /* Grenade velocity: forward * speed + upward + player velocity.
-         * Reference: GAME_MP_.c line 55231-55243
-         * speed = weaponInfo[788], upvel = weaponInfo[792]
-         * Then player velocity dotted with direction is added. */
-        VectorScale( forward, 800.0f, vel );
-        vel[2] += 200.0f; /* upward arc component */
+        BG_WeaponMissile( &wd, forward, client->ps.velocity, &m );
 
-        /* Add player momentum to throw (ref: lines 55238-55243) */
-        {
-            vec3_t normDir;
-            float  dot;
-            VectorCopy( vel, normDir );
-            VectorNormalize( normDir );
-            dot = DotProduct( client->ps.velocity, normDir );
-            if ( dot > 0 ) {
-                VectorMA( vel, dot, normDir, vel );
-            }
-        }
+        ent = G_Spawn();
+        ent->classname     = thrown ? "grenade_projectile" : "rocket_projectile";
+        ent->nextthink     = level.time + m.fuseMsec;
+        ent->think         = G_ExplodeMissile;
+        ent->s.eType       = ET_MISSILE;
+        ent->s.eFlags      = thrown ? EF_BOUNCE_HALF : 0;
+        ent->r.svFlags     = SVF_USE_CURRENT_ORIGIN;
+        ent->s.weapon      = 0;
+        ent->r.ownerNum    = attacker->s.number;
+        ent->parent        = attacker;
+        ent->damage        = thrown ? 0 : damage;	/* from a direct hit */
+        ent->splashDamage  = m.inner;
+        ent->splashMinDamage = m.outer;
+        ent->splashRadius  = m.radius;
+        ent->methodOfDeath = thrown ? MOD_GRENADE : MOD_PROJECTILE;
+        ent->splashMethodOfDeath = thrown ? MOD_GRENADE_SPLASH : MOD_PROJECTILE_SPLASH;
+        ent->clipmask      = MASK_SHOT;
+        ent->s.pos.trType  = thrown ? TR_GRAVITY : TR_LINEAR;
+        ent->s.pos.trTime  = level.time;
+        VectorCopy( muzzle, ent->s.pos.trBase );
+        VectorCopy( m.velocity, ent->s.pos.trDelta );
+        SnapVector( ent->s.pos.trDelta );
 
-        grenade = G_Spawn();
-        grenade->classname     = "grenade_projectile";
-        grenade->nextthink     = level.time + 2500;  /* 2.5 second fuse (ref: line 38923) */
-        grenade->think         = G_ExplodeMissile;    /* explode on timer */
-        grenade->s.eType       = ET_MISSILE;
-        grenade->s.eFlags      = EF_BOUNCE_HALF;      /* bounce off surfaces */
-        grenade->r.svFlags     = SVF_USE_CURRENT_ORIGIN;
-        grenade->s.weapon      = 0;
-        grenade->r.ownerNum    = attacker->s.number;
-        grenade->parent        = attacker;
-        grenade->damage        = damage;
-        grenade->splashDamage  = damage;
-        grenade->splashRadius  = 256;
-        grenade->methodOfDeath = MOD_GRENADE;
-        grenade->splashMethodOfDeath = MOD_GRENADE_SPLASH;
-        grenade->clipmask      = MASK_SHOT;
-        grenade->s.pos.trType  = TR_GRAVITY;
-        grenade->s.pos.trTime  = level.time;
-        VectorCopy( muzzle, grenade->s.pos.trBase );
-        VectorCopy( vel, grenade->s.pos.trDelta );
-        SnapVector( grenade->s.pos.trDelta );
-
-        VectorCopy( muzzle, grenade->r.currentOrigin );
-        trap_LinkEntity( grenade );
-
-    } else if ( !Q_stricmp( wd.weaponType, "projectile" ) ||
-                !Q_stricmp( wd.weaponType, "rocket" ) ) {
-        /* Rocket / projectile: straight-line missile, explodes on impact.
-         * Reference: GAME_MP_.c Weapon_RocketLauncher_Fire */
-        gentity_t *rocket;
-
-        rocket = G_Spawn();
-        rocket->classname     = "rocket_projectile";
-        rocket->nextthink     = level.time + 30000; /* 30s max flight (ref: line 38986) */
-        rocket->think         = G_ExplodeMissile;
-        rocket->s.eType       = ET_MISSILE;
-        rocket->r.svFlags     = SVF_USE_CURRENT_ORIGIN;
-        rocket->s.weapon      = 0;
-        rocket->r.ownerNum    = attacker->s.number;
-        rocket->parent        = attacker;
-        rocket->damage        = damage;
-        rocket->splashDamage  = damage;
-        rocket->splashRadius  = 320;
-        rocket->methodOfDeath = MOD_PROJECTILE;
-        rocket->splashMethodOfDeath = MOD_PROJECTILE_SPLASH;
-        rocket->clipmask      = MASK_SHOT;
-        rocket->s.pos.trType  = TR_LINEAR;
-        rocket->s.pos.trTime  = level.time;
-        VectorCopy( muzzle, rocket->s.pos.trBase );
-        /* Rocket speed from weapon def (ref: line 39006, offset 788).
-         * Default 2000 ups if weapon def doesn't specify. */
-        {
-            float rocketSpeed = 2000.0f; /* default */
-            /* TODO: read from weapon def when field is added */
-            VectorScale( forward, rocketSpeed, rocket->s.pos.trDelta );
-        }
-        SnapVector( rocket->s.pos.trDelta );
-
-        VectorCopy( muzzle, rocket->r.currentOrigin );
-        trap_LinkEntity( rocket );
+        VectorCopy( muzzle, ent->r.currentOrigin );
+        trap_LinkEntity( ent );
 
     } else {
         /* Bullet (default): hitscan with hit location */
