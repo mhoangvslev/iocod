@@ -1433,8 +1433,10 @@ char *eventnames[] = {
 	"EV_TAUNT_GUARDBASE",
 	"EV_TAUNT_PATROL",
 	"EV_STEP_VIEW",
-	"EV_PLAY_FX"
-
+	"EV_PLAY_FX",
+	"EV_RELOAD_START",
+	"EV_RELOAD_END",
+	"EV_MELEE",
 };
 
 /*

@@ -170,8 +170,21 @@ static void CannotMeleeWithoutMeleeDamage(void) {
 	CHECK(!BG_MeleeStep(&weapon, &melee, 10, qtrue));
 }
 
+// other players learn of one thing per command, the one they can see best
+static void PicksWhatOtherPlayersSee(void) {
+	CHECK(BG_WeaponAction(qfalse, 0, 0, 0, qfalse) == WEAPON_ACT_NONE);
+	CHECK(BG_WeaponAction(qfalse, 0, 0, 0, qtrue) == WEAPON_ACT_FIRE);
+	CHECK(BG_WeaponAction(qfalse, 0, 0, 3, qfalse) == WEAPON_ACT_RELOAD_START);
+	CHECK(BG_WeaponAction(qfalse, 0, 3, 4, qfalse) == WEAPON_ACT_NONE);
+	CHECK(BG_WeaponAction(qfalse, 0, 3, 0, qfalse) == WEAPON_ACT_RELOAD_END);
+	CHECK(BG_WeaponAction(qfalse, MELEE_EV_START, 3, 0, qfalse) == WEAPON_ACT_MELEE);
+	CHECK(BG_WeaponAction(qfalse, MELEE_EV_HIT, 0, 0, qfalse) == WEAPON_ACT_NONE);
+	CHECK(BG_WeaponAction(qtrue, 0, 3, 0, qfalse) == WEAPON_ACT_SWITCH);
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	PicksWhatOtherPlayersSee();
 	MeleesOncePerPressAfterTheDelay();
 	CannotMeleeWithoutMeleeDamage();
 	ZoomsWithTheSights();
