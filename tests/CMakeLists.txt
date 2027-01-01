@@ -35,6 +35,7 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
+iocod_test(damage_trigger ${SOURCE_DIR}/game/g_damage_trigger.c)
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
 
