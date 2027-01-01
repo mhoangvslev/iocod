@@ -541,6 +541,17 @@ static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
 }
 #endif
 
+#ifdef STANDALONE
+// the end of a grenade or rocket
+static void CG_BlastSound( const entityState_t *es, const vec3_t origin ) {
+	char	name[MAX_QPATH];
+
+	if ( CG_BlastAlias( name, sizeof( name ), es->weapon ) ) {
+		trap_S_PlayAlias( name, origin, es->number );
+	}
+}
+#endif
+
 /*
 ==============
 CG_EntityEvent
@@ -978,6 +989,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_GRENADE_BOUNCE:
 		DEBUGNAME("EV_GRENADE_BOUNCE");
+#ifdef STANDALONE
+		trap_S_PlayAlias( "grenade_bounce_default", cent->lerpOrigin, es->number );
+		break;
+#endif
 		if ( rand() & 1 ) {
 			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.hgrenb1aSound );
 		} else {
@@ -1036,18 +1051,27 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	//
 	case EV_MISSILE_HIT:
 		DEBUGNAME("EV_MISSILE_HIT");
+#ifdef STANDALONE
+		CG_BlastSound( es, position );
+#endif
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitPlayer( es->weapon, position, dir, es->otherEntityNum );
 		break;
 
 	case EV_MISSILE_MISS:
 		DEBUGNAME("EV_MISSILE_MISS");
+#ifdef STANDALONE
+		CG_BlastSound( es, position );
+#endif
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitWall( es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT );
 		break;
 
 	case EV_MISSILE_MISS_METAL:
 		DEBUGNAME("EV_MISSILE_MISS_METAL");
+#ifdef STANDALONE
+		CG_BlastSound( es, position );
+#endif
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitWall( es->weapon, 0, position, dir, IMPACTSOUND_METAL );
 		break;

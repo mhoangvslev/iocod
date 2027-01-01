@@ -1,5 +1,6 @@
 // Footstep aliases by surface
 #include "../code/cgame/cg_stepsound.h"
+#include "bg_public.h"
 #include "test.h"
 
 int main(void) {
@@ -26,5 +27,12 @@ int main(void) {
 	CHECK(mins[2] == 0);
 	CHECK(maxs[2] > mins[2]);
 	CHECK(end[0] == 10 && end[1] == 20 && end[2] < 100);
+
+	CHECK(CG_BlastAlias(name, sizeof(name), WP_GRENADE_LAUNCHER));
+	CHECK(!strcmp(name, "grenade_explode_default"));
+	CHECK(CG_BlastAlias(name, sizeof(name), WP_ROCKET_LAUNCHER));
+	CHECK(!strcmp(name, "rocket_explode_default"));
+	// bullets end in the same events
+	CHECK(!CG_BlastAlias(name, sizeof(name), WP_MACHINEGUN));
 	return TEST_RESULT();
 }
