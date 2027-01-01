@@ -6,6 +6,12 @@
 cmake_minimum_required(VERSION 3.25)
 project(iocod-tests LANGUAGES C)
 
+# The MP3 codec needs libmpg123, found or built the same way as for the client.
+# Included before enable_testing() so that mpg123's own tests are not added.
+set(USE_CODEC_MP3 ON)
+set(BUILD_CLIENT ON)
+option(USE_INTERNAL_MPG123 "Build libmpg123 from source" ON)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/libraries/mpg123.cmake)
 enable_testing()
 
 set(CMAKE_C_STANDARD 99)
@@ -131,3 +137,8 @@ iocod_test(xmodel_attach ${SOURCE_DIR}/qcommon/xpose.c)
 iocod_test(xmodel_file ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xanim_file.c
     ${SOURCE_DIR}/qcommon/xpose.c)
 iocod_test(hitbox ${SOURCE_DIR}/qcommon/xpose.c)
+
+iocod_test(mp3 ${CMAKE_CURRENT_SOURCE_DIR}/../code/client/snd_codec_mp3.c)
+target_compile_definitions(test_mp3 PRIVATE USE_CODEC_MP3)
+target_include_directories(test_mp3 PRIVATE ${MPG123_INCLUDE_DIRS})
+target_link_libraries(test_mp3 PRIVATE ${MPG123_LIBRARIES})

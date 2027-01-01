@@ -31,6 +31,7 @@ set(CLIENT_SOURCES
     ${SOURCE_DIR}/client/snd_main.c
     ${SOURCE_DIR}/client/snd_codec.c
     ${SOURCE_DIR}/client/snd_codec_wav.c
+    ${SOURCE_DIR}/client/snd_codec_mp3.c
     ${SOURCE_DIR}/qcommon/bg_soundalias.c
     ${SOURCE_DIR}/client/snd_codec_ogg.c
     ${SOURCE_DIR}/client/snd_codec_opus.c

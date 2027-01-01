@@ -44,7 +44,6 @@ void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	const soundAlias_t	*a;
 	soundShape_t		shape;
 	sfxHandle_t			sfx;
-	const char			*ext;
 	float				distance = 0;
 
 	if ( !name[0] ) {
@@ -59,11 +58,6 @@ void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	a = SA_Pick( name, distance, Roll );
 	if ( !a ) {
 		Com_DPrintf( "no sound alias '%s'\n", name );
-		return;
-	}
-	// no MP3 decoder yet
-	ext = COM_GetExtension( a->file );
-	if ( !Q_stricmp( ext, "mp3" ) ) {
 		return;
 	}
 	// channels without a place in the world are heard as the listener's own
@@ -112,8 +106,7 @@ void CL_StartAmbient( void ) {
 
 	name = cl.gameState.stringData + cl.gameState.stringOffsets[CS_AMBIENT];
 	a = name[0] ? SA_Pick( name, -1, Roll ) : NULL;
-	// no MP3 decoder yet
-	if ( !a || !Q_stricmp( COM_GetExtension( a->file ), "mp3" ) ) {
+	if ( !a ) {
 		S_StopBackgroundTrack();
 		return;
 	}
