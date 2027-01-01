@@ -186,12 +186,15 @@ def c_body(source, name):
 
 
 def is_empty(source, name):
-    """True if the C function only ignores its arguments and returns nothing or a constant."""
+    """True if the C function only ignores its arguments and returns nothing or a constant,
+    itself or through a G_Scr_Noop* helper."""
+    if name.startswith("G_Scr_Noop"):
+        return True
     body = c_body(source, name)
     if body is None:
         return False
     body = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.S)
-    idle = r"\(void\)\s*\w+|return(\s+\d+)?|gsc_add_(int|bool|float)\(\s*ctx\s*,\s*[\d.f]+\s*\)"
+    idle = r"\(void\)\s*\w+|return(\s+\d+|\s+G_Scr_Noop\w*\(\s*ctx\s*\))?|gsc_add_(int|bool|float)\(\s*ctx\s*,\s*[\d.f]+\s*\)"
     return all(re.fullmatch(idle, s.strip()) for s in body.split(";") if s.strip())
 
 

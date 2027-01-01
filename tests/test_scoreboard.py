@@ -26,5 +26,37 @@ class LoadOne(unittest.TestCase):
         self.assertEqual([], result["problems"])
 
 
+SOURCE = """
+static int G_Scr_NoopReturn0( gsc_Context *ctx )
+{
+    (void)ctx;
+    return 0;
+}
+static int G_Scr_NoopNoneString( gsc_Context *ctx )
+{
+    gsc_add_string( ctx, "none" );
+    return 1;
+}
+static int GScr_PlaySound( gsc_Context *ctx )   { return G_Scr_NoopReturn0( ctx ); }
+static int GScr_Offhand( gsc_Context *ctx )     { return G_Scr_NoopNoneString( ctx ); }
+static int GScr_Real( gsc_Context *ctx )        { G_Do( ctx ); return G_Scr_NoopReturn0( ctx ); }
+static void register_all( void )
+{
+    gsc_register_function( c, n, "playsound", GScr_PlaySound, 0 );
+    gsc_register_function( c, n, "offhand", GScr_Offhand, 0 );
+    gsc_register_function( c, n, "direct", G_Scr_NoopNoneString, 0 );
+    gsc_register_function( c, n, "real", GScr_Real, 0 );
+}
+"""
+
+
+class EngineBuiltins(unittest.TestCase):
+    def test_a_call_to_a_noop_helper_is_empty(self):
+        have = scoreboard.engine_builtins(SOURCE)
+        for name in ("playsound", "offhand", "direct"):
+            self.assertEqual(have[("function", name)], "empty", name)
+        self.assertEqual(have[("function", "real")], "implemented")
+
+
 if __name__ == "__main__":
     unittest.main()
