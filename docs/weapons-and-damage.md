@@ -127,6 +127,21 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - A semi-automatic that comes up with the trigger still held does not fire until it is pulled again.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
+## Picking up
+
+From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weapon`), by disassembly.
+
+| Lying there | Walking over it | Use key |
+|---|---|---|
+| a weapon not carried | nothing | takes it |
+| a weapon or grenade already carried | takes its ammunition, if there is room | the same |
+| health | taken if hurt | taken if hurt |
+
+- The ammunition taken is the item's clip and reserve together, up to the weapon file's maximum. The item is then gone even if only part fitted.
+- A new weapon goes into its own slot. Primary weapons have two; with both full, the one in hand is dropped for it. With both full and something else in hand, neither is given up. A full pistol or grenade slot gives up what is in it.
+- Use takes what is within 128 units and roughly where the player looks.
+- Not done: the on-screen hint for the use key; weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more; the stock game's choice between several usable things also scores how centred each is.
+
 ## Dropped weapons
 
 - A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.
