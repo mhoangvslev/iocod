@@ -520,6 +520,18 @@ static int CG_CalcFov( void ) {
 		}
 	}
 
+#ifdef STANDALONE
+	{
+		// aiming down the sights, set by the client's weapon code
+		char	ads[16];
+
+		trap_Cvar_VariableStringBuffer( "cg_adsFov", ads, sizeof( ads ) );
+		if ( atof( ads ) > 1 && cg.predictedPlayerState.pm_type != PM_INTERMISSION ) {
+			fov_x = atof( ads );
+		}
+	}
+#endif
+
 	x = cg.refdef.width / tan( fov_x / 360 * M_PI );
 	fov_y = atan2( cg.refdef.height, x );
 	fov_y = fov_y * 360 / M_PI;

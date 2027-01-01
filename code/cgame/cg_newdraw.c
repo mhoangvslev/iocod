@@ -26,6 +26,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "../ui/ui_shared.h"
+#include "cg_compass.h"
+
+#ifdef STANDALONE
+static cgCompass_t	cg_compassDial;
+#endif
 
 extern displayContextDef_t cgDC;
 
@@ -1534,24 +1539,30 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	 * 5(ammo value), 6(ammo backdrop), 20(stance), 21(score).
 	 * Handle those before the Q3 switch so CoD1 menus render correctly.
 	 */
+	/* United Offensive's menudef.h renumbers the ids from 89 up; map them to CoD's. */
+	if ( cgs.uoHud ) {
+		if ( ownerDraw == 89 ) {
+			return;				/* CG_PLAYER_COMPASS_TANKS: not drawn yet */
+		} else if ( ownerDraw == 90 ) {
+			ownerDraw = 89;		/* CG_PLAYER_BAR_HEALTH */
+		} else if ( ownerDraw == 92 ) {
+			ownerDraw = 91;		/* CG_DRAW_SHADER */
+		}
+	}
+
 	switch ( ownerDraw ) {
 		case 5:
 		{
-			centity_t *cent = &cg_entities[cg.snap->ps.clientNum];
-			playerState_t *ps = &cg.snap->ps;
+			/* "clip | reserve": the counts come from the client's weapon code */
 			char num[16];
-			int value, tw;
-			float tx, ty;
-			if ( cent->currentState.weapon ) {
-				value = ps->ammo[cent->currentState.weapon];
-				if ( value > -1 ) {
-					Com_sprintf( num, sizeof(num), "%i", value );
-					tw = CG_Text_Width( num, scale, 0 );
-					/* CoD1 ammo text sits slightly above the bottom and inset from the right edge. */
-					tx = x + w - tw - 6;
-					ty = y + h * 0.78f;
-					CG_Text_Paint( tx, ty, scale, color, num, 0, 0, textStyle );
-				}
+
+			trap_Cvar_VariableStringBuffer( "cg_weaponClip", num, sizeof( num ) );
+			if ( num[0] ) {
+				/* columns as the stock game places them in hud@ammocounterback */
+				CG_Text_Paint( x, y + h * 0.1f, scale, color, num, 0, 0, textStyle );
+				CG_Text_Paint( x + 28, y + h * 0.1f, scale, color, "|", 0, 0, textStyle );
+				trap_Cvar_VariableStringBuffer( "cg_weaponReserve", num, sizeof( num ) );
+				CG_Text_Paint( x + 44, y + h * 0.1f, scale, color, num, 0, 0, textStyle );
 			}
 			return;
 		}
@@ -1774,8 +1785,15 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
     frac = hp / 100.0f;
     if ( shader && frac > 0 ) {
       float ax = x, ay = y, aw = w * frac, ah = h;
+      vec4_t tint;
+
+      /* green when full, towards red as health drops; the menu's forecolor is not used */
+      tint[0] = Com_Clamp( 0.0f, 0.7f, ( 1.0f - frac ) * 1.4f );
+      tint[1] = 0.4f * Com_Clamp( 0.0f, 1.0f, frac * 2.0f );
+      tint[2] = 0.0f;
+      tint[3] = color[3];
       CG_AdjustFrom640( &ax, &ay, &aw, &ah );
-      trap_R_SetColor( color );
+      trap_R_SetColor( tint );
       trap_R_DrawStretchPic( ax, ay, aw, ah, 0, 0, frac, 1, shader );
       trap_R_SetColor( NULL );
     }
@@ -1786,7 +1804,8 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 
   /* CG_PLAYER_WEAPON_NAME_BACK (82): weapon name backdrop */
   case 82:
-    if ( shader ) {
+    /* nothing names the weapon yet, so leave the plate out too */
+    if ( shader && cg.snap->ps.weapon > 0 && cg.snap->ps.weapon < MAX_WEAPONS && cg_weapons[cg.snap->ps.weapon].item ) {
       trap_R_SetColor( color );
       CG_DrawPic( x, y, w, h, shader );
       trap_R_SetColor( NULL );
@@ -1827,8 +1846,10 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	      trap_R_SetColor( color );
 	      ax = x; ay = y; aw = w; ah = h;
 	      CG_AdjustFrom640( &ax, &ay, &aw, &ah );
+	      // the dial swings; the face and its back share one spring
 	      trap_R_DrawRotatePic2( ax, ay, aw, ah, 0, 0, 1, 1,
-	                              cg.snap->ps.viewangles[YAW], shader );
+	                              CG_CompassSpring( &cg_compassDial,
+	                                      cg.refdefViewAngles[YAW] - cgs.northYaw, cg.time ), shader );
 	      trap_R_SetColor( NULL );
 	    }
     break;

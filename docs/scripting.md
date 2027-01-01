@@ -1,7 +1,7 @@
 # Scripting and server
 
 ## GSC VM (`code/thirdparty/gsc`)
-Vendored, then changed: object references, notify, limit options, a hook for unknown builtins, larger stack, frame and object limits.
+Vendored, then changed: object references, notify, limit options, a hook for unknown builtins, larger stack, frame and object limits. Unary minus negates, and floats turn into text with `%g` (30, 0.5); vectors still print two decimals (`tests/test_script_number.c`).
 - A thread resumes in the frame its `waittill` event is delivered, and a loop that waits for the same event again also gets the others already sent. What a thread sends to itself arrives the next frame (`tests/test_gsc_notify.c`).
 
 ## Script layer (`code/game/g_scr.c`, standalone only)
