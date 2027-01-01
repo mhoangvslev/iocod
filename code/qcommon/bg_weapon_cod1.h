@@ -179,6 +179,11 @@ typedef struct {
 	float gunMaxYaw;
 	int   aimDownSight;
 
+	int   segmentedReload;    /* rounds go in one group at a time (bg_reload_cod1.c) */
+	int   reloadAmmoAdd;      /* rounds in a group, 0: a whole magazine */
+	int   reloadStartAdd;     /* rounds that go in while getting ready */
+	int   noPartialReload;    /* only with room for a whole group */
+
 	/* Ammo */
 	int   maxAmmo;
 	int   startAmmo;

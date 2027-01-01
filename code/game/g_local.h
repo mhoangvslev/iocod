@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_public.h"
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_reload_cod1.h"
 #endif
 
 //==================================================================
@@ -327,6 +328,8 @@ struct gclient_s {
 	// CoD1 weapon system
 	int		nextMeleeTime;		/* earliest level.time for next melee */
 	int		weaponTime;		/* msec until the weapon can fire again */
+	reload_t	reload;
+	int		reloadSlot;		/* the weapon slot being reloaded */
 
 #define COD1_WEAPON_SLOT_NUM 7
 	// Server-side weapon slots (CoD1: primary, primaryb, pistol, grenade, smokegrenade)

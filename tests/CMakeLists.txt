@@ -36,6 +36,9 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 iocod_test(weapon_kick ${SOURCE_DIR}/qcommon/bg_kick_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_kick PRIVATE QAGAME)
 
+iocod_test(reload ${SOURCE_DIR}/qcommon/bg_reload_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_reload PRIVATE QAGAME)
+
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
