@@ -237,7 +237,7 @@ def stage(paks, target):
 def load_one(options, game, mapname, gametype):
     args = argparse.Namespace(build=options.build, data=options.data, gametype=gametype,
                               wait=options.wait, min_frames=options.min_frames,
-                              timeout=options.timeout, players=False)
+                              timeout=options.timeout, players=False, triggers=False)
     try:
         problems, output = load_test.load(args, game, mapname)
     except (OSError, subprocess.SubprocessError) as error:

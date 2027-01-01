@@ -185,6 +185,10 @@ void SP_team_neutralobelisk( gentity_t *ent );
 void SP_item_botroam( gentity_t *ent ) { }
 
 // CoD compatibility: trigger_damage hurts touching players (like trigger_hurt)
+#ifdef STANDALONE
+void SP_cod_trigger_use( gentity_t *ent );
+#endif
+
 void SP_cod_trigger_damage( gentity_t *ent ) {
 	SP_trigger_hurt(ent);
 }
@@ -279,7 +283,11 @@ spawn_t	spawns[] = {
 	{"script_model", SP_misc_model},
 	{"script_origin", SP_info_notnull},
 	{"trigger_damage", SP_cod_trigger_damage},
+#ifdef STANDALONE
+	{"trigger_use", SP_cod_trigger_use},
+#else
 	{"trigger_use", SP_func_button},
+#endif
 	{"trigger_lookat", SP_info_notnull},	// kept: scripts getent() it
 	{"misc_mg42", SP_misc_model},
 

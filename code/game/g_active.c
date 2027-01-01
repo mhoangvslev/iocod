@@ -1081,6 +1081,8 @@ void ClientThink_real( gentity_t *ent ) {
 
 			if ( !check->inuse || !check->use ) continue;
 			if ( check == ent ) continue;
+			// walked into, not used
+			if ( check->touch == Touch_Multi ) continue;
 
 			VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
 			dist = VectorLength( delta );
