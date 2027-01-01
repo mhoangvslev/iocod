@@ -2678,6 +2678,13 @@ static int GScr_Meth_FinishPlayerDamage( gsc_Context *ctx )
         gsc_get_vec3( ctx, 7, dir );
     }
 
+    ent->client->lasthurt_hitLoc = HITLOC_NONE;
+    if ( gsc_numargs( ctx ) > 8 && ( gsc_get_type( ctx, 8 ) == GSC_TYPE_STRING
+            || gsc_get_type( ctx, 8 ) == GSC_TYPE_INTERNED_STRING ) ) {
+        ent->client->lasthurt_hitLoc =
+            G_GetHitLocationIndexFromString( gsc_get_string( ctx, 8 ) );
+    }
+
     G_ApplyDamage( ent, inflictor, attacker,
                    VectorLengthSquared( dir ) > 0 ? dir : NULL, damage, mod );
     return 0;

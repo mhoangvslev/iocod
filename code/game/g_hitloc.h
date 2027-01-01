@@ -43,6 +43,9 @@ const char		*G_GetHitLocationString( int index );
 int				G_GetHitLocationIndexFromString( const char *name );
 int				G_CalcHitLocFromPoint( vec3_t point, gentity_t *target );
 
+// The hit location of a death, from that of the player's last damage
+int				G_KillHitLoc( int lastHitLoc, int mod );
+
 // The bone trace leaves what it found here, for the entity hit at that point.
 // G_TracedHitLoc is HITLOC_NONE for any other entity or point.
 void			G_SetTracedHitLoc( const gentity_t *target, const vec3_t point, int hitLoc );

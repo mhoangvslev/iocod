@@ -11,7 +11,7 @@ Standalone builds only, unless noted.
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
-- Death: CoD means of death, weapon drop, no gibs, no engine scoring.
+- Death: CoD means of death, weapon drop, no gibs, no engine scoring. The killed callback gets the `sHitLoc` that the killing damage was applied with: what the damage callback passed to `finishPlayerDamage`, or the engine's own when no script decides. A suicide or telefrag reports `none`.
 - Use key: 128 units, facing dot 0.76.
 
 ## Bullets against players
