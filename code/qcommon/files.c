@@ -30,6 +30,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 
 #include "q_shared.h"
+#include "fs_gamedir.h"
 #include "qcommon.h"
 #include "unzip.h"
 
@@ -2892,6 +2893,9 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 	char			**pakdirs;
 	int				pakdirsi;
 	char			**pakdirstmp;
+	char			diskDir[MAX_QPATH];
+	char			**gameDirs;
+	int				numGameDirs;
 
 	int				pakwhich;
 	int				len;
@@ -2903,10 +2907,16 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 		}
 	}
 
-	Q_strncpyz( fs_gamedir, dir, sizeof( fs_gamedir ) );
+	// retail installs spell it "Main", which a case sensitive disk tells apart
+	gameDirs = Sys_ListFiles(path, "/", NULL, &numGameDirs, qfalse);
+	Q_strncpyz(diskDir, FS_MatchGameDir(gameDirs, numGameDirs, dir), sizeof(diskDir));
+	Sys_FreeFileList( gameDirs );
+
+	// writes go to the same folder, so no second spelling appears beside it
+	Q_strncpyz( fs_gamedir, diskDir, sizeof( fs_gamedir ) );
 
 	// find all pak files in this directory
-	Q_strncpyz(curpath, FS_BaseDir_BuildOSPath(path, dir), sizeof(curpath));
+	Q_strncpyz(curpath, FS_BaseDir_BuildOSPath(path, diskDir), sizeof(curpath));
 
 	// Get .pk3 files
 	pakfiles = Sys_ListFiles(curpath, ".pk3", NULL, &numfiles, qfalse);
@@ -2949,7 +2959,7 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 
 		if (pakwhich) {
 			// The next .pk3 file is before the next .pk3dir
-			pakfile = FS_BuildOSPath(path, dir, pakfiles[pakfilesi]);
+			pakfile = FS_BuildOSPath(path, diskDir, pakfiles[pakfilesi]);
 			if ((pak = FS_LoadZipFile(pakfile, pakfiles[pakfilesi])) == 0) {
 				// This isn't a .pk3! Next!
 				pakfilesi++;
@@ -2979,7 +2989,7 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 				continue;
 			}
 
-			pakfile = FS_BuildOSPath(path, dir, pakdirs[pakdirsi]);
+			pakfile = FS_BuildOSPath(path, diskDir, pakdirs[pakdirsi]);
 
 			// add the directory to the search path
 			search = Z_Malloc(sizeof(searchpath_t));
@@ -3008,7 +3018,7 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 
 	Q_strncpyz(search->dir->path, path, sizeof(search->dir->path));
 	Q_strncpyz(search->dir->fullpath, curpath, sizeof(search->dir->fullpath));
-	Q_strncpyz(search->dir->gamedir, dir, sizeof(search->dir->gamedir));
+	Q_strncpyz(search->dir->gamedir, diskDir, sizeof(search->dir->gamedir));
 
 	search->next = fs_searchpaths;
 	fs_searchpaths = search;
@@ -4329,6 +4339,27 @@ void	FS_FilenameCompletion( const char *dir, const char *ext, char *filter,
 		callback( filename );
 	}
 	FS_FreeFileList( filenames );
+}
+
+/*
+=================
+FS_FileGameDir
+
+The game directory the file FS_ReadFile would give comes from, NULL if there is
+no such file
+=================
+*/
+const char *FS_FileGameDir(const char *filename)
+{
+	searchpath_t *search;
+
+	for(search = fs_searchpaths; search; search = search->next)
+	{
+		if(FS_FOpenFileReadDir(filename, search, NULL, qfalse, qfalse) > 0)
+			return search->pack ? search->pack->pakGamename : search->dir->gamedir;
+	}
+
+	return NULL;
 }
 
 const char *FS_GetCurrentGameDir(void)

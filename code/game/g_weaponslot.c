@@ -1,0 +1,103 @@
+// Names of the player's weapon slots
+
+#include "../qcommon/q_shared.h"
+#include "g_weaponslot.h"
+
+/*
+=================
+G_WeaponSlotNumber
+
+A slot name or number to its index, -1 if it is neither
+=================
+*/
+int G_WeaponSlotNumber( const char *name ) {
+	static const char *names[] = {
+		"primary", "primaryb", "pistol", "grenade", "smokegrenade", "satchel", "binocular"
+	};
+	int i;
+
+	for ( i = 0; i < ARRAY_LEN( names ); i++ ) {
+		if ( !Q_stricmp( name, names[i] ) ) {
+			return i;
+		}
+	}
+	if ( name[0] >= '0' && name[0] <= '9' ) {
+		return atoi( name );
+	}
+	return -1;
+}
+
+/*
+=================
+G_WeaponPickup
+
+What a weapon lying there gives. As in United Offensive, walking into one takes
+only the ammunition of a weapon already carried; a new one needs the use key.
+=================
+*/
+pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name,
+	qboolean used, int *slot ) {
+	int i;
+
+	for ( i = 0; i < numSlots; i++ ) {
+		if ( !Q_stricmp( held[i], name ) ) {
+			*slot = i;
+			return PICKUP_AMMO;
+		}
+	}
+	return used ? PICKUP_WEAPON : PICKUP_NONE;
+}
+
+// the first weapon with ammunition, else the first one, else -1
+int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
+	int i, any = -1;
+
+	for ( i = 0; i < numSlots; i++ ) {
+		if ( !held[i][0] ) {
+			continue;
+		}
+		if ( ammo[i] > 0 ) {
+			return i;
+		}
+		if ( any < 0 ) {
+			any = i;
+		}
+	}
+	return any;
+}
+
+// a maximum of 0 is no maximum
+int G_TakeAmmo( int have, int offered, int max ) {
+	if ( max > 0 && have + offered > max ) {
+		return have > max ? have : max;
+	}
+	return have + offered;
+}
+
+/*
+=================
+G_PickupSlot
+
+The slot for a new weapon that belongs in "slot", -1 if there is no room.
+"drop" says that what is in it has to be thrown down. The two primary slots are
+0 and 1, and with both full only the one in hand is given up.
+=================
+*/
+int G_PickupSlot( const char *const *held, int current, int slot, qboolean *drop ) {
+	*drop = qfalse;
+	if ( slot > 1 ) {
+		*drop = held[slot][0] != '\0';
+		return slot;
+	}
+	if ( !held[0][0] ) {
+		return 0;
+	}
+	if ( !held[1][0] ) {
+		return 1;
+	}
+	if ( current != 0 && current != 1 ) {
+		return -1;
+	}
+	*drop = qtrue;
+	return current;
+}

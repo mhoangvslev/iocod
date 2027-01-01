@@ -56,6 +56,7 @@ kbutton_t	in_melee;
 kbutton_t	in_ads;
 kbutton_t	in_leanleft;
 kbutton_t	in_leanright;
+kbutton_t	in_sprint;
 
 #ifdef USE_VOIP
 kbutton_t	in_voiprecord;
@@ -225,6 +226,9 @@ void IN_ReloadUp(void) {IN_KeyUp(&in_reload);}
 
 void IN_MeleeDown(void) {IN_KeyDown(&in_melee);}
 void IN_MeleeUp(void)   {IN_KeyUp(&in_melee);}
+
+void IN_SprintDown(void) {IN_KeyDown(&in_sprint);}
+void IN_SprintUp(void)   {IN_KeyUp(&in_sprint);}
 
 void IN_AdsDown(void) {IN_KeyDown(&in_ads);}
 void IN_AdsUp(void)   {IN_KeyUp(&in_ads);}
@@ -658,6 +662,11 @@ void CL_CmdButtons( usercmd_t *cmd ) {
 	}
 	in_melee.wasPressed = qfalse;
 
+	if ( in_sprint.active || in_sprint.wasPressed ) {
+		cmd->buttons |= BUTTON_SPRINT;
+	}
+	in_sprint.wasPressed = qfalse;
+
 	if ( in_ads.active || in_ads.wasPressed ) {
 		cmd->buttons |= BUTTON_ADS;
 	}
@@ -700,8 +709,16 @@ void CL_FinishMove( usercmd_t *cmd ) {
 	// can be determined without allowing cheating
 	cmd->serverTime = cl.serverTime;
 
-	for (i=0 ; i<3 ; i++) {
-		cmd->angles[i] = ANGLE2SHORT(cl.viewangles[i]);
+	{
+		vec3_t angles;
+
+		VectorCopy( cl.viewangles, angles );
+#ifdef STANDALONE
+		CL_WeaponAddKick( angles );
+#endif
+		for (i=0 ; i<3 ; i++) {
+			cmd->angles[i] = ANGLE2SHORT(angles[i]);
+		}
 	}
 }
 
@@ -1134,6 +1151,8 @@ void CL_InitInput( void ) {
 	Cmd_AddCommand ("-ads", IN_AdsUp);
 	Cmd_AddCommand ("+leanleft", IN_LeanLeftDown);
 	Cmd_AddCommand ("-leanleft", IN_LeanLeftUp);
+	Cmd_AddCommand ("+sprint", IN_SprintDown);
+	Cmd_AddCommand ("-sprint", IN_SprintUp);
 	Cmd_AddCommand ("+leanright", IN_LeanRightDown);
 	Cmd_AddCommand ("-leanright", IN_LeanRightUp);
 	Cmd_AddCommand ("+activate", IN_Button2Down);	// CoD1: +activate = use/interact
@@ -1237,6 +1256,8 @@ void CL_ShutdownInput(void)
 	Cmd_RemoveCommand("-ads");
 	Cmd_RemoveCommand("+leanleft");
 	Cmd_RemoveCommand("-leanleft");
+	Cmd_RemoveCommand("+sprint");
+	Cmd_RemoveCommand("-sprint");
 	Cmd_RemoveCommand("+leanright");
 	Cmd_RemoveCommand("-leanright");
 	Cmd_RemoveCommand("+activate");

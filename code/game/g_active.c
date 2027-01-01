@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #include "g_scr.h"
 #include "g_respawn.h"
+#include "bg_playeranim.h"
 
 
 /*
@@ -879,6 +880,10 @@ void ClientThink_real( gentity_t *ent ) {
 
 	// set speed
 	client->ps.speed = g_speed.value;
+#ifdef STANDALONE
+	// CoD1: the weapon in hand; the client predicts with this speed
+	client->ps.speed *= G_WeaponSpeedScale( client );
+#endif
 
 #ifndef STANDALONE
 #ifdef MISSIONPACK
@@ -985,6 +990,12 @@ void ClientThink_real( gentity_t *ent ) {
 		Pmove (&pm);
 #endif
 
+#ifdef STANDALONE
+	// the stance, for the animation other players see
+	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS ) )
+		| BG_PlayerStanceFlags( client->ps.pm_flags, client->buttons );
+#endif
+
 	// save results of pmove
 	if ( ent->client->ps.eventSequence != oldEventSequence ) {
 		ent->eventTime = level.time;
@@ -1043,19 +1054,14 @@ void ClientThink_real( gentity_t *ent ) {
 	client->latched_buttons |= client->buttons & ~client->oldbuttons;
 
 #ifdef STANDALONE
-	// CoD1 weapon fire: server-side bullet/projectile when attack held
-	if ( (client->buttons & BUTTON_ATTACK) &&
-	     client->ps.pm_type == PM_NORMAL ) {
-		G_FireWeapon( ent );
-	}
+	G_UpdateAimSpread( ent, ucmd, msec );
 
-	// CoD1 melee: trigger on button-press edge when alive
-	if ( (client->latched_buttons & BUTTON_MELEE) &&
-	     client->ps.pm_type == PM_NORMAL &&
-	     level.time >= client->nextMeleeTime ) {
-		G_MeleeDamage( ent );
-		client->nextMeleeTime = level.time + 800;
-		client->latched_buttons &= ~BUTTON_MELEE;
+	// CoD1 weapon fire: server-side bullet/projectile
+	G_WeaponThink( ent, msec );
+
+	/* nothing is used from behind a machine gun that is set down */
+	if ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) {
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
 	}
 
 	/* CoD1 activate: +activate key triggers nearest usable entity.
@@ -1110,7 +1116,7 @@ void ClientThink_real( gentity_t *ent ) {
 	if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 #ifdef STANDALONE
 		/* CoD1: respawn is script-driven via self.spawn() in gametype GSC. */
-		if ( G_ForceRespawnDue( G_Scr_IsActive(), g_forcerespawn.integer,
+		if ( G_ForceRespawnDue( G_Scr_HasGametype(), g_forcerespawn.integer,
 				level.time, client->respawnTime ) ) {
 			ClientRespawn( ent );
 		}

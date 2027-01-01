@@ -23,6 +23,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_weapon_cod1.h"
+#endif
+#include "cg_stepsound.h"
+#include "cg_fx.h"
 
 // for the voice chats
 #ifdef MISSIONPACK
@@ -523,6 +528,34 @@ void CG_PainEvent( centity_t *cent, int health ) {
 
 
 
+#ifdef STANDALONE
+// "step_run" or "land" for whatever the entity stands on
+static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
+	entityState_t	*es = &cent->currentState;
+	vec3_t			mins, maxs, end;
+	trace_t			trace;
+	char			name[MAX_QPATH];
+
+	CG_GroundProbe( cent->lerpOrigin, mins, maxs, end );
+	CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
+
+	CG_StepAlias( name, sizeof( name ), kind, trace.surfaceFlags );
+	trap_S_PlayAlias( name,
+		es->number == cg.predictedPlayerState.clientNum ? NULL : cent->lerpOrigin, es->number );
+}
+#endif
+
+#ifdef STANDALONE
+// the end of a grenade or rocket
+static void CG_BlastSound( const entityState_t *es, const vec3_t origin ) {
+	char	name[MAX_QPATH];
+
+	if ( CG_BlastAlias( name, sizeof( name ), es->weapon ) ) {
+		trap_S_PlayAlias( name, origin, es->number );
+	}
+}
+#endif
+
 /*
 ==============
 CG_EntityEvent
@@ -564,6 +597,19 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	//
 	case EV_FOOTSTEP:
 		DEBUGNAME("EV_FOOTSTEP");
+#ifdef STANDALONE
+		if (cg_footsteps.integer) {
+			// only the own player's state says whether it sprints
+			if ( es->number == cg.predictedPlayerState.clientNum
+				&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ) ) {
+				CG_SurfaceSound( cent, "step_sprint" );
+				trap_S_PlayAlias( "gear_rattle_sprint", NULL, es->number );
+			} else {
+				CG_SurfaceSound( cent, "step_run" );
+			}
+		}
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ ci->footsteps ][rand()&3] );
@@ -571,6 +617,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FOOTSTEP_METAL:
 		DEBUGNAME("EV_FOOTSTEP_METAL");
+#ifdef STANDALONE
+		if (cg_footsteps.integer) {
+			CG_SurfaceSound( cent, "step_run" );
+		}
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ FOOTSTEP_METAL ][rand()&3] );
@@ -578,6 +630,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FOOTSPLASH:
 		DEBUGNAME("EV_FOOTSPLASH");
+#ifdef STANDALONE
+		if (cg_footsteps.integer) {
+			trap_S_PlayAlias( "step_run_water", cent->lerpOrigin, es->number );
+		}
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ FOOTSTEP_SPLASH ][rand()&3] );
@@ -601,6 +659,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_FALL_SHORT:
 		DEBUGNAME("EV_FALL_SHORT");
+#ifdef STANDALONE
+		CG_SurfaceSound( cent, "land" );
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.landSound );
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
 			// smooth landing z changes
@@ -610,6 +671,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FALL_MEDIUM:
 		DEBUGNAME("EV_FALL_MEDIUM");
+#ifdef STANDALONE
+		CG_SurfaceSound( cent, "land" );
+#endif
 		// use normal pain sound
 		trap_S_StartSound( NULL, es->number, CHAN_VOICE, CG_CustomSound( es->number, "*pain100_1.wav" ) );
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
@@ -620,6 +684,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FALL_FAR:
 		DEBUGNAME("EV_FALL_FAR");
+#ifdef STANDALONE
+		CG_SurfaceSound( cent, "land" );
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, CG_CustomSound( es->number, "*fall1.wav" ) );
 		cent->pe.painTime = cg.time;	// don't play a pain sound right after this
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
@@ -665,6 +732,13 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	}
 
+#ifdef STANDALONE
+	case EV_PLAY_FX:
+		DEBUGNAME("EV_PLAY_FX");
+		CG_PlayFx( es->eventParm, position, es->origin2 );
+		break;
+
+#endif
 	case EV_STEP_VIEW:		// smooth out stairs, up and down
 		DEBUGNAME("EV_STEP_VIEW");
 		if ( clientNum != cg.predictedPlayerState.clientNum ) {
@@ -832,10 +906,45 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_CHANGE_WEAPON:
 		DEBUGNAME("EV_CHANGE_WEAPON");
-		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_CHANGE_WEAPON );
+		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_SWITCH ) ) {
+			break;
+		}
+#endif
+		if ( es->weapon != WP_NONE ) {
+			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
+		}
+		break;
+	case EV_RELOAD_START:
+		DEBUGNAME("EV_RELOAD_START");
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_RELOAD_START );
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_RELOAD_START );
+#endif
+		break;
+	case EV_RELOAD_END:
+		DEBUGNAME("EV_RELOAD_END");
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_RELOAD_END );
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_RELOAD_END );
+#endif
+		break;
+	case EV_MELEE:
+		DEBUGNAME("EV_MELEE");
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_MELEE );
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_MELEE );
+#endif
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
+#ifdef STANDALONE
+		CG_PlayerWeaponEvent( cent, EV_FIRE_WEAPON );
+		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_FIRE ) ) {
+			break;
+		}
+#endif
 		CG_FireWeapon( cent );
 		break;
 
@@ -933,6 +1042,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_GRENADE_BOUNCE:
 		DEBUGNAME("EV_GRENADE_BOUNCE");
+#ifdef STANDALONE
+		trap_S_PlayAlias( "grenade_bounce_default", cent->lerpOrigin, es->number );
+		break;
+#endif
 		if ( rand() & 1 ) {
 			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.hgrenb1aSound );
 		} else {
@@ -991,18 +1104,27 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	//
 	case EV_MISSILE_HIT:
 		DEBUGNAME("EV_MISSILE_HIT");
+#ifdef STANDALONE
+		CG_BlastSound( es, position );
+#endif
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitPlayer( es->weapon, position, dir, es->otherEntityNum );
 		break;
 
 	case EV_MISSILE_MISS:
 		DEBUGNAME("EV_MISSILE_MISS");
+#ifdef STANDALONE
+		CG_BlastSound( es, position );
+#endif
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitWall( es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT );
 		break;
 
 	case EV_MISSILE_MISS_METAL:
 		DEBUGNAME("EV_MISSILE_MISS_METAL");
+#ifdef STANDALONE
+		CG_BlastSound( es, position );
+#endif
 		ByteToDir( es->eventParm, dir );
 		CG_MissileHitWall( es->weapon, 0, position, dir, IMPACTSOUND_METAL );
 		break;
@@ -1195,6 +1317,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_DEATH2:
 	case EV_DEATH3:
 		DEBUGNAME("EV_DEATHx");
+#ifdef STANDALONE
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_NONE );
+#endif
 
 		if (CG_WaterLevel(cent) == 3) {
 			trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*drown.wav"));

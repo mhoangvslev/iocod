@@ -57,6 +57,14 @@ void trap_FS_Read(void *buffer, int len, fileHandle_t f) {
 	memcpy(buffer, fileContents, len);
 }
 
+long FS_ReadFile(const char *qpath, void **buffer) {
+	(void)buffer;
+	if (!fileContents || strcmp(qpath, filePath)) {
+		return -1;
+	}
+	return (long)strlen(fileContents);
+}
+
 void trap_FS_FCloseFile(fileHandle_t f) {
 	(void)f;
 }

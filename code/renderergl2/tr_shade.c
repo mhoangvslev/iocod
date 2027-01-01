@@ -1164,6 +1164,7 @@ void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits )
 	VectorCopy4( color, stageColor );
 
 	if ( backEnd.projection2D || ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL )
+			|| tess.shader == tr.sunSpriteShader || tess.shader == tr.sunLensShader
 			|| ( tess.shader->isSky && fog[0] < 1.5f ) ) {
 		stageFog[0] = 0;
 	} else if ( src == GLS_SRCBLEND_DST_COLOR || dst == GLS_DSTBLEND_SRC_COLOR ) {

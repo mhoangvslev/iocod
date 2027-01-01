@@ -97,7 +97,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_PARTICLES			(CS_LOCATIONS+MAX_LOCATIONS)
 #define MAX_SCRIPT_MENUS		32
 #define CS_SCRIPT_MENUS			(CS_PARTICLES+MAX_LOCATIONS)
-#define CS_MAX					(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
+// per client: what the player is made of, see bg_character.h
+#define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
+#define MAX_SCRIPT_EFFECTS		128
+#define CS_EFFECTS				(CS_CHARACTERS+MAX_CLIENTS)	// effects scripts have loaded
+#define CS_MAX					(CS_EFFECTS+MAX_SCRIPT_EFFECTS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
@@ -169,6 +173,8 @@ typedef enum {
 #define PMF_SCOREBOARD		8192	// spectate as a scoreboard
 #define PMF_INVULEXPAND		16384	// invulnerability sphere set to full size
 #define PMF_PRONE			32768	// CoD1: player is in prone stance
+#define BG_SPRINT_SPEED_SCALE	1.6f	// UO: run speed times this
+#define PMF_SPRINTING		65536	// UO: sprinting, which also keeps the weapon down
 #define	PMF_ALL_TIMES	(PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK|PMF_TIME_LADDER)
 
 #define	MAXTOUCH	32
@@ -225,8 +231,16 @@ typedef enum {
 	STAT_ARMOR,				
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
-	STAT_MAX_HEALTH					// health / armor limit, changeable by handicap
+	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
+	STAT_AIM_SPREAD,				// hip fire spread, 0..255 from the stance minimum to the maximum
+	STAT_DEPLOY,					// a light machine gun's state, DEPLOY_* bits
+	STAT_DEPLOY_YAW					// the way a deployed one points, as ANGLE2SHORT
 } statIndex_t;
+
+#define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
+#define DEPLOY_ON		2	// set by pmove: it is set down
+#define DEPLOY_STAND	4	// on a mount that keeps the player standing
+#define DEPLOY_CROUCH	8	// on a mount that keeps the player crouched; neither: prone
 
 
 // player_state->persistant[] indexes
@@ -268,6 +282,13 @@ typedef enum {
 #define	EF_FIRING			0x00000100		// for lightning gun
 #define	EF_KAMIKAZE			0x00000200
 #define	EF_MOVER_STOP		0x00000400		// will push otherwise
+#ifdef STANDALONE
+// A player's stance, for the animation others draw.  These take the bits of
+// EF_TICKING, EF_KAMIKAZE and EF_MOVER_STOP, which no CoD1 player has.
+#define	EF_CROUCHING		0x00000002
+#define	EF_PRONE			0x00000200
+#define	EF_ADS				0x00000400		// aiming down the sights, or walking
+#endif
 #define EF_AWARD_CAP		0x00000800		// draw the capture sprite
 #define	EF_TALK				0x00001000		// draw a talk balloon
 #define	EF_CONNECTION		0x00002000		// draw a connection trouble sprite
@@ -464,6 +485,12 @@ typedef enum {
 	EV_TAUNT_GUARDBASE,
 	EV_TAUNT_PATROL,
 	EV_STEP_VIEW,			// eventParm is the height stepped, plus 128
+	EV_PLAY_FX,				// eventParm is the script's effect handle, origin2 its direction
+
+	// weapon actions of other players; EV_FIRE_WEAPON and EV_CHANGE_WEAPON too
+	EV_RELOAD_START,
+	EV_RELOAD_END,
+	EV_MELEE,
 
 } entity_event_t;
 

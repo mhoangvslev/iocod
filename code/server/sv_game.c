@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // sv_game.c -- interface to the game dll
 
 #include "server.h"
+#include "../qcommon/cm_xmodel.h"
 
 #include "../botlib/botlib.h"
 
@@ -211,6 +212,25 @@ void SV_AdjustAreaPortalState( sharedEntity_t *ent, qboolean open ) {
 
 /*
 ==================
+SV_SetXModel
+
+Makes an entity solid by its model. False if the model has nothing that collides.
+==================
+*/
+static qboolean SV_SetXModel( sharedEntity_t *ent, const char *name ) {
+	int	handle = CM_RegisterXModel( name );
+
+	SV_SvEntityForGentity( ent )->xmodel = handle;
+	if ( handle ) {
+		ent->r.svFlags |= SVF_XMODEL;
+	} else {
+		ent->r.svFlags &= ~SVF_XMODEL;
+	}
+	return handle != 0;
+}
+
+/*
+==================
 SV_EntityContact
 ==================
 */
@@ -222,6 +242,12 @@ qboolean	SV_EntityContact( vec3_t mins, vec3_t maxs, const sharedEntity_t *gEnt,
 	// check for exact collision
 	origin = gEnt->r.currentOrigin;
 	angles = gEnt->r.currentAngles;
+
+	if ( gEnt->r.svFlags & SVF_XMODEL ) {
+		CM_XModelTrace( &trace, SV_SvEntityForGentity( (sharedEntity_t *)gEnt )->xmodel, origin, angles,
+			vec3_origin, mins, maxs, vec3_origin, -1 );
+		return trace.startsolid;
+	}
 
 	ch = SV_ClipHandleForEntity( gEnt );
 	CM_TransformedBoxTrace ( &trace, vec3_origin, vec3_origin, mins, maxs,
@@ -357,6 +383,8 @@ intptr_t SV_GameSystemCalls( intptr_t *args ) {
 		return SV_AreaEntities( VMA(1), VMA(2), VMA(3), args[4] );
 	case G_ENTITY_CONTACT:
 		return SV_EntityContact( VMA(1), VMA(2), VMA(3), /*int capsule*/ qfalse );
+	case G_SET_XMODEL:
+		return SV_SetXModel( VMA(1), VMA(2) );
 	case G_ENTITY_CONTACTCAPSULE:
 		return SV_EntityContact( VMA(1), VMA(2), VMA(3), /*int capsule*/ qtrue );
 	case G_TRACE:

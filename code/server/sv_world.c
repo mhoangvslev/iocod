@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // world.c -- world query functions
 
 #include "server.h"
+#include "../qcommon/cm_xmodel.h"
 
 /*
 ================
@@ -220,7 +221,9 @@ void SV_LinkEntity( sharedEntity_t *gEnt ) {
 	}
 
 	// encode the size into the entityState_t for client prediction
-	if ( gEnt->r.bmodel ) {
+	if ( gEnt->r.svFlags & SVF_XMODEL ) {
+		gEnt->s.solid = ( gEnt->r.contents & CONTENTS_SOLID ) ? SOLID_XMODEL : 0;
+	} else if ( gEnt->r.bmodel ) {
 		gEnt->s.solid = SOLID_BMODEL;		// a solid_box will never create this value
 	} else if ( gEnt->r.contents & ( CONTENTS_SOLID | CONTENTS_BODY ) ) {
 		// assume that x/y are equal and symetric
@@ -254,7 +257,10 @@ void SV_LinkEntity( sharedEntity_t *gEnt ) {
 	angles = gEnt->r.currentAngles;
 
 	// set the abs box
-	if ( gEnt->r.bmodel && (angles[0] || angles[1] || angles[2]) ) {
+	if ( ( gEnt->r.svFlags & SVF_XMODEL ) &&
+		CM_XModelBounds( ent->xmodel, origin, angles, gEnt->r.absmin, gEnt->r.absmax ) ) {
+		// the model's own, turned
+	} else if ( gEnt->r.bmodel && (angles[0] || angles[1] || angles[2]) ) {
 		// expand for rotation
 		float		max;
 
@@ -477,6 +483,15 @@ void SV_ClipToEntity( trace_t *trace, const vec3_t start, const vec3_t mins, con
 		return;
 	}
 
+	if ( touch->r.svFlags & SVF_XMODEL ) {
+		CM_XModelTrace( trace, SV_SvEntityForGentity( touch )->xmodel, touch->r.currentOrigin,
+			touch->r.currentAngles, start, mins, maxs, end, contentmask );
+		if ( trace->fraction < 1 ) {
+			trace->entityNum = touch->s.number;
+		}
+		return;
+	}
+
 	// might intersect, so do an exact clip
 	clipHandle = SV_ClipHandleForEntity (touch);
 
@@ -549,19 +564,24 @@ static void SV_ClipMoveToEntities( moveclip_t *clip ) {
 		}
 
 		// might intersect, so do an exact clip
-		clipHandle = SV_ClipHandleForEntity (touch);
+		if ( touch->r.svFlags & SVF_XMODEL ) {
+			CM_XModelTrace( &trace, SV_SvEntityForGentity( touch )->xmodel, touch->r.currentOrigin,
+				touch->r.currentAngles, clip->start, clip->mins, clip->maxs, clip->end, clip->contentmask );
+		} else {
+			clipHandle = SV_ClipHandleForEntity (touch);
 
-		origin = touch->r.currentOrigin;
-		angles = touch->r.currentAngles;
+			origin = touch->r.currentOrigin;
+			angles = touch->r.currentAngles;
 
 
-		if ( !touch->r.bmodel ) {
-			angles = vec3_origin;	// boxes don't rotate
+			if ( !touch->r.bmodel ) {
+				angles = vec3_origin;	// boxes don't rotate
+			}
+
+			CM_TransformedBoxTrace ( &trace, (float *)clip->start, (float *)clip->end,
+				(float *)clip->mins, (float *)clip->maxs, clipHandle,  clip->contentmask,
+				origin, angles, clip->capsule);
 		}
-
-		CM_TransformedBoxTrace ( &trace, (float *)clip->start, (float *)clip->end,
-			(float *)clip->mins, (float *)clip->maxs, clipHandle,  clip->contentmask,
-			origin, angles, clip->capsule);
 
 		if ( trace.allsolid ) {
 			clip->trace.allsolid = qtrue;
@@ -669,6 +689,9 @@ int SV_PointContents( const vec3_t p, int passEntityNum ) {
 			continue;
 		}
 		hit = SV_GentityNum( touch[i] );
+		if ( hit->r.svFlags & SVF_XMODEL ) {
+			continue;		// triangles enclose nothing
+		}
 		// might intersect, so do an exact clip
 		clipHandle = SV_ClipHandleForEntity( hit );
 		angles = hit->r.currentAngles;

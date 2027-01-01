@@ -46,12 +46,15 @@ static qboolean S_ValidSoundInterface( soundInterface_t *pSi )
 	if( !pSi->Shutdown ) return qfalse;
 	if( !pSi->StartSound ) return qfalse;
 	if( !pSi->StartLocalSound ) return qfalse;
+	if( !pSi->StartShapedSound ) return qfalse;
+	if( !pSi->StopShapedSound ) return qfalse;
 	if( !pSi->StartBackgroundTrack ) return qfalse;
 	if( !pSi->StopBackgroundTrack ) return qfalse;
 	if( !pSi->RawSamples ) return qfalse;
 	if( !pSi->StopAllSounds ) return qfalse;
 	if( !pSi->ClearLoopingSounds ) return qfalse;
 	if( !pSi->AddLoopingSound ) return qfalse;
+	if( !pSi->AddShapedLoopingSound ) return qfalse;
 	if( !pSi->AddRealLoopingSound ) return qfalse;
 	if( !pSi->StopLoopingSound ) return qfalse;
 	if( !pSi->Respatialize ) return qfalse;
@@ -84,6 +87,20 @@ void S_StartSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx )
 {
 	if( si.StartSound ) {
 		si.StartSound( origin, entnum, entchannel, sfx );
+	}
+}
+
+void S_StopShapedSound( int entnum, int sfx, qboolean local )
+{
+	if( si.StopShapedSound ) {
+		si.StopShapedSound( entnum, sfx, local );
+	}
+}
+
+void S_StartShapedSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	if( si.StartShapedSound ) {
+		si.StartShapedSound( origin, entnum, entchannel, sfx, shape );
 	}
 }
 
@@ -169,6 +186,18 @@ void S_AddLoopingSound( int entityNum, const vec3_t origin,
 {
 	if( si.AddLoopingSound ) {
 		si.AddLoopingSound( entityNum, origin, velocity, sfx );
+	}
+}
+
+/*
+=================
+S_AddShapedLoopingSound
+=================
+*/
+void S_AddShapedLoopingSound( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	if( si.AddShapedLoopingSound ) {
+		si.AddShapedLoopingSound( entityNum, origin, sfx, shape );
 	}
 }
 

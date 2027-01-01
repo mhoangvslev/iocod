@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 //
+#include "cg_sprint.h"
 #include "../qcommon/q_shared.h"
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
@@ -213,6 +214,7 @@ typedef struct centity_s {
 typedef struct markPoly_s {
 	struct markPoly_s	*prevMark, *nextMark;
 	int			time;
+	int			duration;		// ms on the wall
 	qhandle_t	markShader;
 	qboolean	alphaFade;		// fade alpha instead of rgb
 	float		color[4];
@@ -510,6 +512,7 @@ typedef struct {
 
 	float		stepChange;				// for stair up smoothing
 	int			stepTime;
+	cgBreath_t	breath;					// heavy breathing after a sprint
 
 	float		duckChange;				// for duck viewheight smoothing
 	int			duckTime;
@@ -650,6 +653,9 @@ typedef struct {
 	char			testModelName[MAX_QPATH];
 	qboolean		testGun;
 
+#ifdef STANDALONE
+	qboolean	charactersLoaded[MAX_CLIENTS];	// cg_character.c
+#endif
 } cg_t;
 
 
@@ -1111,9 +1117,9 @@ typedef struct {
 
 #ifdef STANDALONE
 	fontInfo_t	hudFont;		/* CoD1 font used for HUD text */
-	qhandle_t	cod1StanceStand;	/* gfx/hud/stance_stand  */
-	qhandle_t	cod1StanceCrouch;	/* gfx/hud/stance_crouch */
-	qhandle_t	cod1StanceProne;	/* gfx/hud/stance_prone  */
+	fontInfo_t	bigFixedFont;	// the match clock
+	qhandle_t	cod1Stance[CG_NUM_STANCES];		// the stance item's figure
+	qhandle_t	cod1Fatigue[CG_NUM_STANCES];	// and the stamina gauge over it
 	qboolean	uoHud;				/* HUD menus use United Offensive's ownerdraw ids */
 	cgScrHudElem_t scrHudElems[MAX_SCR_HUD_ELEMS];
 #endif
@@ -1439,6 +1445,12 @@ void	CG_ImpactMark( qhandle_t markShader,
 				    float r, float g, float b, float a, 
 					qboolean alphaFade, 
 					float radius, qboolean temporary );
+void	CG_ImpactMarkFor( qhandle_t markShader, 
+				    const vec3_t origin, const vec3_t dir, 
+					float orientation, 
+				    float r, float g, float b, float a, 
+					qboolean alphaFade, 
+					float radius, qboolean temporary, int duration );
 
 //
 // cg_localents.c
@@ -1498,10 +1510,22 @@ void CG_DrawInformation( void );
 //
 qboolean CG_DrawOldScoreboard( void );
 
+// cg_character.c
+void CG_DrawCharacter( centity_t *cent );
+void CG_PlayerWeaponEvent( const centity_t *cent, int event );
+qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
+qhandle_t trap_R_RegisterXAnim( const char *name );
+int trap_R_XAnimNumFrames( qhandle_t anim );
+int trap_R_XAnimFramerate( qhandle_t anim );
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
+		qhandle_t torsoAnim, float torsoFrame );
+void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
+
 // cg_codscoreboard.c
 qboolean CG_DrawCodScoreboard( void );
 qboolean CG_CodScoreboardShowing( void );
 void CG_LoadScoreboardStrings( void );
+void CG_ParseScoreTeams( void );
 void CG_DrawTourneyScoreboard( void );
 
 //
@@ -1591,6 +1615,9 @@ clipHandle_t trap_CM_InlineModel( int index );		// 0 = world, 1+ = bmodels
 clipHandle_t trap_CM_TempBoxModel( const vec3_t mins, const vec3_t maxs );
 int			trap_CM_PointContents( const vec3_t p, clipHandle_t model );
 int			trap_CM_TransformedPointContents( const vec3_t p, clipHandle_t model, const vec3_t origin, const vec3_t angles );
+int		trap_CM_RegisterXModel( const char *name );
+void		trap_CM_XModelTrace( trace_t *results, int handle, const vec3_t origin, const vec3_t angles,
+					  const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask );
 void		trap_CM_BoxTrace( trace_t *results, const vec3_t start, const vec3_t end,
 					  const vec3_t mins, const vec3_t maxs,
 					  clipHandle_t model, int brushmask );
@@ -1616,6 +1643,10 @@ int			trap_CM_MarkFragments( int numPoints, const vec3_t *points,
 // moves and the listener moves
 void		trap_S_StartSound( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfx );
 void		trap_S_StopLoopingSound(int entnum);
+// play a sound alias; origin NULL: the listener's own sound
+void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
+void		trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum );
+void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );

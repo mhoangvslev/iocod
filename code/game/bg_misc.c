@@ -1432,8 +1432,11 @@ char *eventnames[] = {
 	"EV_TAUNT_GETFLAG",
 	"EV_TAUNT_GUARDBASE",
 	"EV_TAUNT_PATROL",
-	"EV_STEP_VIEW"
-
+	"EV_STEP_VIEW",
+	"EV_PLAY_FX",
+	"EV_RELOAD_START",
+	"EV_RELOAD_END",
+	"EV_MELEE",
 };
 
 /*
@@ -1725,6 +1728,10 @@ int BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove,
 	}
 
 	wanted = speed * dir * stance * ( walking ? 0.4f : 1.0f );
+	// a sprinting stride is longer, so the steps come no faster
+	if ( pmFlags & PMF_SPRINTING ) {
+		wanted *= BG_SPRINT_SPEED_SCALE;
+	}
 	if ( wanted <= 0 ) {
 		return bobCycle;
 	}

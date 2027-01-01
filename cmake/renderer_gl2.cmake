@@ -20,6 +20,7 @@ set(RENDERER_GL2_SOURCES
     ${SOURCE_DIR}/renderergl2/tr_glsl.c
     ${SOURCE_DIR}/renderergl2/tr_image.c
     ${SOURCE_DIR}/renderergl2/tr_image_dds.c
+    ${SOURCE_DIR}/renderergl2/tr_implicit.c
     ${SOURCE_DIR}/renderergl2/tr_init.c
     ${SOURCE_DIR}/renderergl2/tr_light.c
     ${SOURCE_DIR}/renderergl2/tr_main.c
@@ -29,6 +30,9 @@ set(RENDERER_GL2_SOURCES
     ${SOURCE_DIR}/renderergl2/tr_model_iqm.c
     ${SOURCE_DIR}/renderergl2/tr_model_xmodel.c
     ${SOURCE_DIR}/renderergl2/tr_model_xanim.c
+    ${SOURCE_DIR}/qcommon/xpose.c
+    ${SOURCE_DIR}/qcommon/xmodel_file.c
+    ${SOURCE_DIR}/qcommon/xanim_file.c
     ${SOURCE_DIR}/renderergl2/tr_postprocess.c
     ${SOURCE_DIR}/renderergl2/tr_scene.c
     ${SOURCE_DIR}/renderergl2/tr_shade.c
@@ -36,6 +40,7 @@ set(RENDERER_GL2_SOURCES
     ${SOURCE_DIR}/renderergl2/tr_shader.c
     ${SOURCE_DIR}/renderergl2/tr_shadows.c
     ${SOURCE_DIR}/renderergl2/tr_sky.c
+    ${SOURCE_DIR}/renderergl2/tr_sunfx.c
     ${SOURCE_DIR}/renderergl2/tr_surface.c
     ${SOURCE_DIR}/renderergl2/tr_vbo.c
     ${SOURCE_DIR}/renderergl2/tr_world.c

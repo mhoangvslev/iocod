@@ -354,6 +354,84 @@ static float PM_CmdScale( usercmd_t *cmd ) {
 }
 
 
+#ifdef STANDALONE
+// UO's sprint, as measured in the stock game: docs/movement.md
+#define SPRINT_BACK_SCALE		0.7f
+#define SPRINT_STRAFE_SCALE		0.8f
+#define SPRINT_DRAIN			(1.0f / 3.0f)	// fatigue per second
+#define SPRINT_RECOVERY			(1.0f / 7.0f)
+#define SPRINT_RECOVERY_DELAY	1000
+#define SPRINT_START_LIMIT		0.75f			// more than a quarter left to start
+
+/*
+================
+PM_Sprint
+
+Decides whether this frame sprints, and drains or recovers fatigue
+================
+*/
+static void PM_Sprint( void ) {
+	qboolean held = ( pm->cmd.buttons & BUTTON_SPRINT ) ? qtrue : qfalse;
+	qboolean sprinting = ( pm->ps->pm_flags & PMF_SPRINTING ) ? qtrue : qfalse;
+	qboolean allowed;
+
+	allowed = held && pm->ps->pm_type == PM_NORMAL
+		&& ( pm->cmd.forwardmove || pm->cmd.rightmove )
+		&& !( pm->ps->pm_flags & ( PMF_DUCKED | PMF_PRONE | PMF_ON_LADDER ) )
+		&& !( pm->cmd.buttons & ( BUTTON_ADS | BUTTON_WALKING ) )
+		&& pm->waterlevel <= 1;
+
+	if ( sprinting ) {
+		sprinting = allowed && pm->ps->sprintFatigue < 1.0f;
+	} else {
+		sprinting = allowed && pml.walking && pm->ps->sprintFatigue < SPRINT_START_LIMIT;
+	}
+
+	if ( sprinting ) {
+		pm->ps->pm_flags |= PMF_SPRINTING;
+		pm->ps->lastSprintTime = pm->cmd.serverTime;
+		pm->ps->sprintFatigue += SPRINT_DRAIN * pml.frametime;
+		if ( pm->ps->sprintFatigue > 1.0f ) {
+			pm->ps->sprintFatigue = 1.0f;
+		}
+		return;
+	}
+
+	pm->ps->pm_flags &= ~PMF_SPRINTING;
+	if ( !held && pm->cmd.serverTime - pm->ps->lastSprintTime >= SPRINT_RECOVERY_DELAY ) {
+		pm->ps->sprintFatigue -= SPRINT_RECOVERY * pml.frametime;
+		if ( pm->ps->sprintFatigue < 0.0f ) {
+			pm->ps->sprintFatigue = 0.0f;
+		}
+	}
+}
+
+/*
+================
+PM_SprintScale
+
+What sprinting multiplies the speed by: less going backwards or sideways
+================
+*/
+static float PM_SprintScale( void ) {
+	float forward, right, x, y, total;
+
+	// leaning keeps the slower speed, although fatigue still drains
+	if ( !( pm->ps->pm_flags & PMF_SPRINTING ) || pm->ps->leanf != 0.0f ) {
+		return 1.0f;
+	}
+	forward = pm->cmd.forwardmove;
+	right = pm->cmd.rightmove;
+	total = sqrt( forward * forward + right * right );
+	if ( total == 0.0f ) {
+		return 1.0f;
+	}
+	x = forward < 0 ? forward * SPRINT_BACK_SCALE : forward;
+	y = right * SPRINT_STRAFE_SCALE;
+	return BG_SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
+}
+#endif
+
 /*
 ================
 PM_SetMovementDir
@@ -960,6 +1038,9 @@ static void PM_WalkMove( void ) {
 	VectorCopy (wishvel, wishdir);
 	wishspeed = VectorNormalize(wishdir);
 	wishspeed *= scale;
+#ifdef STANDALONE
+	wishspeed *= PM_SprintScale();
+#endif
 
 	// clamp the speed lower if ducking or prone
 #ifdef STANDALONE
@@ -1499,6 +1580,39 @@ static void PM_GroundTraceMissed( void ) {
 }
 
 
+#ifdef STANDALONE
+/*
+A player resting against a steep bank touches it, so a trace straight down can
+hit the bank and not the ground under their feet. Look again from just off the
+bank, and give the walkable ground found there, if any is close under them.
+*/
+static qboolean PM_GroundBesideSteep( trace_t *trace ) {
+	trace_t	off, down;
+	vec3_t	dir, start, end;
+
+	if ( trace->allsolid || trace->fraction == 1.0f
+		|| trace->plane.normal[2] <= 0 || trace->plane.normal[2] >= MIN_WALK_NORMAL ) {
+		return qfalse;
+	}
+	VectorSet( dir, trace->plane.normal[0], trace->plane.normal[1], 0 );
+	VectorNormalize( dir );
+	VectorMA( pm->ps->origin, 0.5f, dir, start );
+	start[2] += 0.5f;
+	pm->trace( &off, pm->ps->origin, pm->mins, pm->maxs, start, pm->ps->clientNum, pm->tracemask );
+	if ( off.fraction < 1.0f ) {
+		return qfalse;
+	}
+	VectorCopy( start, end );
+	end[2] -= 1.0f;
+	pm->trace( &down, start, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask );
+	if ( down.fraction == 1.0f || down.startsolid || down.plane.normal[2] < MIN_WALK_NORMAL ) {
+		return qfalse;
+	}
+	*trace = down;
+	return qtrue;
+}
+#endif
+
 /*
 =============
 PM_GroundTrace
@@ -1513,6 +1627,14 @@ static void PM_GroundTrace( void ) {
 	point[2] = pm->ps->origin[2] - 0.25;
 
 	pm->trace (&trace, pm->ps->origin, pm->mins, pm->maxs, point, pm->ps->clientNum, pm->tracemask);
+#ifdef STANDALONE
+	if ( pm->ps->groundEntityNum != ENTITYNUM_NONE ) {
+		// settle there, or pushing into a corner creeps up until it falls
+		if ( PM_GroundBesideSteep( &trace ) ) {
+			VectorCopy( trace.endpos, pm->ps->origin );
+		}
+	}
+#endif
 	pml.groundTrace = trace;
 
 	// do something corrective if the trace starts in a solid...
@@ -2286,6 +2408,7 @@ static void PM_Weapon( void ) {
 	}
 
 	// check for item using
+#ifndef STANDALONE	// +activate sends this button, and CoD has no holdable items
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE ) {
 		if ( ! ( pm->ps->pm_flags & PMF_USE_ITEM_HELD ) ) {
 			if ( bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_MEDKIT
@@ -2301,6 +2424,7 @@ static void PM_Weapon( void ) {
 	} else {
 		pm->ps->pm_flags &= ~PMF_USE_ITEM_HELD;
 	}
+#endif
 
 
 	// make weapon function
@@ -2568,6 +2692,73 @@ void PM_UpdateViewAngles( playerState_t *ps, const usercmd_t *cmd ) {
 }
 
 
+// United Offensive's light machine guns are set down with the sights key, on a
+// mount surface or else lying down, and hold the player there. docs/weapons-and-damage.md
+#define DEPLOY_MOUNT_DIST		15.0f
+#define CONTENTS_HMG_STAND		0x4000		// textures/common/hmgstanding
+#define CONTENTS_HMG_CROUCH		0x400000	// textures/common/hmgcrouching
+#define DEPLOY_YAW_CAP			55.0f		// bg_lmg_yawcap
+#define DEPLOY_PITCH_CAP		45.0f
+
+// holds one view angle within cap of centre, moving the delta so that turning
+// back answers at once
+static void PM_LimitViewAngle( int axis, float centre, float cap ) {
+	float	off = AngleSubtract( pm->ps->viewangles[axis], centre );
+	float	limited = Com_Clamp( -cap, cap, off );
+
+	if ( off != limited ) {
+		pm->ps->viewangles[axis] = AngleNormalize180( centre + limited );
+		pm->ps->delta_angles[axis] = ANGLE2SHORT( pm->ps->viewangles[axis] )
+			- pm->cmd.angles[axis];
+	}
+}
+
+static void PM_Deploy( qboolean sights ) {
+	int			*state = &pm->ps->stats[STAT_DEPLOY];
+	qboolean	able;
+
+	able = ( *state & DEPLOY_LMG ) && sights && pm->ps->pm_type == PM_NORMAL
+		&& pm->ps->groundEntityNum != ENTITYNUM_NONE
+		&& !( pm->ps->pm_flags & PMF_ON_LADDER );
+	if ( !able ) {
+		*state &= DEPLOY_LMG;
+		return;
+	}
+
+	if ( !( *state & DEPLOY_ON ) ) {
+		vec3_t	angles, forward, point;
+		int		contents;
+
+		VectorSet( angles, 0, pm->ps->viewangles[YAW], 0 );
+		AngleVectors( angles, forward, NULL, NULL );
+		VectorMA( pm->ps->origin, DEPLOY_MOUNT_DIST, forward, point );
+		point[2] += 1;
+		contents = pm->pointcontents( point, pm->ps->clientNum );
+
+		*state |= DEPLOY_ON;
+		if ( !( pm->ps->pm_flags & PMF_PRONE ) ) {
+			if ( contents & CONTENTS_HMG_STAND ) {
+				*state |= DEPLOY_STAND;
+			} else if ( contents & CONTENTS_HMG_CROUCH ) {
+				*state |= DEPLOY_CROUCH;
+			}
+		}
+		pm->ps->stats[STAT_DEPLOY_YAW] = ANGLE2SHORT( pm->ps->viewangles[YAW] );
+	}
+
+	pm->cmd.forwardmove = pm->cmd.rightmove = pm->cmd.upmove = 0;
+	pm->cmd.buttons &= ~( BUTTON_PRONE | BUTTON_CROUCH | BUTTON_STAND
+		| BUTTON_LEAN_LEFT | BUTTON_LEAN_RIGHT | BUTTON_SPRINT );
+	if ( *state & DEPLOY_CROUCH ) {
+		pm->cmd.upmove = -127;
+	} else if ( !( *state & DEPLOY_STAND ) ) {
+		pm->cmd.buttons |= BUTTON_PRONE;
+	}
+
+	PM_LimitViewAngle( YAW, SHORT2ANGLE( pm->ps->stats[STAT_DEPLOY_YAW] ), DEPLOY_YAW_CAP );
+	PM_LimitViewAngle( PITCH, 0, DEPLOY_PITCH_CAP );
+}
+
 /*
 ================
 PmoveSingle
@@ -2577,7 +2768,11 @@ PmoveSingle
 void trap_SnapVector( float *v );
 
 void PmoveSingle (pmove_t *pmove) {
+	qboolean	sights;
+
 	pm = pmove;
+	// read before running clears the walking button, which also aims
+	sights = ( pm->cmd.buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
 
 	// this counter lets us debug movement problems with a journal
 	// by setting a conditional breakpoint fot the previous frame
@@ -2619,6 +2814,11 @@ void PmoveSingle (pmove_t *pmove) {
 		pm->ps->pm_flags &= ~PMF_RESPAWNED;
 	}
 
+	// typing a message leaves a machine gun where it is
+	if ( pm->cmd.buttons & BUTTON_TALK ) {
+		sights = ( pm->ps->stats[STAT_DEPLOY] & DEPLOY_ON ) != 0;
+	}
+
 	// if talk button is down, dissallow all other input
 	// this is to prevent any possible intercept proxy from
 	// adding fake talk balloons
@@ -2653,6 +2853,7 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// update the viewangles
 	PM_UpdateViewAngles( pm->ps, &pm->cmd );
+	PM_Deploy( sights );
 
 	AngleVectors (pm->ps->viewangles, pml.forward, pml.right, pml.up);
 
@@ -2726,6 +2927,8 @@ void PmoveSingle (pmove_t *pmove) {
 	// CoD1: landing slowdown — MUST be after PM_GroundTrace so
 	// groundEntityNum is current-frame when detecting landing
 	PM_LandingSlowdown();
+
+	PM_Sprint();
 #endif
 
 	if ( pm->ps->pm_type == PM_DEAD ) {
@@ -2776,15 +2979,10 @@ void PmoveSingle (pmove_t *pmove) {
 	// torso animation
 	PM_TorsoAnimation();
 
-	// footstep events / legs animations
-	PM_Footsteps();
-
-	// entering / leaving water splashes
-	PM_WaterEvents();
-
 #ifdef STANDALONE
 	// CoD1: clamp velocity when it exceeds 2x the actual displacement velocity
-	// This prevents retaining impossibly high velocity after hitting walls/obstacles
+	// This prevents retaining impossibly high velocity after hitting walls/obstacles,
+	// and comes before the footsteps so that a blocked player makes none
 	{
 		vec3_t	displacement;
 		float	vel_sq, disp_vel_sq;
@@ -2800,6 +2998,12 @@ void PmoveSingle (pmove_t *pmove) {
 		}
 	}
 #endif
+
+	// footstep events / legs animations
+	PM_Footsteps();
+
+	// entering / leaving water splashes
+	PM_WaterEvents();
 
 	// snap some parts of playerstate to save network bandwidth
 	trap_SnapVector( pm->ps->velocity );

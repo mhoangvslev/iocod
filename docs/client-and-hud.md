@@ -3,11 +3,65 @@
 ## Client (`code/client`)
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, ammo counts, and the hip fire reticle from the weapon file's `reticle*` keys.
   - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.
-  - `adsUp`/`adsDown` are layered over the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too.
+  - `adsUp`/`adsDown` play together with the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too. Where both key a bone, the pose is the mean of the two (`XAnim_EvalMixed`). The Gewehr 43 is a case: its own animations also key `tag_torso`, and replacing them left the sights off centre.
+  - The model sits at the camera's origin and axis; no bone places it. Read from the stock UO cgame (`CG_AddViewWeapon`), which looks up no `tag_ads`. The mean is inferred from where the Gewehr's poses end up, not read from the stock animation mixer.
+  - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own sway, bob and kick values on the sights.
   - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
-- **Third-person character** (`cl_character_cod1.c`): a local test path, drawn only with `cg_thirdPerson`. Other players have no CoD model.
+- **Third-person character** (`cl_character_cod1.c`): a local test path for your own body, drawn only with `cg_thirdPerson`. Other players are drawn by cgame, below.
 - Reload, melee, sights, lean and stance commands; CoD console font.
 - The compass turns with the map's `northyaw` key (server info `g_northYaw`). The dial is a damped spring as in the stock game (`cg_compass.c`, checked against United Offensive's cgame in `tests/test_compass.c`): it lags a turn, swings past and settles. It is rotated before it is stretched to the screen, so it keeps its shape on a wide screen; stock rotates screen pixels, which is the same at 4:3.
+
+## Other players
+
+The server runs the stock character scripts, so it knows what each player is made of: `setModel` for the body, `attach` for head, helmet and gear, and the weapon file's `worldModel` for the current weapon slot. It publishes this per client in the `CS_CHARACTERS` configstring (`bg_character.c`): one word per model, `<CS_MODELS index>[:<tag>]`, the body first, then `@<weapon>:<weaponClass>`.
+
+The stock character scripts add webbing, pouches and canisters only when `g_useGear` is set (`character\_utility::useOptionalModels`). It defaults to 1: the stock game's third-person view shows that gear on a default listen server.
+
+cgame (`cg_character.c`) poses the body with stock animations and skins every other model on that pose (`xpose.c`):
+
+- **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
+- **Named tag** (the weapon, `tag_weapon_right`): the root bone goes to that bone of the body.
+
+The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`). The local third-person path still takes them as positions.
+
+A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`), and each dead body another (`?<64 + entity number>`).
+
+### Which animation
+
+`mp/playeranim.script` (the United Offensive one replaces the Call of Duty one) names the animation for each way of moving and for events. `bg_playeranim.c` parses it: `DEFINES` sets, `STATE COMBAT` with a list per movement type, and `EVENTS`. The first block whose conditions all hold wins; conditions are separated by commas, values joined by `AND` are alternatives, and several command lines in a block are a choice. There is no `playeranimtypes` file and the weapon files have no key for it: the conditions are the weapon's name and `weaponClass`, `weapon_position` (hip or ads), `strafing`, `movetype`, and `mounted`, `vehicle` and `firing`, which never match yet.
+
+cgame picks the movement type from the entity:
+
+- **Stance** comes from `eFlags`. This changes what the protocol means: three bits that no CoD1 player used are `EF_CROUCHING` (was `EF_TICKING`, `0x2`), `EF_PRONE` (was `EF_KAMIKAZE`, `0x200`) and `EF_ADS` (was `EF_MOVER_STOP`, `0x400`; set while aiming or walking). The wire format is unchanged, and the server sets them (`BG_PlayerStanceFlags`).
+- **Direction and speed** come from the velocity against the view yaw. Under 10 units a second is idle. A player aiming walks, otherwise runs; prone only crawls. The script never strafes a player moving backwards. The angles that split forward, back and strafe are iocod's choice, not measured.
+- **Jump and land**: leaving the ground going up plays `jump` (`jumpbk` when backing up), held on its last frame until the ground, then `land` for the script's `duration`. A fall longer than 0.3 s lands too.
+
+The server poses the same skeleton for hit detection (`docs/weapons-and-damage.md`), so none of this depends on the renderer or cgame: parsing, selection, the jump, landing and death rules (`BG_PlayerAnimTrack`, `BG_PlayerAnimPose`, `BG_PlayerAnimDeath`) are in `bg_playeranim.c`, the bone math in `qcommon/xpose.c`, and the game module builds both. The model and animation files are read in `qcommon`.
+
+A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`) keys `bip01 spine` and everything below it in the skeleton, so that subtree takes the torso pose (`XModel_MergeTorso`).
+
+### Firing, reloading, melee and switching
+
+`BG_PlayerAnimAction` plays the script's `fireweapon`, `reload`, `meleeattack` and `dropweapon` events over the movement (and over a jump, for the torso), choosing by the weapon and the movement at that moment. The script decides what shows: firing on the move plays nothing, a `torso` line leaves the legs running, a `both` line (a thrown grenade standing still) takes the legs too. A new action ends the one before it; the end of a reload ends only a reload.
+
+- An action lasts the script's `duration` (automatic fire, melee), else the length of its animation. A reload plays once, cut short if the reload ends first; its length is not scaled to the weapon's reload time.
+- Melee takes the block's lines in turn.
+- `dropweapon` is a single pose, held for 500 ms (`PA_POSE_TIME`). `raiseweapon` is empty in the stock script.
+
+The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's, and the server's hit detection.
+
+### Death
+
+The server sets one of three death animation numbers and the time of death (`entityState.time2`) before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries them and the stance. The animation runs from that time, so a body first seen later lies still. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death).
+
+A body stays until eight newer ones have taken every place in the queue (`g_corpse.c`). That is what the retail modules do, read from `cloneplayer` in both the Call of Duty and United Offensive `game_mp`: a queue of eight, the oldest reused, and one think 250 ms later that only clears a flag. No timer removes a body. Quake 3's sinking after five seconds and gibbing of bodies are off in the standalone build.
+
+Known gaps: pain is not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
+
+## Default config and key bindings
+- At startup the engine runs `default_mp.cfg` when the game data has one, else `default.cfg` (`qcommon/default_cfg.c`). In the stock data `default.cfg` holds the single player binds: F5/F9 saves, and no chat, vote or smoke, satchel and binocular keys. The retail multiplayer game runs `default_mp.cfg`, `language.cfg` (not in the stock packs), its saved `config_mp.cfg` (`uoconfig_mp.cfg` in UO), then `autoexec_mp.cfg`, as read from `CoDUOMP.exe`.
+- The saved config runs after it, so settings and bindings a player already has are kept. An existing install therefore keeps the old binds until `exec_defaults` is entered in the console or the menu's reset to defaults is used, which run the same file.
+- Not implemented, so their default keys do nothing: `weapalt`, `mp_QuickMessage` (V), `mp_quickmap` (G).
 
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.
@@ -25,12 +79,12 @@ Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and
 - The 2D pass runs after the viewmodel (`CG_DRAW_2D_ONLY`), so the weapon never covers the HUD.
 - The ammo counts reach the HUD menu through the `cg_weaponClip` and `cg_weaponReserve` cvars.
 - UO's `menudef.h` numbers the health bar, shader and tank items differently from CoD's; `fs_game uo` selects its numbers.
-- Script HUD elements honour `alignX`, `alignY` and the `bigfixed` font (match clock).
+- Script HUD elements honour `alignX`, `alignY` and the `bigfixed` font, the match clock: the stock 30 point font (`fontImage_30`), each character centred in a 16 x 16 cell of the 640 x 480 screen, with a drop shadow.
 - Not like retail yet: the reticle does not widen with movement or fire, the clock uses the console font, the health bar's colour below full health is a guess, and no weapon name shows on switching.
 
 ## Scoreboard
 
-The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. Missing: rank icons and grouping by team (the server only knows playing or spectating).
+The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. In team gametypes both teams show, the higher team score first (a tie keeps the order, Americans at the start), each banner with its score and average ping. Names, colours and banners are the ones the scripts set (`g_TeamName_*`, `g_TeamColor_*`, `g_ScoresBanner_*`), sent as `sbteams`; each player's `statusicon` (rank, dead, connecting) is sent as `sbicons`. A script's `sessionteam` also updates the player's configstring.
 
 ## Menus (`code/ui`)
 Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_localize.c`, English only) and script menus. Several menu keywords are ignored.
@@ -40,10 +94,14 @@ Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_locali
 - Not like retail yet: script numbers show as `30.000000`, and strings printed by the server are not localised.
 
 ## Sound
-Essentially absent: script sounds are no-ops, and no sound alias loader or weapon sounds were found. The one engine change is a silent fallback for a missing default sound.
+Your own weapon plays its [sound aliases](sound.md). So do [script sounds](sound.md#script-sounds).
 
 ## UO needs
 
 - **Seen on `mp_foy`:** localised strings print raw and HUD elements overlap.
 - **Missing:** vehicle, binocular and artillery views; UO sounds, as all sound.
 - **Unchecked:** UO's HUD and menu files.
+
+## Missing Quake 3 media
+
+The stock packs do not have Quake 3's `viewBloodBlend` or its mark shaders (`gfx/damage/*`). A shader that is not there is not drawn: drawn anyway it is a flat grey square, which for the damage blob 8 units from the eye covered everything but the gun and the HUD for half a second after any damage. No damage effect on screen is drawn in its place yet; the stock packs have `viewBloodBlend1` to `5`, and how retail uses them has not been looked at.

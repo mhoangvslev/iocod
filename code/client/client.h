@@ -643,6 +643,22 @@ qboolean CL_VideoRecording( void );
 void CL_WriteDemoMessage ( msg_t *msg, int headerBytes );
 
 #ifdef STANDALONE
+/* cl_soundalias.c */
+void CL_LoadSoundAliases( const char *mapname );
+void CL_SoundAlias_f( void );
+void CL_PlayAlias_f( void );
+// 'snd' server command
+void CL_SoundCommand( void );
+// the configstring ambientPlay() sets, CS_MUSIC in bg_public.h
+#define CS_AMBIENT 2
+void CL_StartAmbient( void );
+// origin NULL: the listener's own sound
+int CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum );
+void CL_WeaponSoundFrame( int now );
+void CL_PlayReloadAlias( const char *name, vec3_t origin, int entnum );
+void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum );
+void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
+
 /* cl_weapon_cod1.c */
 void CL_WeaponCod1_Init( void );
 void CL_WeaponCod1_Shutdown( void );
@@ -652,6 +668,8 @@ void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo );
 void CL_WeaponAmmoSync( int clipAmmo, int reserveAmmo );
 void CL_WeaponSetHands( const char *model );
 void CL_WeaponSetViewFov( void );
+void CL_WeaponLoopSound( void );
+void CL_WeaponAddKick( vec3_t angles );
 void CL_DrawWeaponHud( void );
 const char *CL_WeaponCurrentPlayerAnimTypeName( void );
 int CL_WeaponCurrentPlayerAnimType( void );

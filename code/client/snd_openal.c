@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "snd_local.h"
 #include "snd_codec.h"
 #include "client.h"
+#include "../qcommon/bg_soundalias.h"
 
 #ifdef USE_OPENAL
 
@@ -621,6 +622,9 @@ typedef struct src_s
 	vec3_t		loopSpeakerPos;		// Origin of the loop speaker
 	
 	qboolean	local;			// Is this local (relative to the cam)
+
+	float		volume;			// of a sound alias, 1 for other sounds
+	float		distMin, distMax;	// of a sound alias; distMax 0: engine fall-off
 } src_t;
 
 #ifdef __APPLE__
@@ -646,6 +650,8 @@ typedef struct sentity_s
 	alSrcPriority_t	loopPriority;
 	sfxHandle_t			loopSfx;
 	qboolean				startLoopingSound;
+	qboolean				loopShaped;		// a sound alias: loopShape holds its fall-off
+	soundShape_t			loopShape;
 } sentity_t;
 
 static sentity_t entityList[MAX_GENTITIES];
@@ -694,6 +700,18 @@ static void S_AL_ScaleGain(src_t *chksrc, vec3_t origin)
 	
 	if(!chksrc->local)
 		distance = Distance(origin, lastListenerOrigin);
+
+	if(!chksrc->local && chksrc->distMax > 0)
+	{
+		float gain = chksrc->curGain * SA_Falloff(distance, chksrc->distMin, chksrc->distMax);
+
+		if(chksrc->scaleGain != gain)
+		{
+			chksrc->scaleGain = gain;
+			S_AL_Gain(chksrc->alSource, chksrc->scaleGain);
+		}
+		return;
+	}
 		
 	// If we exceed a certain distance, scale the gain linearly until the sound
 	// vanishes into nothingness.
@@ -852,6 +870,8 @@ static void S_AL_SrcSetup(srcHandle_t src, sfxHandle_t sfx, alSrcPriority_t prio
 	curSource->curGain = s_alGain->value * s_volume->value;
 	curSource->scaleGain = curSource->curGain;
 	curSource->local = local;
+	curSource->volume = 1.0f;
+	curSource->distMin = curSource->distMax = 0.0f;
 
 	// Set up OpenAL source
 	if(sfx >= 0)
@@ -1335,6 +1355,68 @@ static void S_AL_StartSound( vec3_t origin, int entnum, int entchannel, sfxHandl
 
 /*
 =================
+S_AL_StartShapedSound
+
+Play a one-shot sound the way its sound alias says
+=================
+*/
+static void S_AL_StartShapedSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	vec3_t sorigin;
+	srcHandle_t src;
+	src_t *curSource;
+
+	if(S_AL_CheckInput(shape->local || origin ? 0 : entnum, sfx))
+		return;
+
+	src = S_AL_SrcAlloc(shape->local ? SRCPRI_LOCAL : SRCPRI_ONESHOT,
+			shape->local ? -1 : entnum, entchannel);
+	if(src == -1)
+		return;
+
+	S_AL_SrcSetup(src, sfx, shape->local ? SRCPRI_LOCAL : SRCPRI_ONESHOT,
+			shape->local ? -1 : entnum, entchannel, shape->local);
+
+	curSource = &srcList[src];
+	curSource->volume = shape->volume;
+	curSource->curGain *= shape->volume;
+	curSource->scaleGain = curSource->curGain;
+	S_AL_Gain(curSource->alSource, curSource->curGain);
+	qalSourcef(curSource->alSource, AL_PITCH, shape->pitch);
+
+	if(!shape->local)
+	{
+		VectorCopy(origin ? origin : entityList[entnum].origin, sorigin);
+		S_AL_SanitiseVector(sorigin);
+		if(!origin)
+			curSource->isTracking = qtrue;
+
+		// the position only gives the direction, distance is ours
+		curSource->distMin = shape->distMin;
+		curSource->distMax = shape->distMax;
+		qalSourcef(curSource->alSource, AL_ROLLOFF_FACTOR, 0.0f);
+		qalSourcefv(curSource->alSource, AL_POSITION, sorigin);
+		S_AL_ScaleGain(curSource, sorigin);
+	}
+
+	curSource->isPlaying = qtrue;
+	qalSourcePlay(curSource->alSource);
+}
+
+static void S_AL_StopShapedSound( int entnum, int sfx, qboolean local )
+{
+	int i;
+
+	for(i = 0; i < srcCount; i++)
+	{
+		if(srcList[i].isPlaying && !srcList[i].isLooping && srcList[i].sfx == sfx &&
+				srcList[i].entity == (local ? -1 : entnum))
+			S_AL_SrcKill(i);
+	}
+}
+
+/*
+=================
 S_AL_ClearLoopingSounds
 =================
 */
@@ -1448,7 +1530,23 @@ S_AL_AddLoopingSound
 */
 static void S_AL_AddLoopingSound(int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx)
 {
+	entityList[entityNum].loopShaped = qfalse;
 	S_AL_SrcLoop(SRCPRI_ENTITY, sfx, origin, velocity, entityNum);
+}
+
+/*
+=================
+S_AL_AddShapedLoopingSound
+=================
+*/
+static void S_AL_AddShapedLoopingSound( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	if(S_AL_CheckInput(entityNum, sfx))
+		return;
+
+	entityList[entityNum].loopShaped = qtrue;
+	entityList[entityNum].loopShape = *shape;
+	S_AL_SrcLoop(SRCPRI_ENTITY, sfx, origin, vec3_origin, entityNum);
 }
 
 /*
@@ -1458,6 +1556,7 @@ S_AL_AddRealLoopingSound
 */
 static void S_AL_AddRealLoopingSound(int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx)
 {
+	entityList[entityNum].loopShaped = qfalse;
 	S_AL_SrcLoop(SRCPRI_AMBIENT, sfx, origin, velocity, entityNum);
 }
 
@@ -1501,8 +1600,8 @@ void S_AL_SrcUpdate( void )
 
 		// Update source parameters
 		if((s_alGain->modified) || (s_volume->modified))
-			curSource->curGain = s_alGain->value * s_volume->value;
-		if((s_alRolloff->modified) && (!curSource->local))
+			curSource->curGain = s_alGain->value * s_volume->value * curSource->volume;
+		if((s_alRolloff->modified) && (!curSource->local) && (curSource->distMax <= 0))
 			qalSourcef(curSource->alSource, AL_ROLLOFF_FACTOR, s_alRolloff->value);
 		if(s_alMinDistance->modified)
 			qalSourcef(curSource->alSource, AL_REFERENCE_DISTANCE, s_alMinDistance->value);
@@ -1540,6 +1639,17 @@ void S_AL_SrcUpdate( void )
 				}
 				
 				curSfx = &knownSfx[curSource->sfx];
+
+				if(sent->loopShaped)
+				{
+					// as for one-shots, the position only gives the direction
+					curSource->volume = sent->loopShape.volume;
+					curSource->curGain = s_alGain->value * s_volume->value * curSource->volume;
+					curSource->distMin = sent->loopShape.distMin;
+					curSource->distMax = sent->loopShape.distMax;
+					qalSourcef(curSource->alSource, AL_ROLLOFF_FACTOR, 0.0f);
+					qalSourcef(curSource->alSource, AL_PITCH, sent->loopShape.pitch);
+				}
 
 				S_AL_ScaleGain(curSource, curSource->loopSpeakerPos);
 				if(!curSource->scaleGain)
@@ -1664,6 +1774,15 @@ void S_AL_SrcUpdate( void )
 
 		// Query relativity of source, don't move if it's true
 		qalGetSourcei(curSource->alSource, AL_SOURCE_RELATIVE, &state);
+
+		// sound aliases fade by distance even when they stay where they started
+		if(curSource->distMax > 0 && !curSource->isTracking && !state)
+		{
+			vec3_t position;
+
+			qalGetSourcefv(curSource->alSource, AL_POSITION, position);
+			S_AL_ScaleGain(curSource, position);
+		}
 
 		// See if it needs to be moved
 		if(curSource->isTracking && !state)
@@ -2752,6 +2871,8 @@ qboolean S_AL_Init( soundInterface_t *si )
 
 	si->Shutdown = S_AL_Shutdown;
 	si->StartSound = S_AL_StartSound;
+	si->StartShapedSound = S_AL_StartShapedSound;
+	si->StopShapedSound = S_AL_StopShapedSound;
 	si->StartLocalSound = S_AL_StartLocalSound;
 	si->StartBackgroundTrack = S_AL_StartBackgroundTrack;
 	si->StopBackgroundTrack = S_AL_StopBackgroundTrack;
@@ -2759,6 +2880,7 @@ qboolean S_AL_Init( soundInterface_t *si )
 	si->StopAllSounds = S_AL_StopAllSounds;
 	si->ClearLoopingSounds = S_AL_ClearLoopingSounds;
 	si->AddLoopingSound = S_AL_AddLoopingSound;
+	si->AddShapedLoopingSound = S_AL_AddShapedLoopingSound;
 	si->AddRealLoopingSound = S_AL_AddRealLoopingSound;
 	si->StopLoopingSound = S_AL_StopLoopingSound;
 	si->Respatialize = S_AL_Respatialize;

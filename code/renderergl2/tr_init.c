@@ -73,6 +73,7 @@ cvar_t	*r_measureOverdraw;
 cvar_t	*r_inGameVideo;
 cvar_t	*r_fastsky;
 cvar_t	*r_drawSun;
+cvar_t	*r_sunEffects;
 cvar_t	*r_dynamiclight;
 cvar_t	*r_dlightBacks;
 
@@ -1379,6 +1380,7 @@ void R_Register( void )
 	r_fastsky = ri.Cvar_Get( "r_fastsky", "0", CVAR_ARCHIVE );
 	r_inGameVideo = ri.Cvar_Get( "r_inGameVideo", "1", CVAR_ARCHIVE );
 	r_drawSun = ri.Cvar_Get( "r_drawSun", "0", CVAR_ARCHIVE );
+	r_sunEffects = ri.Cvar_Get( "r_sunEffects", "1", CVAR_ARCHIVE );
 	r_dynamiclight = ri.Cvar_Get( "r_dynamiclight", "1", CVAR_ARCHIVE );
 	r_dlightBacks = ri.Cvar_Get( "r_dlightBacks", "1", CVAR_ARCHIVE );
 	r_finish = ri.Cvar_Get ("r_finish", "0", CVAR_ARCHIVE);
@@ -1485,6 +1487,8 @@ void R_InitQueries(void)
 
 void R_ShutDownQueries(void)
 {
+	R_ShutdownSunFx();
+
 	if (!glRefConfig.occlusionQuery)
 		return;
 
@@ -1731,6 +1735,9 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 
 	/* CoD1 xanim + CPU skinning (defined in tr_model_xanim.c) */
 	{
+		extern void      R_UpdatePlayerPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
+		                                     qhandle_t torsoAnim, float torsoFrame );
+		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
 		extern int       R_XAnimNumFrames  ( qhandle_t h );
 		extern int       R_XAnimFramerate  ( qhandle_t h );
@@ -1745,6 +1752,8 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		                                        qhandle_t legsAnim, float legsFrame,
 		                                        qhandle_t torsoAnim, float torsoFrame,
 		                                        const char *torsoRootBone );
+		re.UpdatePlayerPose = R_UpdatePlayerPose;
+		re.AttachXModelPose = R_AttachXModelPose;
 		re.RegisterXAnim    = R_RegisterXAnim;
 		re.XAnimNumFrames   = R_XAnimNumFrames;
 		re.XAnimFramerate   = R_XAnimFramerate;

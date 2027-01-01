@@ -3101,6 +3101,10 @@ void CL_Frame ( int msec ) {
 	// update the screen
 	SCR_UpdateScreen();
 
+#ifdef STANDALONE
+	CL_WeaponSoundFrame( cls.realtime );
+#endif
+
 	// update audio
 	S_Update();
 
@@ -3767,6 +3771,10 @@ void CL_Init( void ) {
 	Cmd_AddCommand ("video", CL_Video_f );
 	Cmd_AddCommand ("stopvideo", CL_StopVideo_f );
 #ifdef STANDALONE
+	Cmd_AddCommand ("soundalias", CL_SoundAlias_f );
+	Cmd_AddCommand ("playalias", CL_PlayAlias_f );
+#endif
+#ifdef STANDALONE
 	CL_WeaponCod1_Init();
 	CL_CharacterCod1_Init();
 #endif
@@ -3847,6 +3855,10 @@ void CL_Shutdown(char *finalmsg, qboolean disconnect, qboolean quit)
 	Cmd_RemoveCommand ("model");
 	Cmd_RemoveCommand ("video");
 	Cmd_RemoveCommand ("stopvideo");
+#ifdef STANDALONE
+	Cmd_RemoveCommand ("soundalias");
+	Cmd_RemoveCommand ("playalias");
+#endif
 
 	CL_ShutdownInput();
 	Con_Shutdown();

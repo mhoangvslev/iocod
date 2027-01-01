@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "snd_local.h"
 #include "snd_codec.h"
 #include "client.h"
+#include "../qcommon/bg_soundalias.h"
 
 void S_Update_( void );
 void S_Base_StopAllSounds(void);
@@ -421,7 +422,7 @@ S_SpatializeOrigin
 Used for spatializing s_channels
 =================
 */
-void S_SpatializeOrigin (vec3_t origin, int master_vol, int *left_vol, int *right_vol)
+static void S_SpatializeShaped( vec3_t origin, int master_vol, float distMin, float distMax, int *left_vol, int *right_vol )
 {
     vec_t		dot;
     vec_t		dist;
@@ -435,10 +436,14 @@ void S_SpatializeOrigin (vec3_t origin, int master_vol, int *left_vol, int *righ
 	VectorSubtract(origin, listener_origin, source_vec);
 
 	dist = VectorNormalize(source_vec);
-	dist -= SOUND_FULLVOLUME;
-	if (dist < 0)
-		dist = 0;			// close enough to be at full volume
-	dist *= dist_mult;		// different attenuation levels
+	if ( distMax > 0 ) {
+		dist = 1.0f - SA_Falloff( dist, distMin, distMax );
+	} else {
+		dist -= SOUND_FULLVOLUME;
+		if (dist < 0)
+			dist = 0;			// close enough to be at full volume
+		dist *= dist_mult;		// different attenuation levels
+	}
 	
 	VectorRotate( source_vec, listener_axis, vec );
 
@@ -471,6 +476,11 @@ void S_SpatializeOrigin (vec3_t origin, int master_vol, int *left_vol, int *righ
 	*left_vol = (master_vol * scale);
 	if (*left_vol < 0)
 		*left_vol = 0;
+}
+
+void S_SpatializeOrigin (vec3_t origin, int master_vol, int *left_vol, int *right_vol)
+{
+	S_SpatializeShaped( origin, master_vol, 0, 0, left_vol, right_vol );
 }
 
 // =======================================================================
@@ -524,7 +534,7 @@ if origin is NULL, the sound will be dynamically sourced from the entity
 Entchannel 0 will never override a playing sound
 ====================
 */
-static void S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfxHandle, qboolean localSound ) {
+static channel_t *S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfxHandle, qboolean localSound ) {
 	channel_t	*ch;
 	sfx_t		*sfx;
   int i, oldest, chosen, time;
@@ -532,7 +542,7 @@ static void S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, s
 	qboolean	fullVolume;
 
 	if ( !s_soundStarted || s_soundMuted ) {
-		return;
+		return NULL;
 	}
 
 	if ( !origin && ( entityNum < 0 || entityNum >= MAX_GENTITIES ) ) {
@@ -541,7 +551,7 @@ static void S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, s
 
 	if ( sfxHandle < 0 || sfxHandle >= s_numSfx ) {
 		Com_Printf( S_COLOR_YELLOW "S_StartSound: handle %i out of range\n", sfxHandle );
-		return;
+		return NULL;
 	}
 
 	sfx = &s_knownSfx[ sfxHandle ];
@@ -577,14 +587,14 @@ static void S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, s
 //				if (Cvar_VariableValue( "cg_showmiss" )) {
 //					Com_Printf("double sound start\n");
 //				}
-				return;
+				return NULL;
 			}
 			inplay++;
 		}
 	}
 
 	if (inplay>allowed) {
-		return;
+		return NULL;
 	}
 
 	sfx->lastTimeUsed = time;
@@ -621,7 +631,7 @@ static void S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, s
 				}
 				if (chosen == -1) {
 					Com_DPrintf("dropping sound\n");
-					return;
+					return NULL;
 				}
 			}
 		}
@@ -645,6 +655,8 @@ static void S_Base_StartSoundEx( vec3_t origin, int entityNum, int entchannel, s
 	ch->rightvol = ch->master_vol;		// unless the game isn't running
 	ch->doppler = qfalse;
 	ch->fullVolume = fullVolume;
+	ch->distMin = ch->distMax = 0;
+	return ch;
 }
 
 /*
@@ -656,6 +668,41 @@ if origin is NULL, the sound will be dynamically sourced from the entity
 */
 void S_Base_StartSound( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfxHandle ) {
 	S_Base_StartSoundEx( origin, entityNum, entchannel, sfxHandle, qfalse );
+}
+
+// the base mixer has no pitch control
+static void S_Base_StartShapedSound( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfxHandle, const soundShape_t *shape ) {
+	channel_t	*ch;
+
+	if ( shape->local ) {
+		origin = NULL;
+		entityNum = listener_number;
+	}
+	ch = S_Base_StartSoundEx( origin, entityNum, entchannel, sfxHandle, shape->local );
+	if ( !ch ) {
+		return;
+	}
+	ch->master_vol = Com_Clamp( 0, 255, 127 * shape->volume );
+	ch->leftvol = ch->rightvol = ch->master_vol;
+	ch->distMin = shape->distMin;
+	ch->distMax = shape->distMax;
+}
+
+static void S_Base_StopShapedSound( int entityNum, int sfxHandle, qboolean local ) {
+	channel_t	*ch = s_channels;
+	int			i;
+
+	if ( !s_soundStarted || sfxHandle <= 0 || sfxHandle >= s_numSfx ) {
+		return;
+	}
+	if ( local ) {
+		entityNum = listener_number;
+	}
+	for ( i = 0 ; i < MAX_CHANNELS ; i++, ch++ ) {
+		if ( ch->thesfx == &s_knownSfx[sfxHandle] && ch->entnum == entityNum ) {
+			S_ChannelFree( ch );
+		}
+	}
 }
 
 /*
@@ -795,6 +842,7 @@ void S_Base_AddLoopingSound( int entityNum, const vec3_t origin, const vec3_t ve
 	loopSounds[entityNum].oldDopplerScale = 1.0;
 	loopSounds[entityNum].dopplerScale = 1.0;
 	loopSounds[entityNum].sfx = sfx;
+	loopSounds[entityNum].distMin = loopSounds[entityNum].distMax = 0;
 
 	if (s_doppler->integer && VectorLengthSquared(velocity)>0.0) {
 		vec3_t	out;
@@ -852,12 +900,31 @@ void S_Base_AddRealLoopingSound( int entityNum, const vec3_t origin, const vec3_
 	VectorCopy( origin, loopSounds[entityNum].origin );
 	VectorCopy( velocity, loopSounds[entityNum].velocity );
 	loopSounds[entityNum].sfx = sfx;
+	loopSounds[entityNum].distMin = loopSounds[entityNum].distMax = 0;
 	loopSounds[entityNum].active = qtrue;
 	loopSounds[entityNum].kill = qfalse;
 	loopSounds[entityNum].doppler = qfalse;
 }
 
 
+
+// a looping sound alias: its own fall-off and volume. Pitch is not applied here.
+static void S_Base_AddShapedLoopingSound( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape ) {
+	S_Base_AddLoopingSound( entityNum, origin, vec3_origin, sfx );
+	loopSounds[entityNum].distMin = shape->distMin;
+	loopSounds[entityNum].distMax = shape->distMax;
+	loopSounds[entityNum].volume = shape->volume;
+}
+
+static void S_SpatializeLoop( loopSound_t *loop, int *left, int *right ) {
+	if ( loop->distMax > 0 ) {
+		S_SpatializeShaped( loop->origin, 127 * loop->volume, loop->distMin, loop->distMax, left, right );
+	} else if ( loop->kill ) {
+		S_SpatializeOrigin( loop->origin, 127, left, right );			// 3d
+	} else {
+		S_SpatializeOrigin( loop->origin, 90, left, right );			// sphere
+	}
+}
 
 /*
 ==================
@@ -887,11 +954,7 @@ void S_AddLoopSounds (void) {
 			continue;	// already merged into an earlier sound
 		}
 
-		if (loop->kill) {
-			S_SpatializeOrigin( loop->origin, 127, &left_total, &right_total);			// 3d
-		} else {
-			S_SpatializeOrigin( loop->origin, 90,  &left_total, &right_total);			// sphere
-		}
+		S_SpatializeLoop( loop, &left_total, &right_total );
 
 		loop->sfx->lastTimeUsed = time;
 
@@ -902,11 +965,7 @@ void S_AddLoopSounds (void) {
 			}
 			loop2->mergeFrame = loopFrame;
 
-			if (loop2->kill) {
-				S_SpatializeOrigin( loop2->origin, 127, &left, &right);				// 3d
-			} else {
-				S_SpatializeOrigin( loop2->origin, 90,  &left, &right);				// sphere
-			}
+			S_SpatializeLoop( loop2, &left, &right );
 
 			loop2->sfx->lastTimeUsed = time;
 			left_total += left;
@@ -1151,7 +1210,7 @@ void S_Base_Respatialize( int entityNum, const vec3_t head, vec3_t axis[3], int 
 				VectorCopy( loopSounds[ ch->entnum ].origin, origin );
 			}
 
-			S_SpatializeOrigin (origin, ch->master_vol, &ch->leftvol, &ch->rightvol);
+			S_SpatializeShaped( origin, ch->master_vol, ch->distMin, ch->distMax, &ch->leftvol, &ch->rightvol );
 		}
 	}
 
@@ -1588,6 +1647,8 @@ qboolean S_Base_Init( soundInterface_t *si ) {
 
 	si->Shutdown = S_Base_Shutdown;
 	si->StartSound = S_Base_StartSound;
+	si->StartShapedSound = S_Base_StartShapedSound;
+	si->StopShapedSound = S_Base_StopShapedSound;
 	si->StartLocalSound = S_Base_StartLocalSound;
 	si->StartBackgroundTrack = S_Base_StartBackgroundTrack;
 	si->StopBackgroundTrack = S_Base_StopBackgroundTrack;
@@ -1595,6 +1656,7 @@ qboolean S_Base_Init( soundInterface_t *si ) {
 	si->StopAllSounds = S_Base_StopAllSounds;
 	si->ClearLoopingSounds = S_Base_ClearLoopingSounds;
 	si->AddLoopingSound = S_Base_AddLoopingSound;
+	si->AddShapedLoopingSound = S_Base_AddShapedLoopingSound;
 	si->AddRealLoopingSound = S_Base_AddRealLoopingSound;
 	si->StopLoopingSound = S_Base_StopLoopingSound;
 	si->Respatialize = S_Base_Respatialize;

@@ -908,6 +908,11 @@ static Variable unary(VM *vm, Variable *arg, int op)
 	bool err = false;
 	char temp[64];
 	Variable result = { .type = arg->type };
+
+	if(op == 'i')
+		return coerce_int(vm, arg);
+	if(op == 'f')
+		return coerce_float(vm, arg);
 	switch(arg->type)
 	{
 		case VAR_UNDEFINED:
@@ -1981,8 +1986,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				nt->caller.file = sf->file;
 				nt->caller.function = sf->function;
 				add_thread(vm, nt);
-				// vm->thread = nt;
-				// return false;
+				/* as in retail, it runs now, up to its first wait */
+				vm_run_last_thread(vm);
 			}
 			else
 			{
@@ -2693,11 +2698,10 @@ static bool call_function(VM *vm, Thread *thr, const char *file, const char *fun
 	{
 		Variable arg = pop_thread(vm, thr);
 		// decref(vm, &arg);
-		if(i < vmf->parameter_count + 1)
-		{
-			size_t local_idx = reversed ? (nargs + 1) - i - 1 : i;
+		// self and the parameters; arguments past the last one are dropped
+		size_t local_idx = reversed ? nargs - i : i;
+		if(local_idx < vmf->parameter_count + 1)
 			*sf->locals[local_idx] = arg;
-		}
 	}
 	sf->file = file;
     sf->function = function;

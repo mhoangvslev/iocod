@@ -90,6 +90,8 @@ typedef struct loopSound_s {
 	float		dopplerScale;
 	float		oldDopplerScale;
 	int			framenum;
+	float		distMin, distMax;	// of a sound alias; distMax 0: engine fall-off
+	float		volume;
 } loopSound_t;
 
 typedef struct
@@ -108,6 +110,7 @@ typedef struct
 	sfx_t		*thesfx;		// sfx structure
 	qboolean	doppler;
 	qboolean	fullVolume;
+	float		distMin, distMax;	// of a sound alias; distMax 0: engine fall-off
 } channel_t;
 
 
@@ -129,12 +132,15 @@ typedef struct
 	void (*Shutdown)(void);
 	void (*StartSound)( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx );
 	void (*StartLocalSound)( sfxHandle_t sfx, int channelNum );
+	void (*StopShapedSound)( int entnum, int sfx, qboolean local );
+	void (*StartShapedSound)( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape );
 	void (*StartBackgroundTrack)( const char *intro, const char *loop );
 	void (*StopBackgroundTrack)( void );
 	void (*RawSamples)(int stream, int samples, int rate, int width, int channels, const byte *data, float volume, int entityNum);
 	void (*StopAllSounds)( void );
 	void (*ClearLoopingSounds)( qboolean killall );
 	void (*AddLoopingSound)( int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx );
+	void (*AddShapedLoopingSound)( int entityNum, const vec3_t origin, sfxHandle_t sfx, const soundShape_t *shape );
 	void (*AddRealLoopingSound)( int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx );
 	void (*StopLoopingSound)(int entityNum );
 	void (*Respatialize)( int entityNum, const vec3_t origin, vec3_t axis[3], int inwater );

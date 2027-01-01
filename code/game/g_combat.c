@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #include "g_scr.h"
 #include "g_hitloc.h"
+#include "g_respawn.h"
 
 
 /*
@@ -471,6 +472,9 @@ player_die
 void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath ) {
 	gentity_t	*ent;
 	int			anim;
+#ifdef STANDALONE
+	int			death;			// which of the three death animations
+#endif
 	int			contents;
 	int			killer;
 	int			i;
@@ -539,7 +543,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	self->enemy = attacker;
 
-	self->client->ps.persistant[PERS_KILLED]++;
+	G_EngineCountDeath( &self->client->ps.persistant[PERS_KILLED] );
 
 #ifdef STANDALONE
 	/* CoD1: drop current weapon on death */
@@ -638,10 +642,32 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 		}
 	}
 
+#ifdef STANDALONE
+	/* the death animation is set before the callback, which clones the body */
+	{
+		static int lastDeath;
+
+		// names this death to the clients: the body made of the player has it too
+		self->s.time2 = level.time;
+		death = lastDeath;
+		lastDeath = ( lastDeath + 1 ) % 3;
+		anim = death == 0 ? BOTH_DEATH1 : death == 1 ? BOTH_DEATH2 : BOTH_DEATH3;
+		self->client->ps.legsAnim =
+			( ( self->client->ps.legsAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
+		self->client->ps.torsoAnim =
+			( ( self->client->ps.torsoAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
+	}
+#endif
+
 	/* Fire GSC player killed callback */
 	{
 		int hitLoc = 0;
 		vec3_t deathDir;
+#ifdef STANDALONE
+		if ( self->client ) {
+			hitLoc = G_KillHitLoc( self->client->lasthurt_hitLoc, meansOfDeath );
+		}
+#endif
 		if ( self->client ) {
 			VectorCopy( self->client->damage_from, deathDir );
 			VectorSubtract( deathDir, self->r.currentOrigin, deathDir );
@@ -686,36 +712,12 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 #ifdef STANDALONE
 	/* CoD1: no gib system — always use normal death animation path.
 	   Die callback cleared after death (CoD1 corpses are non-interactive). */
-	{
-		static int lastDeath;
+	G_AddEvent( self, EV_DEATH1 + death, killer );
 
-		switch ( lastDeath ) {
-		case 0:
-			anim = BOTH_DEATH1;
-			break;
-		case 1:
-			anim = BOTH_DEATH2;
-			break;
-		case 2:
-		default:
-			anim = BOTH_DEATH3;
-			break;
-		}
-
-		self->client->ps.legsAnim =
-			( ( self->client->ps.legsAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
-		self->client->ps.torsoAnim =
-			( ( self->client->ps.torsoAnim & ANIM_TOGGLEBIT ) ^ ANIM_TOGGLEBIT ) | anim;
-
-		G_AddEvent( self, EV_DEATH1 + lastDeath, killer );
-
-		/* CoD1: clear die/think — corpse is passive, not gibable */
-		self->die = NULL;
-		self->think = NULL;
-		self->nextthink = 0;
-
-		lastDeath = ( lastDeath + 1 ) % 3;
-	}
+	/* CoD1: clear die/think — corpse is passive, not gibable */
+	self->die = NULL;
+	self->think = NULL;
+	self->nextthink = 0;
 #else
 	// never gib in a nodrop
 	contents = trap_PointContents( self->r.currentOrigin, -1 );
@@ -1036,10 +1038,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	}
 
 	// CoD1: compute hit location for player targets
-	// (skip if caller already applied hitloc multiplier, e.g. G_FireBullet)
+	// (a blast has none; skip too if the caller already applied the
+	// multiplier, e.g. G_FireBullet)
 	{
 		int hitLoc = 0;
-		if ( client && point && !( dflags & DAMAGE_NO_HITLOC ) ) {
+		if ( client && point && !( dflags & ( DAMAGE_NO_HITLOC | DAMAGE_RADIUS ) ) ) {
 			hitLoc = G_CalcHitLocFromPoint( point, targ );
 			damage = (int)( (float)damage * g_fHitLocDamageMult[hitLoc] );
 		}
@@ -1054,10 +1057,16 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 				targ->s.number, targ->health, take );
 		}
 
+		// a bullet's location was traced; the script reports its own below
+		if ( client ) {
+			client->lasthurt_hitLoc = hitLoc ? hitLoc : G_TracedHitLoc( targ, point );
+		}
+
 		// Suicide and telefrag always kill, whatever the script says
 		if ( client && mod != MOD_SUICIDE && mod != MOD_TELEFRAG &&
 				G_Scr_PlayerDamage( targ->s.number, inflictor, attacker,
-					take, dflags, mod, "", point, dir, hitLoc ) ) {
+					take, dflags, mod, "", point, dir,
+					hitLoc ? hitLoc : G_TracedHitLoc( targ, point ) ) ) {
 			return;
 		}
 	}

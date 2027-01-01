@@ -7,12 +7,23 @@
 - **Cells** (`tr_world.c` ~750): cells and cull groups are loaded, but surfaces are only frustum-culled. Portals, AABB trees and occluders are not implemented.
 
 ## Materials
-- `tr_shader.c`: `map clamp`, `constLighting`, sorts `outerBlend` and `distortion`, decal offset. Parsed and ignored: `nextbundle`, `perlight`, `requires`, `waterMap`, `cubemap`, `texEnvCombine`, vendor blocks, `nofog`, `sunfile`.
+- `tr_shader.c`: `map clamp`, `constLighting`, sorts `outerBlend` and `distortion`, decal offset. Parsed and ignored: `perlight`, `requires`, `waterMap`, `cubemap`, `texEnvCombine`, vendor blocks, `nofog`.
+- `nextbundle` starts a second texture unit. A `$lightmap` there lights the stage (`renderercommon/tr_nextbundle.c`, unit test `nextbundle`); the stage keeps its own blending, which is how the dirt and snow overlays on terrain are written. Any other second unit (water overlays, masks) is ignored.
 - Standalone only (~3611): alpha test or blend is guessed from the material name. `foliage_masked` images store the mask inverted (leaves are alpha 0, the empty card about 0.86), so they keep alpha below 0.5; other `_masked` images keep 0.5 and above. `_cullnone` in the name draws both sides. Leaves are not yet compared with stock for frost and brightness (there is no fog yet).
+- A blended material without a script (`decals/`, `decal@`, `transparents/` in the name, e.g. the trim decals on `mp_foy`) is lit by the surface's lightmap, like the wall under it; the vertex colour of a lightmapped surface is full white and only its alpha is used (`tr_implicit.c`, unit test `implicit_shader`). How retail picks the stages for such a material has not been read from the executable.
 - `tr_image_dds.c`: DXT1 alpha, and software DXT decoding for GLES and WebGL (base mip only).
 
-- Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. Linear fog leaves the sky unfogged: the `env/foy` pictures are already painted flat, at about the `setCullFog` colour, from halfway down, with clouds above. Exponential fog still covers the sky, which has not been compared with retail. The sky shader's `sunfile` (`scripts/*.sun`: sun sprite, flare, glare) is ignored. The transition time and cull distance are not used.
+- Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. Linear fog leaves the sky unfogged: the `env/foy` pictures are already painted flat, at about the `setCullFog` colour, from halfway down, with clouds above. Exponential fog still covers the sky, which has not been compared with retail. The transition time and cull distance are not used.
 - Standalone defaults draw without HDR or post-processing (`r_hdr 0`, `r_postProcess 0`, `r_mapOverBrightBits 1`), which matches retail brightness indoors and on roofs on `mp_foy`. A saved config keeps its old `r_hdr` and `r_postProcess`.
+
+## Sun
+A sky shader's `sunfile <name>` names `scripts/<name>.sun`; the direction is the worldspawn `sundirection` (pitch, yaw). `tr_sunfx.c` draws it after the world, with the rules in `renderercommon/tr_sunfile.c` (unit test `sunfile`), which follow the stock executable:
+
+- **Disc:** `r_sunsprite_shader`, half width `r_sunsprite_size` x 0.00131109 as a tangent, hidden by world geometry.
+- **Lens flare:** grows linearly in the cosine of the view angle from `min_angle` to `max_angle`; half width `(min_size + max_size * f) / 2` on a 640 wide screen, alpha `max_alpha * f`.
+- **Blind and glare:** the view is darkened by up to `r_sunblind_max_darken` and washed out by up to `r_sunglare_max_lighten`, each with its own fade times. The flare is drawn on top of both.
+
+How much of the disc is covered is measured with an occlusion query, one frame late. The sun is not fogged. `r_sunEffects 0` turns it off. Not drawn in mirrors and portals.
 
 ## Static models
 - `misc_model` and `misc_gamemodel` without a `targetname` are placed by the renderer from the map's entity string (`R_LoadCod1StaticModels` in `tr_bsp_cod1.c`), v59 maps only. They are world surfaces (`SF_STATICMODEL`) that share their model's vertexes, so they need no entity and no `refEntity_t`. `modelscale` and `modelscale_vec` are applied.

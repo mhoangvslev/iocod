@@ -5,11 +5,11 @@ What UO's vehicle definitions hold, how retail uses them, and what iocod does wi
 **Source:** the stock data and scripts, and a static reading of the retail UO game. Nothing here was measured in the running game. "Unverified" marks an inference. Stock values are not recorded; read them from the player's own files at run time.
 
 ## iocod today
-- No definition file is read. A `script_vehicle` is a static model, moved down to the ground at spawn once [PR 43](https://github.com/mhoangvslev/iocod/pull/43) is in.
+- `precacheVehicle` reads the named definition (`g_vehicle_def.c`) and warns if the data has none. Nothing uses the values yet. A `script_vehicle` is a static model, moved down to the ground at spawn once [PR 43](https://github.com/mhoangvslev/iocod/pull/43) is in.
 - There are no seats, turrets, movement, vehicle damage or vehicle HUD.
-- `precachevehicle`, `isinvehicle` and `getvehicleowner` are stand-ins. `spawnvehicle`, `fireturret`, `firealtturret`, `firegunner`, `linkto`, `dodamage` and `setcontents` do not exist.
+- `isinvehicle` and `getvehicleowner` are stand-ins. `spawnvehicle`, `fireturret`, `firealtturret`, `firegunner`, `linkto`, `dodamage` and `setcontents` do not exist.
 
-So every attribute below is **not implemented**.
+So every attribute below is read but **not implemented**.
 
 ## Definition files
 One key and value text file for each vehicle in `vehicles/`, with a `VEHICLEFILE` header. The file name is the `vehicletype` that a map or `spawnVehicle` names. Retail ignores unknown keys, leaves missing ones at zero, and takes at most 64 files of under 8 KB each. The files ending `_mp` carry the full multiplayer set; multiplayer knows more keys (marked MP) than single player.
@@ -87,12 +87,11 @@ Types: W four wheels, T tank, A artillery, P plane, B boat. Retail's code has be
 
 ## Next steps
 Each starts with a failing test.
-1. Read the definition files into a table (unit test on a made-up file).
-2. The collision hull from `script_vehicle_collmap`, so that a parked vehicle is solid and can be hit.
-3. The script pieces the stock scripts need: `spawnVehicle`, `linkto`, `dodamage`, `setcontents`.
-4. Fixed guns (artillery): seats, aim limits, then firing, which needs projectiles.
-5. Vehicle damage and death.
-6. Driving on Jolt, once retail movement has been measured.
+1. The collision hull from `script_vehicle_collmap`, so that a parked vehicle is solid and can be hit.
+2. The script pieces the stock scripts need: `spawnVehicle`, `linkto`, `dodamage`, `setcontents`.
+3. Fixed guns (artillery): seats, aim limits, then firing, which needs projectiles.
+4. Vehicle damage and death.
+5. Driving on Jolt, once retail movement has been measured.
 
 ## Open questions
 Client use of texture scroll; `quadBarrel`; how the damage switches and scales combine; the unit of `collisionDamage`; body lean limits; the engine sound curve.

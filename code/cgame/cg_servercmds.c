@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // be a valid snapshot this frame
 
 #include "cg_local.h"
+#include "cg_fx.h"
 #include "cg_scrcvar.h"
 #include "cg_scoredeaths.h"
 
@@ -452,7 +453,11 @@ static void CG_ConfigStringModified( void ) {
 	} else if ( num >= CS_MODELS && num < CS_MODELS+MAX_MODELS ) {
 		cgs.gameModels[ num-CS_MODELS ] = trap_R_RegisterModel( str );
 	} else if ( num >= CS_SOUNDS && num < CS_SOUNDS+MAX_SOUNDS ) {
+#ifdef STANDALONE
+		if ( str[0] != '*' && strchr( str, '.' ) ) {	// a name without one is a sound alias
+#else
 		if ( str[0] != '*' ) {	// player specific sounds don't register here
+#endif
 			cgs.gameSounds[ num-CS_SOUNDS] = trap_S_RegisterSound( str, qfalse );
 		}
 	} else if ( num >= CS_PLAYERS && num < CS_PLAYERS+MAX_CLIENTS ) {
@@ -568,6 +573,9 @@ static void CG_MapRestart( void ) {
 
 	CG_InitLocalEntities();
 	CG_InitMarkPolys();
+#ifdef STANDALONE
+	CG_InitFx();
+#endif
 	CG_ClearParticles ();
 
 	// make sure the "3 frags left" warnings play again
@@ -1268,6 +1276,14 @@ static void CG_ServerCommand( void ) {
 #ifdef STANDALONE
 	if ( !strcmp( cmd, "sbdeaths" ) ) {
 		CG_ParseScoreDeaths();
+		return;
+	}
+	if ( !strcmp( cmd, "sbicons" ) ) {
+		CG_ParseScoreIcons();
+		return;
+	}
+	if ( !strcmp( cmd, "sbteams" ) ) {
+		CG_ParseScoreTeams();
 		return;
 	}
 #endif

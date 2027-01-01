@@ -15,10 +15,13 @@ void G_Scr_Init( void );
 void G_Scr_Shutdown( void );
 void G_Scr_Frame( float dt );
 qboolean G_Scr_IsActive( void );
+/* a gametype script runs the match: it spawns and respawns the players */
+qboolean G_Scr_HasGametype( void );
 
 /* Player lifecycle callbacks - mirror CoD's CodeCallback_* convention */
 void G_Scr_PlayerConnect( int clientNum );
 void G_Scr_PlayerBegin( int clientNum );
+qboolean G_Scr_GiveWeaponInHand( gentity_t *ent, const char *weapName );
 void G_Scr_PlayerMenuResponse( int clientNum, const char *menu, const char *response );
 void G_Scr_PlayerDisconnect( int clientNum );
 void G_Scr_PlayerSpawn( int clientNum );
@@ -47,6 +50,7 @@ void G_Scr_SetEntitySpawnVars( gentity_t *ent );
 #define G_Scr_Shutdown()              ((void)0)
 #define G_Scr_Frame(dt)               ((void)0)
 #define G_Scr_IsActive()              (qfalse)
+#define G_Scr_HasGametype()           (qfalse)
 #define G_Scr_PlayerConnect(n)        ((void)0)
 #define G_Scr_PlayerBegin(n)          ((void)0)
 #define G_Scr_PlayerMenuResponse(a,b,c) ((void)0)

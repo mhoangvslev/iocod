@@ -9,10 +9,14 @@ set(COMMON_SOURCES
     ${SOURCE_DIR}/qcommon/cm_polylib.c
     ${SOURCE_DIR}/qcommon/cm_test.c
     ${SOURCE_DIR}/qcommon/cm_trace.c
+    ${SOURCE_DIR}/qcommon/cm_xmodel.c
+    ${SOURCE_DIR}/qcommon/cm_xmodelcoll.c
     ${SOURCE_DIR}/qcommon/cmd.c
     ${SOURCE_DIR}/qcommon/common.c
     ${SOURCE_DIR}/qcommon/cvar.c
+    ${SOURCE_DIR}/qcommon/default_cfg.c
     ${SOURCE_DIR}/qcommon/files.c
+    ${SOURCE_DIR}/qcommon/fs_gamedir.c
     ${SOURCE_DIR}/qcommon/md4.c
     ${SOURCE_DIR}/qcommon/md5.c
     ${SOURCE_DIR}/qcommon/msg.c

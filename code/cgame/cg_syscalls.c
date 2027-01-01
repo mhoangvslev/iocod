@@ -153,6 +153,15 @@ int		trap_CM_TransformedPointContents( const vec3_t p, clipHandle_t model, const
 	return syscall( CG_CM_TRANSFORMEDPOINTCONTENTS, p, model, origin, angles );
 }
 
+int	trap_CM_RegisterXModel( const char *name ) {
+	return syscall( CG_CM_REGISTERXMODEL, name );
+}
+
+void	trap_CM_XModelTrace( trace_t *results, int handle, const vec3_t origin, const vec3_t angles,
+	const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask ) {
+	syscall( CG_CM_XMODELTRACE, results, handle, origin, angles, start, mins, maxs, end, mask );
+}
+
 void	trap_CM_BoxTrace( trace_t *results, const vec3_t start, const vec3_t end,
 						  const vec3_t mins, const vec3_t maxs,
 						  clipHandle_t model, int brushmask ) {
@@ -204,6 +213,18 @@ void	trap_S_AddLoopingSound( int entityNum, const vec3_t origin, const vec3_t ve
 
 void	trap_S_AddRealLoopingSound( int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx ) {
 	syscall( CG_S_ADDREALLOOPINGSOUND, entityNum, origin, velocity, sfx );
+}
+
+void	trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum ) {
+	syscall( CG_S_PLAYALIAS, name, origin, entityNum );
+}
+
+void	trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum ) {
+	syscall( CG_S_PLAYWEAPON, weapon, act, origin, entityNum );
+}
+
+void	trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name ) {
+	syscall( CG_S_ADDLOOPALIAS, entityNum, origin, name );
 }
 
 void	trap_S_StopLoopingSound( int entityNum ) {
@@ -454,3 +475,27 @@ qboolean trap_GetEntityToken( char *buffer, int bufferSize ) {
 qboolean trap_R_inPVS( const vec3_t p1, const vec3_t p2 ) {
 	return syscall( CG_R_INPVS, p1, p2 );
 }
+
+#ifdef STANDALONE
+qhandle_t trap_R_RegisterXAnim( const char *name ) {
+	return syscall( CG_R_REGISTERXANIM, name );
+}
+
+int trap_R_XAnimNumFrames( qhandle_t anim ) {
+	return syscall( CG_R_XANIMNUMFRAMES, anim );
+}
+
+int trap_R_XAnimFramerate( qhandle_t anim ) {
+	return syscall( CG_R_XANIMFRAMERATE, anim );
+}
+
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
+		qhandle_t torsoAnim, float torsoFrame ) {
+	syscall( CG_R_UPDATEXMODELPOSE, model, legsAnim, PASSFLOAT( legsFrame ), torsoAnim,
+		PASSFLOAT( torsoFrame ) );
+}
+
+void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName ) {
+	syscall( CG_R_ATTACHXMODELPOSE, model, parent, tagName );
+}
+#endif

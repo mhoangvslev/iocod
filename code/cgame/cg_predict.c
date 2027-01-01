@@ -100,6 +100,21 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			continue;
 		}
 
+		if ( ent->solid == SOLID_XMODEL ) {
+			trap_CM_XModelTrace( &trace, trap_CM_RegisterXModel( CG_ConfigString( CS_MODELS + ent->modelindex ) ),
+				cent->lerpOrigin, cent->lerpAngles, start, mins, maxs, end, mask );
+			if (trace.allsolid || trace.fraction < tr->fraction) {
+				trace.entityNum = ent->number;
+				*tr = trace;
+			} else if (trace.startsolid) {
+				tr->startsolid = qtrue;
+			}
+			if ( tr->allsolid ) {
+				return;
+			}
+			continue;
+		}
+
 		if ( ent->solid == SOLID_BMODEL ) {
 			// special value for bmodel
 			cmodel = trap_CM_InlineModel( ent->modelindex );
