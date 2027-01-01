@@ -6,7 +6,7 @@
 
 // A convex brush: the inside is where dot(normal, p) < dist for every side
 typedef struct { vec3_t n; float d; } side_t;
-static side_t floorBrush[6], bank[6];
+static side_t floorBrush[6], bank[6], secondBank[6];
 
 static void Box(side_t *s, float x0, float x1, float z0, float z1) {
 	int i;
@@ -62,6 +62,7 @@ static void Trace(trace_t *tr, const vec3_t start, const vec3_t mins, const vec3
 	tr->fraction = 1.0f;
 	Clip(tr, floorBrush, start, mins, maxs, end);
 	Clip(tr, bank, start, mins, maxs, end);
+	Clip(tr, secondBank, start, mins, maxs, end);
 	for (j = 0; j < 3; j++)
 		tr->endpos[j] = start[j] + tr->fraction * (end[j] - start[j]);
 }
@@ -85,6 +86,7 @@ static void Walk(float degrees, float height, float yaw, int msec) {
 
 	Box(floorBrush, -4096, 4096, -64, 0);
 	Box(bank, 64, 4096, -64, height);
+	Box(secondBank, 8192, 8193, -64, height);
 	VectorSet(bank[1].n, -s, 0, c);
 	bank[1].d = -s * 64;
 
@@ -173,7 +175,68 @@ static void AWalkableSlopeIsStillClimbed(void) {
 	}
 }
 
+// A side of a brush, 8 units ahead of the player's box standing at the origin
+static void Face(side_t *brush, float x, float y, float z) {
+	Box(brush, -4096, 4096, -4096, 4096);
+	VectorSet(brush[0].n, x, y, z);
+	VectorNormalize(brush[0].n);
+	brush[0].d = -8.0f - 15.0f * (fabsf(brush[0].n[0]) + fabsf(brush[0].n[1]));
+}
+
+// Two steep banks meeting in a corner on sloped ground, as in the mp_foy ditch.
+// Resting against them must not count as leaving the ground: every landing
+// makes a footstep sound.
+static void ACornerOfSteepBanksKeepsThePlayerOnTheGround(void) {
+	float yaw;
+	int i, frame;
+
+	for (yaw = 131; yaw <= 161; yaw += 15) {
+		for (i = 0; i < NUM_TIMES; i++) {
+			int msec = frameTimes[i], lifted = 0, steps = 0;
+			pmove_t pm;
+
+			Box(floorBrush, -4096, 4096, -4096, 4096);
+			VectorSet(floorBrush[4].n, -0.198f, -0.060f, 0.978f);
+			floorBrush[4].d = -15.0f * (0.198f + 0.060f);
+			Face(bank, -0.225f, -0.933f, 0.280f);
+			Face(secondBank, 0.771f, -0.546f, 0.329f);
+
+			memset(&ps, 0, sizeof(ps));
+			VectorSet(ps.origin, 0, 0, 0.5f);
+			ps.speed = 190;
+			ps.gravity = 800;
+			ps.stats[STAT_HEALTH] = ps.stats[STAT_MAX_HEALTH] = 100;
+			ps.groundEntityNum = ENTITYNUM_WORLD;
+			ps.delta_angles[YAW] = ANGLE2SHORT(yaw);
+			memset(&pm, 0, sizeof(pm));
+			pm.ps = &ps;
+			pm.trace = Trace;
+			pm.pointcontents = PointContents;
+			pm.tracemask = MASK_PLAYERSOLID;
+			for (frame = 1; frame * msec <= 5000; frame++) {
+				int seq = ps.eventSequence;
+
+				pm.cmd.serverTime = frame * msec;
+				pm.cmd.forwardmove = 127;
+				Pmove(&pm);
+				if (frame * msec <= 2000)
+					continue;
+				lifted += ps.groundEntityNum == ENTITYNUM_NONE;
+				for (; seq < ps.eventSequence; seq++) {
+					int event = ps.events[seq & (MAX_PS_EVENTS - 1)];
+
+					if (event >= EV_FOOTSTEP && event <= EV_FOOTSTEP_METAL)
+						steps++;
+				}
+			}
+			CHECK(lifted == 0);
+			CHECK(steps == 0);
+		}
+	}
+}
+
 int main(void) {
+	ACornerOfSteepBanksKeepsThePlayerOnTheGround();
 	ASteepBankStopsThePlayerDead();
 	ASlantedPushStaysAtTheFoot();
 	ALowSteepLipIsStillSteppedOver();

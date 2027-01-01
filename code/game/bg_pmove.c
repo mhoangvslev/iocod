@@ -1581,6 +1581,39 @@ static void PM_GroundTraceMissed( void ) {
 }
 
 
+#ifdef STANDALONE
+/*
+A player resting against a steep bank touches it, so a trace straight down can
+hit the bank and not the ground under their feet. Look again from just off the
+bank, and give the walkable ground found there, if any is close under them.
+*/
+static qboolean PM_GroundBesideSteep( trace_t *trace ) {
+	trace_t	off, down;
+	vec3_t	dir, start, end;
+
+	if ( trace->allsolid || trace->fraction == 1.0f
+		|| trace->plane.normal[2] <= 0 || trace->plane.normal[2] >= MIN_WALK_NORMAL ) {
+		return qfalse;
+	}
+	VectorSet( dir, trace->plane.normal[0], trace->plane.normal[1], 0 );
+	VectorNormalize( dir );
+	VectorMA( pm->ps->origin, 0.5f, dir, start );
+	start[2] += 0.5f;
+	pm->trace( &off, pm->ps->origin, pm->mins, pm->maxs, start, pm->ps->clientNum, pm->tracemask );
+	if ( off.fraction < 1.0f ) {
+		return qfalse;
+	}
+	VectorCopy( start, end );
+	end[2] -= 1.0f;
+	pm->trace( &down, start, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask );
+	if ( down.fraction == 1.0f || down.startsolid || down.plane.normal[2] < MIN_WALK_NORMAL ) {
+		return qfalse;
+	}
+	*trace = down;
+	return qtrue;
+}
+#endif
+
 /*
 =============
 PM_GroundTrace
@@ -1595,6 +1628,14 @@ static void PM_GroundTrace( void ) {
 	point[2] = pm->ps->origin[2] - 0.25;
 
 	pm->trace (&trace, pm->ps->origin, pm->mins, pm->maxs, point, pm->ps->clientNum, pm->tracemask);
+#ifdef STANDALONE
+	if ( pm->ps->groundEntityNum != ENTITYNUM_NONE ) {
+		// settle there, or pushing into a corner creeps up until it falls
+		if ( PM_GroundBesideSteep( &trace ) ) {
+			VectorCopy( trace.endpos, pm->ps->origin );
+		}
+	}
+#endif
 	pml.groundTrace = trace;
 
 	// do something corrective if the trace starts in a solid...
