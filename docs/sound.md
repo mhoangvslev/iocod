@@ -10,7 +10,7 @@ The retail behaviour below was read from the multiplayer executable of United Of
 
 - `soundloadspecs/mp/<map>.csv` lists the alias files the map uses, one name a line. `soundloadspecs/mp/default.csv` serves maps without one, which includes the CoD1 maps under United Offensive. Call of Duty without United Offensive ships no load specs, so iocod then reads every file in `soundaliases/`.
 - `soundaliases/<file>.csv` holds the aliases. Later pk3 files replace whole files of the same name.
-- The audio is below `sound/`: PCM WAV, and 1107 MP3 files for which there is no decoder yet.
+- The audio is below `sound/`: PCM WAV, and 1107 MP3 files.
 
 A map uses about 2500 rows.
 
@@ -58,6 +58,10 @@ Each play picks one row among those in range of the listener, weighted by `proba
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
 - Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md).
 
+## MP3
+
+`code/client/snd_codec_mp3.c` decodes with libmpg123 (LGPL 2.1), chosen by the maintainer on 2027-01-01. CMake downloads a pinned release and links it statically (`cmake/libraries/mpg123.cmake`). `USE_INTERNAL_MPG123=OFF` uses the system's `libmpg123` if pkg-config finds one, and `USE_CODEC_MP3=OFF` leaves MP3 out, which is the default for Emscripten. Configuring needs network access the first time.
+
 ## Footsteps and landings
 
 cgame turns the footstep and fall events into `step_run_<surface>` and `land_<surface>`, from what the player stands on. Bits 20 to 24 of a material's surface flags are the surface type, read from the retail executable's table:
@@ -82,10 +86,8 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 
 - Other players' weapons are silent.
 - `playLoopSound` and `stopLoopSound` do nothing. The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
-- MP3 aliases are skipped until there is a decoder.
 - Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
 - OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.
-- MP3 files cannot be decoded. The decoder will be libmpg123 (LGPL 2.1), decided by the maintainer on 2027-01-01.
 - Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.
 - Subtitles and reverb presets (`eagle/*.eal`) are not read.
