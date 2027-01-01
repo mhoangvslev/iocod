@@ -1502,6 +1502,7 @@ qboolean CG_DrawOldScoreboard( void );
 qboolean CG_DrawCodScoreboard( void );
 qboolean CG_CodScoreboardShowing( void );
 void CG_LoadScoreboardStrings( void );
+void CG_ParseScoreTeams( void );
 void CG_DrawTourneyScoreboard( void );
 
 //
