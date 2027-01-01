@@ -10,7 +10,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin` and `menuresponse`.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
-- Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set any cvar that is not protected, as in the stock game (`cg_scrcvar.c`).
+- Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
 
 ## Entities, server, bots
 - `g_spawn.c` accepts CoD spawn points and class names; turrets and vehicles become static models or placeholders.
