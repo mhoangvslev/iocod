@@ -1,0 +1,12 @@
+Català	ES_CA.png	ca_ES
+简体中文	CN.png	zh_CN
+Dansk	DK.png	da
+English	GB.png	en
+Español	ES.png	es
+Français	FR.png	fr
+日本語	JP.png	jp
+Português brasileiro	BR.png	pt_BR
+Türkçe	TR.png	tr
+Ελληνικά	GR.png	el
+Deutsche	DE.png	de
+Slovenščina	SI.png	sl_SI
