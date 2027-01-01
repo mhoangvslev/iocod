@@ -1045,11 +1045,8 @@ void ClientThink_real( gentity_t *ent ) {
 #ifdef STANDALONE
 	G_UpdateAimSpread( ent, ucmd, msec );
 
-	// CoD1 weapon fire: server-side bullet/projectile when attack held
-	if ( (client->buttons & BUTTON_ATTACK) &&
-	     client->ps.pm_type == PM_NORMAL ) {
-		G_FireWeapon( ent );
-	}
+	// CoD1 weapon fire: server-side bullet/projectile
+	G_WeaponThink( ent, msec );
 
 	// CoD1 melee: trigger on button-press edge when alive
 	if ( (client->latched_buttons & BUTTON_MELEE) &&
