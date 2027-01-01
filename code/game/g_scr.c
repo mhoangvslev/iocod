@@ -1272,6 +1272,10 @@ static int GScr_Meth_GetName( gsc_Context *ctx )
     return 1;
 }
 
+/* Where an entity was when it was freed. The other threads waiting on it may
+   still ask, as mp_foy's bell tower does once the exploder deletes its trigger. */
+static vec3_t g_scrFreedOrigin[ MAX_GENTITIES ];
+
 static int GScr_Meth_GetOrigin( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
@@ -1280,7 +1284,7 @@ static int GScr_Meth_GetOrigin( gsc_Context *ctx )
         gsc_add_vec3( ctx, zero );
         return 1;
     }
-    gsc_add_vec3( ctx, ent->r.currentOrigin );
+    gsc_add_vec3( ctx, ent->inuse ? ent->r.currentOrigin : g_scrFreedOrigin[ ent - g_entities ] );
     return 1;
 }
 
@@ -5185,6 +5189,8 @@ void G_Scr_EntityFreed( gentity_t *ent )
         return;
     }
 
+    VectorCopy( ent->r.currentOrigin, g_scrFreedOrigin[ entNum ] );
+
     /* before the context check: entities are also freed while the map spawns */
     G_Scr_ClearSpawnVars( entNum );
 
@@ -5230,22 +5236,25 @@ static void G_Scr_NotifyPlayer( int clientNum, const char *eventName, int numArg
     gsc_pop( g_scrCtx, 1 );
 }
 
+/* `player` may be something else, such as the world after a scripted explosion */
 void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
 {
-    int clientNum, entNum, top;
+    int clientNum, entNum, top, numArgs = 0;
 
     /* an entity that no script has asked for has nothing waiting on it */
     if ( !g_scrActive || !g_scrCtx ||
-         !G_Scr_GetEntityNum( trigger, &entNum ) || !g_scrEntityObjAlive[ entNum ] ||
-         !G_Scr_GetClientNumForEntity( player, &clientNum ) ||
-         g_scrPlayerRefs[ clientNum ] == GSC_NOREF ) {
+         !G_Scr_GetEntityNum( trigger, &entNum ) || !g_scrEntityObjAlive[ entNum ] ) {
         return;
     }
 
     top = gsc_top( g_scrCtx );
     G_Scr_PushEntityObject( g_scrCtx, trigger );
-    gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
-    gsc_notify( g_scrCtx, top, "trigger", 1 );
+    if ( G_Scr_GetClientNumForEntity( player, &clientNum ) &&
+         g_scrPlayerRefs[ clientNum ] != GSC_NOREF ) {
+        gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
+        numArgs = 1;
+    }
+    gsc_notify( g_scrCtx, top, "trigger", numArgs );
     gsc_pop( g_scrCtx, 1 );
 }
 

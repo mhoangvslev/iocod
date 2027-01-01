@@ -986,6 +986,12 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	if ( level.intermissionQueued ) {
 		return;
 	}
+#ifdef STANDALONE
+	if ( targ->isDamageTrigger ) {
+		G_DamageTrigger( targ, attacker ? attacker : &g_entities[ENTITYNUM_WORLD], damage, mod );
+		return;
+	}
+#endif
 #ifdef MISSIONPACK
 	if ( targ->client && mod != MOD_JUICED) {
 		if ( targ->client->invulnerabilityTime > level.time) {
@@ -1432,7 +1438,8 @@ qboolean G_RadiusDamage ( vec3_t origin, gentity_t *inflictor, gentity_t *attack
 		/* CoD1 falloff: linear from maxDamage at centre to minDamage at edge */
 		points = ( 1.0f - dist / radius ) * ( damage - minDamage ) + minDamage;
 
-		if( CanDamage (ent, origin) ) {
+		// a damage trigger wraps the thing it stands for, which would hide its middle
+		if( ent->isDamageTrigger || CanDamage (ent, origin) ) {
 			if( LogAccuracyHit( ent, attacker ) ) {
 				hitClient = qtrue;
 			}

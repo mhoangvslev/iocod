@@ -1176,6 +1176,7 @@ static void Bullet_Fire_Cod1( gentity_t *ent, vec3_t muzzle, vec3_t end, int dam
 	int			hitLoc;
 
 	trap_Trace( &tr, muzzle, NULL, NULL, end, ent->s.number, MASK_SHOT );
+	G_DamageTriggersAlong( muzzle, tr.endpos, ent, damage, MOD_RIFLE_BULLET );
 
 	if ( tr.fraction == 1.0f ) {
 		return;		// missed everything
@@ -1284,6 +1285,7 @@ void FireWeaponMelee( gentity_t *ent )
 	VectorMA( muzzle, 64.0f, forward, end );
 
 	trap_Trace( &tr, muzzle, NULL, NULL, end, ent->s.number, MASK_SHOT );
+	G_DamageTriggersAlong( muzzle, tr.endpos, ent, 150, MOD_MELEE );
 
 	if ( tr.fraction < 1.0f ) {
 		gentity_t *hit = &g_entities[ tr.entityNum ];

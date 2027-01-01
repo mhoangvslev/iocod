@@ -41,8 +41,12 @@ target_compile_definitions(test_reload PRIVATE QAGAME)
 
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
+iocod_test(damage_trigger ${SOURCE_DIR}/game/g_damage_trigger.c)
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
+
+iocod_test(vehicle_drop ${SOURCE_DIR}/game/g_spawnpoint.c)
+target_compile_definitions(test_vehicle_drop PRIVATE QAGAME)
 
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
