@@ -188,6 +188,63 @@ def trigger_script(gametype):
     return "\n".join(lines + ["testclient 0 status", "quit"]) + "\n"
 
 
+# --vehicles puts a player short of each parked vehicle in turn, walking at it
+VEHICLE_MAP_SCRIPT = """
+main()
+{
+	level thread drive();
+}
+
+drive()
+{
+	for(;;)
+	{
+		players = getentarray("player", "classname");
+		if(players.size && players[0].sessionstate == "playing")
+			break;
+		wait 0.05;
+	}
+	player = players[0];
+
+	vehicles = getentarray("script_vehicle", "classname");
+	through = 0;
+	for(i = 0; i < vehicles.size; i++)
+	{
+		v = vehicles[i];
+		player setorigin(v.origin + (-220, 0, 48));
+		wait 2;
+		// walking along +x; a hull keeps the player short of the vehicle's middle
+		if(player.origin[0] > v.origin[0])
+		{
+			through++;
+			println("VEHICLETEST walked through " + v.origin);
+		}
+	}
+	println("VEHICLETEST through " + through + " of " + vehicles.size);
+}
+"""
+
+
+def vehicle_script(game):
+    """Console commands for --vehicles."""
+    team, menu, weapon = PLAYERS[0]
+    lines = ["wait 40", "testclient add", "wait 20",
+             "testclient 0 menu serverinfo_dm close", "wait 10",
+             f"testclient 0 menu {PLAYER_TEAM_MENU} {team}", "wait 10",
+             f"testclient 0 menu {menu} {weapon}", "wait 30",
+             "testclient 0 look 0 0", "testclient 0 move 127 0 0",
+             "wait 1800", "quit"]
+    return "\n".join(lines) + "\n"
+
+
+def check_vehicles(output):
+    """Return what went wrong in a --vehicles run."""
+    result = re.search(r"^VEHICLETEST through (\d+) of (\d+)", output, re.M)
+    if not result or result.group(2) == "0":
+        return ["no vehicle was walked at"]
+    return [] if result.group(1) == "0" else [f"walked through {result.group(1)} of {result.group(2)} vehicles"]
+
+
 def check_triggers(mapname, output):
     """Return what went wrong in a --triggers run."""
     return [f"no trigger notify from a {name}"
@@ -273,6 +330,11 @@ def load(args, game, mapname):
                              TRIGGER_MAP_SCRIPT % TRIGGER_MAPS[mapname][2].lstrip("\n"))
             (Path(home) / game / "loadtest_triggers.cfg").write_text(trigger_script(gametype), encoding="ascii")
             command += ["+exec", "loadtest_triggers.cfg"]
+        elif args.vehicles:
+            with zipfile.ZipFile(Path(home) / game / "zz_vehicletest.pk3", "w") as pk3:
+                pk3.writestr(f"maps/mp/{mapname}.gsc", VEHICLE_MAP_SCRIPT)
+            (Path(home) / game / "loadtest_vehicles.cfg").write_text(vehicle_script(game), encoding="ascii")
+            command += ["+exec", "loadtest_vehicles.cfg"]
         elif args.players:
             (Path(home) / game / "loadtest_players.cfg").write_text(player_script(game), encoding="ascii")
             command += ["+exec", "loadtest_players.cfg"]
@@ -306,6 +368,8 @@ def load(args, game, mapname):
         problems += check_players(game, output)
     if args.triggers:
         problems += check_triggers(mapname, output)
+    if args.vehicles:
+        problems += check_vehicles(output)
     return problems, output
 
 
@@ -326,6 +390,7 @@ def main():
     parser.add_argument("--logs", help="folder to keep each map's output in")
     parser.add_argument("--players", action="store_true", help="play a dm match with two test clients")
     parser.add_argument("--triggers", action="store_true", help="check the trigger notify on mp_carentan, mp_hurtgen and uo mp_foy")
+    parser.add_argument("--vehicles", action="store_true", help="walk a test client into each parked vehicle (uo mp_foy)")
     parser.add_argument("maps", nargs="*", help="game:map, e.g. uo:mp_foy")
     args = parser.parse_args()
     if args.players and args.gametype != "dm":
@@ -333,7 +398,7 @@ def main():
     if args.triggers:
         args.maps = [f"{TRIGGER_GAMES.get(name, 'main')}:{name}" for name in TRIGGER_MAPS]
     if not args.maps:
-        args.maps = ["uo:mp_foy"] if args.players else DEFAULT_MAPS
+        args.maps = ["uo:mp_foy"] if args.players or args.vehicles else DEFAULT_MAPS
 
     sys.stdout.reconfigure(errors="replace")
     failed = 0

@@ -27,6 +27,7 @@ A new test is a `tests/test_<name>.c` and an `iocod_test(<name> <sources>)` line
 ```
 python misc/load_test.py --data <game data folder>
 python misc/load_test.py --data <game data folder> --triggers
+python misc/load_test.py --data <game data folder> --vehicles
 ```
 
 Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, script error or too few frames. It does not cover a client. With `--players`, two server-side test clients also play a `dm` match (spawn, kill, respawn, score limit, map restart).
