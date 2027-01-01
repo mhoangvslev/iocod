@@ -8,7 +8,7 @@
 
 ## Materials
 - `tr_shader.c`: `map clamp`, `constLighting`, sorts `outerBlend` and `distortion`, decal offset. Parsed and ignored: `nextbundle`, `perlight`, `requires`, `waterMap`, `cubemap`, `texEnvCombine`, vendor blocks, `nofog`, `sunfile`.
-- Standalone only (~3611): alpha test or blend is guessed from the material name. Foliage draws as dark solid shapes.
+- Standalone only (~3611): alpha test or blend is guessed from the material name. `foliage_masked` images store the mask inverted (leaves are alpha 0, the empty card about 0.86), so they keep alpha below 0.5; other `_masked` images keep 0.5 and above. `_cullnone` in the name draws both sides. Leaves are not yet compared with stock for frost and brightness (there is no fog yet).
 - `tr_image_dds.c`: DXT1 alpha, and software DXT decoding for GLES and WebGL (base mip only).
 
 - Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. The sky takes the full fog colour; retail still shows clouds above the horizon. The transition time and cull distance are not used.
@@ -28,6 +28,6 @@ Effects files (`.efx`), UO-specific model or BSP variants (vehicles). Whether st
 
 ## UO needs
 
-- **Seen:** on the unmodified tree `mp_foy` did not draw in the client. It drew terrain, trees and props with temporary hacks, and as a spectator since the load fixes. Foliage draws dark, as on CoD1.
+- **Seen:** on the unmodified tree `mp_foy` did not draw in the client. It drew terrain, trees and props with temporary hacks, and as a spectator since the load fixes. Pines draw with cut-out branches, darker than stock.
 - **Missing:** vehicle models and animation.
 - **Unknown:** whether UO's models, materials and effects use anything the loaders ignore.

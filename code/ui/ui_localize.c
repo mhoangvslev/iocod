@@ -10,8 +10,8 @@ and resolves @REFERENCE strings used in menu definitions.
 /* Open-addressing hash table (linear probing).
    Strings are stored in a shared pool to keep per-entry overhead small. */
 
-#define LOC_HASH_SIZE   8192            /* must be power of 2 */
-#define MAX_LOC_ENTRIES 5500
+#define LOC_HASH_SIZE   16384           /* must be power of 2 */
+#define MAX_LOC_ENTRIES 8000
 #define LOC_POOL_SIZE   (512 * 1024)    /* 512 KB for all key+value strings */
 
 static unsigned short loc_hash[LOC_HASH_SIZE]; /* 0=empty, else entry index+1 */
@@ -42,6 +42,21 @@ static int Loc_PoolAdd(const char *s, int len) {
 	return ofs;
 }
 
+/* .str files write a line break as the two characters \n */
+static void Loc_Unescape(char *s) {
+	char *out = s;
+
+	for (; *s; s++) {
+		if (s[0] == '\\' && s[1] == 'n') {
+			*out++ = '\n';
+			s++;
+		} else {
+			*out++ = *s;
+		}
+	}
+	*out = '\0';
+}
+
 static void Loc_Store(const char *key, int keyLen, const char *val, int valLen) {
 	unsigned int h;
 	int slot, i, ko, vo;
@@ -66,6 +81,7 @@ static void Loc_Store(const char *key, int keyLen, const char *val, int valLen) 
 	ko = Loc_PoolAdd(key, keyLen);
 	vo = Loc_PoolAdd(val, valLen);
 	if (ko < 0 || vo < 0) return;
+	Loc_Unescape(loc_pool + vo);
 
 	loc_key_ofs[loc_count] = ko;
 	loc_val_ofs[loc_count] = vo;
@@ -99,12 +115,18 @@ static qboolean NextToken(const char **pp, const char *end, char *out, int outSi
 
 	i = 0;
 	if (*p == '"') {
+		qboolean closed;
+
 		p++;
 		while (p < end && *p != '"') {
 			if (i < outSize - 1) out[i++] = *p;
 			p++;
 		}
-		if (p < end) p++; /* closing quote */
+		closed = p < end;
+		if (closed) p++; /* closing quote */
+		out[i] = '\0';
+		*pp = p;
+		return closed; /* "" is a token, not the end of the file */
 	} else {
 		while (p < end && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') {
 			if (i < outSize - 1) out[i++] = *p;
@@ -116,7 +138,9 @@ static qboolean NextToken(const char **pp, const char *end, char *out, int outSi
 	return (i > 0);
 }
 
-static void ParseStrBuf(const char *buf, int len) {
+/* Menus and scripts name a string FILE_REFERENCE: MPMENU_CLICK_TO_CONTINUE is
+   CLICK_TO_CONTINUE in mpmenu.str. */
+static void ParseStrBuf(const char *buf, int len, const char *prefix) {
 	const char *p   = buf;
 	const char *end = buf + len;
 	char token[256];
@@ -132,7 +156,10 @@ static void ParseStrBuf(const char *buf, int len) {
 		} else if (Q_stricmp(token, "LANG_ENGLISH") == 0) {
 			char val[512];
 			if (NextToken(&p, end, val, sizeof(val)) && key[0]) {
-				Loc_Store(key, strlen(key), val, strlen(val));
+				char full[128];
+
+				Com_sprintf(full, sizeof(full), "%s_%s", prefix, key);
+				Loc_Store(full, strlen(full), val, strlen(val));
 				key[0] = '\0';
 			}
 		}
@@ -177,7 +204,12 @@ void Localize_Init(void) {
 		trap_FS_Read(loc_filebuf, flen, f);
 		loc_filebuf[flen] = '\0';
 		trap_FS_FCloseFile(f);
-		ParseStrBuf(loc_filebuf, flen);
+		{
+			char prefix[MAX_QPATH];
+
+			COM_StripExtension(fp, prefix, sizeof(prefix));
+			ParseStrBuf(loc_filebuf, flen, prefix);
+		}
 	}
 
 	trap_Print(va("Localize_Init: loaded %i strings from %i files\n", loc_count, count));
@@ -199,22 +231,9 @@ static const char *Loc_Lookup(const char *key) {
 
 const char *Localize_GetString(const char *key) {
 	const char *val;
-	const char *underscore;
 
 	if (!key || !key[0]) return key;
 
-	/* Try the key as-is first */
 	val = Loc_Lookup(key);
-	if (val) return val;
-
-	/* CoD1 menu refs use a category prefix (e.g. MENU_BACKTOGAME).
-	   The .str files store bare keys (BACKTOGAME).
-	   Strip everything up to and including the first '_' and retry. */
-	underscore = strchr(key, '_');
-	if (underscore && underscore[1]) {
-		val = Loc_Lookup(underscore + 1);
-		if (val) return val;
-	}
-
-	return key; /* not found — return raw key as fallback */
+	return val ? val : key; /* not found: show the reference */
 }

@@ -43,6 +43,41 @@ char teamChat1[256];
 char teamChat2[256];
 
 #ifdef STANDALONE
+int CG_Text_Width(const char *text, float scale, int limit);
+int CG_Text_Height(const char *text, float scale, int limit);
+void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style);
+
+/* the fixed fonts give every character the same room, as for the match clock */
+static void CG_ScrHud_DrawText( const cgScrHudElem_t *elem, vec4_t color )
+{
+	qboolean	fixed = ( elem->align >> 4 & 3 ) == 1;		/* bigfixed */
+	float		scale = fixed ? 0.4f : elem->scale;
+	float		advance = 14.4f;
+	float		x = elem->x, y = elem->y, width, height;
+	int			i, len = strlen( elem->text );
+	int			ay = elem->align >> 2 & 3;
+
+	width = fixed ? len * advance : CG_Text_Width( elem->text, scale, 0 );
+	height = CG_Text_Height( "0", scale, 0 );
+	x -= width * 0.5f * ( elem->align & 3 );
+	/* CG_Text_Paint takes the baseline */
+	y += height - height * 0.5f * ay;
+	if ( fixed ) {
+		y += 9;		/* where the stock game puts its big digits */
+	}
+
+	if ( !fixed ) {
+		CG_Text_Paint( x, y, scale, color, elem->text, 0, 0, 0 );
+		return;
+	}
+	for ( i = 0; i < len; i++ ) {
+		char c[2] = { elem->text[i], 0 };
+
+		CG_Text_Paint( x + i * advance + ( advance - CG_Text_Width( c, scale, 0 ) ) * 0.5f, y,
+			scale, color, c, 0, 0, ITEM_TEXTSTYLE_SHADOWED );
+	}
+}
+
 void CG_ScrHud_Draw( void )
 {
 	int i;
@@ -66,13 +101,15 @@ void CG_ScrHud_Draw( void )
 			}
 			if ( elem->shaderHandle ) {
 				trap_R_SetColor( color );
-				CG_DrawPic( elem->x, elem->y, (float)elem->width, (float)elem->height, elem->shaderHandle );
+				CG_DrawPic( elem->x - elem->width * 0.5f * ( elem->align & 3 ),
+					elem->y - elem->height * 0.5f * ( elem->align >> 2 & 3 ),
+					(float)elem->width, (float)elem->height, elem->shaderHandle );
 				trap_R_SetColor( NULL );
 			}
 		}
 
 		if ( elem->text[0] ) {
-			CG_Text_Paint( elem->x, elem->y, elem->scale, color, elem->text, 0, 0, 0 );
+			CG_ScrHud_DrawText( elem, color );
 		}
 	}
 }
@@ -1942,6 +1979,11 @@ static void CG_DrawCrosshair(void)
 	float		x, y;
 	int			ca;
 
+#ifdef STANDALONE
+	// the client draws the CoD weapon's reticle
+	return;
+#endif
+
 	if ( !cg_drawCrosshair.integer ) {
 		return;
 	}
@@ -2360,6 +2402,11 @@ static void CG_DrawAmmoWarning( void ) {
 	const char	*s;
 	int			w;
 
+#ifdef STANDALONE
+	// counts Q3 ammo, which CoD weapons do not use
+	return;
+#endif
+
 	if ( cg_drawAmmoWarning.integer == 0 ) {
 		return;
 	}
@@ -2733,8 +2780,11 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 	// draw 3D view
 	trap_R_RenderScene( &cg.refdef );
 
+#ifndef STANDALONE
 	// draw status bar and other floating elements
  	CG_Draw2D(stereoView);
+#endif
+	// standalone: the client draws the CoD viewmodel first, then calls CG_Draw2DOnly
 }
 
 /*
@@ -2747,6 +2797,11 @@ Allows the engine to redraw HUD/UI overlays without re-rendering the 3D scene.
 void CG_Draw2DOnly( stereoFrame_t stereoView ) {
 	/* Can be called from the client after the viewmodel pass; guard early startup frames. */
 	if ( !cg.snap ) {
+		return;
+	}
+	// CG_DrawActive showed the tournament scoreboard instead of the view
+	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
+		( cg.snap->ps.pm_flags & PMF_SCOREBOARD ) ) {
 		return;
 	}
 	CG_Draw2D( stereoView );

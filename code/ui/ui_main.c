@@ -5126,6 +5126,9 @@ void _UI_Init( qboolean inGameLoad ) {
 	uiInfo.uiDC.drawHandlePic = &UI_DrawHandlePic;
 	uiInfo.uiDC.drawStretchPic = &trap_R_DrawStretchPic;
 	uiInfo.uiDC.drawText = &Text_Paint;
+#ifdef STANDALONE
+	uiInfo.uiDC.localize = Localize_GetString;
+#endif
 	uiInfo.uiDC.textWidth = &Text_Width;
 	uiInfo.uiDC.textHeight = &Text_Height;
 	uiInfo.uiDC.registerModel = &trap_R_RegisterModel;

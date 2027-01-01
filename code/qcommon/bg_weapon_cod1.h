@@ -132,6 +132,13 @@ typedef struct {
 	float hipIdleAmount;
 	float moveSpeedScale;
 
+	/* Hip fire reticle, sizes in 640x480 units */
+	char  reticleCenter[MAX_QPATH];
+	char  reticleSide[MAX_QPATH];
+	float reticleCenterSize;
+	float reticleSideSize;
+	float reticleMinOfs;
+
 	/* Ammo */
 	int   maxAmmo;
 	int   startAmmo;
@@ -160,6 +167,7 @@ typedef struct {
  * Returns qtrue on success, qfalse if the file was not found / invalid.
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
+float BG_WeaponMoveOfsScale( float adsFrac );
 
 /*
  * CoD2-compatible player anim type list loader.

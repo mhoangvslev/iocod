@@ -160,6 +160,7 @@ static void CG_ScrHud_ServerCommand( void )
 		elem->height = atoi( CG_Argv( 11 ) );
 		Q_strncpyz( elem->text, CG_Argv( 12 ), sizeof( elem->text ) );
 		Q_strncpyz( elem->shader, CG_Argv( 13 ), sizeof( elem->shader ) );
+		elem->align = atoi( CG_Argv( 14 ) );
 
 		if ( elem->scale <= 0.0f ) {
 			elem->scale = 0.35f;
@@ -273,6 +274,7 @@ void CG_ParseServerinfo( void ) {
 	char	*mapname;
 
 	info = CG_ConfigString( CS_SERVERINFO );
+	cgs.northYaw = atof( Info_ValueForKey( info, "g_northYaw" ) );
 	cgs.gametype = atoi( Info_ValueForKey( info, "g_gametype" ) );
 	trap_Cvar_Set("g_gametype", va("%i", cgs.gametype));
 	cgs.dmflags = atoi( Info_ValueForKey( info, "dmflags" ) );
