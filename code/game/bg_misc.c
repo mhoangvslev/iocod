@@ -1749,3 +1749,29 @@ void BG_ViewBob( int bobCycle, float xyspeed, float amplitude, float max, float 
 	*vert = ( 0.2f * sin( 4 * c + M_PI / 2 ) + sin( 2 * c ) ) * a * 0.75f;
 	*side = sin( c ) * a;
 }
+
+/*
+========================
+BG_GunBob
+
+Retail UO 1.51 swings the weapon by angles as the player walks, a little behind
+the camera, and rolls it to one side only.  Degrees, at the hip.
+========================
+*/
+void BG_GunBob( int bobCycle, float xyspeed, float amplitude, vec3_t angles ) {
+	float	c = ( bobCycle & 255 ) / 255.0f * 2 * M_PI + 2 * M_PI + M_PI / 4;
+	float	s = xyspeed * 0.16f;
+	float	a = s * amplitude, roll = 1.5f * s * amplitude;
+
+	if ( a > 10 ) {
+		a = 10;
+	}
+	if ( roll > 10 ) {
+		roll = 10;
+	}
+	roll *= sin( c - 0.15f * M_PI );
+
+	angles[PITCH] = -( 0.2f * sin( 4 * c + M_PI / 2 ) + sin( 2 * c ) ) * a * 0.75f;
+	angles[YAW] = -sin( c ) * a;
+	angles[ROLL] = roll < 0 ? roll : 0;
+}

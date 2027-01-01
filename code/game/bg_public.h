@@ -756,6 +756,8 @@ float	BG_StepViewOffset( float step, int msec );
 int		BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove, int rightmove,
 			int pmFlags, qboolean walking, int msec );
 void	BG_ViewBob( int bobCycle, float xyspeed, float amplitude, float max, float *vert, float *side );
+// the swing of the weapon at that point of the cycle
+void	BG_GunBob( int bobCycle, float xyspeed, float amplitude, vec3_t angles );
 
 void	BG_TouchJumpPad( playerState_t *ps, entityState_t *jumppad );
 
