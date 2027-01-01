@@ -860,7 +860,8 @@ static void R_GunBonesFromCombined( int numG, int total )
 }
 
 void R_UpdateDObjPose( qhandle_t handModel, qhandle_t gunModel,
-                        qhandle_t animHandle, float frame )
+                        qhandle_t animHandle, float frame,
+                        qhandle_t overlayHandle, float overlayFrame )
 {
     int handIdx = (int)handModel;
     int gunIdx  = (int)gunModel;
@@ -884,6 +885,11 @@ void R_UpdateDObjPose( qhandle_t handModel, qhandle_t gunModel,
         R_EvalXAnimBones( animHandle, frame, s_dobjWork, total );
     } else {
         XModel_ComputeWorldBones( s_dobjWork, total );
+    }
+
+    /* a second animation on top, replacing only the bones it has tracks for */
+    if ( overlayHandle > 0 ) {
+        R_EvalXAnimBones( overlayHandle, overlayFrame, s_dobjWork, total );
     }
 
     R_CachePoseForModel( handIdx, s_dobjWork, numH );

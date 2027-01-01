@@ -29,7 +29,16 @@ static void RejectsAFileWithoutTheHeader(void) {
 	CHECK(!BG_ParseWeaponDef("test_mp", &weapon));
 }
 
+// as United Offensive's cgame does it: gone once the sights are half way up
+static void FadesMoveOffsetsWhileAiming(void) {
+	CHECK(BG_WeaponMoveOfsScale(0.0f) == 1.0f);
+	CHECK(BG_WeaponMoveOfsScale(0.25f) == 0.5f);
+	CHECK(BG_WeaponMoveOfsScale(0.5f) == 0.0f);
+	CHECK(BG_WeaponMoveOfsScale(1.0f) == 0.0f);
+}
+
 int main(void) {
+	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();
 	RejectsAFileWithoutTheHeader();

@@ -18,7 +18,7 @@ Console commands:
 
 Cvars:
   cl_startWeapon       weapon to auto-equip on spawn     (default "mp44_mp")
-  cl_gunFov            viewmodel field of view (degrees) (default 65)
+  cl_viewmodelFov            viewmodel field of view; 0 (default) follows cg_fov
   cl_drawGun           0 = hide viewmodel                (default 1)
 ===========================================================================
 */
@@ -31,7 +31,7 @@ Cvars:
    =========================================================================== */
 
 static cvar_t *cl_startWeapon;
-static cvar_t *cl_gunFov;
+static cvar_t *cl_viewmodelFov;
 static cvar_t *cl_drawGun;
 static cvar_t *cl_animDebug;
 /* Manual position fine-tune (view-space, same convention as CoD cg_gun_x/y/z) */
@@ -93,6 +93,10 @@ typedef struct {
 
 static clWeapon_t cl_weapon;
 
+/* Hands the script chose with setViewmodel() (the uniform's sleeves).
+ * Empty: the weapon file's handModel, which has bare arms. */
+static char s_scriptHands[MAX_QPATH];
+
 /* Pending weapon switch: stores next weapon while drop anim plays */
 static char  s_pendingWeapon[64];
 static int   s_pendingClipAmmo   = -1;
@@ -141,6 +145,14 @@ static void SetAnim( int anim )
     cl_weapon.animStartTime = cls.realtime;
 }
 
+void CL_WeaponSetHands( const char *model )
+{
+    Q_strncpyz( s_scriptHands, model ? model : "", sizeof( s_scriptHands ) );
+    if ( cl_weapon.active && s_scriptHands[0] && re.RegisterModel ) {
+        cl_weapon.handModel = LoadXModel( s_scriptHands );
+    }
+}
+
 /* ===========================================================================
    CL_GiveWeapon / CL_WeaponPickup
    =========================================================================== */
@@ -177,7 +189,7 @@ void CL_GiveWeapon( const char *name )
 
     /* Models */
     cl_weapon.gunModel   = LoadXModel( d->gunModel  );
-    cl_weapon.handModel  = LoadXModel( d->handModel );
+    cl_weapon.handModel  = LoadXModel( s_scriptHands[0] ? s_scriptHands : d->handModel );
     if ( d->worldModel[0] )
         cl_weapon.worldModel = re.RegisterModel( d->worldModel );
 
@@ -529,45 +541,32 @@ static void CL_WeaponThink( void )
 /*
  * CL_WeaponCurrentAnimFrame
  *
- * Returns the animation handle and frame to render for the current state.
- * ADS (adsUp / adsDown) are driven purely by adsFrac — exactly like CoD2's
- * XAnimSetGoalWeight / XAnimSetTime approach:
+ * The frame of the current arms-and-weapon animation (idle, fire, reload...).
  *
- *   Entering ADS (wantAds=true):   play adsUp,   frame = adsFrac * (nf-1)
- *   Exiting  ADS (wantAds=false):  play adsDown, frame = (1-adsFrac) * (nf-1)
- *   Fully in ADS (adsFrac=1.0):    adsUp last frame held
- *   Fully hip    (adsFrac=0.0):    normal currentAnim
+ * Where they sit on screen is a second animation on top, moving tag_torso only:
+ * adsUp runs from the hip pose to the sight pose and adsDown back, so it is
+ * needed at the hip too (CL_WeaponPoseAnim).
  */
+static qhandle_t CL_WeaponPoseAnim( float *frame )
+{
+    usercmd_t *cmd = &cl.cmds[ cl.cmdNumber & (CMD_BACKUP - 1) ];
+    qboolean   entering = ( cl_weapon.adsFrac > 0.0f &&
+                            ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ) ? qtrue : qfalse;
+    qhandle_t  h = cl_weapon.anims[ entering ? WA_ADS_UP : WA_ADS_DOWN ];
+    int        nf = ( h && re.XAnimNumFrames ) ? re.XAnimNumFrames( h ) : 1;
+
+    if ( nf < 1 ) nf = 1;
+    *frame = ( entering ? cl_weapon.adsFrac : 1.0f - cl_weapon.adsFrac ) * (float)( nf - 1 );
+    return h;
+}
+
 float CL_WeaponCurrentAnimFrame( void )
 {
     qhandle_t h;
     int       nf;
     float     elapsed, frame;
 
-    /* ADS: override anim selection based on adsFrac */
-    if ( cl_weapon.adsFrac > 0.0f ) {
-        usercmd_t *cmd = &cl.cmds[ (cl.cmdNumber - 1) & (CMD_BACKUP - 1) ];
-        qboolean wantAds = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ? qtrue : qfalse;
-
-        if ( wantAds && cl_weapon.anims[WA_ADS_UP] ) {
-            h  = cl_weapon.anims[WA_ADS_UP];
-            nf = re.XAnimNumFrames ? re.XAnimNumFrames(h) : 1;
-            if ( nf < 1 ) nf = 1;
-            /* Drive frame from adsFrac: 0→first, 1→last (held) */
-            cl_weapon.currentAnim = WA_ADS_UP;
-            return cl_weapon.adsFrac * (float)( nf - 1 );
-        } else if ( !wantAds && cl_weapon.anims[WA_ADS_DOWN] ) {
-            h  = cl_weapon.anims[WA_ADS_DOWN];
-            nf = re.XAnimNumFrames ? re.XAnimNumFrames(h) : 1;
-            if ( nf < 1 ) nf = 1;
-            /* adsFrac going 1→0: play adsDown 0→last as adsFrac falls */
-            cl_weapon.currentAnim = WA_ADS_DOWN;
-            return ( 1.0f - cl_weapon.adsFrac ) * (float)( nf - 1 );
-        }
-        /* If no ADS anims, fall through to normal anim */
-    }
-
-    /* Normal (hip) animation */
+    /* Arms and weapon; the hip/sight pose is layered on top (CL_WeaponPoseAnim) */
     h  = cl_weapon.anims[cl_weapon.currentAnim];
     nf = re.XAnimNumFrames ? re.XAnimNumFrames(h) : 1;
     if ( nf < 1 ) nf = 1;
@@ -656,6 +655,23 @@ static void AddViewmodelEnt( qhandle_t hModel,
     VectorCopy( origin, ent.oldorigin );
     AxisCopy( axis, ent.axis );
     re.AddRefEntityToScene( &ent );
+}
+
+/* Sights zoom the world as well as the weapon; cgame draws the world, so it
+ * gets the field of view through cg_adsFov (0: not aiming). */
+void CL_WeaponSetViewFov( void )
+{
+    float fov = 0.0f;
+
+    if ( cl_weapon.active && cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL &&
+         cl_weapon.adsFrac > 0.0f && cl_weapon.def.adsZoomFov > 1.0f ) {
+        float base = Cvar_VariableValue( "cg_fov" );
+        if ( base <= 1.0f ) base = 80.0f;
+        fov = base + ( cl_weapon.def.adsZoomFov - base ) * cl_weapon.adsFrac;
+    }
+    if ( fov != Cvar_VariableValue( "cg_adsFov" ) ) {
+        Cvar_SetValue( "cg_adsFov", fov );
+    }
 }
 
 /*
@@ -767,18 +783,38 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
     ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
 
-    if ( prone ) {
-        ofsF = cl_weapon.def.proneOfsF;
-        ofsR = cl_weapon.def.proneOfsR;
-        ofsU = cl_weapon.def.proneOfsU;
-    } else if ( ducked ) {
-        ofsF = cl_weapon.def.duckedOfsF;
-        ofsR = cl_weapon.def.duckedOfsR;
-        ofsU = cl_weapon.def.duckedOfsU;
-    } else {
-        ofsF = cl_weapon.def.standMoveF;
-        ofsR = cl_weapon.def.standMoveR;
-        ofsU = cl_weapon.def.standMoveU;
+    {
+        const weaponDef_t *d = &cl_weapon.def;
+        static float moveFrac;          /* eases between resting and moving */
+        float speed = sqrt( cl.snap.ps.velocity[0] * cl.snap.ps.velocity[0] +
+                            cl.snap.ps.velocity[1] * cl.snap.ps.velocity[1] );
+        float minSpeed = prone ? d->proneMoveMinSpeed : ducked ? d->duckedMoveMinSpeed : d->standMoveMinSpeed;
+        float target = speed > minSpeed + 1.0f ? 1.0f : 0.0f;
+        float step = cls.realFrametime * 0.006f;
+
+        moveFrac += Com_Clamp( -step, step, target - moveFrac );
+
+        if ( prone ) {
+            ofsF = d->proneOfsF;
+            ofsR = d->proneOfsR;
+            ofsU = d->proneOfsU;
+        } else if ( ducked ) {
+            ofsF = d->duckedOfsF + d->duckedMoveF * moveFrac;
+            ofsR = d->duckedOfsR + d->duckedMoveR * moveFrac;
+            ofsU = d->duckedOfsU + d->duckedMoveU * moveFrac;
+        } else {
+            ofsF = d->standMoveF * moveFrac;
+            ofsR = d->standMoveR * moveFrac;
+            ofsU = d->standMoveU * moveFrac;
+        }
+    }
+
+    {
+        float keep = BG_WeaponMoveOfsScale( cl_weapon.adsFrac );
+
+        ofsF *= keep;
+        ofsR *= keep;
+        ofsU *= keep;
     }
 
     ofsR += cl_gunX ? cl_gunX->value : 0.0f;
@@ -797,8 +833,11 @@ void CL_DrawViewModel( stereoFrame_t stereo )
 
     /* --- DObj pose evaluation (must happen before tag_ads query) --- */
     if ( re.UpdateDObjPose && ( cl_weapon.handModel || cl_weapon.gunModel ) ) {
+        float     poseFrame;
+        qhandle_t poseAnim = CL_WeaponPoseAnim( &poseFrame );
+
         re.UpdateDObjPose( cl_weapon.handModel, cl_weapon.gunModel,
-                           curAnim, animFrame );
+                           curAnim, animFrame, poseAnim, poseFrame );
     }
 
     /* --- tag_ads camera offset ---
@@ -837,7 +876,8 @@ void CL_DrawViewModel( stereoFrame_t stereo )
                     cl_weapon.adsFrac );
 
     /* --- ADS FOV interpolation --- */
-    gunFov = ( cl_gunFov && cl_gunFov->value > 1.0f ) ? cl_gunFov->value : 65.0f;
+    gunFov = ( cl_viewmodelFov && cl_viewmodelFov->value > 1.0f ) ? cl_viewmodelFov->value : Cvar_VariableValue( "cg_fov" );
+    if ( gunFov <= 1.0f ) gunFov = 80.0f;
     adsFov = ( cl_weapon.def.adsZoomFov > 1.0f ) ? cl_weapon.def.adsZoomFov : gunFov * 0.6f;
     gunFov = gunFov + ( adsFov - gunFov ) * cl_weapon.adsFrac;
 
@@ -933,12 +973,14 @@ static void CL_WeaponInfo_f( void )
 void CL_WeaponCod1_Init( void )
 {
     cl_startWeapon = Cvar_Get( "cl_startWeapon", "", CVAR_ARCHIVE ); // debug override
-    cl_gunFov      = Cvar_Get( "cl_gunFov",      "65",      CVAR_ARCHIVE );
+    cl_viewmodelFov      = Cvar_Get( "cl_viewmodelFov",      "0",       CVAR_ARCHIVE ); /* 0: cg_fov */
     cl_drawGun     = Cvar_Get( "cl_drawGun",     "1",       CVAR_ARCHIVE );
     cl_animDebug   = Cvar_Get( "cl_animDebug",   "0",       CVAR_TEMP   );
     cl_gunX        = Cvar_Get( "cl_gunX",        "0",       CVAR_ARCHIVE );
     cl_gunY        = Cvar_Get( "cl_gunY",        "0",       CVAR_ARCHIVE );
     cl_gunZ        = Cvar_Get( "cl_gunZ",        "0",       CVAR_ARCHIVE );
+
+    s_scriptHands[0] = '\0';
 
     Cmd_AddCommand( "give",       CL_Give_f       );
     Cmd_AddCommand( "dropweapon", CL_DropWeapon_f );
