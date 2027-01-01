@@ -14,8 +14,9 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
-| [build-and-test.md](build-and-test.md) | build options, game data, load test |
+| [build-and-test.md](build-and-test.md) | build options, game data, unit tests, load test |
 | [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |
+| [merging.md](merging.md) | when a pull request may merge on its own |
 
 ## CoD1 and UO
 
