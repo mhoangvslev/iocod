@@ -2314,6 +2314,15 @@ void R_LoadEntities( lump_t *l ) {
 		}
 		Q_strncpyz(value, token, sizeof(value));
 
+		if ( !Q_stricmp( keyname, "sundirection" ) ) {
+			vec3_t angles = { 0, 0, 0 };
+
+			sscanf( value, "%f %f %f", &angles[0], &angles[1], &angles[2] );
+			AngleVectors( angles, tr.sunFxDir, NULL, NULL );
+			tr.sunFxHasDir = qtrue;
+			continue;
+		}
+
 		// check for remapping of shaders for vertex lighting
 		s = "vertexremapshader";
 		if (!Q_strncmp(keyname, s, strlen(s)) ) {
@@ -2767,6 +2776,7 @@ void RE_LoadWorldMap( const char *name ) {
 	if ( i == COD1_BSP_VERSION ) {
 		/* CoD1 / CoDUO IBSP version 59 */
 		R_LoadCod1WorldMap( buffer.b );
+		R_LoadSunFx();
 		s_worldData.dataSize = (byte *)ri.Hunk_Alloc(0, h_low) - startMarker;
 		tr.world = &s_worldData;
 		ri.FS_FreeFile( buffer.v );
