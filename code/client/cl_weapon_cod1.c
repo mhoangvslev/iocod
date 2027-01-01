@@ -817,6 +817,14 @@ void CL_DrawViewModel( stereoFrame_t stereo )
         }
     }
 
+    {
+        float keep = BG_WeaponMoveOfsScale( cl_weapon.adsFrac );
+
+        ofsF *= keep;
+        ofsR *= keep;
+        ofsU *= keep;
+    }
+
     ofsR += cl_gunX ? cl_gunX->value : 0.0f;
     ofsF += cl_gunY ? cl_gunY->value : 0.0f;
     ofsU += cl_gunZ ? cl_gunZ->value : 0.0f;

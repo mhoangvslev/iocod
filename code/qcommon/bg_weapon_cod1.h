@@ -160,6 +160,7 @@ typedef struct {
  * Returns qtrue on success, qfalse if the file was not found / invalid.
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
+float BG_WeaponMoveOfsScale( float adsFrac );
 
 /*
  * CoD2-compatible player anim type list loader.
