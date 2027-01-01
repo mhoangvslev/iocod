@@ -3,12 +3,76 @@
 Standalone builds only, unless noted.
 
 ## Weapons
-- Definitions: `code/qcommon/bg_weapon_cod1.c` reads `weapons/sp`, then `weapons/mp`; unknown keys are ignored.
+- Definitions: `code/qcommon/bg_weapon_cod1.c` reads `weapons/sp`, then `weapons/mp`; unknown keys are ignored. Each attribute is listed in [weapon-files.md](weapon-files.md).
 - Server fire: `code/game/g_weapon_cod1.c` (hitscan, grenade, rocket, melee). Slots, pickup and drop are there too. `weaponslot <name or number>` takes the seven names in `g_weaponslot.c` and ignores any other.
 - Quake 3 ammo, default weapons, grapple, plasma and BFG are removed.
-- Client weapon state is in [client-and-hud.md](client-and-hud.md). The server trusts reload timing within ammo limits.
+- Client weapon state is in [client-and-hud.md](client-and-hud.md). Reloading runs on both, see [Reloading](#reloading).
+
+## Hip fire spread
+- `code/qcommon/bg_spread_cod1.c`, following the stock UO game: a scale of 0 to 255 runs from the stance's `hipSpread*Min` to `hipSpreadMax`.
+- Per usercmd it recovers by `hipSpreadDecayRate` a second (times the ducked or prone factor; half in the air) and grows with `hipSpreadMoveAdd` while a move key is held, 2.56 a second in the air, and `hipSpreadTurnAdd` / 100 per degree turned. A shot adds `hipSpreadFireAdd` after it leaves.
+- Down the sights nothing adds and the minimum is `adsSpread` (`Ducked`, `Prone`).
+- The server owns it and sends it in `ps.stats[STAT_AIM_SPREAD]`; the reticle gap is `degrees * 640 / fov_x` (480 / fov_y down) and fades to 0.7 as it opens. The reticle pictures keep their size in pixels at every resolution, visible end toward the centre, as in the stock game.
+- Not done: the stance minimum is not blended while changing stance, and the sights count as fully up as soon as the button is held.
+
+## Fire timing
+- `BG_WeaponStep` (`bg_weapon_cod1.c`) runs the trigger for server and client, once per usercmd or client frame: the time left until the next shot counts down by its msec, not by server frames.
+- `semiAuto` in the weapon file sets the fire mode; `weaponClass` does not. Read from the stock UO `PM_Weapon`: when a `semiAuto` weapon's time runs out with the trigger still held, it stays at 1 msec until the trigger is let go. A press made during the fire time and held past it fires nothing.
+- A `boltAction` weapon fires again after `fireTime` plus `rechamberTime` (1.33 s for the Kar98k). Read from the stock UO `PM_Weapon`: every shot marks the weapon, and working the bolt is a state of its own that starts once the fire time is over and holds the weapon for `rechamberTime`.
+- With `rechamberWhileAds` 0 the sights come down while the bolt is worked, as the stock game does.
+- A `clipOnly` weapon with nothing left (a fired Panzerfaust, the last grenade) is taken from the player once the last shot's fire time is over, and the first weapon left comes up. Read from the stock UO game module, which does it as soon as the shot is made.
+- A `clipOnly` weapon keeps all its ammo in the clip, with no reserve, as the stock ammo count does: one Panzerfaust is one shot, and three frag grenades are three.
+- The Panzerfaust has no `emptyIdleAnim`; the view holds its last frame until the next weapon comes up, since a missing animation leaves the hands in their bind pose.
+- Not done: the stock game works the bolt again after a switch or melee cut it short, and ejects the case `rechamberBoltTime` into it. Here a switch simply ends it.
+- The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
+
+## Aiming down sights
+- The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not.
+- The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
+- Not done: `adsReloadTransTime` and the overlay's own timing.
+
+## Recoil
+`bg_kick_cod1.c`, read from the stock UO modules and executable.
+
+- A shot sets the view kick velocity to (-pitch, yaw, -yaw/2), each a random value between the `ViewKick...Min` and `Max` of the weapon file: the `ads` values with the sights fully up, else the `hip` ones. It adds to the gun kick velocity from `GunKick...`, `ads` as soon as the sights start up.
+- View kick runs in steps of at most 5 msec. The velocity is pulled towards the centre by `ViewKickCenterSpeed` (`ads` past half way up). On the way back the movement is 0.06 of the velocity, so the return is slow. Crossing the centre stops it. Each axis stops at 10 degrees.
+- Like the stock engine, iocod adds the view kick to the angles of each user command, so it moves the aim as well as the view. The server needs nothing.
+- Gun kick turns only the weapon model: a spring with `GunKickAccel`, `SpeedDecay`, `StaticDecay`, `SpeedMax` (blended by how far the sights are up), held within `gunMaxPitch` and `gunMaxYaw`, and only for weapons with `aimDownSight`.
+- Unchecked: whether the stock server also bends shots by the gun kick, and recoil with no weapon or on a deployed machine gun. Not compared side by side in the running game.
+
+## Reloading
+`BG_ReloadStep` (`bg_reload_cod1.c`) follows the stock UO `PM_Weapon` and runs on the server (per usercmd) and the client (per frame). The client no longer tells the server how much it loaded (`rld` is gone).
+
+- A reload takes `reloadTime`, or `reloadEmptyTime` for an empty bullet weapon. The rounds go in at `reloadAddTime` in both cases.
+- `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
+- `noPartialReload` needs room for a whole group, or an empty weapon.
+- An empty weapon reloads by itself once its fire time is over.
+- Not done: `rechamberBoltTime`.
+
+## Melee and switching
+- `BG_MeleeStep`, from the stock `PM_Weapon`: one attack per press; the blow lands after `meleeDelay`, the weapon is busy for `meleeTime`, and it cuts a reload short. Damage is the weapon's `meleeDamage` plus 0 to 4; a weapon without it cannot melee.
+- After a switch the server holds fire for the old weapon's `dropTime` plus the new one's `raiseTime`. The client plays the drop and raise animations for those times.
+
+## What other players are told
+The server raises one entity event on the player for each weapon action: `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END` (finished or cancelled), `EV_MELEE` (the swing begins) and `EV_CHANGE_WEAPON`. The event does not name the weapon. A player's own client gets them too, and should ignore them, since it runs the weapon itself. When two happen in one command, the order is switch, melee, shot, reload (`BG_WeaponAction`). Nothing plays a sound or animation for them yet.
+
+## Dead and spectating
+Neither the server nor the client runs the weapon unless the player is in the normal movement state.
+
+## Movement speed
+The weapon in hand multiplies the player's speed by its `moveSpeedScale` (ignored when not above zero), as the stock `PM_CmdScale` does. The server puts it into `ps.speed`, which the client predicts with. The stock game leaves the scale out while sprinting, and so does the server, going by `PMF_SPRINTING` from the move before, so the speed changes one frame after the sprint starts or ends.
+
+## Grenades and rockets
+Read from the stock UO game module, with the numbers taken from the weapon file:
+- A grenade leaves at `projectileSpeed` along the aim, plus `projectileSpeedUp` upwards, plus the thrower's speed along that line. A rocket flies straight at `projectileSpeed`.
+- A grenade explodes after `fuseTime` and bounces off players. A rocket explodes on what it hits, and a direct hit does `damage`.
+- The blast falls in a straight line from `explosionInnerDamage` at the centre to `explosionOuterDamage` at `explosionRadius`, measured to the nearest point of the target's box. No radius means no damage (smoke). A blast has no hit location, so no multiplier applies to it.
+- The missile entity and its events carry `WP_GRENADE_LAUNCHER` or `WP_ROCKET_LAUNCHER`, so the client can tell the two blasts apart.
+
+Not done: the stock blast is scaled by how much of the target is in sight, iocod's is all or nothing.
 
 ## Damage
+A bullet does the weapon's `damage` up to `damageInnerRadius`, falls in a straight line to `minDamagePercent` of it at `damageOuterRadius`, and stays there. The result is truncated, then the hit location multiplier applies. Read from the bullet code of the stock UO game module.
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
 - Death: CoD means of death, weapon drop, no gibs, no engine scoring.
@@ -45,8 +109,6 @@ Not done:
 ## Gaps
 - Hits that are not bullets (melee, and blasts) still guess the location from impact height, for a standing player.
 - Explosions appear to be scaled by a hit location taken from the blast height.
-- Melee damage is fixed at 150 to 154; the weapon's `meleeDamage` is unused.
-- Rocket and grenade speeds are hard-coded.
 - `give <weapon>` fills no server slot.
 - `g_weapon.c` holds a second fire path that appears unused.
 
@@ -54,3 +116,18 @@ Not done:
 
 - **Missing:** vehicles and mounted turrets, binoculars, artillery.
 - **Unchecked:** whether all UO weapon files parse, since unknown keys are silently ignored, and whether UO damage rules differ.
+
+## Grenades
+
+Read from the stock UO `PM_Weapon`, and timed the same on server and client.
+
+- Pressing the trigger pulls the pin (`holdFireTime`). The grenade stays in the hand while the trigger is held and is thrown when it is let go, leaving the hand `fireDelay` later.
+- With `cookOffHold` (every MP grenade) the fuse runs only from the throw, unless the sights button is pressed or released while the grenade is held: that starts the cooking. A cooked grenade flies with what is left of `fuseTime`, and one held to the end goes off in the hand.
+- The grenade is not drawn once the last one has left the hand, and the putaway of a spent grenade or launcher before the next weapon takes its time unseen.
+- A semi-automatic that comes up with the trigger still held does not fire until it is pulled again.
+- Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
+
+## Dropped weapons
+
+- A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.
+- Not measured on retail: the throw speed, the bounce and the two times.

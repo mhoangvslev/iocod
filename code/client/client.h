@@ -665,6 +665,7 @@ void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo );
 void CL_WeaponAmmoSync( int clipAmmo, int reserveAmmo );
 void CL_WeaponSetHands( const char *model );
 void CL_WeaponSetViewFov( void );
+void CL_WeaponAddKick( vec3_t angles );
 void CL_DrawWeaponHud( void );
 const char *CL_WeaponCurrentPlayerAnimTypeName( void );
 int CL_WeaponCurrentPlayerAnimType( void );

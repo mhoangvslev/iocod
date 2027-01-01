@@ -15,6 +15,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [spawning.md](spawning.md) | spawn points and `placeSpawnpoint` |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
 | [effects.md](effects.md) | effect files |
+| [weapon-files.md](weapon-files.md) | every weapon file attribute: parsed, used, read by the stock game |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [vehicles.md](vehicles.md) | UO vehicle definitions, what retail does with each key, what iocod lacks |
 | [sound.md](sound.md) | sound alias files, which rows a map uses, how a row is picked |

@@ -125,6 +125,8 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/qcommon/xpose.c
         ${SOURCE_DIR}/qcommon/xmodel_file.c
         ${SOURCE_DIR}/qcommon/xanim_file.c
+        ${SOURCE_DIR}/qcommon/bg_reload_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_spread_cod1.c
         ${GAME_GSC_SOURCES}
     )
 
