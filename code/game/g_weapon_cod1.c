@@ -282,6 +282,13 @@ void G_DropCurrentWeapon( gentity_t *ent )
 
     weapName = cl->weaponSlots[slot].name;
 
+    /* a spent launcher or grenade is already gone: nothing lands */
+    Com_Memset( &wd, 0, sizeof(wd) );
+    if ( BG_ParseWeaponDef( weapName, &wd ) && BG_WeaponSpent( &wd,
+            cl->weaponSlots[slot].clipAmmo, cl->weaponSlots[slot].reserveAmmo ) ) {
+        return;
+    }
+
     /* Spawn the dropped weapon entity */
     drop = G_Spawn();
     if ( !drop ) return;
@@ -686,6 +693,7 @@ static void G_WeaponEvent( gentity_t *ent, weaponAct_t act )
 
     if ( act != WEAPON_ACT_NONE ) {
         G_AddEvent( ent, event[act], 0 );
+        G_HitboxEvent( ent, event[act] );
     }
 }
 
@@ -694,16 +702,19 @@ static void G_DiscardWeapon( gentity_t *ent, const weaponDef_t *old )
 {
     gclient_t   *client = ent->client;
     weaponDef_t  next;
+    const char  *held[COD1_WEAPON_SLOT_NUM];
+    int          ammo[COD1_WEAPON_SLOT_NUM];
     int          i, slot = client->currentWeaponSlot;
 
     client->discardWeapon = qfalse;
     memset( &client->weaponSlots[slot], 0, sizeof( client->weaponSlots[slot] ) );
     for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
-        if ( G_SlotWeaponDef( client, i, &next ) ) {
-            break;
-        }
+        held[i] = client->weaponSlots[i].name;
+        ammo[i] = client->weaponSlots[i].clipAmmo +
+                  client->weaponSlots[i].reserveAmmo;
     }
-    if ( i == COD1_WEAPON_SLOT_NUM ) {
+    i = G_NextWeaponSlot( held, ammo, COD1_WEAPON_SLOT_NUM );
+    if ( i < 0 || !G_SlotWeaponDef( client, i, &next ) ) {
         client->currentWeaponSlot = client->reloadSlot = -1;
         trap_SendServerCommand( ent->s.number, "weapon none 0 0" );
         return;
@@ -741,6 +752,11 @@ void G_WeaponThink( gentity_t *ent, int msec )
         client->melee.time = client->melee.delay = 0;
         client->weaponTime = BG_WeaponSwitchMsec(
             switched && G_SlotWeaponDef( client, client->reloadSlot, &old ) ? &old : NULL, &wd );
+        /* switched away while the shot was still playing: spent is gone */
+        if ( switched && client->discardWeapon ) {
+            memset( &client->weaponSlots[client->reloadSlot], 0,
+                    sizeof( client->weaponSlots[0] ) );
+        }
         client->reloadSlot = client->currentWeaponSlot;
         client->weaponRaising = qtrue;
         client->deployFrac = 0;

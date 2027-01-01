@@ -91,13 +91,30 @@ void CL_PlayReloadAlias( const char *name, vec3_t origin, int entnum ) {
 	}
 }
 
-// the bolt sounds that are due, once a frame
-void CL_BoltSoundFrame( int now ) {
+void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
+
+// the bolt sounds that are due and other players' machine guns, once a frame
+void CL_WeaponSoundFrame( int now ) {
+	loopFire_t	l;
+	int			i;
 	boltSound_t	b;
 
 	while ( CL_BoltSoundNext( now, &b ) ) {
 		if ( clc.state == CA_ACTIVE ) {
 			CL_PlayReloadAlias( b.alias, b.local ? NULL : b.origin, b.entnum );
+		}
+	}
+	for ( i = 0; i < MAX_CLIENTS; i++ ) {
+		loopFireState_t	state = CL_LoopFireFrame( i, now, &l );
+
+		if ( state == LOOPFIRE_SILENT || clc.state != CA_ACTIVE ) {
+			continue;
+		}
+		// cgame clears the loops each frame, so add it after cgame has run
+		if ( state == LOOPFIRE_PLAYING ) {
+			CL_AddLoopAlias( i, l.origin, l.loop );
+		} else {
+			CL_PlaySoundAlias( l.stop, l.origin, i );
 		}
 	}
 }

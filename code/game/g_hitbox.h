@@ -5,6 +5,8 @@
 #ifdef STANDALONE
 
 // follows each live player's movement, once a server frame
+// an entity event about what a player does with their weapon
+void G_HitboxEvent( const gentity_t *ent, int event );
 void G_HitboxFrame( void );
 void G_HitboxShutdown( void );
 

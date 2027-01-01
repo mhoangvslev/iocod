@@ -458,7 +458,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
-    qboolean   canFire, shot;
+    qboolean   canFire, shot, interrupted;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -544,8 +544,9 @@ static void CL_WeaponThink( void )
         CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
     }
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ||
-         ( BG_WeaponDeploys( &cl_weapon.def ) && !cl_weapon.deployed ) ) {
+    interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
+        cl_weapon.melee.time > 0, cl_weapon.deployed );
+    if ( interrupted ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
@@ -555,9 +556,9 @@ static void CL_WeaponThink( void )
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
-    /* lowering the weapon or meleeing cuts the sound of a reload or of the
-     * bolt; either that runs its time is left to ring out */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time )
+    /* an interruption cuts the sound of a reload or of the bolt; either that
+     * runs its time is left to ring out */
+    if ( interrupted )
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
     else if ( cl_weapon.reload.state == RELOAD_NONE &&
               !( cl_weapon.def.boltAction && cl_weapon.weaponTime > 0 ) )
@@ -621,7 +622,8 @@ static void CL_WeaponThink( void )
         /* the next shot cuts the fire animation short */
         if ( shot ) {
             FireRound( cl_weapon.adsActive );
-        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
+        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) &&
+                    !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
@@ -643,7 +645,7 @@ static void CL_WeaponThink( void )
     case WA_LAST_SHOT:
         /* without an empty pose, hold the last frame: no animation at all
          * leaves the hands in their bind pose, across the view */
-        if ( cl_weapon.def.anims.emptyIdleAnim[0] &&
+        if ( !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) &&
              ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
         }
@@ -1206,6 +1208,11 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
         Q_strncpyz( cache[i].name, weapon, sizeof( cache[i].name ) );
         memset( &cache[i].def, 0, sizeof( cache[i].def ) );
         BG_ParseWeaponDef( weapon, &cache[i].def );
+    }
+    /* a shot is only heard of now and then: allow for the snapshot it rides in */
+    if ( act == WEAPON_ACT_FIRE && cache[i].def.loopFireSound[0] ) {
+        CL_LoopFireShot( entnum, cache[i].def.loopFireSound, cache[i].def.stopFireSound,
+            origin, cls.realtime + BG_WeaponFireMsec( &cache[i].def ) + 150 );
     }
     alias = BG_WeaponActionSound( &cache[i].def, act );
     if ( !alias[0] ) {

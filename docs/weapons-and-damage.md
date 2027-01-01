@@ -95,7 +95,7 @@ Not done: the stock blast is scaled by how much of the target is in sight, iocod
 A bullet does the weapon's `damage` up to `damageInnerRadius`, falls in a straight line to `minDamagePercent` of it at `damageOuterRadius`, and stays there. The result is truncated, then the hit location multiplier applies. Read from the bullet code of the stock UO game module.
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
-- Death: CoD means of death, weapon drop, no gibs, no engine scoring.
+- Death: CoD means of death, weapon drop, no gibs, no engine scoring. The killed callback gets the `sHitLoc` that the killing damage was applied with: what the damage callback passed to `finishPlayerDamage`, or the engine's own when no script decides. A suicide or telefrag reports `none`.
 - Use key: 128 units, facing dot 0.76.
 
 ## Bullets against players
@@ -121,7 +121,7 @@ Read from the Call of Duty 1 `game_mp` module and the multiplayer executable on 
 
 Not done:
 - Clients draw a snapshot behind the server, and there is no lag compensation.
-- Weapon actions (fire, reload, melee, switch) are not posed on the server, so the arms can differ from what is drawn during them.
+- Weapon actions (fire, reload, melee, switch) are posed on the server from the same events clients get. A melee block with several animations takes them in turn, counted separately by each client and the server, so a swing can be posed with a different one from the one drawn.
 - Rifle bullets stop at the first player; retail's penetration is not implemented.
 - Melee still uses the box and the height guess.
 - Nothing was compared shot for shot with the retail game.
@@ -161,6 +161,18 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 - A new weapon goes into its own slot. Primary weapons have two; with both full, the one in hand is dropped for it. With both full and something else in hand, neither is given up. A full pistol or grenade slot gives up what is in it.
 - Use takes what is within 128 units and roughly where the player looks.
 - Not done: the on-screen hint for the use key; weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more; the stock game's choice between several usable things also scores how centred each is.
+
+## The use key
+
+`+activate` is sent as the Quake III holdable-item button. CoD has no holdable items, so movement does not act on it; only the server does, to use what the player faces.
+## A spent launcher
+
+From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; not watched in the running game.
+
+- The Panzerfaust leaves the inventory in the move that fires it, but stays drawn for `fireTime` (1 s). Its fire animation throws the tube away, and the last frame stays.
+- Then `dropTime` (0.33 s) passes with no putaway animation or sound, and the next weapon is raised: the first with ammunition in slot order.
+- No tube lands on the ground, also when the player dies in that second.
+- iocod takes it from the inventory at the end of that second, or at once when the player switches or dies. Not done: the stock game holds a switch until `fireTime` is over, and other players play a throwing animation.
 
 ## Dropped weapons
 

@@ -3102,7 +3102,7 @@ void CL_Frame ( int msec ) {
 	SCR_UpdateScreen();
 
 #ifdef STANDALONE
-	CL_BoltSoundFrame( cls.realtime );
+	CL_WeaponSoundFrame( cls.realtime );
 #endif
 
 	// update audio

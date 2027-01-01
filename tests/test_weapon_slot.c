@@ -38,7 +38,21 @@ static void Swaps( void ) {
 	CHECK( G_PickupSlot( one, 0, 3, &drop ) == 3 && !drop );
 }
 
+// after a thrown away weapon: the first with ammunition, in slot order
+static void PicksTheNextWeapon( void ) {
+	const char *held[] = { "bar_mp", "", "colt_mp", "frag_mp", "", "", "" };
+	int         ammo[] = { 0, 0, 8, 2, 0, 0, 0 };
+	int         none[] = { 0, 0, 0, 0, 0, 0, 0 };
+	const char *empty[] = { "", "", "", "", "", "", "" };
+
+	CHECK( G_NextWeaponSlot( held, ammo, 7 ) == 2 );
+	// all dry: still something in the hands
+	CHECK( G_NextWeaponSlot( held, none, 7 ) == 0 );
+	CHECK( G_NextWeaponSlot( empty, none, 7 ) == -1 );
+}
+
 int main( void ) {
+	PicksTheNextWeapon();
 	PicksUp();
 	Swaps();
 	CHECK( G_WeaponSlotNumber( "primary" ) == 0 );

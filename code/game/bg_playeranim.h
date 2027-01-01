@@ -25,6 +25,10 @@ typedef enum {
 	PAL_JUMPBK,
 	PAL_LAND,
 	PAL_DEATH,
+	PAL_FIRE,
+	PAL_MELEE,
+	PAL_RELOAD,
+	PAL_DROP,		// switching weapons; the script has nothing for raising the new one
 	PAL_NUM_LISTS
 } playerAnimList_t;
 
@@ -95,6 +99,19 @@ qboolean	BG_PlayerAnimSelect( const playerAnimScript_t *script, int list,
 // and to the right of the way the player faces
 void		BG_PlayerAnimMovement( int eFlags, float forward, float right, playerAnimState_t *state );
 
+// what a player does with their weapon; the server says when
+typedef enum {
+	PAA_NONE,
+	PAA_FIRE,
+	PAA_RELOAD_START,
+	PAA_RELOAD_END,
+	PAA_MELEE,
+	PAA_SWITCH
+} playerAnimAction_t;
+
+// how long to hold an animation that is a single pose, msec
+#define PA_POSE_TIME		500
+
 // what a player is doing, from one snapshot to the next
 typedef struct {
 	int			eFlags;			// stance bits
@@ -113,6 +130,11 @@ typedef struct {
 	int					event;		// PAL_JUMP or PAL_LAND, 0 for none
 	int					eventTime;
 	playerAnimChoice_t	eventChoice;
+	// the weapon action under way, apart from the jump or landing
+	int					action;		// PAA_*, PAA_NONE for none
+	int					actionTime;
+	int					meleeCount;
+	playerAnimChoice_t	actionChoice;
 } playerAnimTrack_t;
 
 // the animations to pose a skeleton with
@@ -125,6 +147,14 @@ typedef struct {
 // follows a live player: movement on the ground, jumps and landings
 void		BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *track,
 				const playerAnimInput_t *in, int time );
+
+// the PAA_* an entity event stands for, PAA_NONE for any other
+int			BG_PlayerAnimEventAction( int event );
+
+// A weapon action of a tracked player, over whatever they were doing with it
+// before.  Call after BG_PlayerAnimTrack for the same time.
+void		BG_PlayerAnimAction( const playerAnimScript_t *script, playerAnimTrack_t *track,
+				int action, int time );
 
 // what to pose a tracked player with; animTime gives an animation's length in msec
 void		BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
