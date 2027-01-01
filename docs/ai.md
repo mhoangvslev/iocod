@@ -1,6 +1,6 @@
 # AI, navigation and skeletons
 
-The plan for bots (MP) and soldiers (SP). Only the interface below is built. See [single-player.md](single-player.md) for the order of work.
+The plan for bots (MP) and soldiers (SP). Of the AI itself only the interface below is built, plus the server-side posing of multiplayer players described under Skeleton. See [single-player.md](single-player.md) for the order of work.
 
 ## Decisions
 - **One AI module for SP and MP (maintainer, 2027-01-01).** Bots and soldiers share behaviour and animations, with a navigation mesh and Jolt, neither of which retail has.
