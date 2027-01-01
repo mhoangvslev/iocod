@@ -20,7 +20,7 @@ cmake --build build-tests --config Release
 ctest --test-dir build-tests -C Release --output-on-failure
 ```
 
-A new test is a `tests/test_<name>.c` and an `iocod_test(<name> <sources>)` line in `tests/CMakeLists.txt`. What may merge without the owner is in [merging.md](merging.md).
+A new test is a `tests/test_<name>.c` and an `iocod_test(<name> <sources>)` line in `tests/CMakeLists.txt`. Tests of the Python tools (`tests/test_testmap.py`) run from the same `ctest` when Python 3 is found. What may merge without the owner is in [merging.md](merging.md).
 
 ## Load test
 
@@ -32,6 +32,9 @@ Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, s
 
 ## Scoreboard
 `misc/scoreboard.py` loads every map and gametype pair and counts missing builtins; see [scoreboard.md](scoreboard.md).
+
+## Test maps
+`misc/testmap.py` writes and compiles small maps to run in retail and iocod; see [test-maps.md](test-maps.md).
 
 ## Sandbox
 `container/sandbox/sandbox.py` runs a client, a server or the stock game in Docker, off your desktop: scripted keys, mouse and screenshots. See [container/sandbox](../container/sandbox/README.md). It builds the Linux version only.

@@ -10,7 +10,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin` and `menuresponse`.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
-- Script menus, script HUD and client cvars are sent to the client.
+- Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
 
 ## Entities, server, bots
 - `g_spawn.c` accepts CoD spawn points and class names; turrets and vehicles become static models or placeholders.
@@ -38,3 +38,23 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 ## Respawning
 
 The stock gametype scripts respawn their players: they show a prompt, wait for the use key (or `scr_forcerespawn`), then call `self spawn()` and give the weapons. While a script runs the engine therefore never respawns anyone itself (`g_respawn.c`); Quake's `g_forcerespawn` (20 s by default) used to, which left the player with a pistol and the prompt still on screen.
+
+## Which settings a server may change
+
+`self setClientCvar(name, value)` reaches the player as the server command `scr_setcvar`. The client applies it only for the names listed in `serverCvars` (`code/cgame/cg_scrcvar.c`), compared without case; anything else is refused with a console warning.
+
+The list is every name the stock gametype scripts pass (all `.gsc` files in the retail `main` and `uo` packs, searched for `setClientCvar`; each passes a literal name):
+
+| Cvar | Used for |
+|---|---|
+| `cg_hudcompassMaxRange` | compass range |
+| `cg_objectiveText` | objective text |
+| `cl_stance` | forcing a player up where prone is not allowed |
+| `g_scriptMainMenu` | menu that Escape opens |
+| `g_scriptQuickMap` | quick map menu |
+| `scr_showweapontab` | showing the weapon tab |
+| `ui_weapontab` | weapon tab in the menus |
+
+To add one: find the script that needs it, check that a hostile server setting it could not harm the player (no file, network, password, name or input settings), add it to the list and to the tests in `tests/test_scr_cvar.c`, and say why here. Mod scripts that set other cvars get the warning.
+
+The Quake 3 engine has a second path, the `systeminfo` configstring. It is limited the same way (`code/client/cl_systeminfo.c`, tests in `tests/test_systeminfo.c`) to what the engine and game send: `fs_game`, `g_synchronousClients`, `pmove_fixed`, `pmove_msec`, `sv_cheats`, `sv_pakNames`, `sv_paks`, `sv_pure`, `sv_referencedPakNames`, `sv_referencedPaks`, `sv_serverid`, `sv_voipProtocol` and `timescale`. A new `CVAR_SYSTEMINFO` cvar in the game must be added there or clients ignore it.

@@ -11,7 +11,7 @@
 - Standalone only (~3611): alpha test or blend is guessed from the material name. `foliage_masked` images store the mask inverted (leaves are alpha 0, the empty card about 0.86), so they keep alpha below 0.5; other `_masked` images keep 0.5 and above. `_cullnone` in the name draws both sides. Leaves are not yet compared with stock for frost and brightness (there is no fog yet).
 - `tr_image_dds.c`: DXT1 alpha, and software DXT decoding for GLES and WebGL (base mip only).
 
-- Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. The sky takes the full fog colour; retail still shows clouds above the horizon. The transition time and cull distance are not used.
+- Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. Linear fog leaves the sky unfogged: the `env/foy` pictures are already painted flat, at about the `setCullFog` colour, from halfway down, with clouds above. Exponential fog still covers the sky, which has not been compared with retail. The sky shader's `sunfile` (`scripts/*.sun`: sun sprite, flare, glare) is ignored. The transition time and cull distance are not used.
 - Standalone defaults draw without HDR or post-processing (`r_hdr 0`, `r_postProcess 0`, `r_mapOverBrightBits 1`), which matches retail brightness indoors and on roofs on `mp_foy`. A saved config keeps its old `r_hdr` and `r_postProcess`.
 
 ## Models and animation
