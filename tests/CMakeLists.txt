@@ -40,6 +40,8 @@ iocod_test(damage_trigger ${SOURCE_DIR}/game/g_damage_trigger.c)
 iocod_test(weapon_slot ${SOURCE_DIR}/game/g_weaponslot.c)
 
 iocod_test(scr_startup ${SOURCE_DIR}/game/g_scr_startup.c)
+iocod_test(ai ${SOURCE_DIR}/game/g_ai.c)
+
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
 
