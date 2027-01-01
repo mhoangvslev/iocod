@@ -356,7 +356,6 @@ static float PM_CmdScale( usercmd_t *cmd ) {
 
 #ifdef STANDALONE
 // UO's sprint, as measured in the stock game: docs/movement.md
-#define SPRINT_SPEED_SCALE		1.6f
 #define SPRINT_BACK_SCALE		0.7f
 #define SPRINT_STRAFE_SCALE		0.8f
 #define SPRINT_DRAIN			(1.0f / 3.0f)	// fatigue per second
@@ -429,7 +428,7 @@ static float PM_SprintScale( void ) {
 	}
 	x = forward < 0 ? forward * SPRINT_BACK_SCALE : forward;
 	y = right * SPRINT_STRAFE_SCALE;
-	return SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
+	return BG_SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
 }
 #endif
 

@@ -1728,6 +1728,10 @@ int BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove,
 	}
 
 	wanted = speed * dir * stance * ( walking ? 0.4f : 1.0f );
+	// a sprinting stride is longer, so the steps come no faster
+	if ( pmFlags & PMF_SPRINTING ) {
+		wanted *= BG_SPRINT_SPEED_SCALE;
+	}
 	if ( wanted <= 0 ) {
 		return bobCycle;
 	}
