@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 165 parsed, 95 used.
+Totals: 293 attributes, 169 parsed, 104 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -25,8 +25,8 @@ Totals: 293 attributes, 165 parsed, 95 used.
 | `meleeAnim` | yes | yes | not located |
 | `reloadAnim` | yes | yes | not located |
 | `reloadEmptyAnim` | yes | yes | not located |
-| `reloadStartAnim` | yes |  | not located |
-| `reloadEndAnim` | yes |  | not located |
+| `reloadStartAnim` | yes | yes | not located |
+| `reloadEndAnim` | yes | yes | not located |
 | `raiseAnim` | yes | yes | not located |
 | `dropAnim` | yes | yes | not located |
 | `altRaiseAnim` | yes |  | not located |
@@ -152,9 +152,9 @@ Totals: 293 attributes, 165 parsed, 95 used.
 | `reloadTime` | yes | yes | reload, game, client |
 | `reloadEmptyTime` | yes | yes | reload, game, client |
 | `reloadAddTime` | yes | yes | reload, game, client |
-| `reloadStartTime` | yes |  | reload, game, client |
-| `reloadStartAddTime` | yes |  | reload, game, client |
-| `reloadEndTime` | yes |  | reload, game, client |
+| `reloadStartTime` | yes | yes | reload, game, client |
+| `reloadStartAddTime` | yes | yes | reload, game, client |
+| `reloadEndTime` | yes | yes | reload, game, client |
 | `dropTime` | yes |  | reload, game, client |
 | `raiseTime` | yes |  | reload, game, client |
 | `altDropTime` | yes |  | reload, game, client |
@@ -194,10 +194,10 @@ Totals: 293 attributes, 165 parsed, 95 used.
 | `doNotDrop` |  |  | game |
 | `killIcon` |  |  | game, client |
 | `wideKillIcon` |  |  | game, client |
-| `noPartialReload` |  |  | reload, game, client |
-| `segmentedReload` |  |  | reload, aim, game, client |
-| `reloadAmmoAdd` |  |  | reload, game, client |
-| `reloadStartAdd` |  |  | reload, game, client |
+| `noPartialReload` | yes | yes | reload, game, client |
+| `segmentedReload` | yes | yes | reload, aim, game, client |
+| `reloadAmmoAdd` | yes | yes | reload, game, client |
+| `reloadStartAdd` | yes | yes | reload, game, client |
 | `altWeapon` |  |  | game |
 | `dropAmmoMin` | yes |  | game |
 | `dropAmmoMax` | yes |  | game |

@@ -6,7 +6,7 @@ Standalone builds only, unless noted.
 - Definitions: `code/qcommon/bg_weapon_cod1.c` reads `weapons/sp`, then `weapons/mp`; unknown keys are ignored. Each attribute is listed in [weapon-files.md](weapon-files.md).
 - Server fire: `code/game/g_weapon_cod1.c` (hitscan, grenade, rocket, melee). Slots, pickup and drop are there too. `weaponslot <name or number>` takes the seven names in `g_weaponslot.c` and ignores any other.
 - Quake 3 ammo, default weapons, grapple, plasma and BFG are removed.
-- Client weapon state is in [client-and-hud.md](client-and-hud.md). The server trusts reload timing within ammo limits.
+- Client weapon state is in [client-and-hud.md](client-and-hud.md). Reloading runs on both, see [Reloading](#reloading).
 
 ## Hip fire spread
 - `code/qcommon/bg_spread_cod1.c`, following the stock UO game: a scale of 0 to 255 runs from the stance's `hipSpread*Min` to `hipSpreadMax`.
@@ -34,6 +34,15 @@ Standalone builds only, unless noted.
 - Like the stock engine, iocod adds the view kick to the angles of each user command, so it moves the aim as well as the view. The server needs nothing.
 - Gun kick turns only the weapon model: a spring with `GunKickAccel`, `SpeedDecay`, `StaticDecay`, `SpeedMax` (blended by how far the sights are up), held within `gunMaxPitch` and `gunMaxYaw`, and only for weapons with `aimDownSight`.
 - Unchecked: whether the stock server also bends shots by the gun kick, and recoil with no weapon or on a deployed machine gun. Not compared side by side in the running game.
+
+## Reloading
+`BG_ReloadStep` (`bg_reload_cod1.c`) follows the stock UO `PM_Weapon` and runs on the server (per usercmd) and the client (per frame). The client no longer tells the server how much it loaded (`rld` is gone).
+
+- A reload takes `reloadTime`, or `reloadEmptyTime` for an empty bullet weapon. The rounds go in at `reloadAddTime` in both cases.
+- `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
+- `noPartialReload` needs room for a whole group, or an empty weapon.
+- An empty weapon reloads by itself once its fire time is over.
+- Not done: `rechamberBoltTime`. The server does not know about raising, dropping or meleeing yet, so it can start a reload before the client does.
 
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
