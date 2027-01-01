@@ -4079,7 +4079,10 @@ a single large text block that can be scanned for shader names
 #define	MAX_SHADER_FILES	4096
 static void ScanAndLoadShaderFiles( void )
 {
-	char **shaderFiles;
+	char **shaderFiles, **effectFiles;
+	int numEffectFiles;
+	char *names[MAX_SHADER_FILES];
+	const char *dirs[MAX_SHADER_FILES];
 	char *buffers[MAX_SHADER_FILES] = {NULL};
 	char *p;
 	int numShaderFiles;
@@ -4092,6 +4095,8 @@ static void ScanAndLoadShaderFiles( void )
 	long sum = 0, summand;
 	// scan for shader files
 	shaderFiles = ri.FS_ListFiles( "scripts", ".shader", &numShaderFiles );
+	// CoD keeps the shaders of effects apart
+	effectFiles = ri.FS_ListFiles( "fxshaders", ".shader", &numEffectFiles );
 
 	if ( !shaderFiles || !numShaderFiles )
 	{
@@ -4099,8 +4104,19 @@ static void ScanAndLoadShaderFiles( void )
 		return;
 	}
 
-	if ( numShaderFiles > MAX_SHADER_FILES ) {
-		numShaderFiles = MAX_SHADER_FILES;
+	{
+		int count = 0;
+
+		// a later listed file wins a name, so one in scripts/ keeps its meaning
+		for ( i = 0; i < numEffectFiles && count < MAX_SHADER_FILES; i++, count++ ) {
+			names[count] = effectFiles[i];
+			dirs[count] = "fxshaders";
+		}
+		for ( i = 0; i < numShaderFiles && count < MAX_SHADER_FILES; i++, count++ ) {
+			names[count] = shaderFiles[i];
+			dirs[count] = "scripts";
+		}
+		numShaderFiles = count;
 	}
 
 	// load and parse shader files
@@ -4111,7 +4127,7 @@ static void ScanAndLoadShaderFiles( void )
 		// look for a .mtr file first
 		{
 			char *ext;
-			Com_sprintf( filename, sizeof( filename ), "scripts/%s", shaderFiles[i] );
+			Com_sprintf( filename, sizeof( filename ), "%s/%s", dirs[i], names[i] );
 			if ( (ext = strrchr(filename, '.')) )
 			{
 				strcpy(ext, ".mtr");
@@ -4119,7 +4135,7 @@ static void ScanAndLoadShaderFiles( void )
 
 			if ( ri.FS_ReadFile( filename, NULL ) <= 0 )
 			{
-				Com_sprintf( filename, sizeof( filename ), "scripts/%s", shaderFiles[i] );
+				Com_sprintf( filename, sizeof( filename ), "%s/%s", dirs[i], names[i] );
 			}
 		}
 		
@@ -4193,6 +4209,7 @@ static void ScanAndLoadShaderFiles( void )
 
 	// free up memory
 	ri.FS_FreeFileList( shaderFiles );
+	ri.FS_FreeFileList( effectFiles );
 
 	Com_Memset(shaderTextHashTableSizes, 0, sizeof(shaderTextHashTableSizes));
 	size = 0;

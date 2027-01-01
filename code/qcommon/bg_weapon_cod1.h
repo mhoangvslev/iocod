@@ -225,6 +225,8 @@ typedef struct {
     char  reloadEmptySound[MAX_QPATH];
     char  raiseSound[MAX_QPATH];
     char  putawaySound[MAX_QPATH];
+	char  projExplosionEffect[MAX_QPATH];
+	char  projExplosionType[16];
 } weaponDef_t;
 
 /*

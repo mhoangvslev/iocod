@@ -55,3 +55,13 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - `Line`, `Cylinder`, `Decal`, `Emitter` (and `emitfx`), `Sound`, `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
 - `playfxontag` and `playloopedfx`.
 - Muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).
+
+## Explosions
+
+- Stock grenade and rocket weapon files leave `projExplosionEffect` empty. The effect comes from `fx/iw_impacts.csv`: lines of `type,surface,effect`, no header, `#` lines are comments (often quoted), a blank effect plays nothing. UO adds `fx/gmi_impacts.csv` with the same columns for mortars, smoke grenades and its own bullet types.
+- The row is `<projExplosionType>_explode` (that mapping is inferred from the names) for the surface hit, or `default` when there is none. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
+- A weapon file that does name a `projExplosionEffect` uses it instead.
+- The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
+- Gaps: decals (no scorch mark) and camera shake are not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
+- Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
+- Which surface was hit on terrain and curves depends on the collision loader giving patches their surface flags; without it every ground blast is the generic one.
