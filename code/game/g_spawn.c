@@ -664,6 +664,12 @@ void SP_worldspawn( void ) {
 		G_Error( "SP_worldspawn: The first entity isn't 'worldspawn'" );
 	}
 
+#ifdef STANDALONE
+	// CoD: the map's north, for the compass
+	G_SpawnString( "northyaw", "0", &s );
+	trap_Cvar_Set( "g_northYaw", s );
+#endif
+
 	// make some data visible to connecting client
 	trap_SetConfigstring( CS_GAME_VERSION, GAME_VERSION );
 

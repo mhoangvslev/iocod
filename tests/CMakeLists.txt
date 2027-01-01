@@ -33,6 +33,8 @@ target_compile_definitions(test_hitloc PRIVATE QAGAME)
 iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
+iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
+
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
 set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
