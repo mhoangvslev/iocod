@@ -162,6 +162,15 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 - Use takes what is within 128 units and roughly where the player looks.
 - Not done: the on-screen hint for the use key; weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more; the stock game's choice between several usable things also scores how centred each is.
 
+## A spent launcher
+
+From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; not watched in the running game.
+
+- The Panzerfaust leaves the inventory in the move that fires it, but stays drawn for `fireTime` (1 s). Its fire animation throws the tube away, and the last frame stays.
+- Then `dropTime` (0.33 s) passes with no putaway animation or sound, and the next weapon is raised: the first with ammunition in slot order.
+- No tube lands on the ground, also when the player dies in that second.
+- iocod takes it from the inventory at the end of that second, or at once when the player switches or dies. Not done: the stock game holds a switch until `fireTime` is over, and other players play a throwing animation.
+
 ## Dropped weapons
 
 - A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.

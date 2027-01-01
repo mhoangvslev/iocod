@@ -629,7 +629,8 @@ static void CL_WeaponThink( void )
         /* the next shot cuts the fire animation short */
         if ( shot ) {
             FireRound( cl_weapon.adsActive );
-        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
+        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) &&
+                    !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
@@ -651,7 +652,7 @@ static void CL_WeaponThink( void )
     case WA_LAST_SHOT:
         /* without an empty pose, hold the last frame: no animation at all
          * leaves the hands in their bind pose, across the view */
-        if ( cl_weapon.def.anims.emptyIdleAnim[0] &&
+        if ( !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) &&
              ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
         }

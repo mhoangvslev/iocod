@@ -48,6 +48,24 @@ pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name
 	return used ? PICKUP_WEAPON : PICKUP_NONE;
 }
 
+// the first weapon with ammunition, else the first one, else -1
+int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
+	int i, any = -1;
+
+	for ( i = 0; i < numSlots; i++ ) {
+		if ( !held[i][0] ) {
+			continue;
+		}
+		if ( ammo[i] > 0 ) {
+			return i;
+		}
+		if ( any < 0 ) {
+			any = i;
+		}
+	}
+	return any;
+}
+
 // a maximum of 0 is no maximum
 int G_TakeAmmo( int have, int offered, int max ) {
 	if ( max > 0 && have + offered > max ) {
