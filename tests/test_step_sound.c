@@ -3,6 +3,7 @@
 #include "test.h"
 
 int main(void) {
+	vec3_t origin = { 10, 20, 100 }, mins, maxs, end;
 	char name[64];
 
 	CG_StepAlias(name, sizeof(name), "step_run", 19 << 20);
@@ -18,5 +19,12 @@ int main(void) {
 	CHECK(!strcmp(name, "step_run_dirt"));
 	CG_StepAlias(name, sizeof(name), "step_run", 31 << 20);
 	CHECK(!strcmp(name, "step_run_dirt"));
+
+	// the origin is at the feet: a box reaching below it starts inside the
+	// ground and finds no surface
+	CG_GroundProbe(origin, mins, maxs, end);
+	CHECK(mins[2] == 0);
+	CHECK(maxs[2] > mins[2]);
+	CHECK(end[0] == 10 && end[1] == 20 && end[2] < 100);
 	return TEST_RESULT();
 }

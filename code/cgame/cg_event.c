@@ -528,13 +528,11 @@ void CG_PainEvent( centity_t *cent, int health ) {
 // "step_run" or "land" for whatever the entity stands on
 static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
 	entityState_t	*es = &cent->currentState;
-	vec3_t			mins = { -15, -15, -24 }, maxs = { 15, 15, 16 };
-	vec3_t			end;
+	vec3_t			mins, maxs, end;
 	trace_t			trace;
 	char			name[MAX_QPATH];
 
-	VectorCopy( cent->lerpOrigin, end );
-	end[2] -= 32;
+	CG_GroundProbe( cent->lerpOrigin, mins, maxs, end );
 	CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
 
 	CG_StepAlias( name, sizeof( name ), kind, trace.surfaceFlags );
