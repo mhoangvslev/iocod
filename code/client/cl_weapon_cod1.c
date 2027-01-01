@@ -993,7 +993,10 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     re.ClearScene();
     if ( cl_weapon.handModel )
         AddViewmodelEnt( cl_weapon.handModel, modelOrigin, entityAxis );
-    if ( cl_weapon.gunModel )
+    /* the last grenade has left the hand, whatever the animation still does */
+    if ( cl_weapon.gunModel &&
+         !( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) &&
+            BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) )
         AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis );
 
     re.RenderScene( &refdef );

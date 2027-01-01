@@ -123,7 +123,7 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 
 - Pressing the trigger pulls the pin (`holdFireTime`). The grenade stays in the hand while the trigger is held and is thrown when it is let go, leaving the hand `fireDelay` later.
 - With `cookOffHold` (every MP grenade) the fuse runs only from the throw, unless the sights button is pressed or released while the grenade is held: that starts the cooking. A cooked grenade flies with what is left of `fuseTime`, and one held to the end goes off in the hand.
-- A spent grenade or launcher is not drawn again: after a cook-off the hand stays empty, and the putaway before the next weapon takes its time unseen.
+- The grenade is not drawn once the last one has left the hand, and the putaway of a spent grenade or launcher before the next weapon takes its time unseen.
 - A semi-automatic that comes up with the trigger still held does not fire until it is pulled again.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
