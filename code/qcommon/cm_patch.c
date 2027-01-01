@@ -1277,6 +1277,9 @@ static int CM_GenerateBoundaryForPoints(int surfacePlane, float *p1, float *p2) 
 	return CM_FindPlane( p1, p2, up );
 }
 
+// world units; without it a trace along a shared edge falls between the triangles
+#define TERRAIN_EDGE_SLACK	0.125f
+
 /**
  * @brief Generates a patchCollide_t structure for arbitrary triangle meshes for CoD1.
  * 
@@ -1377,6 +1380,7 @@ patchCollide_t *CM_GenerateTerrainCollide(int numVerts, const vec3_t *verts,
     pc = Hunk_Alloc(sizeof(*pc), h_high);
     pc->numPlanes = numPlanes;
     pc->numFacets = numFacets;
+    pc->edgeSlack = TERRAIN_EDGE_SLACK;
     pc->planes    = Hunk_Alloc(numPlanes * sizeof(patchPlane_t), h_high);
     pc->facets    = Hunk_Alloc(numFacets * sizeof(facet_t     ), h_high);
     Com_Memcpy(pc->planes, planes, numPlanes * sizeof(patchPlane_t));
@@ -1465,6 +1469,22 @@ void CM_TracePointThroughPatchCollide( traceWork_t *tw, const struct patchCollid
 		}
 		for ( j = 0 ; j < facet->numBorders ; j++ ) {
 			k = facet->borderPlanes[j];
+			if ( pc->edgeSlack > 0.0f ) {
+				// how far outside this edge the ray meets the facet
+				vec3_t	point;
+				float	outside;
+
+				if ( k < 0 ) {
+					continue;	// a flat side has no edge plane
+				}
+				VectorSubtract( tw->end, tw->start, point );
+				VectorMA( tw->start, intersect, point, point );
+				outside = DotProduct( point, pc->planes[k].plane ) - pc->planes[k].plane[3];
+				if ( ( facet->borderInward[j] ? -outside : outside ) > pc->edgeSlack ) {
+					break;
+				}
+				continue;
+			}
 			if ( frontFacing[k] ^ facet->borderInward[j] ) {
 				if ( intersection[k] > intersect ) {
 					break;
