@@ -379,16 +379,10 @@ void PM_StepSlideMove( qboolean gravity ) {
 	} else if ( pm->ps->jumpOriginZ < -0.001f ) {
 		// shouldn't happen, but be safe
 		goto downstep;
-	} else {
-		// jumpOriginZ == 0: not in a jump
-		// Q3-compatible check: don't step up when flying upward with no ground
-		if ( pm->ps->groundEntityNum == ENTITYNUM_NONE
-			&& !(pm->ps->pm_flags & PMF_JUMP_HELD)
-			&& pm->ps->velocity[2] > 0 ) {
-			// walked off an edge going up — allow step (CoD1 does)
-		} else if ( pm->ps->groundEntityNum == ENTITYNUM_NONE ) {
-			goto downstep;
-		}
+	} else if ( pm->ps->groundEntityNum == ENTITYNUM_NONE
+		&& !( ( pm->ps->pm_flags & PMF_ON_LADDER ) && pm->ps->velocity[2] > 0 ) ) {
+		// retail UO 1.51 steps in the air only during a jump or up a ladder
+		goto downstep;
 	}
 
 	// --- step-up: trace upward from start ---
@@ -463,8 +457,8 @@ void PM_StepSlideMove( qboolean gravity ) {
 				   + (slide_o[1] - start_o[1]) * start_v[1];
 	}
 
-	if ( stepXYdot + 0.001f < slideXYdot ) {
-		// step result went backwards — revert
+	if ( stepXYdot <= slideXYdot + 0.001f ) {
+		// the step got no further than the slide: retail keeps the slide
 		VectorCopy( slide_o, pm->ps->origin );
 		VectorCopy( slide_v, pm->ps->velocity );
 		if ( pm->debugLevel ) {

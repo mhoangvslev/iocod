@@ -1390,7 +1390,7 @@ static void PM_CrashLand( void ) {
 			}
 		} else if ( stepSound > 0 ) {
 			PM_AddEvent( EV_FALL_SHORT );
-		} else {
+		} else if ( fallHeight > 4.0f ) {
 			PM_AddEvent( PM_FootstepForSurface() );
 		}
 	}
