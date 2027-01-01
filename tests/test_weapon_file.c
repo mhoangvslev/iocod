@@ -435,6 +435,18 @@ static void LoopsTheFireSoundUntilTheFiringStops(void) {
 	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && !firing);
 }
 
+// lowering the weapon, a melee or picking up a machine gun end a reload
+static void InterruptsAReload(void) {
+	static weaponDef_t d;
+
+	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qfalse));
+	CHECK(BG_ReloadInterrupted(&d, qtrue, qfalse, qfalse));
+	CHECK(BG_ReloadInterrupted(&d, qfalse, qtrue, qfalse));
+	strcpy(d.weaponClass, "lmg");
+	CHECK(BG_ReloadInterrupted(&d, qfalse, qfalse, qfalse));	// sights released
+	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qtrue));
+}
+
 int main(void) {
 	ReadsTheMachineGunSounds();
 	LoopsTheFireSoundUntilTheFiringStops();
@@ -467,5 +479,6 @@ int main(void) {
 	RejectsAMissingFile();
 	RejectsAFileWithoutTheHeader();
 	TestActionSound();
+	InterruptsAReload();
 	return TEST_RESULT();
 }
