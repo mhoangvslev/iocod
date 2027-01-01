@@ -1,12 +1,14 @@
 include(utils/disable_warnings)
-include(utils/find_include_dirs)
+include(utils/submodule)
 
-set(INTERNAL_ZLIB_DIR ${SOURCE_DIR}/thirdparty/zlib-1.3.1)
+set(INTERNAL_ZLIB_DIR ${SOURCE_DIR}/thirdparty/zlib)
 
 if(USE_INTERNAL_ZLIB)
-    file(GLOB_RECURSE ZLIB_SOURCES ${INTERNAL_ZLIB_DIR}/*.c)
+    require_submodule(${INTERNAL_ZLIB_DIR})
+    submodule_sources(ZLIB_SOURCES ${INTERNAL_ZLIB_DIR}
+        "^(compress|deflate|infback|trees|uncompr|gz.*)\\.c$" *.c)
     disable_warnings(${ZLIB_SOURCES})
-    find_include_dirs(ZLIB_INCLUDE_DIRS ${INTERNAL_ZLIB_DIR})
+    set(ZLIB_INCLUDE_DIRS ${INTERNAL_ZLIB_DIR})
     set(ZLIB_DEFINITIONS NO_GZIP)
     list(APPEND SERVER_LIBRARY_SOURCES ${ZLIB_SOURCES})
     list(APPEND CLIENT_LIBRARY_SOURCES ${ZLIB_SOURCES})

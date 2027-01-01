@@ -1,0 +1,32 @@
+[submodule "code/thirdparty/zlib"]
+	path = code/thirdparty/zlib
+	url = https://github.com/madler/zlib.git
+	shallow = true
+[submodule "code/thirdparty/ogg"]
+	path = code/thirdparty/ogg
+	url = https://github.com/xiph/ogg.git
+	shallow = true
+[submodule "code/thirdparty/vorbis"]
+	path = code/thirdparty/vorbis
+	url = https://github.com/xiph/vorbis.git
+	shallow = true
+[submodule "code/thirdparty/opus"]
+	path = code/thirdparty/opus
+	url = https://github.com/xiph/opus.git
+	shallow = true
+[submodule "code/thirdparty/opusfile"]
+	path = code/thirdparty/opusfile
+	url = https://github.com/xiph/opusfile.git
+	shallow = true
+[submodule "code/thirdparty/openal-soft"]
+	path = code/thirdparty/openal-soft
+	url = https://github.com/kcat/openal-soft.git
+	shallow = true
+[submodule "code/thirdparty/curl"]
+	path = code/thirdparty/curl
+	url = https://github.com/curl/curl.git
+	shallow = true
+[submodule "code/thirdparty/SDL2"]
+	path = code/thirdparty/SDL2
+	url = https://github.com/libsdl-org/SDL.git
+	shallow = true
