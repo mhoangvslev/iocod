@@ -1,4 +1,5 @@
 # python misc/rtspike/test_export.py    (no game data: it builds its own tiny map)
+import os
 import struct
 import unittest
 
@@ -100,6 +101,50 @@ class Export(unittest.TestCase):
         data = ex.pack_scene(self.scene)
         self.assertEqual(data[:4], b'RTS1')
         self.assertEqual(struct.unpack_from('<7I', data, 4), (3, 3, 1, 4, 5, 1, 1))
+
+    def test_compressed_colour_is_decoded_for_laigter(self):
+        # one BC1 block: red, blue, then the two colours between them, row after row
+        block = struct.pack('<2H4B', 0xF800, 0x001F, 0xE4, 0xE4, 0xE4, 0xE4)
+        rgba = ex.decode_blocks({'width': 4, 'height': 4, 'format': ex.BC1, 'data': block})
+        self.assertEqual(rgba[:16], bytes((255, 0, 0, 255, 0, 0, 255, 255,
+                                          170, 0, 85, 255, 85, 0, 170, 255)))
+        alpha_first = ex.decode_blocks({'width': 4, 'height': 4, 'format': ex.BC3,
+                                        'data': bytes(8) + block})
+        self.assertEqual(alpha_first[:4], bytes((255, 0, 0, 255)))
+
+    def test_bmp_round_trip(self):
+        rgba = bytes((1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255))
+        self.assertEqual(ex.read_bmp(ex.write_bmp(2, 2, rgba)), (2, 2, rgba))
+
+    def test_normal_maps_are_added_and_named_by_the_materials(self):
+        scene = ex.build_scene(FILES.__getitem__, set(FILES), 'test')
+        colour = len(scene['textures'])
+        scene['textures'].append({'width': 0, 'height': 0, 'format': ex.JPEG, 'data': b'jpg'})
+        scene['materials'].append({'texture': colour, 'flags': ex.MASK})
+        seen = []
+
+        def laigter(inputs, outputs):  # stands in for the program: one map per picture
+            for name in sorted(os.listdir(inputs)):
+                seen.append(name)
+                stem, extension = os.path.splitext(name)
+                with open(os.path.join(inputs, name), 'rb') as source:
+                    data = source.read()
+                with open(os.path.join(outputs, f'{stem}_n{extension}'), 'wb') as out:
+                    out.write(data)
+
+        ex.add_normal_maps(scene, laigter)
+        # the grey stand-in texture 0 gets no map
+        self.assertEqual(seen, ['t1.bmp', 't2.bmp', 't3.bmp', 't4.bmp', 't5.jpg'])
+        for material in scene['materials']:
+            colour_map = scene['textures'][material['texture']]
+            normal = scene['textures'][material['flags'] >> 8]
+            if normal['format'] == ex.JPEG:
+                self.assertEqual(normal, colour_map)
+            else:  # the same colours; a normal map has no use for alpha
+                self.assertEqual(normal['data'][0::4], colour_map['data'][0::4])
+                self.assertEqual(normal['data'][2::4], colour_map['data'][2::4])
+            self.assertGreater(material['flags'] >> 8, colour)
+        self.assertEqual(scene['materials'][-1]['flags'] & 7, ex.MASK)
 
 
 if __name__ == '__main__':

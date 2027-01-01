@@ -26,7 +26,6 @@ Not part of the game. See docs/ray-tracing-spike.md.
 #define HFOV 80.0f
 #define FLAG_BOUNCE 1
 #define FLAG_BUMPS 2
-#define FLAG_MAPS 4
 #define WINDOW_SAMPLES 4		// per displayed frame, against grain
 
 static void Die(const char *what) {
@@ -1093,8 +1092,6 @@ int main(int argc, char **argv) {
 			view.baked = 1;
 		} else if (!strcmp(argv[a], "--no-bounce")) {
 			view.flags &= ~FLAG_BOUNCE;
-		} else if (!strcmp(argv[a], "--maps")) {
-			view.flags = (view.flags & ~FLAG_BUMPS) | FLAG_MAPS;
 		} else if (!strcmp(argv[a], "--no-bumps")) {
 			view.flags &= ~FLAG_BUMPS;
 		} else {

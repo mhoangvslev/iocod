@@ -35,9 +35,8 @@ layout(push_constant) uniform Push {
 } push;
 
 const uint MASK_ALPHA = 1u, MASK_INVERTED = 2u;
-const uint FLAG_BOUNCE = 1u, FLAG_BUMPS = 2u, FLAG_MAPS = 4u;
+const uint FLAG_BOUNCE = 1u, FLAG_BUMPS = 2u;
 const int BOUNCES = 2;
-const float BUMP_DEPTH = 3.0;	// how strongly brightness steps tilt the surface
 const uint RAY_SOLID = 1u, RAY_ALL = 3u;
 
 uint seed;
@@ -107,22 +106,14 @@ vec3 sky(vec3 dir) {
 	return c + push.sunColour.rgb * (smoothstep(0.9995, 0.9998, sun) * 8.0 + pow(max(sun, 0.0), 64.0) * 0.15);
 }
 
-// The texture's brightness read as height: bright stones stand out, dark mortar lies back
-float height(uint tex, vec2 uv) {
-	return dot(textureLod(textures[nonuniformEXT(tex)], uv, 0.0).rgb, vec3(0.299, 0.587, 0.114));
-}
-
+// The normal map Laigter made from the texture, if the scene has one
 vec3 bumped(Surface s, vec3 n) {
-	uint map = s.flags >> 8;		// a generated normal map, if the scene has one
-	if ((push.flags & FLAG_MAPS) != 0u && map != 0u) {
-		vec3 t = textureLod(textures[nonuniformEXT(map)], s.uv, 0.0).xyz * 2.0 - 1.0;
-		// the map's y points up the picture, against v
-		return normalize(s.tangent * t.x - s.bitangent * t.y + n * t.z);
-	}
-	vec2 texel = 1.5 / vec2(textureSize(textures[nonuniformEXT(s.texture)], 0));
-	float du = height(s.texture, s.uv + vec2(texel.x, 0.0)) - height(s.texture, s.uv - vec2(texel.x, 0.0));
-	float dv = height(s.texture, s.uv + vec2(0.0, texel.y)) - height(s.texture, s.uv - vec2(0.0, texel.y));
-	return normalize(n - (s.tangent * du + s.bitangent * dv) * BUMP_DEPTH);
+	uint map = s.flags >> 8;
+	if (map == 0u)
+		return n;
+	vec3 t = textureLod(textures[nonuniformEXT(map)], s.uv, 0.0).xyz * 2.0 - 1.0;
+	// the map's y points up the picture, against v
+	return normalize(s.tangent * t.x - s.bitangent * t.y + n * t.z);
 }
 
 // Light arriving straight from the sun or moon and from the lamps.
@@ -199,7 +190,7 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 		return linear(s.texel.rgb * textureLod(lightmaps, vec3(s.lightmapUV, float(s.lightmap)), 0.0).rgb * 2.0);
 	}
 	vec3 flatN = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
-	vec3 n = (push.flags & (FLAG_BUMPS | FLAG_MAPS)) != 0u ? bumped(s, flatN) : flatN;
+	vec3 n = (push.flags & FLAG_BUMPS) != 0u ? bumped(s, flatN) : flatN;
 	p += flatN * 0.1;
 	return albedo * (direct(p, flatN, n) + indirect(p, n));
 }

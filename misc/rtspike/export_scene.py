@@ -1,6 +1,10 @@
 """Pack one CoD or UO multiplayer map into a scene file for the ray tracing spike.
 
     python misc/rtspike/export_scene.py --data <game folder> mp_carentan carentan.rts
+        [--laigter <path to the laigter program>]
+
+With --laigter, code/thirdparty/laigter makes a normal map for each texture. It is run as its own
+program and reads and writes ordinary picture files.
 
 The output holds game data: keep it on your PC and never commit it.
 """
@@ -8,6 +12,8 @@ import argparse
 import os
 import re
 import struct
+import subprocess
+import tempfile
 import zipfile
 
 RGBA8, BC1, BC2, BC3, JPEG = range(5)
@@ -82,6 +88,112 @@ def decode_dds(data):
         return None
     size = max(1, (width + 3) // 4) * max(1, (height + 3) // 4) * (8 if kind == BC1 else 16)
     return {'width': width, 'height': height, 'format': kind, 'data': data[128:128 + size]}
+
+
+def decode_blocks(texture):
+    """The colour of a BC1, BC2 or BC3 picture as RGBA. Alpha is not decoded: nothing needs it."""
+    width, height, data = texture['width'], texture['height'], texture['data']
+    size = 8 if texture['format'] == BC1 else 16
+    out = bytearray(b'\xff') * (width * height * 4)
+    offset = size - 8  # BC2 and BC3 put their alpha block first
+    for top in range(0, height, 4):
+        for left in range(0, width, 4):
+            first, second, bits = struct.unpack_from('<2HI', data, offset)
+            offset += size
+            a, b = (((c >> 11) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31)
+                    for c in (first, second))
+            if first > second or texture['format'] != BC1:
+                colours = (a, b, tuple((2 * x + y) // 3 for x, y in zip(a, b)),
+                           tuple((x + 2 * y) // 3 for x, y in zip(a, b)))
+            else:
+                colours = (a, b, tuple((x + y) // 2 for x, y in zip(a, b)), (0, 0, 0))
+            colours = [bytes(c) for c in colours]
+            for y in range(top, min(top + 4, height)):
+                for x in range(left, min(left + 4, width)):
+                    at = (y * width + x) * 4
+                    out[at:at + 3] = colours[bits >> 2 * ((y - top) * 4 + x - left) & 3]
+    return bytes(out)
+
+
+def write_bmp(width, height, rgba):
+    """A 24 bit BMP, rows bottom up."""
+    padded = (width * 3 + 3) & ~3
+    rows = bytearray(padded * height)
+    for y in range(height):
+        row = rgba[(height - 1 - y) * width * 4:(height - y) * width * 4]
+        for channel in range(3):
+            rows[y * padded + 2 - channel:y * padded + width * 3:3] = row[channel::4]
+    return (struct.pack('<2sI4xI', b'BM', 54 + len(rows), 54) +
+            struct.pack('<IiiHHI20x', 40, width, height, 1, 24, 0) + bytes(rows))
+
+
+def read_bmp(data):
+    """(width, height, RGBA) of a 24 or 32 bit BMP with the usual BGR order."""
+    offset = struct.unpack_from('<I', data, 10)[0]
+    width, height, _, bits = struct.unpack_from('<iiHH', data, 18)
+    if data[:2] != b'BM' or bits not in (24, 32):
+        raise ValueError('not a 24 or 32 bit BMP')
+    size = bits // 8
+    padded = (width * size + 3) & ~3
+    rgba = bytearray(b'\xff') * (width * abs(height) * 4)
+    for y in range(abs(height)):
+        start = offset + (abs(height) - 1 - y if height > 0 else y) * padded
+        row = data[start:start + width * size]
+        for channel in range(3):
+            rgba[y * width * 4 + channel:(y + 1) * width * 4:4] = row[2 - channel::size]
+    return width, abs(height), bytes(rgba)
+
+
+def add_normal_maps(scene, laigter):
+    """Append a normal map for every texture in use; a material's flags name it from bit 8 up.
+
+    laigter(inputs, outputs) turns each picture in one folder into <name>_n in the other."""
+    used = sorted({m['texture'] for m in scene['materials'] if m['texture']})
+    normal_of = {}
+    with tempfile.TemporaryDirectory() as folder:
+        inputs, outputs = os.path.join(folder, 'in'), os.path.join(folder, 'out')
+        os.mkdir(inputs)
+        os.mkdir(outputs)
+        for index in used:
+            texture = scene['textures'][index]
+            if texture['format'] == JPEG:
+                extension, data = 'jpg', texture['data']
+            else:
+                rgba = texture['data'] if texture['format'] == RGBA8 else decode_blocks(texture)
+                extension, data = 'bmp', write_bmp(texture['width'], texture['height'], rgba)
+            with open(os.path.join(inputs, f't{index}.{extension}'), 'wb') as out:
+                out.write(data)
+        laigter(inputs, outputs)
+        for index in used:
+            jpeg = scene['textures'][index]['format'] == JPEG
+            path = os.path.join(outputs, f"t{index}_n.{'jpg' if jpeg else 'bmp'}")
+            if not os.path.exists(path):
+                continue
+            with open(path, 'rb') as source:
+                data = source.read()
+            if jpeg:
+                normal = {'width': 0, 'height': 0, 'format': JPEG, 'data': data}
+            else:
+                width, height, rgba = read_bmp(data)
+                normal = {'width': width, 'height': height, 'format': RGBA8, 'data': rgba}
+            normal_of[index] = len(scene['textures'])
+            scene['textures'].append(normal)
+    for material in scene['materials']:
+        material['flags'] |= normal_of.get(material['texture'], 0) << 8
+
+
+def run_laigter(program):
+    preset = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'laigter.preset')
+
+    def run(inputs, outputs):
+        environment = dict(os.environ)
+        if os.name != 'nt':
+            environment.setdefault('QT_QPA_PLATFORM', 'offscreen')  # no window needed
+        subprocess.run([os.path.abspath(program), '--no-gui', '-d', inputs, '-n', '-r', preset,
+                        '-l', outputs, '--flatten'], check=True, env=environment,
+                       stdout=subprocess.DEVNULL)
+
+    return run
 
 
 def load_texture(read, names, picture):
@@ -213,10 +325,13 @@ def main():
     parser.add_argument('--data', required=True, help='game folder holding main/ and uo/')
     parser.add_argument('map')
     parser.add_argument('output')
+    parser.add_argument('--laigter', help='the laigter program, to add normal maps')
     args = parser.parse_args()
     folders = [os.path.join(args.data, f) for f in ('main', 'uo')]
     read, names = open_game([f for f in folders if os.path.isdir(f)])
     scene = build_scene(read, names, args.map)
+    if args.laigter:
+        add_normal_maps(scene, run_laigter(args.laigter))
     with open(args.output, 'wb') as out:
         out.write(pack_scene(scene))
     print(f"{args.map}: {len(scene['opaque'])} opaque and {len(scene['blend'])} blended "

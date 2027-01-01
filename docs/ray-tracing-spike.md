@@ -8,6 +8,21 @@ The goal is ray-traced lighting and a time of day that can change, on more than 
 `VK_KHR_ray_query` runs on NVIDIA RTX, AMD RX 6000 and later, and Intel Arc. Cards without ray
 tracing hardware are not served by this; the OpenGL renderer stays for them.
 
+## Bumps: Laigter
+`code/thirdparty/laigter` is a vendored copy of [Laigter](https://github.com/azagaya/laigter)
+(GPL-3.0-or-later, see its `IOCOD.md`). The export runs it as a separate program; it is never linked
+into iocod. Building it needs Qt 6 and is not part of iocod's build or CI:
+
+```
+qmake6 <repository>/code/thirdparty/laigter/laigter.pro    # in an empty build folder
+make                                                       # MSVC: nmake
+```
+
+Then add `--laigter <path to laigter>` to the export. `misc/rtspike/laigter.preset` holds the
+settings: tiling on, no bevel round the edges (the default bevel shows as a seam on every repeat)
+and a strength of 180 instead of 250, which was too lumpy on plaster. It was compared with a few
+lines of blur-and-difference in the shader; Laigter's relief was smoother and was preferred.
+
 ## Run it
 Python 3, CMake and a C compiler. The Vulkan headers come from the Vulkan SDK, or are downloaded.
 
@@ -48,7 +63,8 @@ the Vulkan validation layer.
   changes, so the picture is grainy while moving and clears when still.
 - Exposure follows the average brightness of the last picture, only part of the way, so dim rooms
   stay dim (`RT_Exposure`).
-- Bumps are estimated in the shader from the texture's brightness; there are no material maps.
+- Bumps come from normal maps that Laigter makes from each texture at export (below). Without
+  `--laigter` the surfaces stay flat. There are no specular or roughness maps.
 - Solid, cut-out and blended triangles are separate acceleration structures. Cut-outs test the
   texture's alpha for each candidate hit; blended layers (dirt, grass edges) are drawn over the
   solid hit, nearest last. Sky surfaces are left out, so a ray that leaves the map sees the sky.
