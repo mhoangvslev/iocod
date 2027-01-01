@@ -366,6 +366,11 @@ rescan:
 		                 argc >= 4 ? atoi(Cmd_Argv(3)) : -1 );
 		return qfalse;  // don't pass to cgame
 	}
+	// CoD1: the script's setViewmodel(), the hands to draw
+	if ( !strcmp( cmd, "viewmodel" ) ) {
+		CL_WeaponSetHands( Cmd_Argv( 1 ) );
+		return qfalse;
+	}
 	// CoD1: server ammo sync (wa <clip> <reserve>)
 	if ( !strcmp( cmd, "wa" ) ) {
 		extern void CL_WeaponAmmoSync( int clipAmmo, int reserveAmmo );
@@ -820,19 +825,20 @@ CL_CGameRendering
 =====================
 */
 void CL_CGameRendering( stereoFrame_t stereo ) {
+#ifdef STANDALONE
+	CL_WeaponSetViewFov();	// before cgame computes the field of view
+#endif
 	VM_Call( cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying );
 	VM_Debug( 0 );
 #ifdef STANDALONE
 	/*
-	 * CoD1 client-side viewmodel path.
-	 * Optional second 2D pass keeps HUD above the weapon.
+	 * CoD1 client-side viewmodel path.  cgame draws only the 3D view above;
+	 * its HUD comes after the weapon so that the weapon cannot cover it.
 	 */
 	CL_DrawViewModel( stereo );
 	CL_DrawWeaponHud();
-	if ( Cvar_VariableIntegerValue( "cl_drawGunPostHud" ) ) {
-		VM_Call( cgvm, CG_DRAW_2D_ONLY, stereo );
-		VM_Debug( 0 );
-	}
+	VM_Call( cgvm, CG_DRAW_2D_ONLY, stereo );
+	VM_Debug( 0 );
 #endif
 }
 

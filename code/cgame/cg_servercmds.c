@@ -160,6 +160,7 @@ static void CG_ScrHud_ServerCommand( void )
 		elem->height = atoi( CG_Argv( 11 ) );
 		Q_strncpyz( elem->text, CG_Argv( 12 ), sizeof( elem->text ) );
 		Q_strncpyz( elem->shader, CG_Argv( 13 ), sizeof( elem->shader ) );
+		elem->align = atoi( CG_Argv( 14 ) );
 
 		if ( elem->scale <= 0.0f ) {
 			elem->scale = 0.35f;
