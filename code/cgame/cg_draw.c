@@ -1511,9 +1511,18 @@ static void CG_DrawIPrintLn( void ) {
 
 		/* Just draw simple text, no background */
 		for (i = cgs.iprintlnPos - 1; i >= cgs.iprintlnLastPos; i--) {
+#ifdef STANDALONE
+			// the game's proportional font, above the compass
+			int y = 350 - (cgs.iprintlnPos - 1 - i) * 12;
+
+			CG_Text_Paint( 6, y, 0.2f, colorWhite, cgs.iprintlnMsgs[i % chatHeight], 0, 0,
+				ITEM_TEXTSTYLE_SHADOWED );
+#else
 			int y = 420 - (cgs.iprintlnPos - i) * TINYCHAR_HEIGHT;
+
 			CG_DrawStringExt( 4, y, cgs.iprintlnMsgs[i % chatHeight], colorWhite,
 				qfalse, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+#endif
 		}
 	}
 }

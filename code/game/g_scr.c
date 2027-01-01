@@ -3251,7 +3251,8 @@ static int GScr_Fn_Print( gsc_Context *ctx )
     return 0;
 }
 
-/* Helper: build message from GSC args */
+/* Helper: build message from GSC args.  They are sent apart (\x15) so that the
+   client can translate them; a player is sent as their name. */
 static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize )
 {
     int  i, n = gsc_numargs( ctx );
@@ -3259,8 +3260,19 @@ static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize )
     int  offset = 0;
 
     buffer[ 0 ] = '\0';
-    for ( i = 0; i < n && offset < bufferSize - 1; i++ ) {
-        const char *arg = G_Scr_StringifyArg( ctx, i, buf, sizeof( buf ) );
+    for ( i = 0; i < n && offset < bufferSize - 2; i++ ) {
+        const gentity_t *ent = gsc_get_type( ctx, i ) == GSC_TYPE_OBJECT ?
+            G_Scr_GetEntityFromArg( ctx, i ) : NULL;
+        const char *arg;
+
+        if ( ent >= g_entities && ent < g_entities + MAX_CLIENTS && ent->client ) {
+            arg = ent->client->pers.netname;
+        } else {
+            arg = G_Scr_StringifyArg( ctx, i, buf, sizeof( buf ) );
+        }
+        if ( i ) {
+            buffer[ offset++ ] = '\x15';
+        }
         Q_strncpyz( buffer + offset, arg, bufferSize - offset );
         offset += strlen( buffer + offset );
     }

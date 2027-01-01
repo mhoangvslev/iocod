@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_main.c -- initialization and primary entry point for cgame
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "cg_scrmsg.h"
+#endif
 
 #if defined(MISSIONPACK) || defined(STANDALONE)
 #include "../ui/ui_shared.h"
@@ -1898,6 +1901,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	// Load CoD1 font for HUD text
 	Com_Memset( &cgs.hudFont, 0, sizeof( cgs.hudFont ) );
 	trap_R_RegisterFont( "fonts/fontImage", 16, &cgs.hudFont );
+	CG_LoadScriptMessages();
 	{
 		char game[MAX_QPATH];
 		trap_Cvar_VariableStringBuffer( "fs_game", game, sizeof( game ) );
