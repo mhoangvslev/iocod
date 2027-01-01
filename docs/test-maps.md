@@ -46,7 +46,7 @@ With the default sun (strength 1, 60 degrees up) the snow's lightmap is 110, 110
 `0.866 x 255 / 2`: **a lightmap value of 255 stands for twice full bright.**
 
 The same spectator view on Windows data, mean colour of the snow. Both games ran windowed in the
-[sandbox](../container/sandbox/README.md); iocod was `4b6df00`.
+[sandbox](../container/sandbox/README.md); iocod was `4b6df00`, before the fog change below.
 
 | Game and setting | Snow RGB |
 |---|---|
@@ -59,6 +59,11 @@ Retail's value is the texture (about 206, 211, 215) times the lightmap times two
 exposure lights the snow far more than that, and auto exposure then darkens the whole picture by the
 scene's average, so how white snow looks depends on what else is in view. Which factor in iocod's
 lightmap path is wrong has not been traced.
+
+The change that added map fog (`20884c7`) also moved the defaults to `r_hdr 0`, `r_postProcess 0` and
+`r_mapOverBrightBits 1`. With it the same view reads about 173, 176, 177, roughly 4% darker than
+retail (matching strips: 174-179 against 181; the two views differ a little in horizon height). The
+remaining difference is not traced.
 
 ## The `.map` format
 
