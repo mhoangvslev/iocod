@@ -13,6 +13,8 @@
 
 The server runs the stock character scripts, so it knows what each player is made of: `setModel` for the body, `attach` for head, helmet and gear, and the weapon file's `worldModel` for the current weapon slot. It publishes this per client in the `CS_CHARACTERS` configstring (`bg_character.c`): one word per model, `<CS_MODELS index>[:<tag>]`, the body first.
 
+The stock character scripts add webbing, pouches and canisters only when `g_useGear` is set (`character\_utility::useOptionalModels`). It defaults to 1: the stock game's third-person view shows that gear on a default listen server.
+
 cgame (`cg_character.c`) poses the body with a stock animation and skins every other model on that pose (`tr_xmodel_attach.c`):
 
 - **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
@@ -22,7 +24,7 @@ The translations in a player animation are offsets from the model's bind pose, n
 
 A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`).
 
-Known gaps: standing idle (`pb_stand_alert`) whatever the player does, dead players are not drawn, no corpses, no shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` and `mp_foy` with a test client; not yet compared side by side with the stock game.
+Known gaps: standing idle (`pb_stand_alert`) whatever the player does, dead players are not drawn, no corpses, no shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` and `mp_foy` with a test client; compared with the stock game's third-person view of the same soldier: same stance, helmet and weapon hold.
 
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.
