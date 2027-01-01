@@ -93,23 +93,21 @@ void G_ParseHitLocDmgTable( void )
 
 	/* Parse \name\value pairs */
 	while ( *p == '\\' ) {
-		p++;
-		/* read name */
-		token = p;
-		while ( *p && *p != '\\' ) p++;
-		if ( *p == '\\' ) *p++ = '\0';
+		token = ++p;
+		p += strcspn( p, "\\" );
+		if ( *p != '\\' ) {
+			break;	/* a name without a value */
+		}
+		*p++ = '\0';
 
 		/* find hit location index */
 		i = G_GetHitLocationIndexFromString( token );
 
-		/* read value */
-		token = p;
-		while ( *p && *p != '\\' ) p++;
-		if ( *p == '\\' ) *p++ = '\0';
-
+		/* read value, leaving p on the separator of the next pair */
 		if ( i >= 0 && i < HITLOC_NUM ) {
-			g_fHitLocDamageMult[i] = atof( token );
+			g_fHitLocDamageMult[i] = atof( p );
 		}
+		p += strcspn( p, "\\" );
 	}
 
 	G_Printf( "G_ParseHitLocDmgTable: loaded %d hit locations\n", HITLOC_NUM );

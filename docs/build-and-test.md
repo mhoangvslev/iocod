@@ -11,6 +11,17 @@ cmake --build build -- -k 0
 ## Game data
 You need your own copy of the game; never commit its files. UO is selected with `+set fs_game uo`.
 
+## Unit tests
+`tests/` builds on its own and needs no game data. CI runs it in the Linux, Windows MSVC and macOS jobs.
+
+```
+cmake -S tests -B build-tests
+cmake --build build-tests --config Release
+ctest --test-dir build-tests -C Release --output-on-failure
+```
+
+A new test is a `tests/test_<name>.c` and an `iocod_test(<name> <sources>)` line in `tests/CMakeLists.txt`. What may merge without the owner is in [merging.md](merging.md).
+
 ## Load test
 
 ```
@@ -18,6 +29,9 @@ python misc/load_test.py --data <game data folder>
 ```
 
 Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, script error or too few frames. It does not cover a client or a player.
+
+## Sandbox
+`container/sandbox/sandbox.py` runs a client, a server or the stock game in Docker, off your desktop: scripted keys, mouse and screenshots. See [container/sandbox](../container/sandbox/README.md). It builds the Linux version only.
 
 ## Platforms
 Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS are untested.

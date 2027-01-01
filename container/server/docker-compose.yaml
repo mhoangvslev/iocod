@@ -1,0 +1,13 @@
+services:
+    iocod-server:
+        restart: unless-stopped
+        image: iocod/base
+        ports:
+            - "28960:28960/udp"
+        volumes:
+            - "${IOCOD_DATA:?set IOCOD_DATA to your Call of Duty folder}:/usr/local/share/iocod:ro"
+            - iocod-home:/var/lib/iocod
+        command: ["+set", "fs_game", "uo", "+map", "mp_foy"]
+
+volumes:
+    iocod-home:
