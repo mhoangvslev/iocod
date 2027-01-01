@@ -1,4 +1,7 @@
-// Time of day for the ray tracing spike
+// The ray tracer's time of day
+#ifndef RT_SUN_H
+#define RT_SUN_H
+
 typedef struct {
 	float pitch, yaw;		// worldspawn "sundirection", Quake angles: negative pitch looks up
 	float colour[3];		// "suncolor"
@@ -20,3 +23,5 @@ void RT_Lighting(const rtMapSun_t *map, float hour, rtLighting_t *out);
 #define RT_EXPOSURE_REFERENCE 0.25f
 
 float RT_Exposure(float average, float lampScale);
+
+#endif

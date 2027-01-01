@@ -458,6 +458,15 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	backEnd.pc.c_surfaces += numDrawSurfs;
 
 	for (i = 0, drawSurf = drawSurfs ; i < numDrawSurfs ; i++, drawSurf++) {
+		// the ray-traced picture already holds the world's triangles
+		if ( backEnd.rtWorld && *drawSurf->surface == SF_TRIANGLES ) {
+			shader_t *tracedShader;
+			int tracedEntity, tracedFog, tracedDlight, tracedPshadow;
+
+			R_DecomposeSort( drawSurf->sort, &tracedEntity, &tracedShader, &tracedFog, &tracedDlight, &tracedPshadow );
+			if ( tracedEntity == REFENTITYNUM_WORLD && !tracedShader->isSky )
+				continue;
+		}
 		if ( drawSurf->sort == (unsigned)oldSort && drawSurf->cubemapIndex == oldCubemapIndex) {
 			if (backEnd.depthFill && shader && (shader->sort != SS_OPAQUE && shader->sort != SS_PORTAL))
 				continue;
@@ -981,6 +990,7 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 	// clear the z buffer, set the modelview, etc
 	RB_BeginDrawingView ();
+	backEnd.rtWorld = RB_RT_DrawWorld();
 
 	if (glRefConfig.framebufferObject && (backEnd.viewParms.flags & VPF_DEPTHCLAMP) && glRefConfig.depthClamp)
 	{

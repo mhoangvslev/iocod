@@ -34,6 +34,7 @@ set(RENDERER_GL2_SOURCES
     ${SOURCE_DIR}/qcommon/xmodel_file.c
     ${SOURCE_DIR}/qcommon/xanim_file.c
     ${SOURCE_DIR}/renderergl2/tr_postprocess.c
+    ${SOURCE_DIR}/renderergl2/tr_rt.c
     ${SOURCE_DIR}/renderergl2/tr_scene.c
     ${SOURCE_DIR}/renderergl2/tr_shade.c
     ${SOURCE_DIR}/renderergl2/tr_shade_calc.c
@@ -45,6 +46,18 @@ set(RENDERER_GL2_SOURCES
     ${SOURCE_DIR}/renderergl2/tr_vbo.c
     ${SOURCE_DIR}/renderergl2/tr_world.c
 )
+
+# The ray-traced world needs only Vulkan's headers: the loader is opened at run time
+find_path(VULKAN_HEADERS vulkan/vulkan.h
+    HINTS ${SOURCE_DIR}/thirdparty/vulkan-headers/include $ENV{VULKAN_SDK}/Include $ENV{VULKAN_SDK}/include)
+if(VULKAN_HEADERS)
+    list(APPEND RENDERER_GL2_SOURCES
+        ${SOURCE_DIR}/rtworld/rt_core.c
+        ${SOURCE_DIR}/rtworld/rt_entities.c
+        ${SOURCE_DIR}/rtworld/rt_sun.c)
+else()
+    message(STATUS "No Vulkan headers: building without ray tracing")
+endif()
 
 file(GLOB RENDERER_GL2_SHADER_SOURCES ${SOURCE_DIR}/renderergl2/glsl/*.glsl)
 
@@ -92,5 +105,17 @@ if(USE_RENDERER_DLOPEN)
     target_link_options(        ${RENDERER_GL2_BINARY} PRIVATE ${RENDERER_LINK_OPTIONS})
 
     set_output_dirs(${RENDERER_GL2_BINARY})
+endif()
+
+if(VULKAN_HEADERS)
+    # a static build compiles these sources into the client instead
+    set(RENDERER_GL2_TARGET ${RENDERER_GL2_BINARY})
+    if(TARGET ${RENDERER_GL2_TARGET})
+        target_include_directories(${RENDERER_GL2_TARGET} PRIVATE ${VULKAN_HEADERS})
+        target_compile_definitions(${RENDERER_GL2_TARGET} PRIVATE USE_RAYTRACING)
+    else()
+        list(APPEND RENDERER_INCLUDE_DIRS ${VULKAN_HEADERS})
+        list(APPEND RENDERER_DEFINITIONS USE_RAYTRACING)
+    endif()
 endif()
 
