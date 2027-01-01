@@ -890,6 +890,7 @@ void CL_CGameRendering( stereoFrame_t stereo ) {
 	 * its HUD comes after the weapon so that the weapon cannot cover it;
 	 * the scoreboard goes over both.
 	 */
+	CL_WeaponLoopSound();
 	CL_DrawViewModel( stereo );
 	CL_DrawWeaponHud();
 	VM_Call( cgvm, CG_DRAW_2D_ONLY, stereo );

@@ -54,7 +54,17 @@ static void NamesAndIndexesAgree(void) {
 	CHECK(!strcmp(G_GetHitLocationString(HITLOC_NUM), "none"));
 }
 
+// the killed callback is told where the killing damage hit
+static void KillReportsWhereItWasHit(void) {
+	CHECK(G_KillHitLoc(HITLOC_HEAD, MOD_HEAD_SHOT) == HITLOC_HEAD);
+	CHECK(G_KillHitLoc(HITLOC_LEFT_FOOT, MOD_FALLING) == HITLOC_LEFT_FOOT);
+	// nobody shot a suicide or a telefrag, whatever hit them before
+	CHECK(G_KillHitLoc(HITLOC_HEAD, MOD_SUICIDE) == HITLOC_NONE);
+	CHECK(G_KillHitLoc(HITLOC_HEAD, MOD_TELEFRAG) == HITLOC_NONE);
+}
+
 int main(void) {
+	KillReportsWhereItWasHit();
 	DefaultsWithoutAFile();
 	ReadsMultipliersFromTheTable();
 	KeepsDefaultsOnABadHeader();

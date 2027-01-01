@@ -12,6 +12,8 @@ static struct {
 // at most one waiting bolt a player; an empty alias is a free slot
 static boltSound_t bolts[MAX_CLIENTS];
 
+static loopFire_t loops[MAX_CLIENTS];
+
 static void DropBolt( int entnum ) {
 	if ( entnum >= 0 && entnum < MAX_CLIENTS ) {
 		bolts[entnum].alias[0] = 0;
@@ -28,6 +30,9 @@ void CL_ReloadSoundStarted( int entnum, int sfx, qboolean local ) {
 
 static void Cut( int entnum ) {
 	DropBolt( entnum );
+	if ( entnum >= 0 && entnum < MAX_CLIENTS ) {
+		loops[entnum].loop[0] = 0;
+	}
 	if ( entnum >= 0 && entnum < MAX_GENTITIES && reloading_[entnum].sfx ) {
 		S_StopShapedSound( entnum, reloading_[entnum].sfx, reloading_[entnum].local );
 		reloading_[entnum].sfx = 0;
@@ -84,4 +89,32 @@ qboolean CL_BoltSoundNext( int now, boltSound_t *out ) {
 		}
 	}
 	return qfalse;
+}
+
+void CL_LoopFireShot( int entnum, const char *loop, const char *stop, const float *origin, int until ) {
+	loopFire_t	*l;
+
+	if ( entnum < 0 || entnum >= MAX_CLIENTS ) {
+		return;
+	}
+	l = &loops[entnum];
+	l->until = until;
+	VectorCopy( origin, l->origin );
+	Q_strncpyz( l->loop, loop, sizeof( l->loop ) );
+	Q_strncpyz( l->stop, stop, sizeof( l->stop ) );
+}
+
+loopFireState_t CL_LoopFireFrame( int entnum, int now, loopFire_t *out ) {
+	loopFire_t	*l;
+
+	if ( entnum < 0 || entnum >= MAX_CLIENTS || !loops[entnum].loop[0] ) {
+		return LOOPFIRE_SILENT;
+	}
+	l = &loops[entnum];
+	*out = *l;
+	if ( now < l->until ) {
+		return LOOPFIRE_PLAYING;
+	}
+	l->loop[0] = 0;
+	return LOOPFIRE_ENDED;
 }

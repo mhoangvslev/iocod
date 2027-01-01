@@ -600,6 +600,11 @@ qboolean BG_WeaponReady( const weaponDef_t *def, qboolean deployed, float adsFra
 	return !BG_WeaponDeploys( def ) || ( deployed && adsFrac >= 0.99f );
 }
 
+qboolean BG_ReloadInterrupted( const weaponDef_t *def, qboolean dropping, qboolean melee,
+	qboolean deployed ) {
+	return dropping || melee || ( BG_WeaponDeploys( def ) && !deployed );
+}
+
 // the loop lasts from a shot until the weapon is ready again with no next one
 qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean shot,
 	int weaponTime ) {

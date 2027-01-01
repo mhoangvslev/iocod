@@ -94,6 +94,30 @@ static void TimesTheBoltByTheWeaponFile(void) {
 	CHECK(BG_WeaponBoltDelayMsec(&d) == -1);
 }
 
+static void LoopsAMachineGunWhileItShoots(void) {
+	vec3_t from = { 1, 2, 3 };
+	loopFire_t l;
+
+	CL_LoopFireShot(5, "mg_loop", "mg_cooldown", from, 1000);
+	CHECK(CL_LoopFireFrame(5, 999, &l) == LOOPFIRE_PLAYING);
+	CHECK(!strcmp(l.loop, "mg_loop") && l.origin[2] == 3);
+	// the next shot holds it on
+	CL_LoopFireShot(5, "mg_loop", "mg_cooldown", from, 1200);
+	CHECK(CL_LoopFireFrame(5, 1100, &l) == LOOPFIRE_PLAYING);
+	// no shot in time: it stops once, and the cool-down plays
+	CHECK(CL_LoopFireFrame(5, 1200, &l) == LOOPFIRE_ENDED && !strcmp(l.stop, "mg_cooldown"));
+	CHECK(CL_LoopFireFrame(5, 1300, &l) == LOOPFIRE_SILENT);
+}
+
+static void DropsTheLoopWithTheWeapon(void) {
+	vec3_t from = { 0, 0, 0 };
+	loopFire_t l;
+
+	CL_LoopFireShot(5, "mg_loop", "mg_cooldown", from, 1000);
+	CL_ReloadSoundAct(5, WEAPON_ACT_NONE);
+	CHECK(CL_LoopFireFrame(5, 900, &l) == LOOPFIRE_SILENT);
+}
+
 int main(void) {
 	CutsAnInterruptedReload();
 	LeavesAFinishedReloadToRingOut();
@@ -101,5 +125,7 @@ int main(void) {
 	PlaysTheBoltAfterTheShot();
 	DropsTheBoltWithTheWeapon();
 	TimesTheBoltByTheWeaponFile();
+	LoopsAMachineGunWhileItShoots();
+	DropsTheLoopWithTheWeapon();
 	return TEST_RESULT();
 }
