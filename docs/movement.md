@@ -5,6 +5,9 @@ Mainly `code/game/bg_pmove.c`. Source comments cite the CoD1 Linux game library,
 ## What is added
 - **Tuning:** acceleration 9, friction 5.5, crouch and prone speeds. Player heights 72, 48, 20; eyes 60, 40, 11; origin at the feet.
 - **Stances:** stand, crouch, prone, with smoothed eye height.
+- **Stairs** (retail UO 1.51, from the binaries): a move on the ground that changes height raises one step event, up or down. The view catches up in 100 ms, the player loses speed on the step and the walk cycle is hurried.
+- **Walk cycle and view bob** (retail UO 1.51): the cycle follows speed, stance and direction. The camera moves up, down and sideways and does not tilt.
+  Numbers and source: [stairs-and-view-bob.md](stairs-and-view-bob.md).
 - **Jump:** 39 units, 500 ms cooldown, slowdown on landing.
 - **Ladders**, **lean**, **fall damage**, jump step-up (`bg_slidemove.c`), `ufo` mode.
 - **Shellshock:** speed scaled to 0.4, set by script.
@@ -15,6 +18,7 @@ Most of it is standalone only. Tuning constants, player sizes and ladders are no
 ## Gaps
 - Prone limits pitch but not yaw.
 - Fall damage heights are hard-coded.
+- Not ported from retail: the gun's own bob, the view kick of `adsViewBobMult` on the sights, and the landing dip. Retail CoD1 was not checked for stairs or bob.
 - Ladder code writes values that do not fit the 4-bit `movementDir`.
 
 ## Decisions
