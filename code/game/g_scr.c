@@ -2012,28 +2012,23 @@ static void G_SendWeaponToClient( int clientNum, const char *weapName,
    GSC weapon methods — called on player entity objects
    ========================================================================= */
 
-/* self giveWeapon( weaponName ) */
-static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
+/* Put the weapon into a free slot.  Returns the slot, or -1. */
+static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *wd )
 {
-    gentity_t   *ent = G_Scr_GetSelf( ctx );
-    const char  *weapName;
-    weaponDef_t wd;
     int         slotIdx;
 
-    if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
-    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
-    if ( !G_IsValidWeaponName( weapName ) ) return 0;
+    if ( !G_IsValidWeaponName( weapName ) ) return -1;
 
     /* already have it? */
-    if ( G_FindWeaponSlot( ent->client, weapName ) >= 0 ) return 0;
+    if ( G_FindWeaponSlot( ent->client, weapName ) >= 0 ) return -1;
 
     /* parse weapon def to get slot type and ammo */
-    if ( !BG_ParseWeaponDef( weapName, &wd ) ) {
+    if ( !BG_ParseWeaponDef( weapName, wd ) ) {
         G_Printf( "GSC giveWeapon: unknown weapon '%s'\n", weapName );
-        return 0;
+        return -1;
     }
 
-    slotIdx = G_WeaponSlotForName( wd.weaponSlot );
+    slotIdx = G_WeaponSlotForName( wd->weaponSlot );
 
     /* if slot occupied, try next available of same type or overflow slots */
     if ( ent->client->weaponSlots[slotIdx].name[0] ) {
@@ -2053,15 +2048,50 @@ static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
         }
         if ( found < 0 ) {
             G_Printf( "GSC giveWeapon: no empty slot for '%s'\n", weapName );
-            return 0;
+            return -1;
         }
         slotIdx = found;
     }
 
     Q_strncpyz( ent->client->weaponSlots[slotIdx].name, weapName,
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
-    ent->client->weaponSlots[slotIdx].clipAmmo    = wd.clipSize;
-    ent->client->weaponSlots[slotIdx].reserveAmmo = wd.startAmmo;
+    ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
+    ent->client->weaponSlots[slotIdx].reserveAmmo = wd->startAmmo;
+
+    return slotIdx;
+}
+
+qboolean G_Scr_GiveWeaponInHand( gentity_t *ent, const char *weapName )
+{
+    weaponDef_t wd;
+    int         slot;
+
+    slot = G_FindWeaponSlot( ent->client, weapName );
+    if ( slot < 0 ) {
+        slot = G_Scr_AddWeapon( ent, weapName, &wd );
+    }
+    if ( slot < 0 ) {
+        return qfalse;
+    }
+    ent->client->currentWeaponSlot = slot;
+    G_SendWeaponToClient( ent->s.number, weapName,
+        ent->client->weaponSlots[slot].clipAmmo,
+        ent->client->weaponSlots[slot].reserveAmmo );
+    return qtrue;
+}
+
+/* self giveWeapon( weaponName ) */
+static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
+{
+    gentity_t   *ent = G_Scr_GetSelf( ctx );
+    const char  *weapName;
+    weaponDef_t wd;
+    int         slotIdx;
+
+    if ( !ent || !ent->client || gsc_numargs( ctx ) < 1 ) return 0;
+    weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
+    slotIdx = G_Scr_AddWeapon( ent, weapName, &wd );
+    if ( slotIdx < 0 ) return 0;
 
     /* auto-switch if player has no current weapon */
     if ( ent->client->currentWeaponSlot < 0 ) {
