@@ -82,6 +82,7 @@ typedef struct patchCollide_s {
 	patchPlane_t	*planes;
 	int		numFacets;
 	facet_t	*facets;
+	float	edgeSlack;			// how far past a facet's edge a point trace still hits
 } patchCollide_t;
 
 

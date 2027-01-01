@@ -56,7 +56,7 @@ Each play picks one row among those in range of the listener, weighted by `proba
 
 - Retail plays at 0.8 of a volume drawn from `vol_min` to `vol_max`, with a pitch drawn from its range.
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
-- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md).
+- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md). A machine gun has no `fireSound`: its `loopFireSound` plays from the first shot until it is ready again with no next one, and then `stopFireSound` (the cool-down) plays once (`BG_LoopFireStep`). Other players' machine guns are still silent, and this has not been compared with the stock game by ear.
 - Another player's shot, reload and raise play `fireSound`, `reloadSound` and `raiseSound` at their position, from the weapon file of the weapon in their hand. cgame passes the weapon's name and the action to the client, which reads the file.
 
 ## MP3
@@ -71,7 +71,7 @@ cgame turns the footstep and fall events into `step_run_<surface>` and `land_<su
 
 The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
 
-Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. `step_sprint_*` and `gear_rattle_*` are not used.
+Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. A sprinting player's own steps are `step_sprint_<surface>` with `gear_rattle_sprint` ([movement.md](movement.md#seen-and-heard)); the other `gear_rattle_*` are not used.
 
 ## Loop sounds
 
@@ -95,7 +95,7 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 
 - Other players' melee and the end of their reload are silent, and their last round and empty reload sound like any other: the [weapon event](weapons-and-damage.md#what-other-players-are-told) does not carry the clip.
 - The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
-- Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
+- Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, `pickupSound`, melee.
 - OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.
 - Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.

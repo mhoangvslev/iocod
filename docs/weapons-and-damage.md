@@ -27,9 +27,29 @@ Standalone builds only, unless noted.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
 
 ## Aiming down sights
-- The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not.
+- The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not. A light machine gun differs, see below.
 - The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
 - Not done: `adsReloadTransTime` and the overlay's own timing.
+
+## Light machine guns
+Weapons of class `lmg` (the MG34) are set down before they can be used. Read from the stock UO game and client modules, not watched in the running game.
+
+Stock behaviour:
+- The sights input (`+ads`, or `toggle cl_run`) deploys; there is no key of its own. Undeployed it cannot fire or reload.
+- With a mount surface 15 units ahead (contents 0x4000, `textures/common/hmgstanding`, or 0x400000, `hmgcrouching`, checked at the feet plus 1) the player stays standing or crouched; anywhere else on the ground they are put prone.
+- Setting down takes `adsTransInTime` with `lmgDeployAnim` stretched to it, picking up `adsTransOutTime` with `lmgBreakdownAnim`; `lmgDeployedAnim` is the idle pose. `deploySound` and `breakdownSound` go with them. It fires once the sights fraction reaches 0.99.
+- Deployed, the player cannot move, jump, lean, change stance, melee or use. Yaw is held within 55 degrees (`bg_lmg_yawcap`) and pitch within 45.
+- Letting go of the sights, another weapon, leaving the ground or death end it.
+
+iocod: pmove sets it down (`PM_Deploy`, so the client predicts it) and keeps it in two new player stats, `STAT_DEPLOY` and `STAT_DEPLOY_YAW`; the server weapon code sets `DEPLOY_LMG` when the held weapon may be set down, and both sides gate firing and reloading with `BG_WeaponReady`.
+
+Not done:
+- `trigger_mount` entities, the "setup your weapon" hint and icon, and the refusal message when lying down does not fit (iocod does not check that going prone fits).
+- The stock camera moves 19 units back while deployed, and its shots start 19 units ahead of the eye.
+- The yaw is centred on the view at deploy time, also when already prone (stock uses the body's direction), and pitch on level.
+- Walking speed and no melee while picking the gun up.
+- Bots do not know to deploy, and other players are not shown doing it.
+- Map machine guns (`misc_mg42`) are a separate system.
 
 ## Recoil
 `bg_kick_cod1.c`, read from the stock UO modules and executable.
@@ -126,6 +146,21 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - The grenade is not drawn once the last one has left the hand, and the putaway of a spent grenade or launcher before the next weapon takes its time unseen.
 - A semi-automatic that comes up with the trigger still held does not fire until it is pulled again.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
+
+## Picking up
+
+From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weapon`), by disassembly.
+
+| Lying there | Walking over it | Use key |
+|---|---|---|
+| a weapon not carried | nothing | takes it |
+| a weapon or grenade already carried | takes its ammunition, if there is room | the same |
+| health | taken if hurt | taken if hurt |
+
+- The ammunition taken is the item's clip and reserve together, up to the weapon file's maximum. The item is then gone even if only part fitted.
+- A new weapon goes into its own slot. Primary weapons have two; with both full, the one in hand is dropped for it. With both full and something else in hand, neither is given up. A full pistol or grenade slot gives up what is in it.
+- Use takes what is within 128 units and roughly where the player looks.
+- Not done: the on-screen hint for the use key; weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more; the stock game's choice between several usable things also scores how centred each is.
 
 ## Dropped weapons
 

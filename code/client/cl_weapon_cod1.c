@@ -62,7 +62,10 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_RELOAD_END   13
 #define WA_RECHAMBER    14
 #define WA_HOLDFIRE     15
-#define WA_COUNT        16
+#define WA_DEPLOY       16   /* a machine gun being set down */
+#define WA_DEPLOYED     17
+#define WA_BREAKDOWN    18
+#define WA_COUNT        19
 
 /* ===========================================================================
    Weapon state struct
@@ -78,6 +81,8 @@ typedef struct {
     qhandle_t   worldModel;
 
     qhandle_t   anims[WA_COUNT];
+    qboolean    loopFiring;     /* loopFireSound is playing */
+    qboolean    deployed;       /* a machine gun is set down */
     int         currentAnim;
     int         animStartTime;
 
@@ -160,6 +165,9 @@ static float StateDuration( int animSlot, float seconds )
 
 static void SetAnim( int anim )
 {
+    if ( cl_weapon.deployed && ( anim == WA_IDLE || anim == WA_EMPTY_IDLE ) &&
+         cl_weapon.anims[WA_DEPLOYED] )
+        anim = WA_DEPLOYED;
     cl_weapon.currentAnim   = anim;
     cl_weapon.animStartTime = cls.realtime;
 }
@@ -229,6 +237,9 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
     cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
     cl_weapon.anims[WA_HOLDFIRE]     = LoadAnim( d->anims.holdFireAnim    );
+    cl_weapon.anims[WA_DEPLOY]       = LoadAnim( d->anims.lmgDeployAnim    );
+    cl_weapon.anims[WA_DEPLOYED]     = LoadAnim( d->anims.lmgDeployedAnim  );
+    cl_weapon.anims[WA_BREAKDOWN]    = LoadAnim( d->anims.lmgBreakdownAnim );
     if ( !cl_weapon.anims[WA_EMPTY_IDLE] )
         cl_weapon.anims[WA_EMPTY_IDLE] = cl_weapon.anims[WA_IDLE];
 
@@ -316,12 +327,32 @@ void CL_WeaponAmmoSync( int clipAmmo, int reserveAmmo )
 
 static qboolean IsIdleAnim( int anim )
 {
-    return ( anim == WA_IDLE || anim == WA_EMPTY_IDLE );
+    return ( anim == WA_IDLE || anim == WA_EMPTY_IDLE || anim == WA_DEPLOYED );
 }
 
 static float ElapsedSec( void )
 {
     return (float)( cls.realtime - cl_weapon.animStartTime ) / 1000.0f;
+}
+
+/* pmove sets a machine gun down and picks it up; show and sound it */
+static void DeployThink( void )
+{
+    qboolean on = BG_WeaponDeploys( &cl_weapon.def ) &&
+        ( cl.snap.ps.stats[STAT_DEPLOY] & DEPLOY_ON ) &&
+        cl_weapon.currentAnim != WA_RAISE && cl_weapon.currentAnim != WA_DROP;
+    int anim = on ? WA_DEPLOY : WA_BREAKDOWN;
+
+    if ( on == cl_weapon.deployed )
+        return;
+    cl_weapon.deployed = on;
+    /* putting the weapon away shows its own animation */
+    if ( cl_weapon.currentAnim == WA_DROP )
+        return;
+    Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
+    SetAnim( cl_weapon.anims[anim] ? anim : WA_IDLE );
+    CL_PlaySoundAlias( on ? cl_weapon.def.deploySound : cl_weapon.def.breakdownSound,
+                       NULL, 0 );
 }
 
 /* The animations of the reload steps BG_ReloadStep reports */
@@ -443,6 +474,7 @@ static void CL_WeaponThink( void )
     /* the dead and spectators have no weapon to work */
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
+        cl_weapon.loopFiring = qfalse;
         return;
     }
 
@@ -454,9 +486,14 @@ static void CL_WeaponThink( void )
     /* CoD1 ADS: either +ads button OR "toggle cl_run" (BUTTON_WALKING) */
     wantAds    = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ? qtrue : qfalse;
 
+    DeployThink();
+    if ( cl_weapon.deployed )
+        wantMelee = qfalse;
+
     /* ---- Sights: reloading and meleeing lower them ---- */
-    cl_weapon.adsRaising = wantAds && cl_weapon.reload.state == RELOAD_NONE &&
-        !cl_weapon.melee.time &&
+    /* a machine gun's sights are up exactly while it is set down */
+    cl_weapon.adsRaising = BG_WeaponDeploys( &cl_weapon.def ) ? cl_weapon.deployed :
+        wantAds && cl_weapon.reload.state == RELOAD_NONE && !cl_weapon.melee.time &&
         ( cl_weapon.def.rechamberWhileAds ||
           !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) );
     cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
@@ -482,6 +519,7 @@ static void CL_WeaponThink( void )
     /* ---- The trigger, timed as on the server ---- */
     canFire = cl_weapon.clipAmmo > 0 && cl_weapon.reload.state == RELOAD_NONE &&
         !cl_weapon.melee.time &&
+        BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) &&
         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
           cl_weapon.currentAnim == WA_ADS_FIRE || cl_weapon.currentAnim == WA_RECHAMBER );
     if ( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) ) {
@@ -492,14 +530,29 @@ static void CL_WeaponThink( void )
                               wantFire, canFire );
     }
 
+    /* ---- Machine guns are heard as a loop, not shot by shot ---- */
+    if ( BG_LoopFireStep( &cl_weapon.def, &cl_weapon.loopFiring, shot,
+                          cl_weapon.weaponTime ) ) {
+        CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
+    }
+    if ( cl_weapon.loopFiring ) {
+        vec3_t eye;
+
+        VectorCopy( cl.snap.ps.origin, eye );
+        eye[2] += cl.snap.ps.viewheight;
+        CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
+    }
+
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ) {
+    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ||
+         ( BG_WeaponDeploys( &cl_weapon.def ) && !cl_weapon.deployed ) ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
             &cl_weapon.clipAmmo, &cl_weapon.reserveAmmo, cls.realFrametime, wantReload,
             wantFire && !cl_weapon.attackHeld,
-            cl_weapon.weaponTime == 0 && cl_weapon.currentAnim != WA_RAISE ) );
+            cl_weapon.weaponTime == 0 && cl_weapon.currentAnim != WA_RAISE &&
+            BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
 
@@ -538,8 +591,19 @@ static void CL_WeaponThink( void )
         }
         break;
 
+    case WA_DEPLOY:
+        if ( ElapsedSec() >= StateDuration( WA_DEPLOY, cl_weapon.def.adsTransInTime ) )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
+        break;
+
+    case WA_BREAKDOWN:
+        if ( ElapsedSec() >= StateDuration( WA_BREAKDOWN, cl_weapon.def.adsTransOutTime ) )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
+        break;
+
     case WA_IDLE:
     case WA_EMPTY_IDLE:
+    case WA_DEPLOYED:
         if ( shot ) {
             FireRound( cl_weapon.adsActive );
         }
@@ -637,6 +701,14 @@ float CL_WeaponCurrentAnimFrame( void )
     elapsed = (float)( cls.realtime - cl_weapon.animStartTime ) / 1000.0f;
     frame   = elapsed * (float)( re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
     if ( frame < 0 ) frame = 0;
+
+    /* setting down and picking up take the weapon file's time, not the animation's */
+    if ( cl_weapon.currentAnim == WA_DEPLOY || cl_weapon.currentAnim == WA_BREAKDOWN ) {
+        float seconds = StateDuration( cl_weapon.currentAnim,
+            cl_weapon.currentAnim == WA_DEPLOY ? cl_weapon.def.adsTransInTime
+                                               : cl_weapon.def.adsTransOutTime );
+        frame = elapsed / seconds * (float)( nf - 1 );
+    }
 
     if ( IsIdleAnim( cl_weapon.currentAnim ) ) {
         frame = ( nf > 1 ) ? (float)fmod( (double)frame, (double)nf ) : 0.0f;

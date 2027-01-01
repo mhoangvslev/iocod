@@ -20,9 +20,11 @@ The weapon name is derived from the classname by stripping the leading
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_fx.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "g_weaponslot.h"
 #include "../qcommon/bg_spread_cod1.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
@@ -39,8 +41,11 @@ static const char *WeaponNameFromClass( const char *classname )
 /*
  * G_WeaponRespawn -- re-enable a weapon entity after respawn delay
  */
+static void Use_WeaponCod1( gentity_t *ent, gentity_t *other, gentity_t *activator );
+
 static void G_WeaponRespawn( gentity_t *ent )
 {
+    ent->use        = Use_WeaponCod1;
     ent->r.svFlags &= ~SVF_NOCLIENT;
     ent->r.contents = CONTENTS_TRIGGER;
     ent->nextthink  = 0;
@@ -80,14 +85,35 @@ static void G_DroppedWeaponThink( gentity_t *ent )
     trap_LinkEntity( ent );
 }
 
-/*
- * Touch_WeaponCod1 -- player walks into a weapon pickup trigger
- */
-void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
+/* Take a weapon off the ground: a dropped one is gone, a placed one returns */
+static void G_WeaponTaken( gentity_t *ent )
 {
-    gclient_t  *client;
-    const char *weapName;
-    int         clipAmmo, reserveAmmo;
+    if ( ent->flags & FL_DROPPED_ITEM ) {
+        G_FreeEntity( ent );
+        return;
+    }
+
+    /* hide it, and nothing can touch or use it until it is back */
+    ent->r.contents = 0;
+    ent->r.svFlags |= SVF_NOCLIENT;
+    ent->use = NULL;
+    trap_UnlinkEntity( ent );
+
+    if ( WEAPON_RESPAWN_TIME > 0 ) {
+        ent->think     = G_WeaponRespawn;
+        ent->nextthink = level.time + WEAPON_RESPAWN_TIME * 1000;
+    }
+}
+
+/* A player walks into a weapon on the ground, or uses it */
+static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
+{
+    gclient_t   *client;
+    const char  *weapName;
+    const char  *held[COD1_WEAPON_SLOT_NUM];
+    weaponDef_t  wd;
+    qboolean     drop;
+    int          i, slot = 0;
 
     if ( !other || !other->client ) return;
     client = other->client;
@@ -100,56 +126,77 @@ void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
         return;
     }
 
-    weapName    = WeaponNameFromClass( ent->classname );
-    clipAmmo    = ent->count;    /* clip size stored during spawn   */
-    reserveAmmo = ent->damage;   /* reserve ammo stored during spawn */
-
-    /* Store in player's weapon slots */
-    {
-        weaponDef_t wd;
-        int slotIdx = 0, i;
-
-        if ( BG_ParseWeaponDef( weapName, &wd ) ) {
-            slotIdx = !Q_stricmp(wd.weaponSlot,"pistol") ? 2 :
-                      !Q_stricmp(wd.weaponSlot,"grenade") ? 3 :
-                      !Q_stricmp(wd.weaponSlot,"smokegrenade") ? 4 : 0;
-        }
-        /* if slot occupied, try primaryb or any empty */
-        if ( client->weaponSlots[slotIdx].name[0] ) {
-            if ( slotIdx == 0 && !client->weaponSlots[1].name[0] ) {
-                slotIdx = 1;
-            } else {
-                for ( i = 5; i < COD1_WEAPON_SLOT_NUM; i++ ) {
-                    if ( !client->weaponSlots[i].name[0] ) { slotIdx = i; break; }
-                }
-            }
-        }
-        Q_strncpyz( client->weaponSlots[slotIdx].name, weapName,
-                    sizeof(client->weaponSlots[slotIdx].name) );
-        client->weaponSlots[slotIdx].clipAmmo = clipAmmo;
-        client->weaponSlots[slotIdx].reserveAmmo = reserveAmmo;
-        client->currentWeaponSlot = slotIdx;
+    weapName = WeaponNameFromClass( ent->classname );
+    Com_Memset( &wd, 0, sizeof( wd ) );
+    BG_ParseWeaponDef( weapName, &wd );
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        held[i] = client->weaponSlots[i].name;
     }
 
-    /* Send weapon pickup notification to the client */
-    trap_SendServerCommand( other->s.number,
-        va( "weapon %s %d %d", weapName, clipAmmo, reserveAmmo ) );
+    switch ( G_WeaponPickup( held, COD1_WEAPON_SLOT_NUM, weapName, used, &slot ) ) {
+    case PICKUP_NONE:
+        return;
 
-    /* a dropped weapon is gone once taken; one the map placed comes back */
-    if ( ent->flags & FL_DROPPED_ITEM ) {
-        G_FreeEntity( ent );
+    case PICKUP_AMMO: {
+        /* a clipOnly weapon, such as a grenade, keeps its ammo in the clip */
+        int *ammo = wd.clipOnly ? &client->weaponSlots[slot].clipAmmo
+                                : &client->weaponSlots[slot].reserveAmmo;
+        int  max = wd.clipOnly && wd.clipSize > 0 ? wd.clipSize : wd.maxAmmo;
+        int  now = G_TakeAmmo( *ammo, ent->count + ent->damage, max );
+
+        if ( now == *ammo ) {
+            return;		/* full: it stays */
+        }
+        *ammo = now;
+        if ( slot == client->currentWeaponSlot ) {
+            trap_SendServerCommand( other->s.number, va( "wa %d %d",
+                client->weaponSlots[slot].clipAmmo,
+                client->weaponSlots[slot].reserveAmmo ) );
+        }
+        G_WeaponTaken( ent );
         return;
     }
 
-    /* Temporarily hide the entity and disable its trigger */
-    ent->r.contents = 0;
-    ent->r.svFlags |= SVF_NOCLIENT;
-    trap_UnlinkEntity( ent );
-
-    if ( WEAPON_RESPAWN_TIME > 0 ) {
-        ent->think     = G_WeaponRespawn;
-        ent->nextthink = level.time + WEAPON_RESPAWN_TIME * 1000;
+    case PICKUP_WEAPON:
+        break;
     }
+
+    /* "primaryb" is the second of the two primary slots */
+    slot = G_WeaponSlotNumber( wd.weaponSlot );
+    if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM || slot == 1 ) {
+        slot = 0;
+    }
+    slot = G_PickupSlot( held, client->currentWeaponSlot, slot, &drop );
+    if ( slot < 0 ) {
+        trap_SendServerCommand( other->s.number,
+            "print \"No room for another primary weapon\n\"" );
+        return;
+    }
+    if ( drop ) {
+        client->currentWeaponSlot = slot;
+        G_DropCurrentWeapon( other );
+    }
+
+    Q_strncpyz( client->weaponSlots[slot].name, weapName,
+                sizeof( client->weaponSlots[slot].name ) );
+    client->weaponSlots[slot].clipAmmo = ent->count;
+    client->weaponSlots[slot].reserveAmmo = ent->damage;
+    client->currentWeaponSlot = slot;
+    client->reloadSlot = -1;	/* raise it, even into the slot just held */
+    trap_SendServerCommand( other->s.number,
+        va( "weapon %s %d %d", weapName, ent->count, ent->damage ) );
+
+    G_WeaponTaken( ent );
+}
+
+void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
+{
+    G_PickupWeapon( ent, other, qfalse );
+}
+
+static void Use_WeaponCod1( gentity_t *ent, gentity_t *other, gentity_t *activator )
+{
+    G_PickupWeapon( ent, activator, qtrue );
 }
 
 /*
@@ -197,6 +244,7 @@ void SP_weapon_cod1( gentity_t *ent )
     VectorSet( ent->r.maxs,  36,  36,  18 );
     ent->r.contents = CONTENTS_TRIGGER;
     ent->touch      = Touch_WeaponCod1;
+    ent->use        = Use_WeaponCod1;
 
     G_SetOrigin( ent, ent->s.origin );
     VectorCopy( ent->s.angles, ent->s.apos.trBase );
@@ -264,6 +312,7 @@ void G_DropCurrentWeapon( gentity_t *ent )
     VectorSet( drop->r.maxs,  36,  36,  18 );
     drop->r.contents = CONTENTS_TRIGGER;
     drop->touch      = Touch_WeaponCod1;
+    drop->use        = Use_WeaponCod1;
     drop->flags     |= FL_DROPPED_ITEM;
     drop->r.ownerNum = ent->s.number;
     drop->timestamp  = level.time;
@@ -595,6 +644,8 @@ static void G_FireWeapon( gentity_t *attacker )
         ent->s.eFlags      = thrown ? EF_BOUNCE_HALF : 0;
         ent->r.svFlags     = SVF_USE_CURRENT_ORIGIN;
         ent->s.weapon      = BG_MissileWeapon( wd.weaponType );
+        ent->explosionFx   = G_FxRegister( wd.projExplosionEffect );
+        Q_strncpyz( ent->explosionType, wd.projExplosionType, sizeof( ent->explosionType ) );
         ent->r.ownerNum    = attacker->s.number;
         ent->parent        = attacker;
         ent->damage        = thrown ? 0 : damage;	/* from a direct hit */
@@ -666,11 +717,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
     gclient_t   *client = ent->client;
     weaponDef_t  wd, old;
     qboolean     normal, held, loaded, pulled, button, switched, shot, toggled;
+    qboolean     deploys, deployed, ready;
     int          events, melee, oldReload, *clip, *reserve;
 
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
         client->weaponTime = 0;
         memset( &client->reload, 0, sizeof( client->reload ) );
+        client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
         return;
     }
     normal = client->ps.pm_type == PM_NORMAL;
@@ -684,13 +737,20 @@ void G_WeaponThink( gentity_t *ent, int msec )
         client->weaponTime = BG_WeaponSwitchMsec(
             switched && G_SlotWeaponDef( client, client->reloadSlot, &old ) ? &old : NULL, &wd );
         client->reloadSlot = client->currentWeaponSlot;
+        client->weaponRaising = qtrue;
+        client->deployFrac = 0;
         client->discardWeapon = qfalse;
         memset( &client->grenade, 0, sizeof( client->grenade ) );
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
 
-    button = ( client->buttons & BUTTON_MELEE ) && normal;
+    deploys = BG_WeaponDeploys( &wd );
+    deployed = deploys && ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON );
+    client->deployFrac = BG_WeaponAdsStep( &wd, client->deployFrac, msec, deployed );
+    ready = BG_WeaponReady( &wd, deployed, client->deployFrac );
+
+    button = ( client->buttons & BUTTON_MELEE ) && normal && !deployed;
     melee = BG_MeleeStep( &wd, &client->melee, msec, button );
     if ( melee & MELEE_EV_START ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
@@ -701,7 +761,8 @@ void G_WeaponThink( gentity_t *ent, int msec )
     }
 
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
-    loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time;
+    loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time
+        && ready;
     if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
         /* thrown when the trigger is let go, not when it is pulled */
         BG_WeaponStep( &wd, &client->weaponTime, msec, qfalse, qfalse );
@@ -716,6 +777,15 @@ void G_WeaponThink( gentity_t *ent, int msec )
     } else {
         shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
     }
+    if ( client->weaponTime == 0 ) {
+        client->weaponRaising = qfalse;
+    }
+    /* for the next command's pmove: may this be set down? */
+    if ( normal && deploys && !client->weaponRaising && !client->melee.time ) {
+        client->ps.stats[STAT_DEPLOY] |= DEPLOY_LMG;
+    } else {
+        client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
+    }
     if ( shot ) {
         G_FireWeapon( ent );
         client->discardWeapon = BG_WeaponSpent( &wd, *clip, *reserve );
@@ -727,10 +797,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
         return;
     }
 
-    if ( normal && !client->melee.time ) {
+    if ( deploys && !deployed ) {
+        memset( &client->reload, 0, sizeof( client->reload ) );
+    } else if ( normal && !client->melee.time ) {
         pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
         events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
-            ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
+            ( client->buttons & BUTTON_RELOAD ) != 0, pulled,
+            client->weaponTime == 0 && ready );
         if ( events & RELOAD_EV_DONE ) {
             trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
         }

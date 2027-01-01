@@ -1,0 +1,37 @@
+// A stock material without a shader script, blended because of its name (a decal)
+#include "../code/renderergl2/tr_local.h"
+#include "test.h"
+
+int main( void ) {
+	static image_t image, lightmap;
+	static image_t *lightmaps[2] = { NULL, &lightmap };
+	static shaderStage_t stage;
+
+	// on a lightmapped wall: lit by the lightmap like the wall, not by the
+	// vertex colour, which is full white there
+	R_ImplicitBlendStage( &stage, &image, lightmaps, 1 );
+	CHECK( stage.active );
+	CHECK( stage.bundle[TB_DIFFUSEMAP].image[0] == &image );
+	CHECK( stage.bundle[TB_LIGHTMAP].image[0] == &lightmap );
+	CHECK( stage.bundle[TB_LIGHTMAP].isLightmap );
+	CHECK( stage.bundle[TB_LIGHTMAP].tcGen == TCGEN_LIGHTMAP );
+	CHECK( stage.bundle[TB_DIFFUSEMAP].tcGen == TCGEN_TEXTURE );
+	CHECK( stage.rgbGen == CGEN_IDENTITY );
+	// the vertex alpha still fades overlays, as before
+	CHECK( stage.alphaGen == AGEN_VERTEX );
+	CHECK( stage.stateBits == ( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA ) );
+
+	// lit by vertex colour
+	memset( &stage, 0, sizeof( stage ) );
+	R_ImplicitBlendStage( &stage, &image, lightmaps, LIGHTMAP_BY_VERTEX );
+	CHECK( !stage.bundle[TB_LIGHTMAP].isLightmap );
+	CHECK( stage.rgbGen == CGEN_EXACT_VERTEX );
+	CHECK( stage.alphaGen == AGEN_SKIP );
+
+	// fullbright
+	memset( &stage, 0, sizeof( stage ) );
+	R_ImplicitBlendStage( &stage, &image, lightmaps, LIGHTMAP_WHITEIMAGE );
+	CHECK( !stage.bundle[TB_LIGHTMAP].isLightmap );
+	CHECK( stage.rgbGen == CGEN_IDENTITY_LIGHTING );
+	return TEST_RESULT();
+}

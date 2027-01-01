@@ -356,7 +356,6 @@ static float PM_CmdScale( usercmd_t *cmd ) {
 
 #ifdef STANDALONE
 // UO's sprint, as measured in the stock game: docs/movement.md
-#define SPRINT_SPEED_SCALE		1.6f
 #define SPRINT_BACK_SCALE		0.7f
 #define SPRINT_STRAFE_SCALE		0.8f
 #define SPRINT_DRAIN			(1.0f / 3.0f)	// fatigue per second
@@ -429,7 +428,7 @@ static float PM_SprintScale( void ) {
 	}
 	x = forward < 0 ? forward * SPRINT_BACK_SCALE : forward;
 	y = right * SPRINT_STRAFE_SCALE;
-	return SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
+	return BG_SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
 }
 #endif
 
@@ -2650,6 +2649,73 @@ void PM_UpdateViewAngles( playerState_t *ps, const usercmd_t *cmd ) {
 }
 
 
+// United Offensive's light machine guns are set down with the sights key, on a
+// mount surface or else lying down, and hold the player there. docs/weapons-and-damage.md
+#define DEPLOY_MOUNT_DIST		15.0f
+#define CONTENTS_HMG_STAND		0x4000		// textures/common/hmgstanding
+#define CONTENTS_HMG_CROUCH		0x400000	// textures/common/hmgcrouching
+#define DEPLOY_YAW_CAP			55.0f		// bg_lmg_yawcap
+#define DEPLOY_PITCH_CAP		45.0f
+
+// holds one view angle within cap of centre, moving the delta so that turning
+// back answers at once
+static void PM_LimitViewAngle( int axis, float centre, float cap ) {
+	float	off = AngleSubtract( pm->ps->viewangles[axis], centre );
+	float	limited = Com_Clamp( -cap, cap, off );
+
+	if ( off != limited ) {
+		pm->ps->viewangles[axis] = AngleNormalize180( centre + limited );
+		pm->ps->delta_angles[axis] = ANGLE2SHORT( pm->ps->viewangles[axis] )
+			- pm->cmd.angles[axis];
+	}
+}
+
+static void PM_Deploy( qboolean sights ) {
+	int			*state = &pm->ps->stats[STAT_DEPLOY];
+	qboolean	able;
+
+	able = ( *state & DEPLOY_LMG ) && sights && pm->ps->pm_type == PM_NORMAL
+		&& pm->ps->groundEntityNum != ENTITYNUM_NONE
+		&& !( pm->ps->pm_flags & PMF_ON_LADDER );
+	if ( !able ) {
+		*state &= DEPLOY_LMG;
+		return;
+	}
+
+	if ( !( *state & DEPLOY_ON ) ) {
+		vec3_t	angles, forward, point;
+		int		contents;
+
+		VectorSet( angles, 0, pm->ps->viewangles[YAW], 0 );
+		AngleVectors( angles, forward, NULL, NULL );
+		VectorMA( pm->ps->origin, DEPLOY_MOUNT_DIST, forward, point );
+		point[2] += 1;
+		contents = pm->pointcontents( point, pm->ps->clientNum );
+
+		*state |= DEPLOY_ON;
+		if ( !( pm->ps->pm_flags & PMF_PRONE ) ) {
+			if ( contents & CONTENTS_HMG_STAND ) {
+				*state |= DEPLOY_STAND;
+			} else if ( contents & CONTENTS_HMG_CROUCH ) {
+				*state |= DEPLOY_CROUCH;
+			}
+		}
+		pm->ps->stats[STAT_DEPLOY_YAW] = ANGLE2SHORT( pm->ps->viewangles[YAW] );
+	}
+
+	pm->cmd.forwardmove = pm->cmd.rightmove = pm->cmd.upmove = 0;
+	pm->cmd.buttons &= ~( BUTTON_PRONE | BUTTON_CROUCH | BUTTON_STAND
+		| BUTTON_LEAN_LEFT | BUTTON_LEAN_RIGHT | BUTTON_SPRINT );
+	if ( *state & DEPLOY_CROUCH ) {
+		pm->cmd.upmove = -127;
+	} else if ( !( *state & DEPLOY_STAND ) ) {
+		pm->cmd.buttons |= BUTTON_PRONE;
+	}
+
+	PM_LimitViewAngle( YAW, SHORT2ANGLE( pm->ps->stats[STAT_DEPLOY_YAW] ), DEPLOY_YAW_CAP );
+	PM_LimitViewAngle( PITCH, 0, DEPLOY_PITCH_CAP );
+}
+
 /*
 ================
 PmoveSingle
@@ -2659,7 +2725,11 @@ PmoveSingle
 void trap_SnapVector( float *v );
 
 void PmoveSingle (pmove_t *pmove) {
+	qboolean	sights;
+
 	pm = pmove;
+	// read before running clears the walking button, which also aims
+	sights = ( pm->cmd.buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
 
 	// this counter lets us debug movement problems with a journal
 	// by setting a conditional breakpoint fot the previous frame
@@ -2701,6 +2771,11 @@ void PmoveSingle (pmove_t *pmove) {
 		pm->ps->pm_flags &= ~PMF_RESPAWNED;
 	}
 
+	// typing a message leaves a machine gun where it is
+	if ( pm->cmd.buttons & BUTTON_TALK ) {
+		sights = ( pm->ps->stats[STAT_DEPLOY] & DEPLOY_ON ) != 0;
+	}
+
 	// if talk button is down, dissallow all other input
 	// this is to prevent any possible intercept proxy from
 	// adding fake talk balloons
@@ -2735,6 +2810,7 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// update the viewangles
 	PM_UpdateViewAngles( pm->ps, &pm->cmd );
+	PM_Deploy( sights );
 
 	AngleVectors (pm->ps->viewangles, pml.forward, pml.right, pml.up);
 
