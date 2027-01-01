@@ -26,6 +26,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "../ui/ui_shared.h"
+#include "cg_compass.h"
+
+#ifdef STANDALONE
+static cgCompass_t	cg_compassDial;
+#endif
 
 extern displayContextDef_t cgDC;
 
@@ -1827,8 +1832,10 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	      trap_R_SetColor( color );
 	      ax = x; ay = y; aw = w; ah = h;
 	      CG_AdjustFrom640( &ax, &ay, &aw, &ah );
+	      // the dial swings; the face and its back share one spring
 	      trap_R_DrawRotatePic2( ax, ay, aw, ah, 0, 0, 1, 1,
-	                              cg.snap->ps.viewangles[YAW] - cgs.northYaw, shader );
+	                              CG_CompassSpring( &cg_compassDial,
+	                                      cg.refdefViewAngles[YAW] - cgs.northYaw, cg.time ), shader );
 	      trap_R_SetColor( NULL );
 	    }
     break;
