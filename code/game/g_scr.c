@@ -2056,7 +2056,7 @@ static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *w
     Q_strncpyz( ent->client->weaponSlots[slotIdx].name, weapName,
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
     ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
-    ent->client->weaponSlots[slotIdx].reserveAmmo = wd->startAmmo;
+    ent->client->weaponSlots[slotIdx].reserveAmmo = BG_WeaponReserve( wd, wd->startAmmo );
 
     return slotIdx;
 }
@@ -2097,7 +2097,7 @@ static int GScr_Meth_GiveWeapon( gsc_Context *ctx )
     if ( ent->client->currentWeaponSlot < 0 ) {
         ent->client->currentWeaponSlot = slotIdx;
         G_SendWeaponToClient( ent->s.number, weapName,
-            wd.clipSize, wd.startAmmo );
+            wd.clipSize, BG_WeaponReserve( &wd, wd.startAmmo ) );
     }
 
     return 0;
@@ -2155,7 +2155,9 @@ static int GScr_Meth_GiveMaxAmmo( gsc_Context *ctx )
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
-        ent->client->weaponSlots[slot].reserveAmmo = wd.maxAmmo;
+        ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.maxAmmo );
+        if ( wd.clipOnly )
+            ent->client->weaponSlots[slot].clipAmmo = wd.clipSize;
         /* resend to client if this is the current weapon */
         if ( slot == ent->client->currentWeaponSlot ) {
             G_SendWeaponToClient( ent->s.number, weapName,
@@ -2178,7 +2180,7 @@ static int GScr_Meth_GiveStartAmmo( gsc_Context *ctx )
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
-        ent->client->weaponSlots[slot].reserveAmmo = wd.startAmmo;
+        ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
     return 0;
 }
@@ -2360,7 +2362,7 @@ static int GScr_Meth_SetWeaponSlotWeapon( gsc_Context *ctx )
                 sizeof( ent->client->weaponSlots[slot].name ) );
     if ( BG_ParseWeaponDef( weapName, &wd ) ) {
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
-        ent->client->weaponSlots[slot].reserveAmmo = wd.startAmmo;
+        ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
     return 0;
 }

@@ -578,6 +578,33 @@ static void G_WeaponEvent( gentity_t *ent, weaponAct_t act )
     }
 }
 
+/* Take the weapon in hand away and bring up the first one left */
+static void G_DiscardWeapon( gentity_t *ent, const weaponDef_t *old )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  next;
+    int          i, slot = client->currentWeaponSlot;
+
+    client->discardWeapon = qfalse;
+    memset( &client->weaponSlots[slot], 0, sizeof( client->weaponSlots[slot] ) );
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        if ( G_SlotWeaponDef( client, i, &next ) ) {
+            break;
+        }
+    }
+    if ( i == COD1_WEAPON_SLOT_NUM ) {
+        client->currentWeaponSlot = client->reloadSlot = -1;
+        trap_SendServerCommand( ent->s.number, "weapon none 0 0" );
+        return;
+    }
+    client->currentWeaponSlot = client->reloadSlot = i;
+    client->weaponTime = BG_WeaponSwitchMsec( old, &next );
+    trap_SendServerCommand( ent->s.number, va( "weapon %s %d %d",
+        client->weaponSlots[i].name, client->weaponSlots[i].clipAmmo,
+        client->weaponSlots[i].reserveAmmo ) );
+    G_WeaponEvent( ent, WEAPON_ACT_SWITCH );
+}
+
 /* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
 void G_WeaponThink( gentity_t *ent, int msec )
 {
@@ -602,6 +629,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
         client->weaponTime = BG_WeaponSwitchMsec(
             switched && G_SlotWeaponDef( client, client->reloadSlot, &old ) ? &old : NULL, &wd );
         client->reloadSlot = client->currentWeaponSlot;
+        client->discardWeapon = qfalse;
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
@@ -620,6 +648,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
     shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
     if ( shot ) {
         G_FireWeapon( ent );
+        client->discardWeapon = BG_WeaponSpent( &wd, *clip, *reserve );
+    }
+
+    /* as the stock game does, once the shot is done */
+    if ( normal && client->discardWeapon && client->weaponTime <= 1 ) {
+        G_DiscardWeapon( ent, &wd );
+        return;
     }
 
     if ( normal && !client->melee.time ) {

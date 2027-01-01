@@ -225,6 +225,8 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_LAST_SHOT]    = LoadAnim( d->anims.lastShotAnim    );
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
     cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
+    if ( !cl_weapon.anims[WA_EMPTY_IDLE] )
+        cl_weapon.anims[WA_EMPTY_IDLE] = cl_weapon.anims[WA_IDLE];
 
     /* ADS overlay */
     if ( d->adsOverlayShader[0] )
@@ -232,7 +234,7 @@ void CL_GiveWeapon( const char *name )
 
     /* Initial ammo from weapon def */
     cl_weapon.clipAmmo    = d->clipSize;
-    cl_weapon.reserveAmmo = d->startAmmo;
+    cl_weapon.reserveAmmo = BG_WeaponReserve( d, d->startAmmo );
 
     /* Start with raise animation if available */
     SetAnim( cl_weapon.anims[WA_RAISE] ? WA_RAISE : WA_IDLE );
@@ -526,7 +528,10 @@ static void CL_WeaponThink( void )
         break;
 
     case WA_LAST_SHOT:
-        if ( ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
+        /* without an empty pose, hold the last frame: no animation at all
+         * leaves the hands in their bind pose, across the view */
+        if ( cl_weapon.def.anims.emptyIdleAnim[0] &&
+             ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
         }
         break;
