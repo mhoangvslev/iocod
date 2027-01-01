@@ -16,6 +16,7 @@ set(COMMON_SOURCES
     ${SOURCE_DIR}/qcommon/cvar.c
     ${SOURCE_DIR}/qcommon/default_cfg.c
     ${SOURCE_DIR}/qcommon/files.c
+    ${SOURCE_DIR}/qcommon/fs_gamedir.c
     ${SOURCE_DIR}/qcommon/md4.c
     ${SOURCE_DIR}/qcommon/md5.c
     ${SOURCE_DIR}/qcommon/msg.c

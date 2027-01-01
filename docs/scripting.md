@@ -12,7 +12,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
 - Gametypes: dm, tdm, hq, sd, re, bel and UO's dom (`g_scr_startup.c`). Anything else runs dm, including UO's ctf and bas for now.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
-- The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
+- The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|weapon|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
 - Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
@@ -28,6 +28,13 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - `G_Scr_IsActive` means scripts are running; `G_Scr_HasGametype` means a gametype also owns spawning and respawning. Use the second for anything a gametype takes over from the engine.
 - Level scripts are for single player ([single-player.md](single-player.md)). No stock single player map has been checked for what it still misses, and it is not measured how retail single player calls into its scripts beyond the map script.
 
+## Moving entities
+
+- `moveto`, `rotateto`, `rotatepitch`, `rotateyaw`, `rotateroll` (an amount to turn by), `rotatevelocity` and `movegravity` work on entities other than players, and notify `movedone` or `rotatedone` when they arrive (`code/game/g_scr_mover.c`, tests in `tests/test_script_mover.c`).
+- The optional speed up and slow down times give a trapezoid speed: even acceleration, steady, even deceleration. Retail's curve has not been measured.
+- The server places the entity each frame and clients interpolate. Nothing blocks a move, players standing on a mover are not carried, and `movegravity` does not collide. Gravity is 800.
+- In the sandbox on `mp_foy`, moves ended at their targets and notified on time. Server positions only were checked, not what a client draws.
+
 ## Triggers
 - `trigger_multiple` and `trigger_once` raise `trigger` on the trigger, with the player, when walked into. They keep the Quake 3 `wait` (0.5 s unless the map says otherwise); retail's rate has not been measured.
 - `trigger_use` is an unseen volume that raises `trigger` on the use key, within 128 units of its origin and roughly faced.
@@ -36,7 +43,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Bullets and melee are tested against the volume's box. An explosion reaches it without a line of sight, since the volume wraps the thing it stands for. Neither has been measured on retail.
 - `other` is the attacker when that is a player, and undefined otherwise.
 - A deleted entity still answers `.origin` with where it was. `mp_foy` needs it: one thread deletes the bell tower's trigger before another reads its position.
-- Grenades and rockets do not exist yet. Until then only a scripted explosion brings down the `mp_foy` bell tower, which ignores small arms.
+- A rocket damages every `trigger_damage` volume it flies through, as a projectile hit, since no trace reports those volumes. This is what brings down the `mp_foy` bell tower, which ignores small arms and splash damage. Grenades that bounce through a volume do not set it off. Neither has been measured on retail.
 - Not raised: `trigger_hurt` and `trigger_lookat`.
 
 ## Player damage

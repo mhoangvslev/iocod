@@ -3,7 +3,58 @@
 #include "q_shared.h"
 #include "g_weaponslot.h"
 
+// walking into a weapon takes only the ammo of one already carried, as the
+// stock game does; a new one needs the use key
+static void PicksUp( void ) {
+	const char *held[] = { "kar98k_mp", "", "colt_mp", "", "", "", "" };
+	int         slot;
+
+	CHECK( G_WeaponPickup( held, 7, "mp40_mp", qfalse, &slot ) == PICKUP_NONE );
+	CHECK( G_WeaponPickup( held, 7, "mp40_mp", qtrue, &slot ) == PICKUP_WEAPON );
+	CHECK( G_WeaponPickup( held, 7, "Colt_mp", qfalse, &slot ) == PICKUP_AMMO );
+	CHECK( slot == 2 );
+	CHECK( G_WeaponPickup( held, 7, "kar98k_mp", qtrue, &slot ) == PICKUP_AMMO );
+	CHECK( slot == 0 );
+
+	// ammo up to the maximum
+	CHECK( G_TakeAmmo( 10, 20, 60 ) == 30 );
+	CHECK( G_TakeAmmo( 50, 20, 60 ) == 60 );
+	CHECK( G_TakeAmmo( 60, 20, 60 ) == 60 );
+	CHECK( G_TakeAmmo( 5, 5, 0 ) == 10 );
+}
+
+// where a new weapon goes, and what makes room for it
+static void Swaps( void ) {
+	const char *one[] = { "kar98k_mp", "", "colt_mp", "", "", "", "" };
+	const char *full[] = { "kar98k_mp", "mp40_mp", "colt_mp", "frag_mp", "", "", "" };
+	qboolean    drop;
+
+	CHECK( G_PickupSlot( one, 0, 0, &drop ) == 1 && !drop );
+	// both primaries full: the one in hand goes
+	CHECK( G_PickupSlot( full, 1, 0, &drop ) == 1 && drop );
+	// with something else in hand the stock game keeps both
+	CHECK( G_PickupSlot( full, 2, 0, &drop ) == -1 );
+	CHECK( G_PickupSlot( full, 0, 2, &drop ) == 2 && drop );
+	CHECK( G_PickupSlot( one, 0, 3, &drop ) == 3 && !drop );
+}
+
+// after a thrown away weapon: the first with ammunition, in slot order
+static void PicksTheNextWeapon( void ) {
+	const char *held[] = { "bar_mp", "", "colt_mp", "frag_mp", "", "", "" };
+	int         ammo[] = { 0, 0, 8, 2, 0, 0, 0 };
+	int         none[] = { 0, 0, 0, 0, 0, 0, 0 };
+	const char *empty[] = { "", "", "", "", "", "", "" };
+
+	CHECK( G_NextWeaponSlot( held, ammo, 7 ) == 2 );
+	// all dry: still something in the hands
+	CHECK( G_NextWeaponSlot( held, none, 7 ) == 0 );
+	CHECK( G_NextWeaponSlot( empty, none, 7 ) == -1 );
+}
+
 int main( void ) {
+	PicksTheNextWeapon();
+	PicksUp();
+	Swaps();
 	CHECK( G_WeaponSlotNumber( "primary" ) == 0 );
 	CHECK( G_WeaponSlotNumber( "primaryb" ) == 1 );
 	CHECK( G_WeaponSlotNumber( "pistol" ) == 2 );

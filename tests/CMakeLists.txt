@@ -49,6 +49,11 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 
 iocod_test(patch_surface)
+iocod_test(weapon_kick ${SOURCE_DIR}/qcommon/bg_kick_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_weapon_kick PRIVATE QAGAME)
+
+iocod_test(reload ${SOURCE_DIR}/qcommon/bg_reload_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_reload PRIVATE QAGAME)
 
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
@@ -75,6 +80,9 @@ iocod_test(default_cfg ${SOURCE_DIR}/qcommon/default_cfg.c)
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
 target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/gsc/include)
+iocod_test(impacts ${SOURCE_DIR}/qcommon/bg_impacts.c)
+iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c ${SOURCE_DIR}/qcommon/bg_impacts.c)
+target_compile_definitions(test_script_fx PRIVATE QAGAME)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 
 iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
@@ -87,8 +95,13 @@ iocod_test(nextbundle ${SOURCE_DIR}/renderercommon/tr_nextbundle.c)
 iocod_test(sunfile ${SOURCE_DIR}/renderercommon/tr_sunfile.c)
 iocod_test(xmodelcoll ${SOURCE_DIR}/qcommon/cm_xmodelcoll.c)
 iocod_test(step_sound ${SOURCE_DIR}/cgame/cg_stepsound.c)
+iocod_test(spread ${SOURCE_DIR}/qcommon/bg_spread_cod1.c)
 
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
+
+iocod_test(efx ${SOURCE_DIR}/qcommon/bg_efx.c)
+iocod_test(fxsim ${SOURCE_DIR}/cgame/cg_fxsim.c ${SOURCE_DIR}/qcommon/bg_efx.c)
+target_include_directories(test_fxsim PRIVATE ${SOURCE_DIR}/cgame)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 

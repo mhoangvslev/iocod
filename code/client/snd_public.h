@@ -41,6 +41,8 @@ typedef struct {
 #endif
 
 // origin may be NULL for a local sound
+// stops one sound started by S_StartShapedSound; local says it was played so
+void S_StopShapedSound( int entnum, int sfx, qboolean local );
 void S_StartShapedSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape );
 
 void S_StartBackgroundTrack( const char *intro, const char *loop );

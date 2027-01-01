@@ -1,0 +1,179 @@
+// Particles of an effect: how many, where, and how they change
+#include "q_shared.h"
+#include "cg_fxsim.h"
+#include "test.h"
+
+static float randomValue;
+
+static float Random(void) {
+	return randomValue;
+}
+
+static vec3_t up[3] = { { 0, 0, 1 }, { 0, 1, 0 }, { -1, 0, 0 } };
+static vec3_t origin = { 10, 20, 30 };
+static efxEffect_t e;
+
+static qboolean Near(float a, float b) {
+	return fabs(a - b) < 0.01f;
+}
+
+static efxPrim_t *Parse(const char *body) {
+	static char text[1024];
+
+	Com_sprintf(text, sizeof(text), "Particle\n{\n%s\n}\n", body);
+	CHECK(BG_ParseEfx(text, &e));
+	return &e.prims[0];
+}
+
+static void TestCountAndLife(void) {
+	fxParticle_t p;
+	fxState_t s;
+	efxPrim_t *prim = Parse("count 2 6\nlife 100 300\ndelay 50");
+
+	randomValue = 0.5f;
+	CHECK(FX_SpawnCount(prim, Random) == 4);
+	FX_SpawnParticle(&p, prim, origin, up, 1000, Random);
+	CHECK(p.born == 1050 && p.life == 200);
+	CHECK(!FX_Evaluate(&p, 1049, &s));
+	CHECK(FX_Evaluate(&p, 1050, &s));
+	CHECK(FX_Evaluate(&p, 1249, &s));
+	CHECK(!FX_Evaluate(&p, 1250, &s));
+
+	prim = Parse("life 10");
+	CHECK(FX_SpawnCount(prim, Random) == 1);
+}
+
+// x of the file runs along the effect's direction, unless the flag says world space
+static void TestMotion(void) {
+	fxParticle_t p;
+	fxState_t s;
+
+	randomValue = 0;
+	FX_SpawnParticle(&p, Parse("life 2000\norigin 5 0 0\nvelocity 100 10 0\ngravity -300"),
+		origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 0, &s));
+	CHECK(Near(s.origin[0], 10) && Near(s.origin[1], 20) && Near(s.origin[2], 35));
+	CHECK(FX_Evaluate(&p, 1000, &s));
+	CHECK(Near(s.origin[1], 30));
+	CHECK(Near(s.origin[2], 35 + 100 - 150));
+	CHECK(Near(s.velocity[2], -200));
+
+	FX_SpawnParticle(&p, Parse("life 2000\nspawnFlags absoluteVel\nvelocity 100 0 0"),
+		origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 1000, &s));
+	CHECK(Near(s.origin[0], 110) && Near(s.origin[2], 30));
+}
+
+static void TestSphere(void) {
+	fxParticle_t p;
+	vec3_t d;
+
+	randomValue = 0.75f;
+	FX_SpawnParticle(&p, Parse("life 10\nspawnFlags orgOnSphere\nradius 8"), origin, up, 0, Random);
+	VectorSubtract(p.origin, origin, d);
+	CHECK(Near(VectorLength(d), 8));
+}
+
+static void TestCurves(void) {
+	fxParticle_t p;
+	fxState_t s;
+	efxPrim_t *prim;
+
+	randomValue = 0;
+	// nothing given: white, opaque, and no change
+	FX_SpawnParticle(&p, Parse("life 100"), origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 50, &s));
+	CHECK(s.alpha == 1 && s.size == 1 && s.rgb[0] == 1 && s.rgb[2] == 1);
+
+	prim = Parse("life 100\nrotation 90\nrotationDelta 100\n"
+		"alpha\n{\nstart 1\nend 0\nflags linear\n}\n"
+		"size\n{\nstart 4\nend 8\n}\n"
+		"length\n{\nstart 10\nend 20\nparm 50\nflags nonlinear\n}\n"
+		"rgb\n{\nstart 1 0 0\nend 0 1 0\nflags linear\n}");
+	FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 25, &s));
+	CHECK(Near(s.alpha, 0.75f));
+	CHECK(Near(s.size, 4));				// no flags: stays at the start
+	CHECK(Near(s.length, 10));			// nonlinear: holds until parm percent of the life
+	CHECK(Near(s.rgb[0], 0.75f) && Near(s.rgb[1], 0.25f));
+	CHECK(Near(s.rotation, 92.5f));
+	CHECK(FX_Evaluate(&p, 75, &s));
+	CHECK(Near(s.length, 15));
+
+	FX_SpawnParticle(&p, Parse("life 100\nsize\n{\nstart 2\nend 6\nparm 50\nflags clamp\n}"),
+		origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 25, &s));
+	CHECK(Near(s.size, 4));				// clamp: gets there by parm percent, then holds
+	CHECK(FX_Evaluate(&p, 75, &s));
+	CHECK(Near(s.size, 6));
+}
+
+static void TestShaderChoice(void) {
+	fxParticle_t p;
+
+	randomValue = 0.99f;
+	FX_SpawnParticle(&p, Parse("life 10\nshaders\n[\na\nb\nc\n]"), origin, up, 0, Random);
+	CHECK(p.item == 2);
+}
+
+static const char *knownShader;
+static char registered[64];
+
+// as the renderer does: 0 for a name it has neither a script nor an image for
+static int Register(const char *name) {
+	Q_strncpyz(registered, name, sizeof(registered));
+	return !strcmp(name, knownShader);
+}
+
+static void TestNames(void) {
+	char out[64];
+
+	FX_EffectPath("fx/fire/a", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+	FX_EffectPath("fire/a.efx", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+	// some stock weapon files name it twice over
+	FX_EffectPath("fx/fire/a.efx.efx", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+
+	// the effect's name is a shader script's name, whatever image that draws
+	knownShader = "debree/debree_gib_brick_a";
+	CHECK(FX_RegisterShader(knownShader, 0, Register) == 1);
+	CHECK(!strcmp(registered, "debree/debree_gib_brick_a"));
+
+	// without a script, the image is drawn: blended by its alpha, or added
+	knownShader = "$b/gfx/efx_assets/smoke/puff";
+	CHECK(FX_RegisterShader("smoke/puff", EFXF_USEALPHA, Register) == 1);
+	knownShader = "$a/gfx/effects/spark";
+	CHECK(FX_RegisterShader("gfx/effects/spark", 0, Register) == 1);
+}
+
+// evenDistribution: the delays of one play are spread over the range, not picked at random
+static void TestEvenDistribution(void) {
+	fxParticle_t p;
+	efxPrim_t *prim = Parse("count 5\nlife 10\ndelay 100 600\nspawnFlags evenDistribution");
+	int i;
+
+	randomValue = 0.99f;
+	for (i = 0; i < 5; i++) {
+		FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+		FX_SpreadDelay(&p, prim, 0, i, 5);
+		CHECK(p.born == 100 + i * 100);
+	}
+
+	prim = Parse("life 10\ndelay 100 600");		// without the flag the random delay stays
+	FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+	FX_SpreadDelay(&p, prim, 0, 0, 5);
+	CHECK(p.born == 595);
+}
+
+int main(void) {
+	TestEvenDistribution();
+	TestNames();
+	TestCountAndLife();
+	TestMotion();
+	TestSphere();
+	TestCurves();
+	TestShaderChoice();
+	return TEST_RESULT();
+}

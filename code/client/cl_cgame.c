@@ -488,6 +488,9 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_S_PLAYALIAS:
 		CL_PlaySoundAlias( VMA(1), VMA(2), args[3] );
 		return 0;
+	case CG_S_PLAYWEAPON:
+		CL_PlayWeaponSound( VMA(1), args[2], VMA(3), args[4] );
+		return 0;
 	case CG_S_ADDLOOPALIAS:
 		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
 		return 0;
@@ -874,7 +877,10 @@ CL_CGameRendering
 */
 void CL_CGameRendering( stereoFrame_t stereo ) {
 #ifdef STANDALONE
-	CL_WeaponSetViewFov();	// before cgame computes the field of view
+	// once a frame: runs the weapon, then hands cgame the field of view
+	if ( stereo != STEREO_RIGHT ) {
+		CL_WeaponSetViewFov();
+	}
 #endif
 	VM_Call( cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying );
 	VM_Debug( 0 );

@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_public.h"
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_reload_cod1.h"
 #endif
 
 //==================================================================
@@ -149,7 +150,10 @@ struct gentity_s {
 	qboolean	takedamage;
 
 	int			damage;
+	int			explosionFx;	// missiles: G_FxRegister handle, 0 for none
+	char		explosionType[16];	// missiles: grenade, rocket, ... for the impact table
 	int			splashDamage;	// quad will increase this without increasing radius
+	int			splashMinDamage;	// damage at the edge of splashRadius
 	int			splashRadius;
 	int			methodOfDeath;
 	int			splashMethodOfDeath;
@@ -330,8 +334,14 @@ struct gclient_s {
 
 #ifdef STANDALONE
 	// CoD1 weapon system
-	int		nextMeleeTime;		/* earliest level.time for next melee */
-	int		nextFireTime;		/* earliest level.time for next bullet */
+	int		weaponTime;		/* msec until the weapon can fire again */
+	reload_t	reload;
+	int		reloadSlot;		/* the weapon slot being reloaded */
+	qboolean	weaponRaising;		/* a new weapon is not up yet */
+	float		deployFrac;		/* how far a machine gun is set down, 0 to 1 */
+	grenade_t	grenade;		/* the one in hand, if the pin is out */
+	qboolean	discardWeapon;		/* the last shot of a clip-only weapon was made */
+	melee_t		melee;
 
 #define COD1_WEAPON_SLOT_NUM 7
 	// Server-side weapon slots (CoD1: primary, primaryb, pistol, grenade, smokegrenade)
@@ -346,6 +356,8 @@ struct gclient_s {
 	// Cached weapon def to avoid re-parsing every shot
 	char		cachedWeaponName[64];
 	weaponDef_t	cachedWeaponDef;
+	float		aimSpreadScale;	// hip fire spread, 0..255
+	int			aimAngles[2];	// pitch and yaw of the last usercmd
 #endif
 
 	char		*areabits;
@@ -468,6 +480,7 @@ void Cmd_FollowCycle_f( gentity_t *ent, int dir );
 //
 void G_CheckTeamItems( void );
 void G_RunItem( gentity_t *ent );
+void G_BounceItem( gentity_t *ent, trace_t *trace );
 void RespawnItem( gentity_t *ent );
 
 void UseHoldableItem( gentity_t *ent );
@@ -614,8 +627,11 @@ void Weapon_HookThink (gentity_t *ent);
 //
 void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
-void G_MeleeDamage( gentity_t *attacker );
-void G_FireWeapon( gentity_t *attacker );
+float G_WeaponSpeedScale( gclient_t *client );
+void G_WeaponThink( gentity_t *ent, int msec );
+void G_SendSlotWeapon( gentity_t *ent, int slot );
+void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
+void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
 void G_DropCurrentWeapon( gentity_t *ent );
 void G_DropWeaponsOnDeath( gentity_t *ent );
 #endif
