@@ -11,6 +11,8 @@ cmake --build build -- -k 0
 ## Game data
 You need your own copy of the game; never commit its files. UO is selected with `+set fs_game uo`.
 
+Retail installs name the folder `Main`. Game folders are matched whatever their capitalisation, and the exact spelling wins where both exist, so Linux can point `fs_basepath` straight at an install. Only the game folder is matched this way; file names inside it are not.
+
 ## Unit tests
 `tests/` builds on its own and needs no game data. CI runs it in the Linux and Windows MSVC jobs.
 
