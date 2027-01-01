@@ -53,7 +53,6 @@ Known gaps:
 - `mp_foy` `dm`, listen server: server info screen, team menu, weapon menu, spawn with the chosen
   weapon (M1 carbine), shooting. Checked by hand once; no automated client test.
 - Menus draw raw string keys (`MPMENU_1_AMERICAN`), and the server info screen is badly laid out.
-- "Out of ammo" showed with 54 rounds left in reserve; not investigated.
 - `mp_carentan`: renders with textures and lightmaps. Seen earlier: tree foliage draws as solid dark
   shapes, localised strings print raw (`MPSCRIPT_CONNECTED[object]`), spectator label and timer overlap.
 
