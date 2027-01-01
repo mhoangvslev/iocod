@@ -94,4 +94,10 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME testmap COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_testmap.py)
     add_test(NAME scoreboard COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_scoreboard.py)
+    add_test(NAME renderer_sources COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_renderer_sources.py)
 endif()
+
+iocod_test(character ${SOURCE_DIR}/game/bg_character.c)
+
+iocod_test(xmodel_attach ${SOURCE_DIR}/renderergl2/tr_xmodel_attach.c)
+target_include_directories(test_xmodel_attach PRIVATE ${SOURCE_DIR}/renderergl2)

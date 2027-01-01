@@ -39,6 +39,7 @@ set(CGAME_SOURCES
 if(BUILD_STANDALONE)
     list(APPEND CGAME_SOURCES
         ${SOURCE_DIR}/cgame/cg_codscoreboard.c
+        ${SOURCE_DIR}/cgame/cg_character.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
         ${SOURCE_DIR}/ui/ui_localize.c)
 endif()
@@ -179,6 +180,7 @@ set(UI_QVM_SOURCES ${SOURCE_DIR}/ui/ui_syscalls.asm)
 set(GAME_MODULE_SHARED_SOURCES
     ${SOURCE_DIR}/qcommon/q_math.c
     ${SOURCE_DIR}/qcommon/q_shared.c
+    ${SOURCE_DIR}/game/bg_character.c
 )
 
 set(CGAME_SOURCES_BASEGAME ${CGAME_SOURCES} ${GAME_MODULE_SHARED_SOURCES})

@@ -259,6 +259,9 @@ static inline void Quat_ToAxis( const vec4_t q, vec3_t axis[3] )
     axis[2][2] = 1.0f - (xx + yy);
 }
 
+/* the rest needs the renderer's types; the unit tests use the above only */
+#ifdef TR_LOCAL_H
+
 /* ===========================================================================
    CPU skinning data  (per-vertex local position for re-skinning each frame)
    =========================================================================== */
@@ -345,3 +348,13 @@ int  R_XAnimNumFrames( qhandle_t animHandle );
 
 /* Return frames-per-second for the animation (30 if handle invalid). */
 int  R_XAnimFramerate( qhandle_t animHandle );
+
+#endif /* TR_LOCAL_H */
+
+// tr_xmodel_attach.c: place a model's bones on a posed parent skeleton
+void XModel_AttachBones( const xmBone_t *parent, int numParent,
+                         xmBone_t *child, int numChild, const char *tag );
+// tr_xmodel_attach.c: a player animation applied to a bind pose (local transforms)
+void XModel_OffsetPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        int anim, float frame, xmBone_t *out );

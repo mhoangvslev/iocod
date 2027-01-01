@@ -97,7 +97,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_PARTICLES			(CS_LOCATIONS+MAX_LOCATIONS)
 #define MAX_SCRIPT_MENUS		32
 #define CS_SCRIPT_MENUS			(CS_PARTICLES+MAX_LOCATIONS)
-#define CS_MAX					(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
+// per client: what the player is made of, see bg_character.h
+#define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
+#define CS_MAX					(CS_CHARACTERS+MAX_CLIENTS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
