@@ -41,7 +41,7 @@ static void ReadsSoundAliases(void) {
 	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\fireSound\\weap_test_fire"
 		"\\lastShotSound\\weap_test_last\\reloadSound\\weap_test_reload"
 		"\\reloadEmptySound\\weap_test_empty\\raiseSound\\weap_raise"
-		"\\putawaySound\\weap_away\\pickupSound\\weap_pickup");
+		"\\putawaySound\\weap_away");
 	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
 	CHECK(!strcmp(weapon.fireSound, "weap_test_fire"));
 	CHECK(!strcmp(weapon.lastShotSound, "weap_test_last"));
