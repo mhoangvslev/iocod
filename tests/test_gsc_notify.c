@@ -11,6 +11,7 @@
 static const char *source;
 static int seen[16];
 static int numSeen;
+static char text[64];
 
 static void *Allocate( void *ctx, int size ) { return malloc( size ); }
 static void Free( void *ctx, void *ptr ) { free( ptr ); }
@@ -26,6 +27,12 @@ static int Record( gsc_Context *ctx )
 	if ( numSeen < 16 ) {
 		seen[numSeen++] = (int)gsc_get_int( ctx, 0 );
 	}
+	return 0;
+}
+
+static int RecordText( gsc_Context *ctx )
+{
+	snprintf( text, sizeof( text ), "%s", gsc_get_string( ctx, 0 ) );
 	return 0;
 }
 
@@ -54,6 +61,7 @@ static void Run( const char *script )
 		return;
 	}
 	gsc_register_function( ctx, NULL, "record", Record );
+	gsc_register_function( ctx, NULL, "recordtext", RecordText );
 	gsc_add_tagged_object( ctx, "#level" );
 	gsc_set_global( ctx, "level" );
 	CHECK( gsc_compile( ctx, "test", 0 ) == GSC_OK );
@@ -86,6 +94,12 @@ int main( void )
 		 "  level notify(\"hit\", n + 1); } }\n" );
 	CHECK( numSeen == 16 );
 	CHECK( seen[15] == 16 );
+
+	// escapes in string literals, as the stock logPrint calls use them
+	Run( "main() { recordtext(\"K;a\\n\"); }\n" );
+	CHECK( !strcmp( text, "K;a\n" ) );
+	Run( "main() { recordtext(\"a\\tb \\\"c\\\" d\\\\e f\\g\"); }\n" );
+	CHECK( !strcmp( text, "a\tb \"c\" d\\e f\\g" ) );
 
 	return TEST_RESULT();
 }
