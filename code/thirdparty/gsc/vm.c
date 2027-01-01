@@ -690,7 +690,7 @@ static void pop_string(VM *vm, char *str, size_t n)
 
 		case VAR_BOOLEAN:
 		case VAR_INTEGER: snprintf(str, n, "%" PRId64, top->u.ival); break;
-		case VAR_FLOAT: snprintf(str, n, "%f", top->u.fval); break;
+		case VAR_FLOAT: snprintf(str, n, "%g", top->u.fval); break;
 		case VAR_INTERNED_STRING:
 		case VAR_STRING: snprintf(str, n, "%s", variable_string(vm, top)); break;
 		default: vm_error(vm, "'%s' is not a string", variable_type_names[top->type]); break;
@@ -845,7 +845,7 @@ const char *vm_stringify(VM *vm, Variable *v, char *buf, size_t n)
 		case VAR_UNDEFINED: return "undefined";
 		case VAR_BOOLEAN: return v->u.ival == 0 ? "0" : "1";
 		// case VAR_BOOLEAN: return v->u.ival == 0 ? "false" : "true";
-		case VAR_FLOAT: snprintf(buf, n, "%.2f", fixnan(v->u.fval)); return buf;
+		case VAR_FLOAT: snprintf(buf, n, "%g", fixnan(v->u.fval)); return buf;
 		case VAR_INTEGER: snprintf(buf, n, "%" PRId64, v->u.ival); return buf;
 		// case VAR_ANIMATION:
 		case VAR_INTERNED_STRING:
@@ -2322,7 +2322,7 @@ const char *vm_cast_string(VM *vm, Variable *arg)
 		case VAR_FLOAT:
 		{
 			char *str = new(&vm->c_function_arena, char, 32);
-			snprintf(str, 32, "%f", arg->u.fval);
+			snprintf(str, 32, "%g", arg->u.fval);
 			return str;
 		}
 		break;
