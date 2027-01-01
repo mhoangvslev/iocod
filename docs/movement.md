@@ -15,8 +15,11 @@ Most of it is standalone only. Tuning constants, player sizes and ladders are no
 ## Gaps
 - Prone limits pitch but not yaw.
 - Fall damage heights are hard-coded.
-- The new state and buttons are not fully sent over the network: see [networking.md](networking.md).
 - Ladder code writes values that do not fit the 4-bit `movementDir`.
+
+## Decisions
+
+- **Jolt physics (maintainer, 2026-12-31)** replaces retail physics for players, vehicles and projectiles (grenades, rockets). Bullet traces and hitboxes stay iocod's own. Players and projectiles first reach retail parity on iocod's own code, then move to Jolt before 1.0 ships. Vehicles go straight to Jolt, with retail numbers as targets. None of this is in the tree yet. The client will need Jolt too, to predict the player.
 
 ## UO needs
 

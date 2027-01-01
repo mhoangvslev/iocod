@@ -26,8 +26,6 @@ it prints the server commands each test client receives.
 Known gaps:
 
 - Only `dm` on `mp_foy` has been played. Other gametypes and maps are load-tested only.
-- A thread looping on `waittill` can miss a second `notify` of the same event raised in the same
-  server frame.
 - `ctf`, `dom` and `bas` are not recognised as gametype names and run `dm` instead.
 - No killcam: `archivetime` reads 0 and no history is replayed.
 - The engine applies damage before the script's damage callback, so `finishPlayerDamage` does
