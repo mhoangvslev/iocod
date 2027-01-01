@@ -9,7 +9,8 @@ By default it loads one Call of Duty map and one United Offensive map.
 
 With --players, two server-side test clients also play a dm match on each map (default uo:mp_foy):
 they pick teams and weapons, spawn, one shoots the other, the victim respawns, a second kill
-reaches the score limit, and both join again after the map restarts.
+reaches the score limit, and both join again after the map restarts. On United Offensive maps the
+first shots are fired during a ceasefire, and must do no damage.
 """
 
 import argparse
@@ -35,7 +36,7 @@ PLAYERS = [("allies", "weapon_american", "m1carbine_mp"),
            ("axis", "weapon_german", "kar98k_mp")]
 
 
-def player_script():
+def player_script(game):
     """Console commands for --players. "wait 1" is one server frame (50 ms)."""
     def join(n):
         team, menu, weapon = PLAYERS[n]
@@ -47,9 +48,14 @@ def player_script():
     def status(phase):
         return [f"echo LOADTEST {phase}", "testclient 0 status", "testclient 1 status", "wait 5"]
 
-    def kill():
+    def kill(shots=8):
         shot = ["testclient 0 buttons attack", "wait 6", "testclient 0 buttons", "wait 12"]
-        return ["testclient 0 goto 1", "testclient 0 aim 1", "wait 20"] + shot * 8
+        return ["testclient 0 goto 1", "testclient 0 aim 1", "wait 20"] + shot * shots
+
+    # the stock dm damage callback drops all shots during a ceasefire
+    # (few shots: the clip also has to last for the two kills that follow)
+    ceasefire = (["set scr_ceasefire 1", "wait 60"] + kill(3) + status("ceasefire")
+                 + ["set scr_ceasefire 0", "wait 60"])
 
     lines = ["set scr_dm_scorelimit 2"]
     # no rocket launchers lying around: a teleported client picks them up and blows itself up
@@ -58,7 +64,8 @@ def player_script():
     lines += ["wait 20", "map_restart 0", "wait 100"]
     for n in range(2):
         lines += ["testclient add", "wait 20"] + join(n)
-    lines += status("spawned") + kill() + status("killed")
+    # only United Offensive's dm has a ceasefire
+    lines += status("spawned") + (ceasefire if game == "uo" else []) + kill() + status("killed")
     # the killcam, then the use button to respawn
     lines += ["wait 100", "testclient 1 buttons use", "wait 10", "testclient 1 buttons", "wait 100"]
     lines += status("respawned") + kill()
@@ -67,7 +74,7 @@ def player_script():
     return "\n".join(lines + ["quit"]) + "\n"
 
 
-def check_players(output):
+def check_players(game, output):
     """Return what went wrong in a --players run."""
     phases = {}
     parts = re.split(r"LOADTEST (\w+) *$", output, flags=re.M)
@@ -81,6 +88,13 @@ def check_players(output):
                          rf"weapon {weapon} ", phases.get(phase, ""))
 
     problems = []
+    # a client can lose health to a fall as it spawns, so compare with what it had then
+    def health(phase):
+        status = re.search(r"testclient 1: team \d+ pm_type 0 health (\d+) ", phases.get(phase, ""))
+        return status and int(status.group(1))
+
+    if game == "uo" and (health("ceasefire") is None or health("ceasefire") != health("spawned")):
+        problems.append("shots hurt during a ceasefire: the damage callback was not obeyed")
     for phase in ("spawned", "respawned", "rejoined"):
         problems += [f"test client {n} not alive with a weapon when {phase}"
                      for n in range(2) if not armed(phase, n)]
@@ -131,7 +145,7 @@ def load(args, game, mapname):
             command += ["+set", "fs_game", game]
         command += ["+map", mapname]
         if args.players:
-            (Path(home) / game / "loadtest_players.cfg").write_text(player_script(), encoding="ascii")
+            (Path(home) / game / "loadtest_players.cfg").write_text(player_script(game), encoding="ascii")
             command += ["+exec", "loadtest_players.cfg"]
         else:
             command += ["+wait", str(args.wait), "+quit"]
@@ -160,7 +174,7 @@ def load(args, game, mapname):
     elif frames < args.min_frames:
         problems.append(f"only {frames} server frames, wanted {args.min_frames}")
     if args.players:
-        problems += check_players(output)
+        problems += check_players(game, output)
     return problems, output
 
 
