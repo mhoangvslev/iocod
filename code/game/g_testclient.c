@@ -12,7 +12,8 @@ misc/load_test.py can play a match on a headless server.
   testclient <n> buttons [attack] [use] [melee] [ads] [reload] [crouch] [prone] [stand]
   testclient <n> look <pitch> <yaw>
   testclient <n> aim <other>       keep facing another client
-  testclient <n> goto <other>      stand next to another client
+  testclient <n> goto <other> [distance]
+                                   stand next to another client
   testclient <n> walk <x> <y>      let the AI module walk it there
   testclient <n> give <weapon>     give the weapon and take it in hand
   testclient <n> status
@@ -159,15 +160,17 @@ static int G_TestClientOther( int arg ) {
 	return n;
 }
 
-static void G_TestClientGoto( int n, int other ) {
+// a distance of 0 means as near as there is room
+static void G_TestClientGoto( int n, int other, float distance ) {
 	static const float	distances[] = { 96.0f, 48.0f, 160.0f, 256.0f };
 	gentity_t	*ent = &g_entities[n];
 	gentity_t	*to = &g_entities[other];
 	int			i;
 
-	// eight directions at each distance
-	for ( i = 0; i < ARRAY_LEN( distances ) * 8; i++ ) {
-		float	angle = ( i % 8 ) * M_PI / 4.0f;
+	// sixty-four directions at each distance
+	for ( i = 0; i < ( distance > 0 ? 1 : ARRAY_LEN( distances ) ) * 64; i++ ) {
+		float	angle = ( i % 64 ) * M_PI / 32.0f;
+		float	length = distance > 0 ? distance : distances[i / 64];
 		vec3_t	from, spot;
 		trace_t	tr;
 
@@ -175,8 +178,8 @@ static void G_TestClientGoto( int n, int other ) {
 		VectorCopy( to->client->ps.origin, from );
 		from[2] += STEPSIZE;
 		VectorCopy( from, spot );
-		spot[0] += distances[i / 8] * cos( angle );
-		spot[1] += distances[i / 8] * sin( angle );
+		spot[0] += length * cos( angle );
+		spot[1] += length * sin( angle );
 		// clear line from the other player, and room to stand
 		trap_Trace( &tr, from, ent->r.mins, ent->r.maxs, spot,
 			other, MASK_PLAYERSOLID );
@@ -265,7 +268,8 @@ void Svcmd_TestClient_f( void ) {
 	} else if ( !Q_stricmp( verb, "goto" ) ) {
 		int other = G_TestClientOther( 3 );
 		if ( other >= 0 && other != n ) {
-			G_TestClientGoto( n, other );
+			trap_Argv( 4, arg, sizeof( arg ) );
+			G_TestClientGoto( n, other, atof( arg ) );
 		}
 	} else if ( !Q_stricmp( verb, "walk" ) ) {
 		G_TestClientWalk( n );
