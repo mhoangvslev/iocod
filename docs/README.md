@@ -12,6 +12,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [scripting.md](scripting.md) | GSC VM, callbacks, builtins, map entities, bots |
 | [movement.md](movement.md) | stances, jump, ladder, lean, falling |
 | [stairs-and-view-bob.md](stairs-and-view-bob.md) | retail stair smoothing, walk bob and weapon swing, and how they were found |
+| [spawning.md](spawning.md) | spawn points and `placeSpawnpoint` |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
@@ -19,6 +20,8 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |
 | [test-maps.md](test-maps.md) | small maps for comparing with retail; map format and compiler |
 | [asset-coverage.md](asset-coverage.md) | every stock asset type, what iocod reads, ranked gaps |
+| [single-player.md](single-player.md) | how retail splits SP and MP, and the plan to share one codebase |
+| [ai.md](ai.md) | plan for shared bot and soldier AI, navigation mesh and one skeleton |
 | [merging.md](merging.md) | when a pull request may merge on its own |
 
 ## CoD1 and UO
@@ -46,6 +49,8 @@ Made by the maintainer.
 
 - **Retail is the reference (2027-01-01).** Behaviour and numbers come from the maintainer's own retail copy of the game. Code and values are not taken from opencod1.
 - **Jolt physics (2026-12-31):** players, vehicles and projectiles will use it; see [movement.md](movement.md#decisions).
+- **One codebase for single player and multiplayer (2027-01-01)**, unlike retail; multiplayer comes first, then one single player mission ([single-player.md](single-player.md)).
+- **One AI module and one skeleton (2027-01-01)** for both modes ([ai.md](ai.md)).
 - **Retail network compatibility** is not a goal ([networking.md](networking.md)).
 
 ## Keeping this current
