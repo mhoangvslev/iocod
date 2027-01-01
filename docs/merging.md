@@ -18,3 +18,15 @@ Whoever turns auto-merge on checks 2 to 4 first and says in the pull request wha
 - Network protocol changes.
 - New dependencies or licences.
 - Changes to CI, to the repository's merge settings or to this rule.
+
+## How to merge
+
+Squash. Auto-merge is turned on with the squash method (`-f merge_method=squash`). The exception is a merge that brings in upstream history, which keeps a merge commit and waits for the owner.
+
+### Stacked pull requests
+
+A pull request built on another branch does not get auto-merge while its base is not `main`. After the lower one is squash-merged, `main` holds its changes as one new commit that the upper branch does not know about:
+
+1. Change the upper pull request's base to `main` before deleting the lower branch.
+2. Run `git rebase --onto origin/main <last commit of the lower branch> <upper branch>`, so only the upper commits remain. This rewrites the branch, so only its author does it.
+3. Check the diff, then run the conditions again.
