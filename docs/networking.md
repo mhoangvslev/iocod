@@ -1,5 +1,7 @@
 # Networking
 
+Script sounds travel as the server command `snd` and `ambientPlay` as `CS_MUSIC`; see [sound.md](sound.md#script-sounds).
+
 ## What is added
 - **Protocol 74:** 32-bit fragment offsets (`code/qcommon/net_chan.c`), 128 KB messages, loopback queue 128, 12-bit entity numbers. Not gated; builds on older protocols cannot connect.
 - **`usercmd` buttons** are sent as 21 bits (`USERCMD_BUTTON_BITS`), so melee, sights, lean and sprint reach the server. `playerState` also carries the sprint flag and fatigue.

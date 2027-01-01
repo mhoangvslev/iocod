@@ -37,7 +37,7 @@ Almost no code branches on the game. The differences found are data (`radiant/gm
 
 These come from a single reading of the source and were not reproduced at run time.
 
-1. Script sounds are no-ops, so the game is silent ([sound.md](sound.md)).
+1. Footsteps and other players' weapons are silent ([sound.md](sound.md)).
 2. Collision surfaces may be indexed out of bounds ([maps-and-collision.md](maps-and-collision.md)).
 
 ## UO needs

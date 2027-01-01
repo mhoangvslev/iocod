@@ -246,7 +246,11 @@ void CL_ConfigstringModified( void ) {
 		// parse serverId and other cvars
 		CL_SystemInfoChanged();
 	}
-
+#ifdef STANDALONE
+	else if ( index == CS_AMBIENT ) {
+		CL_StartAmbient();
+	}
+#endif
 }
 
 
@@ -287,6 +291,14 @@ rescan:
 	Cmd_TokenizeString( s );
 	cmd = Cmd_Argv(0);
 	argc = Cmd_Argc();
+
+#ifdef STANDALONE
+	// a script sound: played here, cgame does not see it
+	if ( !strcmp( cmd, "snd" ) ) {
+		CL_SoundCommand();
+		return qfalse;
+	}
+#endif
 
 	if ( !strcmp( cmd, "disconnect" ) ) {
 		// https://zerowing.idsoftware.com/bugzilla/show_bug.cgi?id=552
@@ -803,6 +815,10 @@ void CL_InitCGame( void ) {
 	// reset any CVAR_CHEAT cvars registered by cgame
 	if ( !clc.demoplaying && !cl_connectedToCheatServer )
 		Cvar_SetCheatState();
+
+#ifdef STANDALONE
+	CL_StartAmbient();
+#endif
 
 	// we will send a usercmd this frame, which
 	// will cause the server to send us the first snapshot

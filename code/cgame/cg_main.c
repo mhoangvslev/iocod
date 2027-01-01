@@ -1201,6 +1201,11 @@ void CG_StartMusic( void ) {
 	char	*s;
 	char	parm1[MAX_QPATH], parm2[MAX_QPATH];
 
+#ifdef STANDALONE
+	// the string names a sound alias, which the engine plays
+	return;
+#endif
+
 	// start the background music
 	s = (char *)CG_ConfigString( CS_MUSIC );
 	Q_strncpyz( parm1, COM_Parse( &s ), sizeof( parm1 ) );

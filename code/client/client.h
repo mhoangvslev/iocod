@@ -647,6 +647,11 @@ void CL_WriteDemoMessage ( msg_t *msg, int headerBytes );
 void CL_LoadSoundAliases( const char *mapname );
 void CL_SoundAlias_f( void );
 void CL_PlayAlias_f( void );
+// 'snd' server command
+void CL_SoundCommand( void );
+// the configstring ambientPlay() sets, CS_MUSIC in bg_public.h
+#define CS_AMBIENT 2
+void CL_StartAmbient( void );
 // origin NULL: the listener's own sound
 void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum );
 
