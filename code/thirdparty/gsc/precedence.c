@@ -18,6 +18,7 @@ skipping over the irrelevant precedence levels.
 // #define AST_VISITOR_IMPLEMENTATION
 #include "ast.h"
 #include "parse.h"
+#include "hash_trie.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -436,9 +437,9 @@ static int cast_operator(ASTNode *n)
 {
 	if(n->type != AST_IDENTIFIER)
 		return 0;
-	if(!strcasecmp(n->ast_identifier_data.name, "int"))
+	if(!stricmp(n->ast_identifier_data.name, "int"))
 		return 'i';
-	if(!strcasecmp(n->ast_identifier_data.name, "float"))
+	if(!stricmp(n->ast_identifier_data.name, "float"))
 		return 'f';
 	return 0;
 }
