@@ -2137,11 +2137,11 @@ static qboolean ParseShader( char **text )
 			continue;
 		}
 		//
-		// CoD1: sunfile <filename> - external sun lighting reference, skip argument
+		// CoD1: sunfile <filename> - scripts/<filename>.sun describes the sky's sun
 		//
 		else if ( !Q_stricmp( token, "sunfile" ) )
 		{
-			COM_ParseExt( text, qfalse );
+			Q_strncpyz( tr.sunFxName, COM_ParseExt( text, qfalse ), sizeof( tr.sunFxName ) );
 			continue;
 		}
 		//
