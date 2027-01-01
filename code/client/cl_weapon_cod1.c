@@ -83,7 +83,7 @@ typedef struct {
     qboolean    reloadAmmoAdded; /* qtrue after ammo is added mid-reload  */
 
     /* Fire timing */
-    int         nextFireTime;   /* cls.realtime when we can fire next    */
+    int         weaponTime;     /* msec until the weapon can fire again  */
     int         nextMeleeTime;  /* cls.realtime when we can melee next   */
 
     /* ADS */
@@ -332,8 +332,6 @@ static void FireRound( qboolean inAds )
     if ( cl_weapon.clipAmmo <= 0 ) return;
 
     cl_weapon.clipAmmo--;
-    cl_weapon.nextFireTime = cls.realtime +
-        (int)( cl_weapon.def.fireTime * 1000.0f );
 
     if ( cl_weapon.clipAmmo == 0 ) {
         /* Last shot in the clip */
@@ -363,6 +361,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
+    qboolean   canFire, shot;
     float      elapsed;
     float      addTime;
     int        needed, transferred;
@@ -431,6 +430,14 @@ static void CL_WeaponThink( void )
         cl_weapon.adsActive = qfalse;
     }
 
+    /* ---- The trigger, timed as on the server ---- */
+    canFire = cl_weapon.clipAmmo > 0 &&
+        ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
+          cl_weapon.currentAnim == WA_ADS_FIRE ) &&
+        !( IsIdleAnim( cl_weapon.currentAnim ) && wantMelee && cls.realtime >= cl_weapon.nextMeleeTime );
+    shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
+                          wantFire, canFire );
+
     /* ---- Per-state logic ---- */
     switch ( cl_weapon.currentAnim )
     {
@@ -461,8 +468,7 @@ static void CL_WeaponThink( void )
         /* --- Priority: melee > fire > reload --- */
         if ( wantMelee && cls.realtime >= cl_weapon.nextMeleeTime ) {
             StartMelee();
-        } else if ( wantFire && cls.realtime >= cl_weapon.nextFireTime
-                    && cl_weapon.clipAmmo > 0 ) {
+        } else if ( shot ) {
             FireRound( cl_weapon.adsActive );
         } else if ( wantReload
                     && cl_weapon.clipAmmo < cl_weapon.def.clipSize
@@ -473,15 +479,11 @@ static void CL_WeaponThink( void )
 
     case WA_FIRE:
     case WA_ADS_FIRE:
-        elapsed = ElapsedSec();
-        if ( elapsed >= AnimDuration( cl_weapon.currentAnim ) ) {
-            /* Auto-fire: keep firing if button held and ammo available */
-            if ( wantFire && cl_weapon.clipAmmo > 0
-                 && cls.realtime >= cl_weapon.nextFireTime ) {
-                FireRound( cl_weapon.adsActive );
-            } else {
-                SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
-            }
+        /* the next shot cuts the fire animation short */
+        if ( shot ) {
+            FireRound( cl_weapon.adsActive );
+        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
 

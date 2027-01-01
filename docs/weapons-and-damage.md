@@ -15,6 +15,12 @@ Standalone builds only, unless noted.
 - The server owns it and sends it in `ps.stats[STAT_AIM_SPREAD]`; the reticle gap is `degrees * 640 / fov_x` (480 / fov_y down) and fades to 0.7 as it opens. The reticle pictures keep their size in pixels at every resolution, visible end toward the centre, as in the stock game.
 - Not done: the stance minimum is not blended while changing stance, and the sights count as fully up as soon as the button is held.
 
+## Fire timing
+- `BG_WeaponStep` (`bg_weapon_cod1.c`) runs the trigger for server and client, once per usercmd or client frame: the time left until the next shot counts down by its msec, not by server frames.
+- `semiAuto` in the weapon file sets the fire mode; `weaponClass` does not. Read from the stock UO `PM_Weapon`: when a `semiAuto` weapon's time runs out with the trigger still held, it stays at 1 msec until the trigger is let go. A press made during the fire time and held past it fires nothing.
+- A weapon with `rechamberTime` fires again after the longer of it and `fireTime`. Whether the stock game adds the two instead is not yet checked.
+- The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
+
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
