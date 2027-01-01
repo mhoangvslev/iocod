@@ -6,3 +6,6 @@ int G_FxRegister( const char *name );
 void G_FxReset( void );
 // forward may be NULL: up
 void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward );
+// a missile's explosion effect, at the missile, facing away from what it hit
+struct gentity_s;
+void G_FxExplode( const struct gentity_s *missile, const vec3_t normal );

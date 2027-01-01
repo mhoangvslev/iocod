@@ -48,6 +48,23 @@ int main(void) {
 	G_FxPlay(3, origin, NULL);									// never registered
 	CHECK(events == 2);
 
+	// a missile shows the effect it was launched with, where it blows up
+	{
+		gentity_t missile;
+
+		memset(&missile, 0, sizeof(missile));
+		missile.explosionFx = 2;
+		VectorSet(missile.r.currentOrigin, 4, 5, 6);
+		G_FxExplode(&missile, forward);
+		CHECK(events == 3);
+		CHECK(event.s.eventParm == 2);
+		CHECK(event.s.pos.trBase[0] == 4);
+		CHECK(event.s.origin2[0] == 1);
+		missile.explosionFx = 0;
+		G_FxExplode(&missile, forward);
+		CHECK(events == 3);
+	}
+
 	for (i = 3; i <= MAX_SCRIPT_EFFECTS; i++) {
 		Com_sprintf(name, sizeof(name), "fx/%i.efx", i);
 		CHECK(G_FxRegister(name) == i);

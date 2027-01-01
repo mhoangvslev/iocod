@@ -389,8 +389,17 @@ static void TestActionSound(void) {
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
 }
 
+static void NamesItsExplosionEffect(void) {
+	weaponDef_t def;
+
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\projExplosionEffect\\fx/explosions/test.efx");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.projExplosionEffect, "fx/explosions/test.efx"));
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	NamesItsExplosionEffect();
 	ThrowsAndExplodesAsTheWeaponFileSays();
 	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();

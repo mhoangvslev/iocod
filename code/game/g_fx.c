@@ -46,3 +46,7 @@ void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward ) {
 		VectorSet( event->s.origin2, 0, 0, 1 );
 	}
 }
+
+void G_FxExplode( const struct gentity_s *missile, const vec3_t normal ) {
+	G_FxPlay( missile->explosionFx, missile->r.currentOrigin, normal );
+}

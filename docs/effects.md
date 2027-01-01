@@ -55,3 +55,7 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - `Line`, `Cylinder`, `Decal`, `Emitter` (and `emitfx`), `Sound`, `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
 - `playfxontag` and `playloopedfx`.
 - Muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).
+
+## Explosions
+
+A grenade or rocket plays its weapon file's `projExplosionEffect` where it blows up, facing away from the surface, or upwards when its fuse runs out. The server does it with the same event as `playfx`, so no further protocol change is needed (`tests/test_script_fx.c`). The effect is the same on every surface, and no scorch mark is left.
