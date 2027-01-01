@@ -41,6 +41,7 @@ target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
 
 iocod_test(vehicle_drop ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_vehicle_drop PRIVATE QAGAME)
+iocod_test(corpse ${SOURCE_DIR}/game/g_corpse.c)
 
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
