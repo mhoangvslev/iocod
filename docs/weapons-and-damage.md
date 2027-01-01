@@ -18,13 +18,15 @@ Standalone builds only, unless noted.
 ## Fire timing
 - `BG_WeaponStep` (`bg_weapon_cod1.c`) runs the trigger for server and client, once per usercmd or client frame: the time left until the next shot counts down by its msec, not by server frames.
 - `semiAuto` in the weapon file sets the fire mode; `weaponClass` does not. Read from the stock UO `PM_Weapon`: when a `semiAuto` weapon's time runs out with the trigger still held, it stays at 1 msec until the trigger is let go. A press made during the fire time and held past it fires nothing.
-- A weapon with `rechamberTime` fires again after the longer of it and `fireTime`. Whether the stock game adds the two instead is not yet checked.
+- A `boltAction` weapon fires again after `fireTime` plus `rechamberTime` (1.33 s for the Kar98k). Read from the stock UO `PM_Weapon`: every shot marks the weapon, and working the bolt is a state of its own that starts once the fire time is over and holds the weapon for `rechamberTime`.
+- With `rechamberWhileAds` 0 the sights come down while the bolt is worked, as the stock game does.
+- Not done: the stock game works the bolt again after a switch or melee cut it short, and ejects the case `rechamberBoltTime` into it. Here a switch simply ends it.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
 
 ## Aiming down sights
 - The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not.
 - The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
-- Not done: `rechamberWhileAds`, `adsReloadTransTime` and the overlay's own timing.
+- Not done: `adsReloadTransTime` and the overlay's own timing.
 
 ## Recoil
 `bg_kick_cod1.c`, read from the stock UO modules and executable.
@@ -42,12 +44,11 @@ Standalone builds only, unless noted.
 - `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
 - `noPartialReload` needs room for a whole group, or an empty weapon.
 - An empty weapon reloads by itself once its fire time is over.
-- Not done: `rechamberBoltTime`. The server does not know about dropping a weapon yet, so it can start a reload before the client does.
+- Not done: `rechamberBoltTime`.
 
 ## Melee and switching
 - `BG_MeleeStep`, from the stock `PM_Weapon`: one attack per press; the blow lands after `meleeDelay`, the weapon is busy for `meleeTime`, and it cuts a reload short. Damage is the weapon's `meleeDamage` plus 0 to 4; a weapon without it cannot melee.
-- After a switch the server holds fire for `raiseTime`.
-- Not done: the server does not add the old weapon's `dropTime`; bolt cycling still takes the longer of `fireTime` and `rechamberTime`.
+- After a switch the server holds fire for the old weapon's `dropTime` plus the new one's `raiseTime`. The client plays the drop and raise animations for those times.
 
 ## What other players are told
 The server raises one entity event on the player for each weapon action: `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END` (finished or cancelled), `EV_MELEE` (the swing begins) and `EV_CHANGE_WEAPON`. The event does not name the weapon. A player's own client gets them too, and should ignore them, since it runs the weapon itself. When two happen in one command, the order is switch, melee, shot, reload (`BG_WeaponAction`). Nothing plays a sound or animation for them yet.
