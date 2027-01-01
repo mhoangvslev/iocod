@@ -51,3 +51,8 @@ if(UNIX)
     target_link_libraries(test_gsc_notify PRIVATE m)
 endif()
 add_test(NAME gsc_notify COMMAND test_gsc_notify)
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME testmap COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_testmap.py)
+endif()
