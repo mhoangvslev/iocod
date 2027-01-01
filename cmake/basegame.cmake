@@ -42,6 +42,9 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/cgame/cg_codscoreboard.c
         ${SOURCE_DIR}/cgame/cg_character.c
         ${SOURCE_DIR}/game/bg_playeranim.c
+        ${SOURCE_DIR}/cgame/cg_fx.c
+        ${SOURCE_DIR}/cgame/cg_fxsim.c
+        ${SOURCE_DIR}/qcommon/bg_efx.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
         ${SOURCE_DIR}/ui/ui_localize.c)
 endif()
@@ -114,6 +117,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_sound.c
+        ${SOURCE_DIR}/game/g_fx.c
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/game/g_hitbox.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c

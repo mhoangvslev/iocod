@@ -116,7 +116,22 @@ static void TestShaderChoice(void) {
 	CHECK(p.item == 2);
 }
 
+static void TestNames(void) {
+	char out[64];
+
+	FX_EffectPath("fx/fire/a", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+	FX_EffectPath("fire/a.efx", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+
+	FX_ShaderName("smoke/puff", EFXF_USEALPHA, out, sizeof(out));
+	CHECK(!strcmp(out, "$b/gfx/efx_assets/smoke/puff"));
+	FX_ShaderName("gfx/effects/spark", 0, out, sizeof(out));
+	CHECK(!strcmp(out, "$a/gfx/effects/spark"));
+}
+
 int main(void) {
+	TestNames();
 	TestCountAndLife();
 	TestMotion();
 	TestSphere();

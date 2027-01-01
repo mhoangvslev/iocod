@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_main.c -- initialization and primary entry point for cgame
 #include "cg_local.h"
+#include "cg_fx.h"
 #ifdef STANDALONE
 #include "cg_scrmsg.h"
 #endif
@@ -2001,6 +2002,9 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	CG_InitLocalEntities();
 
 	CG_InitMarkPolys();
+#ifdef STANDALONE
+	CG_InitFx();
+#endif
 
 	// remove the last loading update
 	cg.infoScreenText[0] = 0;

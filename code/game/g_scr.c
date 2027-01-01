@@ -37,6 +37,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_weaponslot.h"
 #include "g_vehicle_def.h"
 #include "g_sound.h"
+#include "g_fx.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
@@ -128,9 +129,6 @@ static G_ScrAttachState_t g_scrAttachStates[ MAX_GENTITIES ];
 static char g_scrCharacterKeys[ MAX_CLIENTS ][ MAX_STRING_CHARS ];
 static char               g_scrViewModels[ MAX_GENTITIES ][ MAX_QPATH ];
 
-#define G_SCR_MAX_FX 256
-static char g_scrFxNames[ G_SCR_MAX_FX ][ MAX_QPATH ];
-static int  g_scrFxCount;
 
 #define G_SCR_MAX_OBJECTIVES 32
 typedef struct {
@@ -3975,41 +3973,31 @@ static int GScr_Fn_PrecacheShader( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheString( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheTurret( gsc_Context *ctx ) { (void)ctx; return 0; }
 
-static int G_Scr_FindFxHandle( const char *path )
-{
-    int i;
-
-    if ( !path || !path[0] ) {
-        return 0;
-    }
-
-    for ( i = 0; i < g_scrFxCount; i++ ) {
-        if ( !Q_stricmp( g_scrFxNames[ i ], path ) ) {
-            return i + 1;
-        }
-    }
-
-    if ( g_scrFxCount >= G_SCR_MAX_FX ) {
-        return 0;
-    }
-
-    Q_strncpyz( g_scrFxNames[ g_scrFxCount ], path, sizeof( g_scrFxNames[ g_scrFxCount ] ) );
-    g_scrFxCount++;
-    return g_scrFxCount;
-}
-
 /* CoD FX compatibility: keep stable effect handles for script logic. */
 static int GScr_Fn_LoadFx( gsc_Context *ctx )
 {
     const char *path = ( gsc_numargs( ctx ) > 0 ) ? gsc_get_string( ctx, 0 ) : "";
-    int         fxId = G_Scr_FindFxHandle( path );
+    int         fxId = G_FxRegister( path );
 
     gsc_add_int( ctx, fxId );
     return 1;
 }
 
-/* Server has no renderer-side FX playback; keep as non-fatal no-op. */
-static int GScr_Fn_PlayFx( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* playFx(effect, origin [, forward [, up]]); the up vector is not used */
+static int GScr_Fn_PlayFx( gsc_Context *ctx )
+{
+    vec3_t origin, forward;
+
+    if ( gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 1, origin );
+    if ( gsc_numargs( ctx ) > 2 ) {
+        gsc_get_vec3( ctx, 2, forward );
+    }
+    G_FxPlay( G_Scr_GetIntArg( ctx, 0, 0 ), origin, gsc_numargs( ctx ) > 2 ? forward : NULL );
+    return 0;
+}
 static int GScr_Fn_PlayFxOnTag( gsc_Context *ctx ) { (void)ctx; return 0; }
 
 /* gettime() — returns level time in seconds */
@@ -4789,8 +4777,7 @@ void G_Scr_Init( void )
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
     Com_Memset( g_scrCharacterKeys, 0, sizeof( g_scrCharacterKeys ) );
-    Com_Memset( g_scrFxNames, 0, sizeof( g_scrFxNames ) );
-    g_scrFxCount = 0;
+    G_FxReset();
     g_scrDeferredMenuCount = 0;
 #ifdef STANDALONE
     /* Clear script menu configstrings from previous map */
@@ -4972,8 +4959,7 @@ void G_Scr_Shutdown( void )
     Com_Memset( g_scrHudElems, 0, sizeof( g_scrHudElems ) );
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
-    Com_Memset( g_scrFxNames, 0, sizeof( g_scrFxNames ) );
-    g_scrFxCount = 0;
+    G_FxReset();
     Com_Memset( g_scrObjectives, 0, sizeof( g_scrObjectives ) );
     g_scrCallbackFile[0] = '\0';
     g_scrActive = qfalse;

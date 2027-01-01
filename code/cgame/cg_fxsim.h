@@ -34,3 +34,10 @@ void FX_SpawnParticle( fxParticle_t *particle, const efxPrim_t *prim, const vec3
 
 // Where and how it is at time. False before it is born and after it has died.
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state );
+
+// The path of a child effect as named inside an effect file
+void FX_EffectPath( const char *name, char *out, int outSize );
+
+// The shader to register for a name of a shader list: an image drawn over the scene,
+// "$b/" blended by its alpha or "$a/" added to what is behind it
+void FX_ShaderName( const char *name, int primFlags, char *out, int outSize );
