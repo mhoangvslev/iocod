@@ -48,6 +48,14 @@ iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
+set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c)
+iocod_test(stairs ${PMOVE_SOURCES})
+target_compile_definitions(test_stairs PRIVATE QAGAME)
+
+iocod_test(view_bob ${PMOVE_SOURCES})
+target_compile_definitions(test_view_bob PRIVATE QAGAME)
+
+# The script VM builds on its own, without the engine sources the others need
 set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
 iocod_test(script_number ${GSC_DIR}/visitor.c ${GSC_DIR}/compiler.c ${GSC_DIR}/traverse.c
     ${GSC_DIR}/parse.c ${GSC_DIR}/vm.c ${GSC_DIR}/precedence.c ${GSC_DIR}/library.c ${GSC_DIR}/main.c)

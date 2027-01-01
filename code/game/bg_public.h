@@ -462,7 +462,8 @@ typedef enum {
 	EV_TAUNT_FOLLOWME,
 	EV_TAUNT_GETFLAG,
 	EV_TAUNT_GUARDBASE,
-	EV_TAUNT_PATROL
+	EV_TAUNT_PATROL,
+	EV_STEP_VIEW,			// eventParm is the height stepped, plus 128
 
 } entity_event_t;
 
@@ -744,6 +745,12 @@ void	BG_EvaluateTrajectory( const trajectory_t *tr, int atTime, vec3_t result );
 void	BG_EvaluateTrajectoryDelta( const trajectory_t *tr, int atTime, vec3_t result );
 
 void	BG_AddPredictableEventToPlayerstate( int newEvent, int eventParm, playerState_t *ps );
+
+// camera smoothing of a stair step: what is left of the last one plus the new one,
+// and what to add to the view height a number of msec after it
+#define	STEP_VIEW_TIME	100
+float	BG_StepViewAdd( float step, int msec, int delta );
+float	BG_StepViewOffset( float step, int msec );
 
 void	BG_TouchJumpPad( playerState_t *ps, entityState_t *jumppad );
 

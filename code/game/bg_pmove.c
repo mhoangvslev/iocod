@@ -2024,6 +2024,33 @@ static void PM_LandingSlowdown( void )
 
 /*
 ===============
+PM_CheckFootstep
+
+Plays a footstep if the walk cycle crossed a boundary since "old".
+===============
+*/
+void PM_CheckFootstep( int old, qboolean footstep ) {
+	if ( ( ( old + 64 ) ^ ( pm->ps->bobCycle + 64 ) ) & 128 ) {
+		if ( pm->waterlevel == 0 ) {
+			// on ground will only play sounds if running
+			if ( footstep && !pm->noFootsteps ) {
+				PM_AddEvent( PM_FootstepForSurface() );
+			}
+		} else if ( pm->waterlevel == 1 ) {
+			// splashing
+			PM_AddEvent( EV_FOOTSPLASH );
+		} else if ( pm->waterlevel == 2 ) {
+			// wading / swimming at surface
+			PM_AddEvent( EV_SWIM );
+		} else if ( pm->waterlevel == 3 ) {
+			// no sound when completely underwater
+
+		}
+	}
+}
+
+/*
+===============
 PM_Footsteps
 ===============
 */
@@ -2111,24 +2138,7 @@ static void PM_Footsteps( void ) {
 	old = pm->ps->bobCycle;
 	pm->ps->bobCycle = (int)( old + bobmove * pml.msec ) & 255;
 
-	// if we just crossed a cycle boundary, play an appropriate footstep event
-	if ( ( ( old + 64 ) ^ ( pm->ps->bobCycle + 64 ) ) & 128 ) {
-		if ( pm->waterlevel == 0 ) {
-			// on ground will only play sounds if running
-			if ( footstep && !pm->noFootsteps ) {
-				PM_AddEvent( PM_FootstepForSurface() );
-			}
-		} else if ( pm->waterlevel == 1 ) {
-			// splashing
-			PM_AddEvent( EV_FOOTSPLASH );
-		} else if ( pm->waterlevel == 2 ) {
-			// wading / swimming at surface
-			PM_AddEvent( EV_SWIM );
-		} else if ( pm->waterlevel == 3 ) {
-			// no sound when completely underwater
-
-		}
-	}
+	PM_CheckFootstep( old, footstep );
 }
 
 /*

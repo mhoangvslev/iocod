@@ -300,6 +300,9 @@ static void CG_OffsetThirdPersonView( void ) {
 
 // this causes a compiler bug on mac MrC compiler
 static void CG_StepOffset( void ) {
+#ifdef STANDALONE
+	cg.refdef.vieworg[2] += BG_StepViewOffset( cg.stepChange, cg.time - cg.stepTime );
+#else
 	int		timeDelta;
 	
 	// smooth out stair climbing
@@ -308,6 +311,7 @@ static void CG_StepOffset( void ) {
 		cg.refdef.vieworg[2] -= cg.stepChange 
 			* (STEP_TIME - timeDelta) / STEP_TIME;
 	}
+#endif
 }
 
 /*

@@ -1431,7 +1431,8 @@ char *eventnames[] = {
 	"EV_TAUNT_FOLLOWME",
 	"EV_TAUNT_GETFLAG",
 	"EV_TAUNT_GUARDBASE",
-	"EV_TAUNT_PATROL"
+	"EV_TAUNT_PATROL",
+	"EV_STEP_VIEW"
 
 };
 
@@ -1659,4 +1660,28 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 
 	s->loopSound = ps->loopSound;
 	s->generic1 = ps->generic1;
+}
+
+/*
+========================
+BG_StepViewAdd
+
+Retail UO 1.51: a step fades out in 100 msec, and one that arrives before that
+keeps 0.9 of what is left.
+========================
+*/
+float BG_StepViewAdd( float step, int msec, int delta ) {
+	float	total = delta;
+
+	if ( msec < STEP_VIEW_TIME ) {
+		total += ( STEP_VIEW_TIME - msec ) * step * 0.01f * 0.9f;
+	}
+	return Com_Clamp( -16, 24, total );
+}
+
+float BG_StepViewOffset( float step, int msec ) {
+	if ( msec >= STEP_VIEW_TIME ) {
+		return 0;
+	}
+	return -( STEP_VIEW_TIME - msec ) * step * 0.01f;
 }
