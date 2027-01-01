@@ -1159,10 +1159,14 @@ void Script_ScriptMenuResponse(itemDef_t *item, char **args) {
     char menuIdx[32];
     char menuName[256];
 
-    (void)item;
     DC->getCVarString("sv_serverid", svid, sizeof(svid));
     DC->getCVarString("scr_menuindex", menuIdx, sizeof(menuIdx));
-    DC->getCVarString("g_scriptMainMenu", menuName, sizeof(menuName));
+    // the script compares the name of the menu the entry is in
+    if (item && item->parent && ((menuDef_t *)item->parent)->window.name) {
+      Q_strncpyz(menuName, ((menuDef_t *)item->parent)->window.name, sizeof(menuName));
+    } else {
+      DC->getCVarString("g_scriptMainMenu", menuName, sizeof(menuName));
+    }
 
     /* Forward menuresponse to server via 'cmd'. */
     DC->executeText(EXEC_APPEND, va("cmd mr %s %s %s\n", svid, menuName, response));

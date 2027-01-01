@@ -34,6 +34,14 @@ static const char *Format( const char *msg ) {
 	return out;
 }
 
+// A script's chat line carries a string key after the sender's name
+static const char *Chat( const char *line ) {
+	static char text[64];
+	Q_strncpyz( text, line, sizeof( text ) );
+	CG_TranslateChat( text, sizeof( text ) );
+	return text;
+}
+
 int main( void ) {
 	// the server's own messages, such as picking up ammunition
 	CG_LoadScriptMessages();
@@ -49,5 +57,7 @@ int main( void ) {
 	// [{command}] is the key bound to it
 	CHECK( !strcmp( Format( "Press [{+activate}] now" ), "Press F now" ) );
 	CHECK( !strcmp( Format( "[{+jump}]!" ), "+jump!" ) );
+	CHECK( !strcmp( Chat( "Soap: \x15" "WEAPON_BAR" ), "Soap: BAR" ) );
+	CHECK( !strcmp( Chat( "Soap: WEAPON_BAR" ), "Soap: WEAPON_BAR" ) );	// typed by a player
 	return TEST_RESULT();
 }

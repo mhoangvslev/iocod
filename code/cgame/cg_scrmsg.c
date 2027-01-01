@@ -96,3 +96,15 @@ void CG_FormatScriptMessage( const char *msg, char *out, int outSize ) {
 	}
 	NameKeys( out, outSize );
 }
+
+void CG_TranslateChat( char *text, int size ) {
+	char	message[MAX_STRING_CHARS];
+	char	*mark = strchr( text, '\x15' );
+
+	if ( !mark ) {
+		return;
+	}
+	CG_FormatScriptMessage( mark + 1, message, sizeof( message ) );
+	*mark = '\0';
+	Q_strcat( text, size, message );
+}
