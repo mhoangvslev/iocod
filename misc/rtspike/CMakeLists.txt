@@ -7,6 +7,7 @@ project(rtspike LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(THIRDPARTY ${CMAKE_CURRENT_SOURCE_DIR}/../../code/thirdparty)
+set(RTWORLD ${CMAKE_CURRENT_SOURCE_DIR}/../../code/rtworld)
 
 # Only the Vulkan headers are needed: the loader is opened at run time
 find_path(VULKAN_HEADERS vulkan/vulkan.h HINTS $ENV{VULKAN_SDK}/Include $ENV{VULKAN_SDK}/include)
@@ -19,8 +20,8 @@ if(NOT VULKAN_HEADERS)
 endif()
 
 file(GLOB JPEG_SOURCES ${THIRDPARTY}/jpeg-9f/j*.c)
-add_executable(rtspike rtspike.c rt_sun.c ${JPEG_SOURCES})
-target_include_directories(rtspike PRIVATE ${VULKAN_HEADERS} ${THIRDPARTY}/jpeg-9f)
+add_executable(rtspike rtspike.c ${RTWORLD}/rt_core.c ${RTWORLD}/rt_sun.c ${JPEG_SOURCES})
+target_include_directories(rtspike PRIVATE ${VULKAN_HEADERS} ${RTWORLD} ${THIRDPARTY}/jpeg-9f)
 if(MSVC)
     # MSVC doesn't understand __inline__, which libjpeg uses
     target_compile_definitions(rtspike PRIVATE __inline__=inline)

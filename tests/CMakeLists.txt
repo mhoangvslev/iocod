@@ -137,9 +137,9 @@ if(UNIX)
 endif()
 add_test(NAME gsc_notify COMMAND test_gsc_notify)
 
-set(RTSPIKE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../misc/rtspike)
-iocod_test(rt_sun ${RTSPIKE_DIR}/rt_sun.c)
-target_include_directories(test_rt_sun PRIVATE ${RTSPIKE_DIR})
+set(RTWORLD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../code/rtworld)
+iocod_test(rt_sun ${RTWORLD_DIR}/rt_sun.c)
+target_include_directories(test_rt_sun PRIVATE ${RTWORLD_DIR})
 
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)

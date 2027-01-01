@@ -54,6 +54,9 @@ each one. Laigter makes no roughness or metallic map, so this is not a full PBR 
 Parallax is left off cut-outs and blended layers, and changes no geometry: edges and shadows stay
 flat. A textured map needs five textures instead of one, which takes `mp_carentan` to about 370 MB.
 
+The tracer itself is in `code/rtworld` (`rt_core.h`), apart from the viewer, so that the game can
+use it too.
+
 ## Run it
 On Linux one command builds the viewer and Laigter, exports the map the first time and opens it.
 It says what to install if something is missing. It fetches the Laigter submodule itself.
@@ -121,15 +124,15 @@ the Vulkan validation layer.
 - Solid, cut-out and blended triangles are separate acceleration structures. Cut-outs test the
   texture's alpha for each candidate hit; blended layers (dirt, grass edges) are drawn over the
   solid hit, nearest last. Sky surfaces are left out, so a ray that leaves the map sees the sky.
-- The sun passes through the worldspawn `sundirection` in the afternoon (`rt_sun.c`), with the
+- The sun passes through the worldspawn `sundirection` in the afternoon (`code/rtworld/rt_sun.c`), with the
   map's `suncolor` and `sundiffusecolor`. Its ray-traced shadows on `mp_carentan` line up with the
   baked ones. At night a moon stands opposite and the map's `light` entities are switched on.
 
-The shader is committed compiled (`rtspike_spv.h`). After editing it:
+The shader is committed compiled (`rt_world_spv.h`). After editing it:
 
 ```
-cd misc/rtspike
-glslangValidator -V --target-env vulkan1.2 rtspike.comp --vn rtspike_spv -o rtspike_spv.h
+cd code/rtworld
+glslangValidator -V --target-env vulkan1.2 rt_world.comp --vn rt_world_spv -o rt_world_spv.h
 ```
 
 Tests: `tests/test_rt_sun.c` for the time of day, `python misc/rtspike/test_export.py` for the
