@@ -7,7 +7,7 @@
   - **A deliberate difference:** out of a reload the pose crossfades into idle over 0.1 s. The stock game switches at once (blend time 0), and some reload clips end a little off the idle pose.
   - `adsUp`/`adsDown` play together with the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too. Where both key a bone, the pose is the mean of the two (`XAnim_EvalMixed`). The Gewehr 43 is a case: its own animations also key `tag_torso`, and replacing them left the sights off centre.
   - The model sits at the camera's origin and axis; no bone places it. Read from the stock UO cgame (`CG_AddViewWeapon`), which looks up no `tag_ads`. The mean is inferred from where the Gewehr's poses end up, not read from the stock animation mixer.
-  - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own sway, bob and kick values on the sights.
+  - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own bob and kick values on the sights. Sway is in `docs/weapons-and-damage.md`.
   - The view model has its own near plane, `r_znear_depthhack` 0.1 as in the stock game (the world keeps `r_znear` 4). With the world's, recoil on the sights brought the back of a gun past it and cut it open.
   - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
 - **Third-person character** (`cl_character_cod1.c`): a local test path for your own body, drawn only with `cg_thirdPerson`. Other players are drawn by cgame, below.
