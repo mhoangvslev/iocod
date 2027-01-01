@@ -256,6 +256,7 @@ typedef struct {
 void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 	const vec3_t ownerVelocity, missile_t *missile );
 qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo );
+qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );
 /* The weapon_t that cgame knows a grenade or rocket by, WP_NONE for others */
