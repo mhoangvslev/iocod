@@ -1,0 +1,159 @@
+// Sound alias files (soundaliases/*.csv)
+#include "q_shared.h"
+#include "bg_soundalias.h"
+#include "test.h"
+
+#define HEADER "name,sequence,file,vol_min,vol_max,pitch_min,pitch_max,dist_min,dist_max," \
+	"channel,type,probability,loop,masterslave,loadspec,lod_min,lod_max,subtitle\r\n"
+
+static float randomValue;
+
+static float Random(void) {
+	return randomValue;
+}
+
+static void Load(const char *text) {
+	SA_Clear();
+	SA_AddFile("test.csv", text, "mp_test", "uo");
+	SA_Finish();
+}
+
+static void ReadsColumnsByTheirHeader(void) {
+	const soundAlias_t *a;
+
+	Load("# a comment,,\r\n,name,the name of the alias\r\n\r\n" HEADER
+		"# Menu sounds,,,\r\n"
+		"shot,2,weapons/shot.wav,0.5,0.7,0.9,1.1,7,3500,weapon,streamed,5,looping,master,,0,1800,\"Bang, \"\"loud\"\"\"\r\n");
+	CHECK(SA_Count() == 1);
+	a = SA_Find("SHOT", NULL);
+	CHECK(a != NULL);
+	if (!a)
+		return;
+	CHECK(!strcmp(a->file, "weapons/shot.wav"));
+	CHECK(a->sequence == 2);
+	CHECK(a->volMin == 0.5f && a->volMax == 0.7f);
+	CHECK(a->pitchMin == 0.9f && a->pitchMax == 1.1f);
+	CHECK(a->distMin == 7 && a->distMax == 3500);
+	CHECK(a->lodMin == 0 && a->lodMax == 1800);
+	CHECK(a->channel == SA_CHANNEL_WEAPON);
+	CHECK(a->streamed && a->looping && a->master && !a->slave);
+	CHECK(a->probability == 5);
+}
+
+static void FillsRetailDefaults(void) {
+	const soundAlias_t *a;
+
+	// columns in another order, most of them missing, one unknown
+	Load("name,colour,vol_min,file,masterslave\n"
+		"step,red,0.4,step.wav,0.3\n");
+	a = SA_Find("step", NULL);
+	CHECK(a != NULL);
+	if (!a)
+		return;
+	CHECK(a->volMin == 0.4f && a->volMax == 0.4f);
+	CHECK(a->pitchMin == 1 && a->pitchMax == 1);
+	CHECK(a->distMin == 120 && a->distMax == 600);
+	CHECK(a->lodMin < 0);
+	CHECK(a->probability == 1);
+	CHECK(a->channel == SA_CHANNEL_AUTO);
+	CHECK(!a->streamed && !a->looping && !a->master);
+	CHECK(a->slave && a->slaveVolume == 0.3f);
+}
+
+static void SkipsRowsWithoutNameOrFile(void) {
+	Load(HEADER ",,orphan.wav\nnofile,,\nok,,ok.wav\n");
+	CHECK(SA_Count() == 1);
+}
+
+static void MatchesLoadspecs(void) {
+	CHECK(SA_LoadspecMatches("", "mp_foy", "uo"));
+	CHECK(SA_LoadspecMatches("mp_kursk mp_foy", "mp_foy", "uo"));
+	CHECK(!SA_LoadspecMatches("mp_foy_night", "mp_foy", "uo"));
+	CHECK(!SA_LoadspecMatches("menu", "mp_foy", "uo"));
+	CHECK(SA_LoadspecMatches("menu", "menu", "uo"));
+	CHECK(!SA_LoadspecMatches("credits", "menu", "uo"));
+	CHECK(SA_LoadspecMatches("game_uo", "mp_foy", "uo"));
+	CHECK(!SA_LoadspecMatches("game_main", "mp_foy", "uo"));
+	CHECK(SA_LoadspecMatches("game_main", "mp_carentan", "main"));
+	CHECK(SA_LoadspecMatches("all_mp", "mp_foy", "uo"));
+	CHECK(!SA_LoadspecMatches("all_sp", "mp_foy", "uo"));
+	CHECK(SA_LoadspecMatches("! airfield game_uo", "mp_carentan", "main"));
+	CHECK(!SA_LoadspecMatches("! airfield game_uo", "mp_foy", "uo"));
+	CHECK(!SA_LoadspecMatches("! airfield mp_foy", "mp_foy", "uo"));
+	CHECK(!SA_LoadspecMatches("! all_mp", "mp_foy", "uo"));
+	CHECK(SA_LoadspecMatches("MP_Foy", "mp_foy", "uo"));
+}
+
+static void LeavesOutOtherMaps(void) {
+	Load(HEADER "a,,a.wav,,,,,,,,,,,,mp_other\nb,,b.wav,,,,,,,,,,,,mp_test\n");
+	CHECK(SA_Count() == 1);
+	CHECK(SA_Find("b", NULL) != NULL);
+}
+
+// retail keeps the row of the file whose name sorts last
+static void KeepsOneRowPerSequence(void) {
+	const soundAlias_t *a;
+	int count;
+
+	SA_Clear();
+	SA_AddFile("b.csv", HEADER "hit,1,new.wav\nhit,2,two.wav\n", "mp_test", "uo");
+	SA_AddFile("a.csv", HEADER "Hit,1,old.wav\n", "mp_test", "uo");
+	SA_Finish();
+	a = SA_Find("hit", &count);
+	CHECK(count == 2);
+	if (count != 2)
+		return;
+	CHECK(!strcmp(a[0].file, "new.wav"));
+	CHECK(!strcmp(a[1].file, "two.wav"));
+}
+
+static void PicksByDistance(void) {
+	Load(HEADER "fire,1,near.wav,,,,,,,,,,,,,0,1800\nfire,2,far.wav,,,,,,,,,,,,,1800,8500\n");
+	randomValue = 0;
+	CHECK(!strcmp(SA_Pick("fire", 100, Random)->file, "near.wav"));
+	CHECK(!strcmp(SA_Pick("fire", 1800, Random)->file, "far.wav"));
+	CHECK(SA_Pick("fire", 9000, Random) == NULL);
+	CHECK(SA_Pick("fire", -1, Random) != NULL);
+	CHECK(SA_Pick("nothing", 0, Random) == NULL);
+}
+
+static void PicksByProbability(void) {
+	int i, common = 0;
+
+	Load(HEADER "x,1,rare.wav,,,,,,,,,1\nx,2,common.wav,,,,,,,,,3\n");
+	// each draw of the running total sees every value of an even spread
+	for (i = 0; i < 100; i++) {
+		randomValue = (i + 0.5f) / 100;
+		if (!strcmp(SA_Pick("x", 0, Random)->file, "common.wav"))
+			common++;
+	}
+	CHECK(common == 75);
+}
+
+// retail does not play the same row twice in a row when there are three or more
+static void AvoidsRepeats(void) {
+	const soundAlias_t *last, *next;
+	int i;
+
+	Load(HEADER "s,1,a.wav\ns,2,b.wav\ns,3,c.wav\n");
+	randomValue = 0.99f;
+	last = SA_Pick("s", 0, Random);
+	for (i = 0; i < 6; i++) {
+		next = SA_Pick("s", 0, Random);
+		CHECK(next && next != last);
+		last = next;
+	}
+}
+
+int main(void) {
+	ReadsColumnsByTheirHeader();
+	FillsRetailDefaults();
+	SkipsRowsWithoutNameOrFile();
+	MatchesLoadspecs();
+	LeavesOutOtherMaps();
+	KeepsOneRowPerSequence();
+	PicksByDistance();
+	PicksByProbability();
+	AvoidsRepeats();
+	return TEST_RESULT();
+}

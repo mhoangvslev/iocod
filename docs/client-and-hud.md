@@ -82,7 +82,7 @@ Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_locali
 - Not like retail yet: script numbers show as `30.000000`, and strings printed by the server are not localised.
 
 ## Sound
-Essentially absent: script sounds are no-ops, and no sound alias loader or weapon sounds were found. The one engine change is a silent fallback for a missing default sound.
+Nothing plays yet: the client loads the [sound aliases](sound.md) of the map, but script sounds are no-ops and no weapon sounds are started.
 
 ## UO needs
 
