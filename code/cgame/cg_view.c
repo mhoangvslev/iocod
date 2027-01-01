@@ -613,6 +613,11 @@ static void CG_DamageBlendBlob( void ) {
 		return;
 	}
 
+	// a sprite without its shader is drawn as a grey square over the whole view
+	if ( !cgs.media.viewBloodShader ) {
+		return;
+	}
+
 	if ( !cg.damageValue ) {
 		return;
 	}
