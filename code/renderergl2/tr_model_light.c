@@ -28,9 +28,10 @@ static void R_WhiteVertex( int i ) {
 	tess.color[i][0] = tess.color[i][1] = tess.color[i][2] = tess.color[i][3] = 65535;
 }
 
-static mlWorld_t *R_ModelLightWorld( void ) {
+// menus draw models with no world to light them; the view weapon's pass says otherwise
+static mlWorld_t *R_ModelLightWorld( int renderfx ) {
 	if ( !r_modelLighting->integer || r_fullbright->integer || !tr.world
-			|| ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) ) {
+			|| ( ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) && !( renderfx & RF_MAP_LIGHT ) ) ) {
 		return NULL;
 	}
 	return tr.world->modelLight;
@@ -39,7 +40,7 @@ static mlWorld_t *R_ModelLightWorld( void ) {
 // colour the vertexes of the current entity's model that were just put in tess
 void R_LightEntityVertexes( int firstVert, int numVerts ) {
 	const refEntity_t	*e = &backEnd.currentEntity->e;
-	mlWorld_t			*world = R_ModelLightWorld();
+	mlWorld_t			*world = R_ModelLightWorld( e->renderfx );
 	const float			*point;
 	int					i, j;
 
@@ -83,7 +84,8 @@ void R_LightStaticModel( srfStaticModel_t *srf, const vec3_t center ) {
 	mlSample_t			sample;
 	int					i, j;
 
-	if ( !tr.world || !s_worldData.modelLight ) {
+	// tr.world is not set until the whole map has loaded
+	if ( !s_worldData.modelLight ) {
 		return;
 	}
 	ML_Sample( s_worldData.modelLight, center, &sample );
@@ -110,7 +112,7 @@ void R_LightStaticModel( srfStaticModel_t *srf, const vec3_t center ) {
 }
 
 void R_ColorStaticModel( const srfStaticModel_t *srf, int firstVert ) {
-	qboolean	lit = srf->colors && R_ModelLightWorld();
+	qboolean	lit = srf->colors && R_ModelLightWorld( 0 );
 	int			i, j;
 
 	for ( i = 0; i < srf->mesh->numVerts; i++ ) {
