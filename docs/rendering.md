@@ -11,6 +11,9 @@
 - Standalone only (~3611): alpha test or blend is guessed from the material name. Foliage draws as dark solid shapes.
 - `tr_image_dds.c`: DXT1 alpha, and software DXT decoding for GLES and WebGL (base mip only).
 
+- Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. The sky takes the full fog colour; retail still shows clouds above the horizon. The transition time and cull distance are not used.
+- Standalone defaults draw without HDR or post-processing (`r_hdr 0`, `r_postProcess 0`, `r_mapOverBrightBits 1`), which matches retail brightness indoors and on roofs on `mp_foy`. A saved config keeps its old `r_hdr` and `r_postProcess`.
+
 ## Models and animation
 - **XModel v14** (`tr_model_xmodel.c`): converted to the MD3 path. LOD 0 only, one bone per vertex, no tangents, fullbright.
 - **XAnim v14** (`tr_model_xanim.c`): CPU skinning, legs and torso blend, hand and gun pose. Root motion and note tracks are discarded. Pose data appears to be shared by all instances of a model.

@@ -1137,6 +1137,43 @@ static unsigned int RB_CalcShaderVertexAttribs( shaderCommands_t *input )
 	return vertexAttribs;
 }
 
+/*
+Map fog from the scripts. Only the world view is fogged. Added light fades to
+black and filters fade to white, so fogged surfaces are not brightened twice.
+*/
+static void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits )
+{
+	static int modified = -1;
+	static vec4_t fog, color;
+	vec4_t stageFog, stageColor;
+	unsigned src = stateBits & GLS_SRCBLEND_BITS;
+	unsigned dst = stateBits & GLS_DSTBLEND_BITS;
+
+	if ( r_sceneFog->modificationCount != modified ) {
+		modified = r_sceneFog->modificationCount;
+		VectorSet4( fog, 0, 0, 0, 0 );
+		VectorSet4( color, 0, 0, 0, 1 );
+		if ( sscanf( r_sceneFog->string, "%f %f %f %f %f %f", &fog[0], &fog[1], &fog[2],
+				&color[0], &color[1], &color[2] ) != 6 ) {
+			fog[0] = 0;
+		}
+	}
+
+	VectorCopy4( fog, stageFog );
+	VectorCopy4( color, stageColor );
+
+	if ( backEnd.projection2D || ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) ) {
+		stageFog[0] = 0;
+	} else if ( src == GLS_SRCBLEND_DST_COLOR || dst == GLS_DSTBLEND_SRC_COLOR ) {
+		VectorSet4( stageColor, 1, 1, 1, 1 );
+	} else if ( dst == GLS_DSTBLEND_ONE ) {
+		VectorSet4( stageColor, 0, 0, 0, 1 );
+	}
+
+	GLSL_SetUniformVec4( sp, UNIFORM_SCENEFOG, stageFog );
+	GLSL_SetUniformVec4( sp, UNIFORM_SCENEFOGCOLOR, stageColor );
+}
+
 static void RB_IterateStagesGeneric( shaderCommands_t *input )
 {
 	int stage;
@@ -1279,6 +1316,7 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input )
 		}
 
 		GL_State( pStage->stateBits );
+		RB_SetSceneFog( sp, pStage->stateBits );
 		if ((pStage->stateBits & GLS_ATEST_BITS) == GLS_ATEST_GT_0)
 		{
 			GLSL_SetUniformInt(sp, UNIFORM_ALPHATEST, 1);

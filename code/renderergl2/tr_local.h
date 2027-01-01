@@ -710,6 +710,9 @@ typedef enum
 
 	UNIFORM_GREYSCALE,
 
+	UNIFORM_SCENEFOG,
+	UNIFORM_SCENEFOGCOLOR,
+
 	UNIFORM_COUNT
 } uniform_t;
 
@@ -1845,6 +1848,7 @@ extern  cvar_t  *r_forceSun;
 extern  cvar_t  *r_forceSunLightScale;
 extern  cvar_t  *r_forceSunAmbientScale;
 extern  cvar_t  *r_sunlightMode;
+extern  cvar_t  *r_sceneFog;
 extern  cvar_t  *r_drawSunRays;
 extern  cvar_t  *r_sunShadows;
 extern  cvar_t  *r_shadowFilter;
