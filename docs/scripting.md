@@ -14,6 +14,13 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
 - Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
 
+## Player damage
+- `G_Damage` computes the hit location, then calls `CodeCallback_PlayerDamage` through `gsc_call_now`, which runs it up to its first `wait` before returning. The script applies the damage with `finishPlayerDamage`, changed or not, or blocks it by not calling it. It may apply it to another player (reflected friendly fire).
+- `finishPlayerDamage` calls `G_ApplyDamage`: health, death, pain and the hurt fields.
+- Without a damage callback, or if it hits a script error before applying, the engine applies the damage itself, with its own friendly fire rule.
+- Suicide and telefrags skip the callback.
+- The script gets the `iDFLAGS_*` values of `_callbacksetup.gsc`, not the engine's `DAMAGE_*` bits.
+
 ## Entities, server, bots
 - `g_spawn.c` accepts CoD spawn points and class names; turrets and vehicles become static models or placeholders.
 - `sv_pure 0`, port 28960 and legacy protocol 6 in standalone builds.
@@ -22,12 +29,13 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 ## Gaps
 - A script error ends the thread it happened in; outside a thread it stops the process (`vm_error` in `gsc/vm.c`).
 - Empty: precaches, effects, ambient and entity sounds, objective state, score updates, weapon enable and disable, team chat, among others.
-- `finishPlayerDamage` does nothing: the engine applies damage itself. Damage passes an empty weapon name.
+- Damage passes the weapon the attacker holds, not the one that did the damage (a grenade may name the rifle).
+- The killed callback runs on the next script frame, after the damage callback has finished, so the stock damage log also records the killing hit as a hit on a live player.
 - Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` ignores its preset.
 - A debug workaround for `game["menu_team"]` is still in the code.
 
 ## Tested
-`misc/load_test.py`, `mp_carentan` and `mp_foy`, no players.
+`misc/load_test.py`, `mp_carentan` and `mp_foy`. With `--players`, a two-client dm match on `mp_foy`, including that shots do nothing during a ceasefire (the stock damage callback drops them).
 
 ## UO needs
 

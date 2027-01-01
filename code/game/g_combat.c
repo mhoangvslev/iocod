@@ -883,6 +883,67 @@ int G_InvulnerabilityEffect( gentity_t *targ, vec3_t dir, vec3_t point, vec3_t i
 	}
 }
 #endif
+#ifdef STANDALONE
+/*
+============
+G_ApplyDamage
+
+Takes health off and handles death or pain.  Players get here through the
+script's finishPlayerDamage, so that the damage callback can change or
+block damage first.
+============
+*/
+void G_ApplyDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
+					vec3_t dir, int take, int mod ) {
+	gclient_t	*client = targ->client;
+
+	if ( !targ->takedamage || level.intermissionQueued ||
+			( targ->flags & FL_GODMODE ) || ( client && client->noclip ) ) {
+		return;
+	}
+	if ( !inflictor ) {
+		inflictor = &g_entities[ENTITYNUM_WORLD];
+	}
+	if ( !attacker ) {
+		attacker = &g_entities[ENTITYNUM_WORLD];
+	}
+
+	if ( client ) {
+		client->ps.persistant[PERS_ATTACKER] = attacker->s.number;
+		client->damage_blood += take;
+		if ( dir ) {
+			VectorCopy( dir, client->damage_from );
+			client->damage_fromWorld = qfalse;
+		} else {
+			VectorCopy( targ->r.currentOrigin, client->damage_from );
+			client->damage_fromWorld = qtrue;
+		}
+		client->lasthurt_client = attacker->s.number;
+		client->lasthurt_mod = mod;
+	}
+
+	targ->health -= take;
+	if ( client ) {
+		client->ps.stats[STAT_HEALTH] = targ->health;
+	}
+
+	if ( targ->health <= 0 ) {
+		if ( client )
+			targ->flags |= FL_NO_KNOCKBACK;
+		if ( targ->health < -999 )
+			targ->health = -999;
+		targ->enemy = attacker;
+		if ( targ->die )
+			targ->die( targ, inflictor, attacker, take, mod );
+		return;
+	}
+
+	if ( targ->pain ) {
+		targ->pain( targ, attacker, take );
+	}
+}
+#endif
+
 /*
 ============
 G_Damage
@@ -949,8 +1010,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 #ifdef STANDALONE
 	/*
 	 * CoD1-style damage: no armor, no handicap, no battlesuit.
-	 * For player targets the script callback is notified.
-	 * For non-player entities damage is applied directly.
+	 * For player targets the script callback decides: it applies the damage
+	 * with finishPlayerDamage.  Without a callback, and for other entities,
+	 * damage is applied directly.
 	 */
 	client = targ->client;
 
@@ -965,15 +1027,6 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	// check for godmode
 	if ( targ->flags & FL_GODMODE ) {
 		return;
-	}
-
-	// friendly fire check
-	if ( !(dflags & DAMAGE_NO_PROTECTION) ) {
-		if ( targ != attacker && OnSameTeam( targ, attacker ) ) {
-			if ( !g_friendlyFire.integer ) {
-				return;
-			}
-		}
 	}
 
 	// CoD1: compute hit location for player targets
@@ -995,45 +1048,21 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 				targ->s.number, targ->health, take );
 		}
 
-		// CoD1: for player targets, fire script callback
-		if ( client ) {
-			client->ps.persistant[PERS_ATTACKER] = attacker ? attacker->s.number : targ->s.number;
-			client->damage_blood += take;
-			if ( dir ) {
-				VectorCopy( dir, client->damage_from );
-				client->damage_fromWorld = qfalse;
-			} else {
-				VectorCopy( targ->r.currentOrigin, client->damage_from );
-				client->damage_fromWorld = qtrue;
-			}
-			client->lasthurt_client = attacker ? attacker->s.number : targ->s.number;
-			client->lasthurt_mod = mod;
-
-			G_Scr_PlayerDamage( targ->s.number, inflictor, attacker,
-				take, dflags, mod, "", point, dir, hitLoc );
+		// Suicide and telefrag always kill, whatever the script says
+		if ( client && mod != MOD_SUICIDE && mod != MOD_TELEFRAG &&
+				G_Scr_PlayerDamage( targ->s.number, inflictor, attacker,
+					take, dflags, mod, "", point, dir, hitLoc ) ) {
+			return;
 		}
 	}
 
-	// apply damage
-	targ->health -= take;
-	if ( client ) {
-		client->ps.stats[STAT_HEALTH] = targ->health;
-	}
-
-	if ( targ->health <= 0 ) {
-		if ( client )
-			targ->flags |= FL_NO_KNOCKBACK;
-		if ( targ->health < -999 )
-			targ->health = -999;
-		targ->enemy = attacker;
-		if ( targ->die )
-			targ->die( targ, inflictor, attacker, take, mod );
+	// no script decides: the engine's friendly fire rule
+	if ( !(dflags & DAMAGE_NO_PROTECTION) && targ != attacker &&
+			OnSameTeam( targ, attacker ) && !g_friendlyFire.integer ) {
 		return;
 	}
 
-	if ( targ->pain ) {
-		targ->pain( targ, attacker, take );
-	}
+	G_ApplyDamage( targ, inflictor, attacker, dir, take, mod );
 
 #else /* !STANDALONE — original Q3 damage path */
 

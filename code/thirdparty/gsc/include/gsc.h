@@ -93,6 +93,8 @@ extern "C"
 	GSC_API void *gsc_temp_alloc(gsc_Context *ctx, int size);
 	GSC_API int gsc_update(gsc_Context *ctx, float dt);
 	GSC_API int gsc_call(gsc_Context *ctx, const char *file, const char *function, int nargs);
+	/* like gsc_call, but runs the function up to its first wait before returning */
+	GSC_API int gsc_call_now(gsc_Context *ctx, const char *file, const char *function, int nargs);
 	GSC_API int gsc_call_method(gsc_Context *ctx, const char *file, const char *function, int nargs);
 	GSC_API void gsc_object_set_debug_info(gsc_Context *ctx,
 										   void *object,

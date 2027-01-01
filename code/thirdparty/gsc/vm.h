@@ -286,6 +286,7 @@ struct VM
 bool vm_call_function_thread(VM *vm, const char *file, const char *function, size_t nargs, Variable *self);
 // bool vm_run(VM *vm, float dt);
 bool vm_run_threads(VM *vm, float dt);
+bool vm_run_last_thread(VM *vm);
 void vm_init(VM *vm, Allocator *allocator, StringTable *strtab, const char *default_self, int max_threads);
 int thread_count(VM *vm);
 void vm_cleanup(VM*);

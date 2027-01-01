@@ -2753,7 +2753,7 @@ bool vm_call_function_thread(VM *vm, const char *file, const char *function, siz
 	push_thread(vm, vm->thread, integer(vm, nargs));
 	bool result = call_function(vm, vm->thread, file, function, vm_string_index(vm, function), nargs, true, 0);
 	add_thread(vm, vm->thread);
-	vm->thread = &vm->temp_thread;
+	vm->thread = old_thread; // a builtin may be calling into script
 	return result;
 }
 
@@ -2867,14 +2867,18 @@ static void run_thread(VM *vm)
     }
 }
 
-/* Runs a runnable thread until it has to wait for something not yet sent. */
-static void run_turn(VM *vm, Thread *t)
+/*
+ * Runs a runnable thread until it has to wait for something not yet sent.
+ * False if it stopped on a script error.
+ */
+static bool run_turn(VM *vm, Thread *t)
 {
 	vm->thread = t;
 	if(t->started && !t->keep_since)
 		t->since = vm->event_seq;
 	t->started = true;
 	t->keep_since = false;
+	volatile bool ok = true;
 	/* what it sends to itself while running waits for the next frame */
 	unsigned sent = vm->event_seq;
 	if(!setjmp(vm->thread_jmp))
@@ -2902,9 +2906,43 @@ static void run_turn(VM *vm, Thread *t)
 	else
 	{
 		t->state = VM_THREAD_INACTIVE;
+		ok = false;
 	}
 	vm->in_thread = false;
 	vm->thread = &vm->temp_thread;
+	return ok;
+}
+
+/*
+ * Runs the thread added last up to its first wait, also from inside a builtin
+ * of a running thread.  False if it stopped on a script error.
+ */
+bool vm_run_last_thread(VM *vm)
+{
+	if(vm->thread_read_idx == vm->thread_write_idx)
+		return true;
+
+	int last = (vm->thread_write_idx + vm->max_threads - 1) % vm->max_threads;
+	Thread *t = vm->thread_buffer[last];
+	vm->thread_write_idx = last;
+
+	Thread *caller = vm->thread;
+	int nargs = vm->nargs, fsp = vm->fsp;
+	bool in_thread = vm->in_thread;
+	jmp_buf caller_jmp;
+	memcpy(&caller_jmp, &vm->thread_jmp, sizeof(jmp_buf));
+	bool ok = true;
+
+	if(t->state == VM_THREAD_ACTIVE)
+		ok = run_turn(vm, t);
+
+	memcpy(&vm->thread_jmp, &caller_jmp, sizeof(jmp_buf));
+	vm->in_thread = in_thread;
+	vm->thread = caller;
+	vm->nargs = nargs;
+	vm->fsp = fsp;
+	add_thread(vm, t); // the next update resumes or frees it
+	return ok;
 }
 
 bool vm_run_threads(VM *vm, float dt)
