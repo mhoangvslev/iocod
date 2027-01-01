@@ -149,6 +149,37 @@ typedef struct {
 	float reticleSideSize;
 	float reticleMinOfs;
 
+	/* Recoil: degrees and degrees a second (bg_kick_cod1.c) */
+	float hipViewKickPitchMin;
+	float hipViewKickPitchMax;
+	float hipViewKickYawMin;
+	float hipViewKickYawMax;
+	float hipViewKickCenterSpeed;
+	float hipGunKickPitchMin;
+	float hipGunKickPitchMax;
+	float hipGunKickYawMin;
+	float hipGunKickYawMax;
+	float hipGunKickAccel;
+	float hipGunKickSpeedMax;
+	float hipGunKickSpeedDecay;
+	float hipGunKickStaticDecay;
+	float adsViewKickPitchMin;
+	float adsViewKickPitchMax;
+	float adsViewKickYawMin;
+	float adsViewKickYawMax;
+	float adsViewKickCenterSpeed;
+	float adsGunKickPitchMin;
+	float adsGunKickPitchMax;
+	float adsGunKickYawMin;
+	float adsGunKickYawMax;
+	float adsGunKickAccel;
+	float adsGunKickSpeedMax;
+	float adsGunKickSpeedDecay;
+	float adsGunKickStaticDecay;
+	float gunMaxPitch;
+	float gunMaxYaw;
+	int   aimDownSight;
+
 	/* Ammo */
 	int   maxAmmo;
 	int   startAmmo;

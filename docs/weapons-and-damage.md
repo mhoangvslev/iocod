@@ -26,6 +26,15 @@ Standalone builds only, unless noted.
 - The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
 - Not done: `rechamberWhileAds`, `adsReloadTransTime` and the overlay's own timing.
 
+## Recoil
+`bg_kick_cod1.c`, read from the stock UO modules and executable.
+
+- A shot sets the view kick velocity to (-pitch, yaw, -yaw/2), each a random value between the `ViewKick...Min` and `Max` of the weapon file: the `ads` values with the sights fully up, else the `hip` ones. It adds to the gun kick velocity from `GunKick...`, `ads` as soon as the sights start up.
+- View kick runs in steps of at most 5 msec. The velocity is pulled towards the centre by `ViewKickCenterSpeed` (`ads` past half way up). On the way back the movement is 0.06 of the velocity, so the return is slow. Crossing the centre stops it. Each axis stops at 10 degrees.
+- Like the stock engine, iocod adds the view kick to the angles of each user command, so it moves the aim as well as the view. The server needs nothing.
+- Gun kick turns only the weapon model: a spring with `GunKickAccel`, `SpeedDecay`, `StaticDecay`, `SpeedMax` (blended by how far the sights are up), held within `gunMaxPitch` and `gunMaxYaw`, and only for weapons with `aimDownSight`.
+- Unchecked: whether the stock server also bends shots by the gun kick, and recoil with no weapon or on a deployed machine gun. Not compared side by side in the running game.
+
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
