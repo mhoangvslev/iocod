@@ -3,6 +3,7 @@
 #include "bg_public.h"
 #include "q_shared.h"
 #include "bg_weapon_cod1.h"
+#include "bg_reload_cod1.h"
 #include "test.h"
 
 static weaponDef_t weapon;
@@ -485,8 +486,29 @@ static void ShrinksTheReticle(void) {
 	CHECK(BG_ReticleAdsFrac(&def, 1.0f, qtrue) == 1.0f);
 }
 
+// a round-by-round reload has its own sounds for opening and closing
+static void SoundsEachStepOfAReload(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	strcpy(def.reloadSound, "loop");
+	strcpy(def.reloadEmptySound, "empty");
+	strcpy(def.reloadStartSound, "open");
+	strcpy(def.reloadEndSound, "close");
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_START, 0), "open"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_LOOP | RELOAD_EV_ADD, 2), "loop"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_LOOP, 0), "empty"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_END, 5), "close"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_DONE, 5), ""));
+	// others hear the opening too
+	def.segmentedReload = 1;
+	def.reloadStartTime = 1.8f;
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_RELOAD_START), "open"));
+}
+
 int main(void) {
 	BouncesAGrenadeAsTheStockGame();
+	SoundsEachStepOfAReload();
 	ShrinksTheReticle();
 	FitsTheClipToTheWeaponsTime();
 	ReadsTheMachineGunSounds();

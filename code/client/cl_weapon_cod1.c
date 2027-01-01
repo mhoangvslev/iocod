@@ -380,14 +380,15 @@ static void DeployThink( void )
 static void ReloadAnim( int events )
 {
     int anim = -1;
+    const char *sound = BG_ReloadEventSound( &cl_weapon.def, events, cl_weapon.clipAmmo );
 
+    if ( sound[0] ) {
+        CL_PlayReloadAlias( sound, NULL, cl.snap.ps.clientNum );
+    }
     if ( events & RELOAD_EV_START ) {
         anim = WA_RELOAD_START;
     }
     if ( events & RELOAD_EV_LOOP ) {
-        CL_PlayReloadAlias( !cl_weapon.clipAmmo && cl_weapon.def.reloadEmptySound[0]
-            ? cl_weapon.def.reloadEmptySound : cl_weapon.def.reloadSound, NULL,
-            cl.snap.ps.clientNum );
         anim = ( !cl_weapon.clipAmmo && !cl_weapon.def.segmentedReload &&
                  cl_weapon.anims[WA_RELOAD_EMPTY] ) ? WA_RELOAD_EMPTY : WA_RELOAD;
     }

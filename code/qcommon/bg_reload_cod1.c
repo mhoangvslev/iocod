@@ -124,3 +124,13 @@ int BG_ReloadStep( const weaponDef_t *def, reload_t *reload, int *clip, int *res
 	}
 	return events;
 }
+
+const char *BG_ReloadEventSound( const weaponDef_t *def, int events, int clip ) {
+	if ( events & RELOAD_EV_START ) {
+		return def->reloadStartSound;
+	}
+	if ( events & RELOAD_EV_LOOP ) {
+		return !clip && def->reloadEmptySound[0] ? def->reloadEmptySound : def->reloadSound;
+	}
+	return events & RELOAD_EV_END ? def->reloadEndSound : "";
+}

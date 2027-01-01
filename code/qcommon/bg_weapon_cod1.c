@@ -176,6 +176,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "lastShotSound"       ) ) WFSTR( lastShotSound      );
     else if ( !Q_stricmp( key, "reloadSound"         ) ) WFSTR( reloadSound        );
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
+    else if ( !Q_stricmp( key, "reloadStartSound"    ) ) WFSTR( reloadStartSound   );
+    else if ( !Q_stricmp( key, "reloadEndSound"      ) ) WFSTR( reloadEndSound     );
     else if ( !Q_stricmp( key, "rechamberSound"      ) ) WFSTR( rechamberSound     );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
@@ -781,7 +783,9 @@ void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
 	switch ( act ) {
 	case WEAPON_ACT_FIRE:			return def->fireSound;
-	case WEAPON_ACT_RELOAD_START:	return def->reloadSound;
+	case WEAPON_ACT_RELOAD_START:
+		return def->segmentedReload && def->reloadStartTime && def->reloadStartSound[0]
+			? def->reloadStartSound : def->reloadSound;
 	case WEAPON_ACT_SWITCH:			return def->raiseSound;
 	default:						return "";
 	}

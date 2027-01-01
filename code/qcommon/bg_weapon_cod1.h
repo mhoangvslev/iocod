@@ -230,6 +230,8 @@ typedef struct {
     char  rechamberSound[MAX_QPATH];
     char  reloadSound[MAX_QPATH];
     char  reloadEmptySound[MAX_QPATH];
+    char  reloadStartSound[64];	/* a round-by-round reload opening */
+    char  reloadEndSound[64];	/* and closing */
     char  raiseSound[MAX_QPATH];
     char  putawaySound[MAX_QPATH];
 	char  projExplosionEffect[MAX_QPATH];
