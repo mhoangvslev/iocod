@@ -14,6 +14,11 @@ The whole compressed file is handed to the decoder at once. Output is always
 #include "../qcommon/qcommon.h"
 #include "snd_codec.h"
 
+// A sound played as a whole is decoded into temporary memory, and running out of
+// that is fatal: refuse what is longer than this, or than a third of what is left.
+// 8 MB is 47 seconds of 44.1 kHz stereo.
+#define MP3_MAX_LOAD	( 8 * 1024 * 1024 )
+
 snd_codec_t mp3_codec = { "mp3", S_MP3_CodecLoad, S_MP3_CodecOpenStream,
 	S_MP3_CodecReadStream, S_MP3_CodecCloseStream, NULL };
 
@@ -99,12 +104,14 @@ void S_MP3_CodecCloseStream( snd_stream_t *stream ) {
 void *S_MP3_CodecLoad( const char *filename, snd_info_t *info ) {
 	snd_stream_t	*stream;
 	byte			*decoded = NULL, *grown, *result = NULL;
-	int				size = 0, capacity = 0, n;
+	int				size = 0, capacity = 0, n, limit;
 
 	stream = S_MP3_CodecOpenStream( filename );
 	if ( !stream ) {
 		return NULL;
 	}
+
+	limit = MIN( MP3_MAX_LOAD, Hunk_MemoryRemaining() / 3 );
 
 	// the length is only known once it is decoded
 	do {
@@ -119,7 +126,12 @@ void *S_MP3_CodecLoad( const char *filename, snd_info_t *info ) {
 		}
 		n = S_MP3_CodecReadStream( stream, capacity - size, decoded + size );
 		size += n;
-	} while ( n > 0 );
+	} while ( n > 0 && size <= limit );
+
+	if ( size > limit ) {
+		Com_Printf( S_COLOR_YELLOW "WARNING: %s is too long to load, it can only be streamed\n", filename );
+		size = 0;
+	}
 
 	if ( size > 0 ) {
 		*info = stream->info;

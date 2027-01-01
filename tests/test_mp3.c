@@ -9,7 +9,11 @@
 #define FRAME	417
 #define FRAMES	10
 
-static byte file[FRAME * FRAMES];
+// about 100 seconds
+#define LONG_FRAMES	4000
+
+static byte file[FRAME * LONG_FRAMES];
+static int hunkLeft = 64 * 1024 * 1024;
 static int fileSize, filePos;
 
 long FS_FOpenFileRead(const char *filename, fileHandle_t *f, qboolean unique) {
@@ -26,6 +30,7 @@ int FS_Read(void *buffer, int len, fileHandle_t f) {
 }
 void FS_FCloseFile(fileHandle_t f) {}
 void *Hunk_AllocateTempMemory(int size) { return malloc(size); }
+int Hunk_MemoryRemaining(void) { return hunkLeft; }
 snd_stream_t *S_CodecUtilOpen(const char *filename, snd_codec_t *codec) {
 	snd_stream_t *s;
 	fileHandle_t f;
@@ -75,6 +80,39 @@ static void StreamsInPieces(void) {
 	S_MP3_CodecCloseStream(stream);
 }
 
+static void Fill(int frames) {
+	int i;
+
+	memset(file, 0, sizeof(file));
+	for (i = 0; i < frames; i++) {
+		file[i * FRAME] = 0xff;
+		file[i * FRAME + 1] = 0xfb;
+		file[i * FRAME + 2] = 0x90;
+		file[i * FRAME + 3] = 0xc4;
+	}
+	fileSize = frames * FRAME;
+}
+
+// music would not fit in the temporary memory, and running out of it is fatal
+static void RefusesWhatDoesNotFit(void) {
+	snd_info_t info;
+	snd_stream_t *stream;
+
+	Fill(LONG_FRAMES);
+	CHECK(!S_MP3_CodecLoad("a.mp3", &info));
+	// it still streams
+	stream = S_MP3_CodecOpenStream("a.mp3");
+	CHECK(stream != NULL);
+	if (stream)
+		S_MP3_CodecCloseStream(stream);
+
+	// little memory left lowers the limit
+	Fill(FRAMES);
+	hunkLeft = 30000;
+	CHECK(!S_MP3_CodecLoad("a.mp3", &info));
+	hunkLeft = 64 * 1024 * 1024;
+}
+
 static void RejectsWhatIsNotThere(void) {
 	snd_info_t info;
 
@@ -86,17 +124,10 @@ static void RejectsWhatIsNotThere(void) {
 }
 
 int main(void) {
-	int i;
-
-	for (i = 0; i < FRAMES; i++) {
-		file[i * FRAME] = 0xff;
-		file[i * FRAME + 1] = 0xfb;
-		file[i * FRAME + 2] = 0x90;
-		file[i * FRAME + 3] = 0xc4;
-	}
-	fileSize = sizeof(file);
+	Fill(FRAMES);
 	LoadsAWholeFile();
 	StreamsInPieces();
+	RefusesWhatDoesNotFit();
 	RejectsWhatIsNotThere();
 	return TEST_RESULT();
 }
