@@ -171,6 +171,12 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "modeName"            ) ) WFSTR( modeName           );
 
     /* Models */
+    else if ( !Q_stricmp( key, "fireSound"           ) ) WFSTR( fireSound          );
+    else if ( !Q_stricmp( key, "lastShotSound"       ) ) WFSTR( lastShotSound      );
+    else if ( !Q_stricmp( key, "reloadSound"         ) ) WFSTR( reloadSound        );
+    else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
+    else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
+    else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
     else if ( !Q_stricmp( key, "gunModel"            ) ) WFSTR( gunModel           );
     else if ( !Q_stricmp( key, "handModel"           ) ) WFSTR( handModel          );
     else if ( !Q_stricmp( key, "reticleCenter"       ) ) WFSTR( reticleCenter      );

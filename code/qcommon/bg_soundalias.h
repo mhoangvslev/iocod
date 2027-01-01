@@ -72,4 +72,11 @@ const soundAlias_t *SA_Find( const char *name, int *count );
 // roll returns a number from 0 up to but not including 1.
 const soundAlias_t *SA_Pick( const char *name, float distance, float (*roll)( void ) );
 
+// Gain from distance: 1 up to distMin, falling in a straight line to 0 at distMax
+float SA_Falloff( float distance, float distMin, float distMax );
+
+// Volume and pitch of one play, roll from 0 to 1
+float SA_Volume( const soundAlias_t *alias, float roll );
+float SA_Pitch( const soundAlias_t *alias, float roll );
+
 #endif
