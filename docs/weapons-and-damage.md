@@ -115,3 +115,8 @@ Not done:
 
 - **Missing:** vehicles and mounted turrets, binoculars, artillery.
 - **Unchecked:** whether all UO weapon files parse, since unknown keys are silently ignored, and whether UO damage rules differ.
+
+## Dropped weapons
+
+- A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.
+- Not measured on retail: the throw speed, the bounce and the two times.
