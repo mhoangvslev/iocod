@@ -506,8 +506,15 @@ static void SoundsEachStepOfAReload(void) {
 	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_RELOAD_START), "open"));
 }
 
+// as the stock game: the mouse slows by the share of the view left on the sights
+static void SlowsTheMouseWithTheZoom(void) {
+	CHECK(BG_AdsSensitivity(10, 80) == 0.125f);
+	CHECK(BG_AdsSensitivity(0, 80) == 1.0f);	// not aiming
+}
+
 int main(void) {
 	BouncesAGrenadeAsTheStockGame();
+	SlowsTheMouseWithTheZoom();
 	SoundsEachStepOfAReload();
 	ShrinksTheReticle();
 	FitsTheClipToTheWeaponsTime();
