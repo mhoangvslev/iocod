@@ -709,3 +709,13 @@ void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 	missile->inner = def->explosionRadius > 0 ? def->explosionInnerDamage : 0;
 	missile->outer = def->explosionRadius > 0 ? def->explosionOuterDamage : 0;
 }
+
+/* The alias another player's weapon action plays, or "" */
+const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
+	switch ( act ) {
+	case WEAPON_ACT_FIRE:			return def->fireSound;
+	case WEAPON_ACT_RELOAD_START:	return def->reloadSound;
+	case WEAPON_ACT_SWITCH:			return def->raiseSound;
+	default:						return "";
+	}
+}

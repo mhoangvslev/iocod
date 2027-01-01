@@ -375,6 +375,20 @@ static void HoldsASemiAutomaticBroughtUpWithTheTriggerHeld(void) {
 	CHECK(BG_WeaponStep(&def, &weaponTime, 50, qtrue, qtrue));
 }
 
+static void TestActionSound(void) {
+	static weaponDef_t d;
+
+	strcpy(d.fireSound, "weap_fire");
+	strcpy(d.reloadSound, "weap_reload");
+	strcpy(d.raiseSound, "weap_raise");
+	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_FIRE), "weap_fire"));
+	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_START), "weap_reload"));
+	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_SWITCH), "weap_raise"));
+	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_END)[0]);
+	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_MELEE)[0]);
+	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
+}
+
 int main(void) {
 	ReadsSoundAliases();
 	ThrowsAndExplodesAsTheWeaponFileSays();
@@ -402,5 +416,6 @@ int main(void) {
 	ReadsFields();
 	RejectsAMissingFile();
 	RejectsAFileWithoutTheHeader();
+	TestActionSound();
 	return TEST_RESULT();
 }

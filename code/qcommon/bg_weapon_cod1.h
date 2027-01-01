@@ -275,6 +275,7 @@ typedef enum {
 
 weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
 	int reload, qboolean shot );
+const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act );
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
 float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
 int BG_WeaponFireMsec( const weaponDef_t *def );
