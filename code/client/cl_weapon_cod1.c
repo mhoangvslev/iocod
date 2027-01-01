@@ -24,6 +24,7 @@ Cvars:
 */
 #include "client.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_spread_cod1.h"
 
 
 /* ===========================================================================
@@ -598,45 +599,59 @@ float CL_WeaponCurrentAnimFrame( void )
    CL_DrawWeaponHud  -- hip fire reticle, and the ammo counts for the HUD menu
    =========================================================================== */
 
-/* One reticle piece, position and size in 640x480 units around the screen centre. */
+/* One reticle piece. x and y are its centre from the middle of the screen, and all
+ * sizes are real pixels: the stock game does not grow the pieces with the resolution. */
 static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t shader )
 {
-    float sx = cls.glconfig.vidWidth  / 640.0f;
-    float sy = cls.glconfig.vidHeight / 480.0f;
-
-    re.DrawRotatePic2( ( 320.0f + x - size * 0.5f ) * sx, ( 240.0f + y - size * 0.5f ) * sy,
-                       size * sx, size * sy, 0, 0, 1, 1, angle, shader );
+    re.DrawRotatePic2( cls.glconfig.vidWidth * 0.5f + x - size * 0.5f,
+                       cls.glconfig.vidHeight * 0.5f + y - size * 0.5f,
+                       size, size, 0, 0, 1, 1, angle, shader );
 }
 
 static void DrawReticle( void )
 {
     const weaponDef_t *d = &cl_weapon.def;
-    float spread, fov, ofs, side;
+    float scale, spread, fov, fovY, ofs, ofsY, side;
+    vec4_t color = { 1, 1, 1, 1 };
 
     if ( cl_weapon.adsFrac > 0.0f ) return;
 
-    spread = ( cl.snap.ps.pm_flags & PMF_PRONE )  ? d->hipSpreadProneMin :
-             ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? d->hipSpreadDuckedMin :
-                                                    d->hipSpreadStandMin;
+    scale = cl.snap.ps.stats[STAT_AIM_SPREAD];
+    spread = BG_AimSpread( d, scale, ( cl.snap.ps.pm_flags & PMF_PRONE ) != 0,
+                           ( cl.snap.ps.pm_flags & PMF_DUCKED ) != 0, qfalse );
+
     fov = Cvar_VariableValue( "cg_fov" );
     if ( fov <= 1.0f || fov >= 180.0f ) fov = 80.0f;
+    fovY = 2.0f * RAD2DEG( atan( tan( DEG2RAD( fov * 0.5f ) )
+                                 * cls.glconfig.vidHeight / cls.glconfig.vidWidth ) );
 
-    /* where a shot at the edge of the spread cone lands on screen */
-    ofs = 320.0f * tan( DEG2RAD( spread ) ) / tan( DEG2RAD( fov * 0.5f ) );
+    /* the stock game's gap: linear in the angle, across and down. reticleMinOfs is in
+     * the same 640x480 units. */
+    ofs = spread * 640.0f / fov;
     if ( ofs < d->reticleMinOfs ) ofs = d->reticleMinOfs;
+    ofs *= cls.glconfig.vidWidth / 640.0f;
+    ofsY = spread * 480.0f / fovY;
+    if ( ofsY < d->reticleMinOfs ) ofsY = d->reticleMinOfs;
+    ofsY *= cls.glconfig.vidHeight / 480.0f;
 
-    re.SetColor( NULL );
+    /* it fades as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
+    color[3] = 1.0f - scale / 255.0f;
+    if ( color[3] < 0.7f ) color[3] = 0.7f;
+
+    re.SetColor( color );
     if ( d->reticleSide[0] ) {
         qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
         side = d->reticleSideSize;
-        DrawReticlePic( 0, ofs + side * 0.5f, side, 0, shader );
-        DrawReticlePic( -ofs - side * 0.5f, 0, side, 90, shader );
-        DrawReticlePic( 0, -ofs - side * 0.5f, side, 180, shader );
-        DrawReticlePic( ofs + side * 0.5f, 0, side, 270, shader );
+        /* the visible end of the picture points at the centre */
+        DrawReticlePic( 0, ofsY + side * 0.5f, side, 180, shader );
+        DrawReticlePic( -ofs - side * 0.5f, 0, side, 270, shader );
+        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 0, shader );
+        DrawReticlePic( ofs + side * 0.5f, 0, side, 90, shader );
     }
     if ( d->reticleCenter[0] ) {
         DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
     }
+    re.SetColor( NULL );
 }
 
 void CL_DrawWeaponHud( void )

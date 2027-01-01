@@ -23,6 +23,7 @@ The weapon name is derived from the classname by stripping the leading
 #include "g_hitloc.h"
 #include "g_hitbox.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_spread_cod1.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
 #define WEAPON_RESPAWN_TIME   20
@@ -396,6 +397,54 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
               damage, DAMAGE_NO_HITLOC, mod );
 }
 
+/* The def of the weapon in hand, parsed once per change of weapon. */
+static qboolean G_CurrentWeaponDef( gclient_t *client, weaponDef_t *wd )
+{
+    int         slot = client->currentWeaponSlot;
+    const char *name;
+
+    if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return qfalse;
+    name = client->weaponSlots[slot].name;
+    if ( !name[0] ) return qfalse;
+
+    if ( Q_stricmp( client->cachedWeaponName, name ) != 0 ) {
+        if ( !BG_ParseWeaponDef( name, &client->cachedWeaponDef ) ) return qfalse;
+        Q_strncpyz( client->cachedWeaponName, name, sizeof(client->cachedWeaponName) );
+    }
+    Com_Memcpy( wd, &client->cachedWeaponDef, sizeof(*wd) );
+    return qtrue;
+}
+
+/* Spread grows with moving, turning and jumping and recovers at rest.
+ * Called once per usercmd, after the move. */
+void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  wd;
+    aimSpread_t  in;
+    int          i;
+
+    memset( &in, 0, sizeof(in) );
+    for ( i = PITCH ; i <= YAW ; i++ ) {
+        in.turnDelta += fabs( AngleSubtract( SHORT2ANGLE( cmd->angles[i] ),
+                                             SHORT2ANGLE( client->aimAngles[i] ) ) );
+        client->aimAngles[i] = cmd->angles[i];
+    }
+
+    if ( !G_CurrentWeaponDef( client, &wd ) ) {
+        client->aimSpreadScale = 0;
+    } else {
+        in.frametime = msec * 0.001f;
+        in.moving = cmd->forwardmove || cmd->rightmove;
+        in.airborne = client->ps.groundEntityNum == ENTITYNUM_NONE;
+        in.prone = ( client->ps.pm_flags & PMF_PRONE ) != 0;
+        in.ducked = ( client->ps.pm_flags & PMF_DUCKED ) != 0;
+        in.ads = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
+        client->aimSpreadScale = BG_AimSpreadStep( &wd, client->aimSpreadScale, &in );
+    }
+    client->ps.stats[STAT_AIM_SPREAD] = (int)( client->aimSpreadScale + 0.5f );
+}
+
 void G_FireWeapon( gentity_t *attacker )
 {
     gclient_t   *client;
@@ -421,15 +470,7 @@ void G_FireWeapon( gentity_t *attacker )
 
     weapName = client->weaponSlots[slot].name;
 
-    /* Use cached weapon def if available, otherwise parse and cache */
-    if ( Q_stricmp( client->cachedWeaponName, weapName ) == 0 ) {
-        Com_Memcpy( &wd, &client->cachedWeaponDef, sizeof(wd) );
-    } else {
-        if ( !BG_ParseWeaponDef( weapName, &wd ) ) return;
-        Q_strncpyz( client->cachedWeaponName, weapName,
-                    sizeof(client->cachedWeaponName) );
-        Com_Memcpy( &client->cachedWeaponDef, &wd, sizeof(wd) );
-    }
+    if ( !G_CurrentWeaponDef( client, &wd ) ) return;
 
     /* Semi-auto weapons (rifle, pistol): require fresh button press each shot.
      * Full-auto (smg, mg): can hold trigger.
@@ -480,42 +521,15 @@ void G_FireWeapon( gentity_t *attacker )
     AngleVectors( client->ps.viewangles, forward, right, up );
     CalcMuzzlePointCod1( attacker, forward, muzzle );
 
-    /* Determine spread — ADS or hip fire, stance-dependent.
-     * Reference: GAME_MP_.c FireWeapon uses BG_GetMinSpreadForWeapon
-     * with pm->ps->aimSpreadScale to interpolate between min and max.
-     *
-     * Dynamic spread: interpolate between min and max based on player
-     * movement speed (CoD1 PM_AdjustAimSpreadScale). Moving = max spread,
-     * still = min spread. */
+    /* The shot goes into the cone as it stands, then kicks it wider. */
     {
-        float minSpread, maxSpread, speedFrac;
-        vec3_t hVel;
+        qboolean ads = ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
 
-        if ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) {
-            spread = wd.adsSpread;
-        } else {
-            /* Base min spread per stance */
-            if ( client->ps.pm_flags & PMF_PRONE ) {
-                minSpread = wd.hipSpreadProneMin;
-            } else if ( client->ps.pm_flags & PMF_DUCKED ) {
-                minSpread = wd.hipSpreadDuckedMin;
-            } else {
-                minSpread = wd.hipSpreadStandMin;
-            }
-            if ( minSpread <= 0.0f ) minSpread = wd.hipSpreadStandMin;
-
-            maxSpread = wd.hipSpreadMax;
-            if ( maxSpread <= minSpread ) maxSpread = minSpread + 2.0f;
-
-            /* Movement speed factor: 0.0 = still, 1.0 = full run */
-            VectorCopy( client->ps.velocity, hVel );
-            hVel[2] = 0;
-            speedFrac = VectorLength( hVel ) / 190.0f; /* ~190 ups = full run */
-            if ( speedFrac > 1.0f ) speedFrac = 1.0f;
-
-            spread = minSpread + ( maxSpread - minSpread ) * speedFrac;
-        }
-        if ( spread < 0.0f ) spread = 0.0f;
+        spread = BG_AimSpread( &wd, client->aimSpreadScale,
+                               ( client->ps.pm_flags & PMF_PRONE ) != 0,
+                               ( client->ps.pm_flags & PMF_DUCKED ) != 0, ads );
+        client->aimSpreadScale = BG_AimSpreadFire( &wd, client->aimSpreadScale, ads );
+        client->ps.stats[STAT_AIM_SPREAD] = (int)( client->aimSpreadScale + 0.5f );
     }
 
     /* Fire based on weapon type (CoD1: bullet / grenade / rocket) */
