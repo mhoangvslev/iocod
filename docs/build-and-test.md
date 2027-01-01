@@ -12,7 +12,7 @@ cmake --build build -- -k 0
 You need your own copy of the game; never commit its files. UO is selected with `+set fs_game uo`.
 
 ## Unit tests
-`tests/` builds on its own and needs no game data. CI runs it in the Linux, Windows MSVC and macOS jobs.
+`tests/` builds on its own and needs no game data. CI runs it in the Linux and Windows MSVC jobs.
 
 ```
 cmake -S tests -B build-tests
@@ -42,6 +42,8 @@ Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, s
 
 ## Platforms
 Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS are untested.
+
+CI does not build for macOS, and releases have no `.dmg`: the job is commented out in `.github/workflows/build.yml` because macOS runners left jobs queued for a long time. A stand-in job that is always skipped keeps the required `macOS` check passing.
 
 ## UO needs
 
