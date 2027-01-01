@@ -74,3 +74,6 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 ## Marks
 
 A `Decal` primitive leaves a mark on the surface the effect was played on, facing the effect's direction: bullet holes come from the bullet impact effects, scorch marks from the explosion effects. Its `size` is the mark's radius, its `life` how long it stays (20 to 30 seconds in the stock effects), and `rotation` and `alpha` apply once. The stock scripts for them (`fxshaders/impact.shader`) use `polygonOffset2`, which iocod treats as `polygonOffset`; their `perlight` stage (dynamic lights) is skipped, and `cullRange` is not applied. The mark list holds 256 polygons, after which the oldest go; how many marks retail keeps has not been measured.
+
+Marks need the renderer to find the surfaces under them. In a CoD map every surface is a triangle soup and every leaf of the tree lists every surface, so the renderer checks each surface's bounds against the mark and marks triangles whatever `r_marksOnTriangleMeshes` says (`tests/test_marks.c`).
+
