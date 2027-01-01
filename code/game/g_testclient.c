@@ -13,6 +13,7 @@ misc/load_test.py can play a match on a headless server.
   testclient <n> look <pitch> <yaw>
   testclient <n> aim <other>       keep facing another client
   testclient <n> goto <other>      stand next to another client
+  testclient <n> walk <x> <y>      let the AI module walk it there
   testclient <n> status
   testclient <n> remove
 ===========================================================================
@@ -22,6 +23,7 @@ misc/load_test.py can play a match on a headless server.
 
 #include "g_local.h"
 #include "g_scr.h"
+#include "g_ai.h"
 #include "bg_local.h"
 
 typedef struct {
@@ -29,12 +31,14 @@ typedef struct {
 	usercmd_t	cmd;
 	vec3_t		angles;
 	int			aimAt;		// client number, or -1
+	qboolean	walking;	// the AI module has the controls
 } testClient_t;
 
 static testClient_t testClients[MAX_CLIENTS];
 
 void G_TestClientReset( void ) {
 	memset( testClients, 0, sizeof( testClients ) );
+	G_AI_Reset();
 }
 
 // Called from ClientConnect.  Claims the slot if it belongs to a test client.
@@ -100,6 +104,44 @@ static void G_TestClientStatus( int n ) {
 			G_Printf( "testclient %i: slot %i %s %i/%i\n", n, clip, cl->weaponSlots[clip].name,
 				cl->weaponSlots[clip].clipAmmo, cl->weaponSlots[clip].reserveAmmo );
 		}
+	}
+}
+
+static void G_TestClientWalk( int n ) {
+	g_aiGoal_t	goal = { G_AI_GOAL_MOVE, { 0, 0, 0 }, 16.0f };
+	char		s[MAX_TOKEN_CHARS];
+
+	trap_Argv( 3, s, sizeof( s ) );
+	goal.point[0] = atof( s );
+	trap_Argv( 4, s, sizeof( s ) );
+	goal.point[1] = atof( s );
+	G_AI_SetGoal( n, &goal );
+	testClients[n].aimAt = -1;
+	testClients[n].walking = qtrue;
+}
+
+// Takes the moves and view of this frame from the AI; buttons stay as set
+static void G_TestClientSteer( int n ) {
+	testClient_t	*tc = &testClients[n];
+	playerState_t	*ps = &g_entities[n].client->ps;
+	g_aiBody_t		body;
+	usercmd_t		cmd;
+	int				i;
+
+	VectorCopy( ps->origin, body.origin );
+	body.viewHeight = ps->viewheight;
+	VectorCopy( ps->viewangles, body.viewAngles );
+	memcpy( body.deltaAngles, ps->delta_angles, sizeof( body.deltaAngles ) );
+
+	if ( G_AI_Think( n, &body, &cmd ) == G_AI_DONE ) {
+		tc->walking = qfalse;
+		G_Printf( "testclient %i: arrived\n", n );
+	}
+	tc->cmd.forwardmove = cmd.forwardmove;
+	tc->cmd.rightmove = cmd.rightmove;
+	tc->cmd.upmove = cmd.upmove;
+	for ( i = 0; i < 3; i++ ) {
+		tc->angles[i] = SHORT2ANGLE( cmd.angles[i] + ps->delta_angles[i] );
 	}
 }
 
@@ -169,6 +211,12 @@ void Svcmd_TestClient_f( void ) {
 	tc = &testClients[n];
 	trap_Argv( 2, verb, sizeof( verb ) );
 
+	// taking the controls back ends a walk
+	if ( !Q_stricmp( verb, "move" ) || !Q_stricmp( verb, "look" )
+			|| !Q_stricmp( verb, "aim" ) || !Q_stricmp( verb, "goto" ) ) {
+		tc->walking = qfalse;
+	}
+
 	if ( !Q_stricmp( verb, "menu" ) ) {
 		char	menu[MAX_TOKEN_CHARS];
 		char	response[MAX_TOKEN_CHARS];
@@ -218,6 +266,8 @@ void Svcmd_TestClient_f( void ) {
 		if ( other >= 0 && other != n ) {
 			G_TestClientGoto( n, other );
 		}
+	} else if ( !Q_stricmp( verb, "walk" ) ) {
+		G_TestClientWalk( n );
 	} else if ( !Q_stricmp( verb, "status" ) ) {
 		G_TestClientStatus( n );
 	} else if ( !Q_stricmp( verb, "remove" ) ) {
@@ -259,6 +309,10 @@ void G_TestClientFrame( void ) {
 
 			VectorSubtract( g_entities[tc->aimAt].client->ps.origin, ent->client->ps.origin, dir );
 			vectoangles( dir, tc->angles );
+		}
+
+		if ( tc->walking ) {
+			G_TestClientSteer( n );
 		}
 
 		for ( i = 0; i < 3; i++ ) {

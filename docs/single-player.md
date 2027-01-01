@@ -25,6 +25,7 @@ Read at `b43943c`.
 
 - One game source for all modes. Movement, weapons, damage, vehicles and the script VM are the parts SP would reuse.
 - A map outside `maps/mp/` with its own `maps/<name>.gsc` starts without a gametype or the MP callbacks ([scripting.md](scripting.md#level-startup)).
+- Stock single player scripts do not run yet (load tried on 2027-01-01). `training` takes the level script path, then `animscripts/face` fails to compile at an array element behind a cast, `(float)animSet["weight"][i]`, which disables the level's scripts. UO's `bastogne1` stops while loading with `G_Alloc: failed on allocation`, before scripts start.
 - The UI refuses `startSinglePlayer`. `GT_SINGLE_PLAYER` and `ui_singlePlayerActive` are left over from Quake 3 and are not CoD SP.
 - `BG_ParseWeaponDef` reads `weapons/sp` before `weapons/mp` in every mode. Stock names do not collide, but a mod's could.
 - Of the 215 builtins that only SP scripts call, about 10 are registered.
