@@ -33,6 +33,8 @@ target_compile_definitions(test_hitloc PRIVATE QAGAME)
 iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
+iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
+
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
 iocod_test(damage_trigger ${SOURCE_DIR}/game/g_damage_trigger.c)

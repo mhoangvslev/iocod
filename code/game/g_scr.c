@@ -35,6 +35,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 
 #include "g_local.h"
 #include "g_weaponslot.h"
+#include "g_vehicle_def.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
@@ -3892,6 +3893,17 @@ static int GScr_Fn_PrecacheMenu( gsc_Context *ctx )
 static int GScr_Fn_PrecacheStatusIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_PrecacheItem( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* Nothing drives yet, but a map that names a vehicle the data lacks is told so */
+static int GScr_Fn_PrecacheVehicle( gsc_Context *ctx )
+{
+    const char  *name = gsc_get_string( ctx, 0 );
+    vehicleDef_t def;
+
+    if ( name && name[0] && !G_LoadVehicleDef( name, &def ) ) {
+        G_Printf( S_COLOR_YELLOW "precacheVehicle: no vehicle definition '%s'\n", name );
+    }
+    return 0;
+}
 static int GScr_Fn_PrecacheModel( gsc_Context *ctx )
 {
     const char *model = gsc_get_string( ctx, 0 );
@@ -4356,7 +4368,7 @@ static void G_Scr_RegisterFunctions( void )
     gsc_register_function( g_scrCtx, NULL, "radiusdamage", GScr_Fn_RadiusDamage );
     /* nothing to precache or show for these yet */
     gsc_register_function( g_scrCtx, NULL, "precacheshellshock", GScr_Fn_PrecacheItem );
-    gsc_register_function( g_scrCtx, NULL, "precachevehicle", GScr_Fn_PrecacheItem );
+    gsc_register_function( g_scrCtx, NULL, "precachevehicle", GScr_Fn_PrecacheVehicle );
     gsc_register_function( g_scrCtx, NULL, "setarchive",   GScr_Fn_SetArchive );
     gsc_register_function( g_scrCtx, NULL, "resettimeout", GScr_Fn_ResetTimeout );
     gsc_register_function( g_scrCtx, NULL, "setclientnamemode", GScr_Fn_SetClientNameMode );
