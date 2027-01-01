@@ -1780,6 +1780,7 @@ static int GScr_Meth_SetModel( gsc_Context *ctx )
     } else {
         G_Scr_SetModelState( &ent->s, ent->client != NULL, ent->model );
     }
+    G_SetModelCollision( ent );
     trap_LinkEntity( ent );
     return 0;
 }

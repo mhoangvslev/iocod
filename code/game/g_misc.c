@@ -151,6 +151,19 @@ void SP_static_model( gentity_t *ent ) {
 	SP_misc_model( ent );
 }
 
+// Script models are solid by their model. Map props have their collision in the BSP.
+void G_SetModelCollision( gentity_t *ent ) {
+	if ( ent->client || !ent->classname || Q_stricmp( ent->classname, "script_model" ) ) {
+		return;
+	}
+	if ( ent->model && !Q_stricmpn( ent->model, "xmodel/", 7 ) && trap_SetXModel( ent, ent->model ) ) {
+		ent->r.contents = CONTENTS_SOLID;
+	} else if ( ent->r.svFlags & SVF_XMODEL ) {
+		trap_SetXModel( ent, "" );
+		ent->r.contents = 0;
+	}
+}
+
 void SP_misc_model( gentity_t *ent ) {
 
 	ent->s.modelindex = G_ModelIndex( ent->model );
@@ -160,6 +173,9 @@ void SP_misc_model( gentity_t *ent ) {
 
 	G_SetOrigin( ent, ent->s.origin );
 	VectorCopy( ent->s.angles, ent->s.apos.trBase );
+	VectorCopy( ent->s.angles, ent->r.currentAngles );
+	G_SetModelCollision( ent );
+	trap_LinkEntity( ent );	// where it stands now
 }
 
 //===========================================================

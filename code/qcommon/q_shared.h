@@ -1272,6 +1272,8 @@ typedef struct usercmd_s {
 
 // if entityState->solid == SOLID_BMODEL, modelindex is an inline model number
 #define	SOLID_BMODEL	0xffffff
+// solid by the triangles of the model that modelindex names
+#define	SOLID_XMODEL	0xfffffe
 
 typedef enum {
 	TR_STATIONARY,
