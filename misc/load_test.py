@@ -212,9 +212,18 @@ drive()
 	{
 		v = vehicles[i];
 		player setorigin(v.origin + (-220, 0, 48));
-		wait 2;
-		// walking along +x; a hull keeps the player short of the vehicle's middle
-		if(player.origin[0] > v.origin[0])
+		// walking along +x at it; a hull stops the player or turns them aside, so that
+		// they never come near its origin (sliding past it to one side is not through it)
+		inside = false;
+		for(t = 0; t < 40; t++)
+		{
+			wait 0.05;
+			dx = player.origin[0] - v.origin[0];
+			dy = player.origin[1] - v.origin[1];
+			if(dx * dx + dy * dy < 35 * 35)
+				inside = true;
+		}
+		if(inside)
 		{
 			through++;
 			println("VEHICLETEST walked through " + v.origin);
