@@ -191,6 +191,9 @@ void SP_team_neutralobelisk( gentity_t *ent );
 void SP_item_botroam( gentity_t *ent ) { }
 
 #ifdef STANDALONE
+// its brushes are only borrowed, by G_SolidVehicles
+void SP_script_vehicle_collmap( gentity_t *ent ) { (void)ent; }
+
 // parked, for want of vehicle physics
 void SP_script_vehicle( gentity_t *ent ) {
 	G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
@@ -316,6 +319,7 @@ spawn_t	spawns[] = {
 	{"info_vehicle_node_rotate", SP_path_corner},
 	#ifdef STANDALONE
 	{"script_vehicle", SP_script_vehicle},
+	{"script_vehicle_collmap", SP_script_vehicle_collmap},
 #else
 	{"script_vehicle", SP_misc_model},
 #endif
