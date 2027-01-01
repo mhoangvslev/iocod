@@ -13,6 +13,12 @@ if(ARCH MATCHES "x86" OR ARCH MATCHES "x86_64")
         ${SOURCE_DIR}/asm/snapvector.asm
         ${SOURCE_DIR}/asm/ftola.asm
     )
+    # a dependency that enables the generic ASM language would claim these too
+    set_source_files_properties(
+        ${SOURCE_DIR}/asm/snapvector.asm
+        ${SOURCE_DIR}/asm/ftola.asm
+        ${SOURCE_DIR}/asm/vm_x86_64.asm
+        PROPERTIES LANGUAGE ASM_MASM)
 endif()
 
 if(ARCH MATCHES "x86_64")
