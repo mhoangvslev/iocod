@@ -82,6 +82,7 @@ iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
 target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/gsc/include)
 iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c)
 target_compile_definitions(test_script_fx PRIVATE QAGAME)
+iocod_test(script_mover ${SOURCE_DIR}/game/g_scr_mover.c)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 
 iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
