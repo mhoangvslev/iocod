@@ -200,6 +200,14 @@ static void TestTrack( void ) {
 	Step( &track, 2000, 0, 0, qtrue );
 	CHECK( BG_PlayerAnimDeath( &parsed, &track.state, 2, 0, &choice ) );
 	CHECK( !strcmp( choice.legs, "death_c" ) );
+
+	// was the movement before a death seen?  Times are the server's
+	CHECK( BG_PlayerAnimSawDeath( &track, 2050 ) );
+	CHECK( !BG_PlayerAnimSawDeath( &track, 5000 ) );	// gone from sight long before
+	Step( &track, 6000, 0, 0, qtrue );					// back to life
+	CHECK( !BG_PlayerAnimSawDeath( &track, 2050 ) );
+	// a second death straight after is a death of its own
+	CHECK( BG_PlayerAnimSawDeath( &track, 6050 ) );
 }
 
 int main( void ) {

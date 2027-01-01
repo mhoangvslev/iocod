@@ -514,6 +514,13 @@ void BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *tra
 	}
 }
 
+qboolean BG_PlayerAnimSawDeath( const playerAnimTrack_t *track, int deathTime ) {
+	// the client draws a little behind the server, and stops tracking at death;
+	// a track seen later belongs to the next life
+	return track->seenTime && track->seenTime <= deathTime + 100
+		&& deathTime - track->seenTime < PA_SEEN_GAP;
+}
+
 qboolean BG_PlayerAnimDeath( const playerAnimScript_t *script, const playerAnimState_t *state,
 		int death, int clientNum, playerAnimChoice_t *out ) {
 	// the three numbers reach all of a longer list through the client number

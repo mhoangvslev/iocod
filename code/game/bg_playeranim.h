@@ -130,6 +130,9 @@ void		BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *t
 void		BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
 				int time, int (*animTime)( const char *name ), playerAnimPose_t *pose );
 
+// whether the track holds how the player moved just before dying at deathTime
+qboolean	BG_PlayerAnimSawDeath( const playerAnimTrack_t *track, int deathTime );
+
 // a death, from the movement before it and the server's death number (0..2)
 qboolean	BG_PlayerAnimDeath( const playerAnimScript_t *script, const playerAnimState_t *state,
 				int death, int clientNum, playerAnimChoice_t *out );
