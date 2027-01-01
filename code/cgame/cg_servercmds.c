@@ -1278,6 +1278,14 @@ static void CG_ServerCommand( void ) {
 		CG_ParseScoreDeaths();
 		return;
 	}
+	if ( !strcmp( cmd, "sbicons" ) ) {
+		CG_ParseScoreIcons();
+		return;
+	}
+	if ( !strcmp( cmd, "sbteams" ) ) {
+		CG_ParseScoreTeams();
+		return;
+	}
 #endif
 
 	if ( !strcmp( cmd, "scores" ) ) {

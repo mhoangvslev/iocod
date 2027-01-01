@@ -1515,6 +1515,7 @@ void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tag
 qboolean CG_DrawCodScoreboard( void );
 qboolean CG_CodScoreboardShowing( void );
 void CG_LoadScoreboardStrings( void );
+void CG_ParseScoreTeams( void );
 void CG_DrawTourneyScoreboard( void );
 
 //
