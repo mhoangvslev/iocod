@@ -1,4 +1,4 @@
-#include "q_shared.h"
+#include "../qcommon/q_shared.h"
 #include "cg_blob.h"
 
 qboolean CG_DamageBlobShows( qhandle_t shader, float damage, int elapsed, int duration ) {
