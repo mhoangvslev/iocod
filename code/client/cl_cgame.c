@@ -484,6 +484,11 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_FS_FCLOSEFILE:
 		FS_FCloseFile( args[1] );
 		return 0;
+#ifdef STANDALONE
+	case CG_S_PLAYALIAS:
+		CL_PlaySoundAlias( VMA(1), VMA(2), args[3] );
+		return 0;
+#endif
 	case CG_FS_SEEK:
 		return FS_Seek( args[1], args[2], args[3] );
 	case CG_SENDCONSOLECOMMAND:

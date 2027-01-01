@@ -215,6 +215,10 @@ void	trap_S_AddRealLoopingSound( int entityNum, const vec3_t origin, const vec3_
 	syscall( CG_S_ADDREALLOOPINGSOUND, entityNum, origin, velocity, sfx );
 }
 
+void	trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum ) {
+	syscall( CG_S_PLAYALIAS, name, origin, entityNum );
+}
+
 void	trap_S_StopLoopingSound( int entityNum ) {
 	syscall( CG_S_STOPLOOPINGSOUND, entityNum );
 }

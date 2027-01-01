@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
 #include "cg_local.h"
+#include "cg_stepsound.h"
 
 // for the voice chats
 #ifdef MISSIONPACK
@@ -523,6 +524,25 @@ void CG_PainEvent( centity_t *cent, int health ) {
 
 
 
+#ifdef STANDALONE
+// "step_run" or "land" for whatever the entity stands on
+static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
+	entityState_t	*es = &cent->currentState;
+	vec3_t			mins = { -15, -15, -24 }, maxs = { 15, 15, 16 };
+	vec3_t			end;
+	trace_t			trace;
+	char			name[MAX_QPATH];
+
+	VectorCopy( cent->lerpOrigin, end );
+	end[2] -= 32;
+	CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
+
+	CG_StepAlias( name, sizeof( name ), kind, trace.surfaceFlags );
+	trap_S_PlayAlias( name,
+		es->number == cg.predictedPlayerState.clientNum ? NULL : cent->lerpOrigin, es->number );
+}
+#endif
+
 /*
 ==============
 CG_EntityEvent
@@ -564,6 +584,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	//
 	case EV_FOOTSTEP:
 		DEBUGNAME("EV_FOOTSTEP");
+#ifdef STANDALONE
+		if (cg_footsteps.integer) {
+			CG_SurfaceSound( cent, "step_run" );
+		}
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ ci->footsteps ][rand()&3] );
@@ -571,6 +597,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FOOTSTEP_METAL:
 		DEBUGNAME("EV_FOOTSTEP_METAL");
+#ifdef STANDALONE
+		if (cg_footsteps.integer) {
+			CG_SurfaceSound( cent, "step_run" );
+		}
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ FOOTSTEP_METAL ][rand()&3] );
@@ -578,6 +610,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FOOTSPLASH:
 		DEBUGNAME("EV_FOOTSPLASH");
+#ifdef STANDALONE
+		if (cg_footsteps.integer) {
+			trap_S_PlayAlias( "step_run_water", cent->lerpOrigin, es->number );
+		}
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ FOOTSTEP_SPLASH ][rand()&3] );
@@ -601,6 +639,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_FALL_SHORT:
 		DEBUGNAME("EV_FALL_SHORT");
+#ifdef STANDALONE
+		CG_SurfaceSound( cent, "land" );
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.landSound );
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
 			// smooth landing z changes
@@ -610,6 +651,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FALL_MEDIUM:
 		DEBUGNAME("EV_FALL_MEDIUM");
+#ifdef STANDALONE
+		CG_SurfaceSound( cent, "land" );
+#endif
 		// use normal pain sound
 		trap_S_StartSound( NULL, es->number, CHAN_VOICE, CG_CustomSound( es->number, "*pain100_1.wav" ) );
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
@@ -620,6 +664,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FALL_FAR:
 		DEBUGNAME("EV_FALL_FAR");
+#ifdef STANDALONE
+		CG_SurfaceSound( cent, "land" );
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, CG_CustomSound( es->number, "*fall1.wav" ) );
 		cent->pe.painTime = cg.time;	// don't play a pain sound right after this
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
