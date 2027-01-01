@@ -483,6 +483,13 @@ void G_RunMissile( gentity_t *ent ) {
 		tr.fraction = 0;
 	}
 	else {
+#ifdef STANDALONE
+		// a rocket flies through trigger volumes, which no trace reports
+		if ( ent->s.pos.trType == TR_LINEAR && ent->damage ) {
+			G_DamageTriggersAlong( ent->r.currentOrigin, tr.endpos,
+				&g_entities[ent->r.ownerNum], ent->damage, ent->methodOfDeath );
+		}
+#endif
 		VectorCopy( tr.endpos, ent->r.currentOrigin );
 	}
 

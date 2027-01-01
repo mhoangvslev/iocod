@@ -36,7 +36,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Bullets and melee are tested against the volume's box. An explosion reaches it without a line of sight, since the volume wraps the thing it stands for. Neither has been measured on retail.
 - `other` is the attacker when that is a player, and undefined otherwise.
 - A deleted entity still answers `.origin` with where it was. `mp_foy` needs it: one thread deletes the bell tower's trigger before another reads its position.
-- Grenades and rockets do not exist yet. Until then only a scripted explosion brings down the `mp_foy` bell tower, which ignores small arms.
+- A rocket damages every `trigger_damage` volume it flies through, as a projectile hit, since no trace reports those volumes. This is what brings down the `mp_foy` bell tower, which ignores small arms and splash damage. Grenades that bounce through a volume do not set it off. Neither has been measured on retail.
 - Not raised: `trigger_hurt` and `trigger_lookat`.
 
 ## Player damage
