@@ -1397,6 +1397,7 @@ static int GScr_Field_SetAngles( gsc_Context *ctx )
         SetClientViewAngle( ent, angles );
     } else {
         VectorCopy( angles, ent->s.angles );
+        VectorCopy( angles, ent->s.apos.trBase );
         VectorCopy( angles, ent->r.currentAngles );
         trap_LinkEntity( ent );
     }
@@ -1775,6 +1776,9 @@ static int GScr_Meth_SetModel( gsc_Context *ctx )
     ent->model = G_Scr_CopyString( model );
     if ( model[0] == '*' ) {
         trap_SetBrushModel( ent, model );
+    } else if ( !ent->client ) {
+        /* the clients draw what the entity state names; players have their own */
+        ent->s.modelindex = G_ModelIndex( ent->model );
     }
     trap_LinkEntity( ent );
     return 0;
@@ -4909,10 +4913,22 @@ void G_Scr_Init( void )
 
     /*
      Execution order:
-       1. Gametype main()  — registers level.callbackStartGameType etc.
-       2. Map main()       — sets game["allies"], game["axis"], loads FX etc.
-       3. CodeCallback_StartGameType() — calls level.callbackStartGameType()
+       1. Map main(): sets game["allies"], game["axis"], loads FX etc.
+       2. Gametype main(): registers level.callbackStartGameType etc. and
+          deletes the entities of other gametypes.  The map goes first because
+          it copies some of those: mp_foy puts the wrecked base assault
+          bunkers into every other gametype.
+       3. CodeCallback_StartGameType(): calls level.callbackStartGameType()
     */
+    if ( mapOk ) {
+        status = gsc_call( g_scrCtx, mapScript, "main", 0 );
+        if ( status != GSC_OK && status != GSC_NOT_FOUND ) {
+            G_Printf( "GSC: error in %s::main (status %d)\n",
+                      mapScript, status );
+        }
+        gsc_update( g_scrCtx, 0.0f );
+    }
+
     if ( gametypeOk ) {
         status = gsc_call( g_scrCtx, gametypeScript, "main", 0 );
         if ( status != GSC_OK && status != GSC_NOT_FOUND ) {
@@ -4924,15 +4940,6 @@ void G_Scr_Init( void )
          * Gametype scripts spawn persistent threads (score/time updates, etc.);
          * draining until !YIELD here deadlocks map init.
          */
-        gsc_update( g_scrCtx, 0.0f );
-    }
-
-    if ( mapOk ) {
-        status = gsc_call( g_scrCtx, mapScript, "main", 0 );
-        if ( status != GSC_OK && status != GSC_NOT_FOUND ) {
-            G_Printf( "GSC: error in %s::main (status %d)\n",
-                      mapScript, status );
-        }
         gsc_update( g_scrCtx, 0.0f );
     }
 

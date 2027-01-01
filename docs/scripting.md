@@ -6,7 +6,8 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - String literals turn `\n`, `\t`, `\"` and `\\` into the character; other backslashes stay as written. Not compared with retail.
 
 ## Script layer (`code/game/g_scr.c`, standalone only)
-- `G_Scr_Init` compiles the gametype, `_callbacksetup` and map scripts and runs them; `G_RunFrame` ticks them.
+- `G_Scr_Init` compiles the gametype, `_callbacksetup` and map scripts; `G_RunFrame` ticks them. The map's `main` runs first, then the gametype's, then `CodeCallback_StartGameType`. The order matters: the gametype deletes the entities of other gametypes, and some map scripts copy those first (`mp_foy` leaves the wrecked base assault bunkers in every other gametype).
+- `setmodel` on a script entity sets the model the clients draw. Such models have no collision yet: a player falls through the `mp_foy` bunker floors.
 - Gametypes: dm, tdm, hq, sd, re, bel. UO's ctf, dom and bas fall back to dm.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
 - The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|look|aim|goto|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
