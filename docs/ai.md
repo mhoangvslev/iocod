@@ -1,0 +1,37 @@
+# AI, navigation and skeletons
+
+The plan for bots (MP) and soldiers (SP). Nothing on this page is built yet. See [single-player.md](single-player.md) for the order of work.
+
+## Decisions
+- **One AI module for SP and MP (maintainer, 2027-01-01).** Bots and soldiers share behaviour and animations, with a navigation mesh and Jolt, neither of which retail has.
+- **One skeleton (maintainer, 2027-01-01).** An animation made for one mode should play on the other.
+
+## Proposed design
+Not decided yet.
+
+- A server-side core for sight, pathing, movement and shooting. Bots take goals from the gametype, soldiers from mission scripts.
+- AI produces the same movement input as a player, so both move under the same physics. Animation drives movement only for vaults and scripted moments.
+- The module is C++ behind a C interface, and no exception crosses it.
+- A Recast/Detour mesh built from the engine's own collision, so that it matches what physics sees. Generate it when a map is first loaded and cache it; commit no mesh. Use Detour's tile cache for what moves or breaks (doors, bunkers, wrecks).
+- Keep the retail path and cover nodes beside the mesh, because mission scripts refer to them. MP maps have none, so cover points there have to be generated, possibly seeded from SP nodes where two maps share geometry.
+- Behaviour trees with [BehaviorTree.CPP](https://github.com/BehaviorTree/BehaviorTree.CPP) (MIT, C++17, XML trees loaded at run time). The tree decides what to do; seeing, pathing and aiming stay in ordinary code. Before adopting it: build it on every CI platform, with the editor connection, SQLite logging, tools and examples off, and time 64 agents on one map.
+- Recast/Detour (zlib licence) and BehaviorTree.CPP are new dependencies and need the maintainer's approval.
+
+## Retail soldier behaviour
+SP behaviour is written in the stock `animscripts`. Two ways, not decided:
+- **Native behaviour (recommended).** Bots and soldiers really share it. Mission scripts keep their calls, but fights will differ from retail.
+- **Run the stock `animscripts`.** SP behaves like retail, and bots share little beyond pathing.
+
+## References
+- [Unvanquished](https://github.com/Unvanquished/Unvanquished): Recast mesh generation inside the game (`src/shared/navgen`, GPL-2.0-or-later headers), tile cache, behaviour trees as text files. Its engine, Daemon, does not hold the bot code.
+- [Omni-bot](https://github.com/jswigart/omni-bot): one bot core with a thin interface per game, map goals, sensory memory. For the design only: its license file holds a title and no terms.
+
+## Skeleton
+Measured on the stock player and soldier models on 2027-01-01, from bone names, parents and bind positions in `xmodelparts`. Rest rotations were not compared.
+
+- The usual SP body has 73 bones. The MP player bodies have 80: the same names plus `torso_stabilizer`, `back_low`, `back_mid`, `back_up`, `pelvis`, `neck` and `head`, placed between the shared bones. Some SP characters have other variants (56, 58, 59 and 74 bones).
+- 177 of 265 MP body animations key `torso_stabilizer`; no SP body animation does. Animations bind to bones by name.
+
+Proposed: use the MP skeleton for both, adding the seven bones to SP bodies when they load, without changing any asset. SP animations are expected to play unchanged, since the added bones stay at rest. This has not been tried.
+
+The server cannot pose a skeleton yet: animation loading is in the renderer, and hit locations are guessed from impact height ([weapons-and-damage.md](weapons-and-damage.md#gaps)). Both AI and model hit detection need it.
