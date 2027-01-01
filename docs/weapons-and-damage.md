@@ -49,6 +49,9 @@ Standalone builds only, unless noted.
 - After a switch the server holds fire for `raiseTime`.
 - Not done: the server does not add the old weapon's `dropTime`; bolt cycling still takes the longer of `fireTime` and `rechamberTime`.
 
+## What other players are told
+The server raises one entity event on the player for each weapon action: `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END` (finished or cancelled), `EV_MELEE` (the swing begins) and `EV_CHANGE_WEAPON`. The event does not name the weapon. A player's own client gets them too, and should ignore them, since it runs the weapon itself. When two happen in one command, the order is switch, melee, shot, reload (`BG_WeaponAction`). Nothing plays a sound or animation for them yet.
+
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`.

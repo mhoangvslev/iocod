@@ -526,3 +526,24 @@ int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean but
 	melee->delay = (int)( def->meleeDelay * 1000.0f + 0.5f );
 	return MELEE_EV_START | ( melee->delay ? 0 : MELEE_EV_HIT );
 }
+
+/* oldReload and reload are reload_t states before and after, 0 when not reloading */
+weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
+		int reload, qboolean shot ) {
+	if ( switched ) {
+		return WEAPON_ACT_SWITCH;
+	}
+	if ( meleeEvents & MELEE_EV_START ) {
+		return WEAPON_ACT_MELEE;
+	}
+	if ( shot ) {
+		return WEAPON_ACT_FIRE;
+	}
+	if ( !oldReload && reload ) {
+		return WEAPON_ACT_RELOAD_START;
+	}
+	if ( oldReload && !reload ) {
+		return WEAPON_ACT_RELOAD_END;
+	}
+	return WEAPON_ACT_NONE;
+}
