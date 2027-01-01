@@ -880,6 +880,10 @@ void ClientThink_real( gentity_t *ent ) {
 
 	// set speed
 	client->ps.speed = g_speed.value;
+#ifdef STANDALONE
+	// CoD1: the weapon in hand; the client predicts with this speed
+	client->ps.speed *= G_WeaponSpeedScale( client );
+#endif
 
 #ifndef STANDALONE
 #ifdef MISSIONPACK

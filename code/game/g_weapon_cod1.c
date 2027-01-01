@@ -416,6 +416,13 @@ static qboolean G_CurrentWeaponDef( gclient_t *client, weaponDef_t *wd )
     return qtrue;
 }
 
+float G_WeaponSpeedScale( gclient_t *client )
+{
+    weaponDef_t  wd;
+
+    return G_CurrentWeaponDef( client, &wd ) ? BG_WeaponSpeedScale( &wd ) : 1.0f;
+}
+
 /* Spread grows with moving, turning and jumping and recovers at rest.
  * Called once per usercmd, after the move. */
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec )

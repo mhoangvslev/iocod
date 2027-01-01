@@ -199,8 +199,20 @@ static void DamageFallsOffWithRange(void) {
 	CHECK(BG_WeaponDamageAt(&weapon, 9000) == 70);
 }
 
+// measured from the stock UO game module: moveSpeedScale multiplies the speed,
+// and is ignored when it is not above zero
+static void WeaponWeightSlowsThePlayer(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	CHECK(BG_WeaponSpeedScale(&weapon) == 1.0f);
+	weapon.moveSpeedScale = 0.9f;
+	CHECK(BG_WeaponSpeedScale(&weapon) == 0.9f);
+	weapon.moveSpeedScale = 1.2f;
+	CHECK(BG_WeaponSpeedScale(&weapon) == 1.2f);
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();
 	PicksWhatOtherPlayersSee();
 	MeleesOncePerPressAfterTheDelay();
