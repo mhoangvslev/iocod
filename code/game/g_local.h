@@ -113,6 +113,7 @@ struct gentity_s {
 	int			sound2to1;
 	int			soundPos2;
 	int			soundLoop;
+	gentity_t	*hull;			// a vehicle's collision
 	gentity_t	*parent;
 	gentity_t	*nextTrain;
 	gentity_t	*prevTrain;

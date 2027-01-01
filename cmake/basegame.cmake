@@ -73,6 +73,7 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/g_scr_startup.c
     ${SOURCE_DIR}/game/g_ai.c
     ${SOURCE_DIR}/game/g_vehicle_def.c
+    ${SOURCE_DIR}/game/g_vehicle_hull.c
     ${SOURCE_DIR}/game/g_spawnpoint.c
     ${SOURCE_DIR}/game/g_weaponslot.c
     ${SOURCE_DIR}/game/g_arenas.c

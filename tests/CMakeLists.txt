@@ -48,6 +48,8 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 
+iocod_test(vehicle_hull ${SOURCE_DIR}/game/g_vehicle_hull.c)
+target_compile_definitions(test_vehicle_hull PRIVATE QAGAME)
 iocod_test(patch_surface)
 iocod_test(weapon_kick ${SOURCE_DIR}/qcommon/bg_kick_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_kick PRIVATE QAGAME)
