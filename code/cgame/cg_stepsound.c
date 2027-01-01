@@ -21,3 +21,13 @@ void CG_GroundProbe( const vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t end )
 	VectorCopy( origin, end );
 	end[2] -= 32;
 }
+
+qboolean CG_BlastAlias( char *out, int size, int weapon ) {
+	if ( weapon != WP_GRENADE_LAUNCHER && weapon != WP_ROCKET_LAUNCHER ) {
+		return qfalse;
+	}
+	// the events do not say what surface was hit
+	Com_sprintf( out, size, "%s_explode_default",
+		weapon == WP_GRENADE_LAUNCHER ? "grenade" : "rocket" );
+	return qtrue;
+}

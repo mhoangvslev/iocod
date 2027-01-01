@@ -76,6 +76,10 @@ Retail on the ground makes footstep events only for a standing player who is not
 
 `ent playLoopSound(alias)` puts the alias name in a `CS_SOUNDS` configstring and its index in the entity's `loopSound`, and `stopLoopSound` clears it. The entity is sent to everyone wherever they are; the client fades it by the alias's distances. Each client draws one row, volume and pitch when the loop starts and keeps them (`SA_Loop`). A name with a dot is a sound file, as movers of the engine use. Players' entities take their loop sound from the player state, so a script's loop on a player is lost.
 
+## Explosions
+
+A grenade or rocket that ends (`EV_MISSILE_HIT`, `MISS`, `MISS_METAL`) plays `grenade_explode_default` or `rocket_explode_default`, and a bounce plays `grenade_bounce_default`. Retail picks `grenade_explode_<surface>`, with the same surface names as footsteps; the events here do not carry the surface yet.
+
 ## Script sounds
 
 | Builtin | Sent as | Heard by |
