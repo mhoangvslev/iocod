@@ -908,6 +908,11 @@ static Variable unary(VM *vm, Variable *arg, int op)
 	bool err = false;
 	char temp[64];
 	Variable result = { .type = arg->type };
+
+	if(op == 'i')
+		return coerce_int(vm, arg);
+	if(op == 'f')
+		return coerce_float(vm, arg);
 	switch(arg->type)
 	{
 		case VAR_UNDEFINED:
@@ -1981,8 +1986,8 @@ bool vm_execute_instruction(VM *vm, Instruction *ins)
 				nt->caller.file = sf->file;
 				nt->caller.function = sf->function;
 				add_thread(vm, nt);
-				// vm->thread = nt;
-				// return false;
+				/* as in retail, it runs now, up to its first wait */
+				vm_run_last_thread(vm);
 			}
 			else
 			{

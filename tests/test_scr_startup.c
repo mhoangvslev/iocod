@@ -31,7 +31,16 @@ int main( void ) {
 	// Quake 3's numbers, and an unknown gametype
 	G_ScrPlanStartup( "mp/mp_carentan", "3", Exists, &s );
 	CHECK( !strcmp( s.gametype, "tdm" ) );
-	G_ScrPlanStartup( "mp/mp_carentan", "dom", Exists, &s );
+	G_ScrPlanStartup( "mp/mp_carentan", "koth", Exists, &s );
+	CHECK( !strcmp( s.gametype, "dm" ) );
+
+	// United Offensive's Domination
+	G_ScrPlanStartup( "mp/mp_carentan", "DOM", Exists, &s );
+	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/dom" ) );
+	// its CTF and Base Assault do not play yet, so they run dm
+	G_ScrPlanStartup( "mp/mp_carentan", "ctf", Exists, &s );
+	CHECK( !strcmp( s.gametype, "dm" ) );
+	G_ScrPlanStartup( "mp/mp_carentan", "bas", Exists, &s );
 	CHECK( !strcmp( s.gametype, "dm" ) );
 
 	// a multiplayer map without a script of its own is still multiplayer

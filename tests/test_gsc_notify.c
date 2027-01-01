@@ -95,6 +95,18 @@ int main( void )
 	CHECK( numSeen == 16 );
 	CHECK( seen[15] == 16 );
 
+	// "thread" runs the new thread up to its first wait, then the caller goes on
+	Run( "main() { record(1); level thread other(); record(3); wait 0.1; record(5); }\n"
+		 "other() { record(2); wait 0.05; record(4); }\n" );
+	CHECK( numSeen == 5 );
+	CHECK( seen[0] == 1 && seen[1] == 2 && seen[2] == 3 && seen[3] == 4 && seen[4] == 5 );
+
+	// so what it set up is there for the caller, nested ones too
+	Run( "main() { level.n = 0; level thread a(); record(level.n); }\n"
+		 "a() { level.n++; level thread b(); level.n++; }\n"
+		 "b() { level.n++; }\n" );
+	CHECK( numSeen == 1 && seen[0] == 3 );
+
 	// escapes in string literals, as the stock logPrint calls use them
 	Run( "main() { recordtext(\"K;a\\n\"); }\n" );
 	CHECK( !strcmp( text, "K;a\n" ) );

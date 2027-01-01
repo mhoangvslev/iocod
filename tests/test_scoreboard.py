@@ -17,7 +17,7 @@ class Gametypes(unittest.TestCase):
     def test_reads_them_from_the_engine(self):
         source = (scoreboard.ROOT / scoreboard.GAMETYPE_SOURCE).read_text()
         self.assertEqual(scoreboard.known_gametypes(source),
-                         {"dm", "tdm", "hq", "sd", "re", "bel"})
+                         {"dm", "tdm", "hq", "sd", "re", "bel", "dom"})
 
 
 class LoadOne(unittest.TestCase):

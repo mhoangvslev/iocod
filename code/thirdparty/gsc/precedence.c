@@ -18,6 +18,7 @@ skipping over the irrelevant precedence levels.
 // #define AST_VISITOR_IMPLEMENTATION
 #include "ast.h"
 #include "parse.h"
+#include "hash_trie.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -431,9 +432,39 @@ ASTNode *nud_array(Parser *parser, Token *token)
 	return (ASTNode*)n;
 }
 
+/* (int) and (float) casts. Returns the unary operator, or 0. */
+static int cast_operator(ASTNode *n)
+{
+	if(n->type != AST_IDENTIFIER)
+		return 0;
+	if(!stricmp(n->ast_identifier_data.name, "int"))
+		return 'i';
+	if(!stricmp(n->ast_identifier_data.name, "float"))
+		return 'f';
+	return 0;
+}
+
+/* Whether the token after the closing bracket is the value being cast. */
+static bool starts_operand(int closing, Parser *parser)
+{
+	Lexer saved;
+	Token next;
+	if(closing != ')')
+		return false;
+	saved = *parser->lexer;
+	Stream stream = *parser->lexer->stream;
+	int64_t at = stream.tell(parser->lexer->stream);
+	lexer_step(parser->lexer, &next);
+	parser->lexer->stream->seek(parser->lexer->stream, at, SEEK_SET);
+	*parser->lexer = saved;
+	return next.type == TK_IDENTIFIER || next.type == TK_INTEGER || next.type == TK_NUMBER
+		|| next.type == TK_SELF || next.type == TK_STRING || next.type == '(';
+}
+
 ASTNode *nud_group(Parser *parser, Token *token)
 {
 	ASTNode *n = NULL;
+	int op;
 	ASTNode *expr = expression(parser);
 	if(parser->token.type == ',') // Vector
 	{
@@ -448,6 +479,14 @@ ASTNode *nud_group(Parser *parser, Token *token)
 		}
 		vec->numelements = 3;
 		n = (ASTNode*)vec;
+	} else if((op = cast_operator(expr)) && starts_operand(parser->token.type, parser))
+	{
+		advance(parser, ')');
+		NODE(UnaryExpr, cast);
+		cast->argument = parse_expression(parser, 70);	/* as tight as ! */
+		cast->op = op;
+		cast->prefix = true;
+		return (ASTNode*)cast;
 	} else
 	{
 		NODE(GroupExpr, grp);
