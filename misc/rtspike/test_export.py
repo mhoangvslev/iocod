@@ -116,35 +116,60 @@ class Export(unittest.TestCase):
         rgba = bytes((1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255))
         self.assertEqual(ex.read_bmp(ex.write_bmp(2, 2, rgba)), (2, 2, rgba))
 
-    def test_normal_maps_are_added_and_named_by_the_materials(self):
+    def test_grey_bmp_with_a_palette_is_read(self):  # what laigter writes for grey maps
+        palette = b''.join(bytes((i, i, i, 0)) for i in range(256))
+        rows = bytes((3, 4, 0, 0, 1, 2, 0, 0))  # bottom row first, padded to four bytes
+        head = (struct.pack('<2sI4xI', b'BM', 54 + 1024 + 8, 54 + 1024) +
+                struct.pack('<IiiHHI20x', 40, 2, 2, 1, 8, 0))
+        self.assertEqual(ex.read_bmp(head + palette + rows),
+                         (2, 2, bytes((1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, 4, 4, 4, 255))))
+
+    def add_maps(self, suffixes):
         scene = ex.build_scene(FILES.__getitem__, set(FILES), 'test')
         colour = len(scene['textures'])
         scene['textures'].append({'width': 0, 'height': 0, 'format': ex.JPEG, 'data': b'jpg'})
         scene['materials'].append({'texture': colour, 'flags': ex.MASK})
-        seen = []
+        self.seen = []
 
-        def laigter(inputs, outputs):  # stands in for the program: one map per picture
+        def laigter(inputs, outputs):  # stands in for the program: one map of each kind
             for name in sorted(os.listdir(inputs)):
-                seen.append(name)
+                self.seen.append(name)
                 stem, extension = os.path.splitext(name)
                 with open(os.path.join(inputs, name), 'rb') as source:
                     data = source.read()
-                with open(os.path.join(outputs, f'{stem}_n{extension}'), 'wb') as out:
-                    out.write(data)
+                for suffix in suffixes:
+                    changed = data
+                    if extension == '.jpg':
+                        changed = data + suffix.encode()
+                    else:  # mark each kind in the first pixel's blue
+                        changed = data[:54] + suffix.encode() + data[55:]
+                    with open(os.path.join(outputs, f'{stem}_{suffix}{extension}'), 'wb') as out:
+                        out.write(changed)
 
-        ex.add_normal_maps(scene, laigter)
-        # the grey stand-in texture 0 gets no map
-        self.assertEqual(seen, ['t1.bmp', 't2.bmp', 't3.bmp', 't4.bmp', 't5.jpg'])
+        ex.add_material_maps(scene, laigter)
+        return scene, colour
+
+    def test_four_maps_follow_each_other_from_the_index_the_material_names(self):
+        scene, colour = self.add_maps('nsop')
+        # the grey stand-in texture 0 gets no maps
+        self.assertEqual(self.seen, ['t1.bmp', 't2.bmp', 't3.bmp', 't4.bmp', 't5.jpg'])
         for material in scene['materials']:
-            colour_map = scene['textures'][material['texture']]
-            normal = scene['textures'][material['flags'] >> 8]
-            if normal['format'] == ex.JPEG:
-                self.assertEqual(normal, colour_map)
-            else:  # the same colours; a normal map has no use for alpha
-                self.assertEqual(normal['data'][0::4], colour_map['data'][0::4])
-                self.assertEqual(normal['data'][2::4], colour_map['data'][2::4])
-            self.assertGreater(material['flags'] >> 8, colour)
+            first = material['flags'] >> 8
+            self.assertGreater(first, colour)
+            for at, suffix in enumerate('nsop'):  # normal, specular, occlusion, parallax
+                made = scene['textures'][first + at]
+                if made['format'] == ex.JPEG:
+                    self.assertEqual(made['data'], b'jpg' + suffix.encode())
+                else:
+                    width = made['width']
+                    blue = (made['height'] - 1) * width * 4 + 2  # a BMP's first pixel is bottom left
+                    self.assertEqual(made['data'][blue], ord(suffix))
         self.assertEqual(scene['materials'][-1]['flags'] & 7, ex.MASK)
+
+    def test_a_texture_with_a_map_missing_gets_none(self):
+        scene, colour = self.add_maps('nso')
+        self.assertEqual(len(scene['textures']), colour + 1)
+        self.assertTrue(all(m['flags'] >> 8 == 0 for m in scene['materials']))
 
 
 if __name__ == '__main__':

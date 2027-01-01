@@ -8,7 +8,7 @@ The goal is ray-traced lighting and a time of day that can change, on more than 
 `VK_KHR_ray_query` runs on NVIDIA RTX, AMD RX 6000 and later, and Intel Arc. Cards without ray
 tracing hardware are not served by this; the OpenGL renderer stays for them.
 
-## Bumps: Laigter
+## Material maps: Laigter
 `code/thirdparty/laigter` is a vendored copy of [Laigter](https://github.com/azagaya/laigter)
 (GPL-3.0-or-later, see its `IOCOD.md`). The export runs it as a separate program; it is never linked
 into iocod. Building it needs Qt 6 and is not part of iocod's build or CI:
@@ -20,8 +20,23 @@ make                                                       # MSVC: nmake
 
 Then add `--laigter <path to laigter>` to the export. `misc/rtspike/laigter.preset` holds the
 settings: tiling on, no bevel round the edges (the default bevel shows as a seam on every repeat)
-and a strength of 180 instead of 250, which was too lumpy on plaster. It was compared with a few
+a strength of 180 instead of 250 (too lumpy on plaster), parallax from the height map (the default
+gives black and white blobs) and occlusion shaded by height at half strength (the default is white
+almost everywhere). It was compared with a few
 lines of blur-and-difference in the shader; Laigter's relief was smoother and was preferred.
+
+The export asks for all of Laigter's maps and Vulkan uses none of them by itself: the shader reads
+each one. Laigter makes no roughness or metallic map, so this is not a full PBR material set.
+
+| Map | What the shader does with it | Key | Option |
+|---|---|---|---|
+| normal | bends the surface for sun, lamp, sky and bounced light | N | `--no-bumps` |
+| specular | strength of the sun's and lamps' highlights; faint on stone | G | `--no-gloss` |
+| occlusion | dims sky and bounced light in the joints, not the sun's | O | `--no-occlusion` |
+| parallax | height map: shifts the texture with the view angle, 2 units deep | P | `--no-parallax` |
+
+Parallax is left off cut-outs and blended layers, and changes no geometry: edges and shadows stay
+flat. A textured map needs five textures instead of one, which takes `mp_carentan` to about 370 MB.
 
 ## Run it
 Python 3, CMake and a C compiler. The Vulkan headers come from the Vulkan SDK, or are downloaded.
@@ -47,6 +62,7 @@ vsynced). The first seconds after opening can be much slower. AMD and Intel card
 | T | let time run, one game hour a second |
 | B | bounced light on or off |
 | N | surface bumps on or off |
+| G, O, P | highlights, occlusion, parallax on or off |
 | L | switch between ray tracing and the game's baked lightmaps |
 | Esc | quit |
 
@@ -63,8 +79,8 @@ the Vulkan validation layer.
   changes, so the picture is grainy while moving and clears when still.
 - Exposure follows the average brightness of the last picture, only part of the way, so dim rooms
   stay dim (`RT_Exposure`).
-- Bumps come from normal maps that Laigter makes from each texture at export (below). Without
-  `--laigter` the surfaces stay flat. There are no specular or roughness maps.
+- Bumps, highlights, occlusion and parallax come from maps that Laigter makes from each texture
+  at export (below). Without `--laigter` the surfaces stay flat and matt.
 - Solid, cut-out and blended triangles are separate acceleration structures. Cut-outs test the
   texture's alpha for each candidate hit; blended layers (dirt, grass edges) are drawn over the
   solid hit, nearest last. Sky surfaces are left out, so a ray that leaves the map sees the sky.
