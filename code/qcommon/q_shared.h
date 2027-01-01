@@ -1211,6 +1211,8 @@ typedef struct playerState_s {
 	float		landSlowdown;	// CoD1: speed multiplier after landing (1.0=normal, 0.5=slowed)
 	int			shellshockTime;	// CoD1: serverTime when shellshock ends (0=none)
 	int			shellshockDuration; // CoD1: total shellshock duration in ms
+	float		sprintFatigue;	// UO: 0 = fresh, 1 = exhausted
+	int			lastSprintTime;	// UO: serverTime of the last sprinting frame
 #endif
 } playerState_t;
 
@@ -1252,7 +1254,9 @@ typedef struct playerState_s {
 #define BUTTON_LEAN_LEFT	262144		// lean left (Q key)
 #define BUTTON_LEAN_RIGHT	524288		// lean right (E key)
 
-#define USERCMD_BUTTON_BITS	20			// how many button bits go over the network
+#define	BUTTON_SPRINT		1048576		// sprint (hold)
+
+#define USERCMD_BUTTON_BITS	21			// how many button bits go over the network
 
 #define	BUTTON_ANY			16384			// any key whatsoever (updated from 2048)
 

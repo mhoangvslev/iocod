@@ -74,6 +74,9 @@ target_compile_definitions(test_stairs PRIVATE QAGAME)
 iocod_test(view_bob ${PMOVE_SOURCES})
 target_compile_definitions(test_view_bob PRIVATE QAGAME)
 
+iocod_test(sprint ${PMOVE_SOURCES})
+target_compile_definitions(test_sprint PRIVATE QAGAME)
+
 # The script VM builds on its own, without the engine sources the others need
 set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
 iocod_test(script_number ${GSC_DIR}/visitor.c ${GSC_DIR}/compiler.c ${GSC_DIR}/traverse.c
