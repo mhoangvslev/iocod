@@ -4023,8 +4023,27 @@ static int GScr_Fn_GetCvar( gsc_Context *ctx )
 static int GScr_Fn_AmbientPlay( gsc_Context *ctx ) { (void)ctx; return 0; }
 static int GScr_Fn_AmbientStop( gsc_Context *ctx ) { (void)ctx; return 0; }
 
-/* setCullFog — client-side, no-op on server */
-static int GScr_Fn_SetCullFog( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* setCullFog / setExpFog — the client draws it, see g_fog.c */
+void G_FogString( qboolean exponential, const float *args, int numArgs, char *out, int outSize );
+
+static void G_Scr_SetFog( gsc_Context *ctx, qboolean exponential )
+{
+    float args[ 6 ];
+    char  fog[ MAX_STRING_CHARS ];
+    int   i, n = gsc_numargs( ctx );
+
+    if ( n > (int)ARRAY_LEN( args ) ) {
+        n = ARRAY_LEN( args );
+    }
+    for ( i = 0; i < n; i++ ) {
+        args[ i ] = gsc_get_float( ctx, i );
+    }
+    G_FogString( exponential, args, n, fog, sizeof( fog ) );
+    trap_SetConfigstring( CS_SCENEFOG, fog );
+}
+
+static int GScr_Fn_SetCullFog( gsc_Context *ctx ) { G_Scr_SetFog( ctx, qfalse ); return 0; }
+static int GScr_Fn_SetExpFog( gsc_Context *ctx ) { G_Scr_SetFog( ctx, qtrue ); return 0; }
 
 /* =========================================================================
    Team score functions for CoD1 GSC compatibility
@@ -4306,6 +4325,7 @@ static void G_Scr_RegisterFunctions( void )
     gsc_register_function( g_scrCtx, NULL, "ambientplay",  GScr_Fn_AmbientPlay );
     gsc_register_function( g_scrCtx, NULL, "ambientstop",  GScr_Fn_AmbientStop );
     gsc_register_function( g_scrCtx, NULL, "setcullfog",   GScr_Fn_SetCullFog );
+    gsc_register_function( g_scrCtx, NULL, "setexpfog",    GScr_Fn_SetExpFog );
     gsc_register_function( g_scrCtx, NULL, "loadfx",       GScr_Fn_LoadFx );
     gsc_register_function( g_scrCtx, NULL, "playfx",       GScr_Fn_PlayFx );
     gsc_register_function( g_scrCtx, NULL, "playfxontag",  GScr_Fn_PlayFxOnTag );
