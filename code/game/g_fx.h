@@ -10,3 +10,5 @@ void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward );
 // its weapon file's, else the impact table's for its type and the surface
 struct gentity_s;
 void G_FxExplode( const struct gentity_s *missile, const vec3_t normal, int surfaceFlags );
+// where a bullet of a weapon of this class hits the world or a player
+void G_FxBulletImpact( const char *weaponClass, const vec3_t origin, const vec3_t normal, int surfaceFlags );

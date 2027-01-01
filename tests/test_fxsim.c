@@ -123,6 +123,9 @@ static void TestNames(void) {
 	CHECK(!strcmp(out, "fx/fire/a.efx"));
 	FX_EffectPath("fire/a.efx", out, sizeof(out));
 	CHECK(!strcmp(out, "fx/fire/a.efx"));
+	// some stock weapon files name it twice over
+	FX_EffectPath("fx/fire/a.efx.efx", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
 
 	FX_ShaderName("smoke/puff", EFXF_USEALPHA, out, sizeof(out));
 	CHECK(!strcmp(out, "$b/gfx/efx_assets/smoke/puff"));

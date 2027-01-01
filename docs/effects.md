@@ -65,3 +65,8 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - Gaps: decals (no scorch mark) and camera shake are not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
 - Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
 - Which surface was hit on terrain and curves depends on the collision loader giving patches their surface flags; without it every ground blast is the generic one.
+
+## Bullet impacts
+
+- A bullet plays `bullet_<weaponClass>_normal` from the impact tables where it hits (`G_FxBulletImpact`, `tests/test_script_fx.c`), through the same event as `playfx`. Multiplayer weapon files have no key that names the type: the mapping from class is inferred from the names, and `turret` is taken as `hmg` without evidence.
+- Not done: the `_reflect` rows (empty for most surfaces), marks, and muzzle flashes and shell ejection, which belong on the `tag_flash` and `tag_brass` bones.

@@ -4,7 +4,7 @@
 
 #include "q_shared.h"
 
-#define MAX_IMPACTS		512
+#define MAX_IMPACTS		1024	// the two stock UO tables hold about 500
 
 typedef struct {
 	char	type[32];		// grenade_explode, rocket_explode, ...

@@ -146,6 +146,10 @@ qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state )
 void FX_EffectPath( const char *name, char *out, int outSize ) {
 	Com_sprintf( out, outSize, "%s%s", Q_stricmpn( name, "fx/", 3 ) ? "fx/" : "", name );
 	COM_DefaultExtension( out, outSize, ".efx" );
+	// as in some stock weapon files: name.efx.efx
+	if ( strlen( out ) > 8 && !Q_stricmp( out + strlen( out ) - 8, ".efx.efx" ) ) {
+		out[strlen( out ) - 4] = 0;
+	}
 }
 
 void FX_ShaderName( const char *name, int primFlags, char *out, int outSize ) {
