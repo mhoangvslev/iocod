@@ -55,7 +55,7 @@ void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward ) {
 static void LoadImpacts( void ) {
 	// the second is UO's, for mortars, smoke grenades and the like
 	static const char	*files[] = { "fx/iw_impacts.csv", "fx/gmi_impacts.csv" };
-	static char			text[32768];
+	static char			text[65536];
 	int					i;
 
 	impactsLoaded = qtrue;
@@ -76,15 +76,29 @@ static void LoadImpacts( void ) {
 	}
 }
 
+static int TableEffect( const char *type, int surfaceFlags ) {
+	if ( !impactsLoaded ) {
+		LoadImpacts();
+	}
+	return G_FxRegister( BG_ImpactEffect( &impacts, type, surfaceFlags ) );
+}
+
+void G_FxBulletImpact( const char *weaponClass, const vec3_t origin, const vec3_t normal, int surfaceFlags ) {
+	if ( !weaponClass[0] || ( surfaceFlags & ( SURF_SKY | SURF_NOIMPACT ) ) ) {
+		return;
+	}
+	// mounted guns have no rows of their own
+	if ( !Q_stricmp( weaponClass, "turret" ) ) {
+		weaponClass = "hmg";
+	}
+	G_FxPlay( TableEffect( va( "bullet_%s_normal", weaponClass ), surfaceFlags ), origin, normal );
+}
+
 void G_FxExplode( const struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {
 	int		handle = missile->explosionFx;
 
 	if ( !handle && missile->explosionType[0] ) {
-		if ( !impactsLoaded ) {
-			LoadImpacts();
-		}
-		handle = G_FxRegister( BG_ImpactEffect( &impacts,
-			va( "%s_explode", missile->explosionType ), surfaceFlags ) );
+		handle = TableEffect( va( "%s_explode", missile->explosionType ), surfaceFlags );
 	}
 	G_FxPlay( handle, missile->r.currentOrigin, normal );
 }

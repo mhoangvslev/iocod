@@ -124,12 +124,15 @@ temporary marks will not be stored or randomly oriented, but immediately
 passed to the renderer.
 =================
 */
+#define	MARK_TOTAL_TIME		10000
+#define	MARK_FADE_TIME		1000
+
 #define	MAX_MARK_FRAGMENTS	128
 #define	MAX_MARK_POINTS		384
 
-void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir, 
+void CG_ImpactMarkFor( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 				   float orientation, float red, float green, float blue, float alpha,
-				   qboolean alphaFade, float radius, qboolean temporary ) {
+				   qboolean alphaFade, float radius, qboolean temporary, int duration ) {
 	vec3_t			axis[3];
 	float			texCoordScale;
 	vec3_t			originalPoints[4];
@@ -210,6 +213,7 @@ void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 		// otherwise save it persistantly
 		mark = CG_AllocMark();
 		mark->time = cg.time;
+		mark->duration = duration;
 		mark->alphaFade = alphaFade;
 		mark->markShader = markShader;
 		mark->poly.numVerts = mf->numPoints;
@@ -223,13 +227,18 @@ void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
 }
 
 
+void CG_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3_t dir,
+				   float orientation, float red, float green, float blue, float alpha,
+				   qboolean alphaFade, float radius, qboolean temporary ) {
+	CG_ImpactMarkFor( markShader, origin, dir, orientation, red, green, blue, alpha,
+		alphaFade, radius, temporary, MARK_TOTAL_TIME );
+}
+
 /*
 ===============
 CG_AddMarks
 ===============
 */
-#define	MARK_TOTAL_TIME		10000
-#define	MARK_FADE_TIME		1000
 
 void CG_AddMarks( void ) {
 	int			j;
@@ -248,7 +257,7 @@ void CG_AddMarks( void ) {
 		next = mp->nextMark;
 
 		// see if it is time to completely remove it
-		if ( cg.time > mp->time + MARK_TOTAL_TIME ) {
+		if ( cg.time > mp->time + mp->duration ) {
 			CG_FreeMarkPoly( mp );
 			continue;
 		}
@@ -272,7 +281,7 @@ void CG_AddMarks( void ) {
 		}
 
 		// fade all marks out with time
-		t = mp->time + MARK_TOTAL_TIME - cg.time;
+		t = mp->time + mp->duration - cg.time;
 		if ( t < MARK_FADE_TIME ) {
 			fade = 255 * t / MARK_FADE_TIME;
 			if ( mp->alphaFade ) {

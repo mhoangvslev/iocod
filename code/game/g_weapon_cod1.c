@@ -476,6 +476,11 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
     if ( tr.fraction >= 1.0f ) return;
 
     traceEnt = &g_entities[ tr.entityNum ];
+#ifdef STANDALONE
+    /* 7 is flesh */
+    G_FxBulletImpact( wd->weaponClass, tr.endpos, tr.plane.normal,
+        traceEnt->client ? 7 << 20 : tr.surfaceFlags );
+#endif
     if ( !traceEnt->takedamage ) return;
 
     damage = BG_WeaponDamageAt( wd, Distance( muzzle, tr.endpos ) );

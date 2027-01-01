@@ -1225,6 +1225,7 @@ typedef struct {
 	cod1Cell_t   *cod1Cells;
 	int          numCod1CullGroups;
 	cod1CullGroup_t *cod1CullGroups;
+	qboolean	cod1;		// triangle soups, listed by every leaf
 } world_t;
 
 

@@ -74,6 +74,22 @@ int main(void) {
 		G_FxExplode(&missile, forward, 0);
 		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/generic.efx"));
 		G_FxReset();
+
+		// bullets: by the weapon's class, on what they hit; sky takes none
+		Stub_SetFile("fx/gmi_impacts.csv", "bullet_rifle_normal,wood,fx\\x\\rifle_wood.efx\n"
+			"bullet_hmg_normal,default,fx\\x\\hmg.efx\n");
+		events = 0;
+		G_FxBulletImpact("rifle", origin, forward, 21 << 20);
+		CHECK(events == 1);
+		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/rifle_wood.efx"));
+		CHECK(event.s.pos.trBase[2] == 3);
+		G_FxBulletImpact("turret", origin, forward, 0);
+		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/hmg.efx"));
+		G_FxBulletImpact("rifle", origin, forward, SURF_SKY);
+		G_FxBulletImpact("", origin, forward, 21 << 20);
+		CHECK(events == 2);
+		G_FxReset();
+		events = 5;
 		G_FxRegister("fx/a.efx");
 		G_FxRegister("fx/b.efx");
 	}
