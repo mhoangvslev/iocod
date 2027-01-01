@@ -101,11 +101,32 @@ static void WaitsWhenTheWeaponCannotFire(void) {
 	CHECK(weaponTime == 0);
 }
 
-static void HoldsABoltActionForItsRechamberTime(void) {
+// the Kar98k's numbers: the bolt is worked after the fire time, not during it
+static void CyclesABoltActionAfterItsFireTime(void) {
 	memset(&weapon, 0, sizeof(weapon));
 	weapon.fireTime = 0.33f;
 	weapon.rechamberTime = 1.0f;
-	CHECK(BG_WeaponFireMsec(&weapon) == 1000);
+	CHECK(BG_WeaponFireMsec(&weapon) == 330);
+	weapon.boltAction = 1;
+	CHECK(BG_WeaponFireMsec(&weapon) == 1330);
+	CHECK(!BG_WeaponRechambering(&weapon, 1330));
+	CHECK(BG_WeaponRechambering(&weapon, 1000));
+	CHECK(BG_WeaponRechambering(&weapon, 10));
+	CHECK(!BG_WeaponRechambering(&weapon, 0));
+	weapon.boltAction = 0;
+	CHECK(!BG_WeaponRechambering(&weapon, 10));
+}
+
+// one weapon goes down before the next comes up
+static void SwitchesInTheOldDropAndTheNewRaiseTime(void) {
+	static weaponDef_t old;
+
+	memset(&weapon, 0, sizeof(weapon));
+	memset(&old, 0, sizeof(old));
+	old.dropTime = 0.4f;
+	weapon.raiseTime = 0.5f;
+	CHECK(BG_WeaponSwitchMsec(&old, &weapon) == 900);
+	CHECK(BG_WeaponSwitchMsec(NULL, &weapon) == 500);
 }
 
 // as United Offensive's cgame does it: only the last part of raising the sights
@@ -262,7 +283,8 @@ int main(void) {
 	FiresAnAutomaticAtItsFireTime();
 	FiresASemiAutomaticOncePerPull();
 	WaitsWhenTheWeaponCannotFire();
-	HoldsABoltActionForItsRechamberTime();
+	CyclesABoltActionAfterItsFireTime();
+	SwitchesInTheOldDropAndTheNewRaiseTime();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();

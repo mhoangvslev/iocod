@@ -281,6 +281,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
     else if ( !Q_stricmp( key, "rechamberTime"       ) ) WFFLT( rechamberTime      );
+    else if ( !Q_stricmp( key, "boltAction"          ) ) WFINT( boltAction         );
+    else if ( !Q_stricmp( key, "rechamberWhileAds"   ) ) WFINT( rechamberWhileAds  );
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
     else if ( !Q_stricmp( key, "reloadTime"          ) ) WFFLT( reloadTime         );
     else if ( !Q_stricmp( key, "reloadEmptyTime"     ) ) WFFLT( reloadEmptyTime    );
@@ -459,11 +461,26 @@ float BG_WeaponMoveOfsScale( float adsFrac )
     return Com_Clamp( 0.0f, 1.0f, 1.0f - 2.0f * adsFrac );
 }
 
-// msec from one shot to the next; a bolt action also has to rechamber
-int BG_WeaponFireMsec( const weaponDef_t *def ) {
-	float seconds = def->fireTime > def->rechamberTime ? def->fireTime : def->rechamberTime;
+static int BG_Msec( float seconds ) {
+	return seconds > 0 ? (int)( seconds * 1000.0f + 0.5f ) : 0;
+}
 
-	return seconds > 0 ? (int)( seconds * 1000.0f + 0.5f ) : 100;
+// msec from one shot to the next; a bolt action is then worked
+int BG_WeaponFireMsec( const weaponDef_t *def ) {
+	int msec = BG_Msec( def->fireTime );
+
+	if ( def->boltAction ) {
+		msec += BG_Msec( def->rechamberTime );
+	}
+	return msec > 0 ? msec : 100;
+}
+
+qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
+	return def->boltAction && weaponTime > 0 && weaponTime <= BG_Msec( def->rechamberTime );
+}
+
+int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def ) {
+	return ( old ? BG_Msec( old->dropTime ) : 0 ) + BG_Msec( def->raiseTime );
 }
 
 /*

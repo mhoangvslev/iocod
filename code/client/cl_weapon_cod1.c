@@ -60,7 +60,8 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_EMPTY_IDLE   11
 #define WA_RELOAD_START 12
 #define WA_RELOAD_END   13
-#define WA_COUNT        14
+#define WA_RECHAMBER    14
+#define WA_COUNT        15
 
 /* ===========================================================================
    Weapon state struct
@@ -148,6 +149,12 @@ static float AnimDuration( int animSlot )
     return (float)nf / (float)fps;
 }
 
+/* the weapon file's time; the animation's own length where it gives none */
+static float StateDuration( int animSlot, float seconds )
+{
+    return seconds > 0 ? seconds : AnimDuration( animSlot );
+}
+
 static void SetAnim( int anim )
 {
     cl_weapon.currentAnim   = anim;
@@ -217,6 +224,7 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_ADS_DOWN]     = LoadAnim( d->anims.adsDownAnim     );
     cl_weapon.anims[WA_LAST_SHOT]    = LoadAnim( d->anims.lastShotAnim    );
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
+    cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
 
     /* ADS overlay */
     if ( d->adsOverlayShader[0] )
@@ -418,7 +426,9 @@ static void CL_WeaponThink( void )
 
     /* ---- Sights: reloading and meleeing lower them ---- */
     cl_weapon.adsRaising = wantAds && cl_weapon.reload.state == RELOAD_NONE &&
-        !cl_weapon.melee.time;
+        !cl_weapon.melee.time &&
+        ( cl_weapon.def.rechamberWhileAds ||
+          !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) );
     cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
                                           cls.realFrametime, cl_weapon.adsRaising );
 
@@ -443,7 +453,7 @@ static void CL_WeaponThink( void )
     canFire = cl_weapon.clipAmmo > 0 && cl_weapon.reload.state == RELOAD_NONE &&
         !cl_weapon.melee.time &&
         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
-          cl_weapon.currentAnim == WA_ADS_FIRE );
+          cl_weapon.currentAnim == WA_ADS_FIRE || cl_weapon.currentAnim == WA_RECHAMBER );
     shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
                           wantFire, canFire );
 
@@ -458,16 +468,24 @@ static void CL_WeaponThink( void )
     }
     cl_weapon.attackHeld = wantFire;
 
+    /* a bolt action is worked once its fire time is over */
+    if ( !shot && cl_weapon.anims[WA_RECHAMBER] &&
+         BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) &&
+         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
+           cl_weapon.currentAnim == WA_ADS_FIRE ) ) {
+        SetAnim( WA_RECHAMBER );
+    }
+
     /* ---- Per-state logic ---- */
     switch ( cl_weapon.currentAnim )
     {
     case WA_RAISE:
-        if ( ElapsedSec() >= AnimDuration( WA_RAISE ) )
+        if ( ElapsedSec() >= StateDuration( WA_RAISE, cl_weapon.def.raiseTime ) )
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
 
     case WA_DROP:
-        if ( ElapsedSec() >= AnimDuration( WA_DROP ) ) {
+        if ( ElapsedSec() >= StateDuration( WA_DROP, cl_weapon.def.dropTime ) ) {
             cl_weapon.active = qfalse;
             /* If a weapon switch was pending, load the new weapon now */
             if ( s_pendingWeapon[0] ) {
@@ -498,6 +516,13 @@ static void CL_WeaponThink( void )
         } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
+        break;
+
+    case WA_RECHAMBER:
+        if ( shot )
+            FireRound( cl_weapon.adsActive );
+        else if ( !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
 
     case WA_LAST_SHOT:

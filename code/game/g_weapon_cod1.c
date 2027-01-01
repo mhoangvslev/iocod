@@ -399,6 +399,13 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
 }
 
 /* The def of the weapon in hand, parsed once per change of weapon. */
+/* the weapon in a slot, without disturbing the cache of the one in hand */
+static qboolean G_SlotWeaponDef( gclient_t *client, int slot, weaponDef_t *wd )
+{
+    return slot >= 0 && slot < COD1_WEAPON_SLOT_NUM && client->weaponSlots[slot].name[0] &&
+        BG_ParseWeaponDef( client->weaponSlots[slot].name, wd );
+}
+
 static qboolean G_CurrentWeaponDef( gclient_t *client, weaponDef_t *wd )
 {
     int         slot = client->currentWeaponSlot;
@@ -575,7 +582,7 @@ static void G_WeaponEvent( gentity_t *ent, weaponAct_t act )
 void G_WeaponThink( gentity_t *ent, int msec )
 {
     gclient_t   *client = ent->client;
-    weaponDef_t  wd;
+    weaponDef_t  wd, old;
     qboolean     normal, held, loaded, pulled, button, switched, shot;
     int          events, melee, oldReload, *clip, *reserve;
 
@@ -592,7 +599,8 @@ void G_WeaponThink( gentity_t *ent, int msec )
     if ( !normal || client->reloadSlot != client->currentWeaponSlot ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
         client->melee.time = client->melee.delay = 0;
-        client->weaponTime = (int)( wd.raiseTime * 1000.0f + 0.5f );
+        client->weaponTime = BG_WeaponSwitchMsec(
+            switched && G_SlotWeaponDef( client, client->reloadSlot, &old ) ? &old : NULL, &wd );
         client->reloadSlot = client->currentWeaponSlot;
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;

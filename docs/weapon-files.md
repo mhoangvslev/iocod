@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 178 parsed, 116 used.
+Totals: 293 attributes, 180 parsed, 120 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Totals: 293 attributes, 178 parsed, 116 used.
 | `fireAnim` | yes | yes | not located |
 | `holdFireAnim` |  |  | not located |
 | `lastShotAnim` | yes | yes | not located |
-| `rechamberAnim` | yes |  | not located |
+| `rechamberAnim` | yes | yes | not located |
 | `meleeAnim` | yes | yes | not located |
 | `reloadAnim` | yes | yes | not located |
 | `reloadEmptyAnim` | yes | yes | not located |
@@ -155,7 +155,7 @@ Totals: 293 attributes, 178 parsed, 116 used.
 | `reloadStartTime` | yes | yes | reload, game, client |
 | `reloadStartAddTime` | yes | yes | reload, game, client |
 | `reloadEndTime` | yes | yes | reload, game, client |
-| `dropTime` | yes |  | reload, game, client |
+| `dropTime` | yes | yes | reload, game, client |
 | `raiseTime` | yes | yes | reload, game, client |
 | `altDropTime` | yes |  | reload, game, client |
 | `altRaiseTime` | yes |  | reload, game, client |
@@ -181,9 +181,9 @@ Totals: 293 attributes, 178 parsed, 116 used.
 | `rifleBullet` |  |  | game, client |
 | `twoHanded` |  |  | game |
 | `semiAuto` | yes | yes | reload, game, client |
-| `boltAction` |  |  | reload, game, client |
+| `boltAction` | yes | yes | reload, game, client |
 | `aimDownSight` | yes | yes | weapon state, aim, shared, game, client |
-| `rechamberWhileAds` |  |  | aim, game, client |
+| `rechamberWhileAds` | yes | yes | aim, game, client |
 | `adsViewErrorMin` |  |  | game, client |
 | `adsViewErrorMax` |  |  | game, client |
 | `clipOnly` |  |  | reload, aim, shared, game, client |

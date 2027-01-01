@@ -108,6 +108,8 @@ typedef struct {
 	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
 	float rechamberTime;
+	int   boltAction;
+	int   rechamberWhileAds;
 	float meleeTime;
 	float reloadTime;
 	float reloadEmptyTime;
@@ -268,6 +270,10 @@ weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
 float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
 int BG_WeaponFireMsec( const weaponDef_t *def );
+// is a bolt action being worked, with this much weapon time left?
+qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime );
+// msec from asking for another weapon until it can fire; old may be NULL
+int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def );
 qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	qboolean triggerHeld, qboolean canFire );
 
