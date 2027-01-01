@@ -36,6 +36,65 @@ void CL_LoadSoundAliases( const char *mapname ) {
 	Com_Printf( "%d sound aliases loaded for %s\n", SA_Count(), map );
 }
 
+static float Roll( void ) {
+	return ( rand() & 0x7fff ) / 32768.0f;
+}
+
+void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
+	const soundAlias_t	*a;
+	soundShape_t		shape;
+	sfxHandle_t			sfx;
+	const char			*ext;
+	float				distance = 0;
+
+	if ( !name[0] ) {
+		return;
+	}
+	Com_Memset( &shape, 0, sizeof( shape ) );
+	shape.local = origin == NULL;
+	if ( !shape.local ) {
+		distance = Distance( origin, cl.snap.ps.origin );
+	}
+
+	a = SA_Pick( name, distance, Roll );
+	if ( !a ) {
+		Com_DPrintf( "no sound alias '%s'\n", name );
+		return;
+	}
+	// no MP3 decoder yet
+	ext = COM_GetExtension( a->file );
+	if ( !Q_stricmp( ext, "mp3" ) ) {
+		return;
+	}
+	// channels without a place in the world are heard as the listener's own
+	if ( a->channel == SA_CHANNEL_MENU || a->channel >= SA_CHANNEL_LOCAL ) {
+		shape.local = qtrue;
+	}
+	if ( !shape.local && distance >= a->distMax ) {
+		return;
+	}
+
+	sfx = S_RegisterSound( va( "sound/%s", a->file ), qfalse );
+	if ( !sfx ) {
+		return;
+	}
+	shape.volume = SA_Volume( a, Roll() );
+	shape.pitch = SA_Pitch( a, Roll() );
+	shape.distMin = a->distMin;
+	shape.distMax = a->distMax;
+	S_StartShapedSound( origin, entnum, a->channel == SA_CHANNEL_WEAPON ? CHAN_WEAPON : CHAN_AUTO,
+		sfx, &shape );
+}
+
+// "playalias <name>" plays one
+void CL_PlayAlias_f( void ) {
+	if ( Cmd_Argc() != 2 ) {
+		Com_Printf( "usage: playalias <name>\n" );
+		return;
+	}
+	CL_PlaySoundAlias( Cmd_Argv( 1 ), NULL, 0 );
+}
+
 // "soundalias <name>" lists the rows of an alias
 void CL_SoundAlias_f( void ) {
 	const soundAlias_t	*a;

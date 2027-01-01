@@ -451,3 +451,22 @@ void SA_LoadMap( const char *map, const char *game, const saFiles_t *files ) {
 	}
 	SA_Finish();
 }
+
+float SA_Falloff( float distance, float distMin, float distMax ) {
+	if ( distance <= distMin ) {
+		return 1;
+	}
+	if ( distance >= distMax ) {
+		return 0;
+	}
+	return 1 - ( distance - distMin ) / ( distMax - distMin );
+}
+
+// retail scales every alias volume by 0.8
+float SA_Volume( const soundAlias_t *alias, float roll ) {
+	return ( alias->volMin + roll * ( alias->volMax - alias->volMin ) ) * 0.8f;
+}
+
+float SA_Pitch( const soundAlias_t *alias, float roll ) {
+	return alias->pitchMin + roll * ( alias->pitchMax - alias->pitchMin );
+}

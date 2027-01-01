@@ -108,6 +108,7 @@ typedef struct
 	sfx_t		*thesfx;		// sfx structure
 	qboolean	doppler;
 	qboolean	fullVolume;
+	float		distMin, distMax;	// of a sound alias; distMax 0: engine fall-off
 } channel_t;
 
 
@@ -129,6 +130,7 @@ typedef struct
 	void (*Shutdown)(void);
 	void (*StartSound)( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx );
 	void (*StartLocalSound)( sfxHandle_t sfx, int channelNum );
+	void (*StartShapedSound)( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape );
 	void (*StartBackgroundTrack)( const char *intro, const char *loop );
 	void (*StopBackgroundTrack)( void );
 	void (*RawSamples)(int stream, int samples, int rate, int width, int channels, const byte *data, float volume, int entityNum);

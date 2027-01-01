@@ -646,6 +646,9 @@ void CL_WriteDemoMessage ( msg_t *msg, int headerBytes );
 /* cl_soundalias.c */
 void CL_LoadSoundAliases( const char *mapname );
 void CL_SoundAlias_f( void );
+void CL_PlayAlias_f( void );
+// origin NULL: the listener's own sound
+void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum );
 
 /* cl_weapon_cod1.c */
 void CL_WeaponCod1_Init( void );

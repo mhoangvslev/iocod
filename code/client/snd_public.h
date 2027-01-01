@@ -28,6 +28,21 @@ void S_Shutdown( void );
 void S_StartSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx );
 void S_StartLocalSound( sfxHandle_t sfx, int channelNum );
 
+// how one play of a sound alias sounds
+#ifndef SOUNDSHAPE_T
+#define SOUNDSHAPE_T
+typedef struct {
+	float		volume;		// 1 is the file as it is
+	float		pitch;		// 1 is the file as it is
+	float		distMin;	// full volume up to here
+	float		distMax;	// silent from here
+	qboolean	local;		// the listener's own sound: no distance, no direction
+} soundShape_t;
+#endif
+
+// origin may be NULL for a local sound
+void S_StartShapedSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape );
+
 void S_StartBackgroundTrack( const char *intro, const char *loop );
 void S_StopBackgroundTrack( void );
 

@@ -2,7 +2,7 @@
 
 The stock games name every sound by an **alias**. Scripts, weapon files and effects ask for `weap_kar98k_fire`, and alias files say which files that is and how to play them.
 
-iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`). It does not play them yet. The console command `soundalias <name>` lists the rows of a loaded alias.
+iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`) and plays them for your own weapon. The console command `soundalias <name>` lists the rows of a loaded alias and `playalias <name>` plays one.
 
 The retail behaviour below was read from the multiplayer executable of United Offensive (disassembly, not run), and the counts from the stock alias files.
 
@@ -52,10 +52,18 @@ Rows with one name are variants. Two with the same name and sequence count once:
 
 Each play picks one row among those in range of the listener, weighted by `probability`. With three or more in range, the row played last is not played again.
 
+## Playing
+
+- Retail plays at 0.8 of a volume drawn from `vol_min` to `vol_max`, with a pitch drawn from its range.
+- A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
+- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md).
+
 ## Known gaps
 
-- Nothing plays the aliases: weapons, footsteps, script calls, ambience and music come next.
+- Only your own weapon makes sound. Script calls, footsteps, other players, ambience and music come next.
+- Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
+- OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.
 - MP3 files cannot be decoded. The decoder will be libmpg123 (LGPL 2.1), decided by the maintainer on 2027-01-01.
-- Volume fall-off, master and slave volumes and what each channel does are not measured yet.
+- Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.
 - Subtitles and reverb presets (`eagle/*.eal`) are not read.

@@ -1,4 +1,5 @@
 // Sound alias files (soundaliases/*.csv)
+#include <math.h>
 #include "q_shared.h"
 #include "bg_soundalias.h"
 #include "test.h"
@@ -190,7 +191,26 @@ static void LoadsEveryFileWithoutASpec(void) {
 	CHECK(SA_Count() == 2 && SA_Find("first", NULL) && SA_Find("second", NULL));
 }
 
+static void FadesLinearlyWithDistance(void) {
+	CHECK(SA_Falloff(0, 100, 500) == 1);
+	CHECK(SA_Falloff(100, 100, 500) == 1);
+	CHECK(SA_Falloff(300, 100, 500) == 0.5f);
+	CHECK(SA_Falloff(500, 100, 500) == 0);
+	CHECK(SA_Falloff(9000, 100, 500) == 0);
+	CHECK(SA_Falloff(200, 100, 100) == 0);
+}
+
+// retail draws volume and pitch from their ranges and plays at 0.8 of the volume
+static void DrawsVolumeAndPitch(void) {
+	Load("name,file,vol_min,vol_max,pitch_min,pitch_max\nv,v.wav,0.5,1.5,0.9,1.1\n");
+	CHECK(fabs(SA_Volume(SA_Find("v", NULL), 0) - 0.4f) < 0.001f);
+	CHECK(fabs(SA_Volume(SA_Find("v", NULL), 0.5f) - 0.8f) < 0.001f);
+	CHECK(fabs(SA_Pitch(SA_Find("v", NULL), 0.5f) - 1.0f) < 0.001f);
+}
+
 int main(void) {
+	FadesLinearlyWithDistance();
+	DrawsVolumeAndPitch();
 	ReadsColumnsByTheirHeader();
 	FillsRetailDefaults();
 	SkipsRowsWithoutNameOrFile();

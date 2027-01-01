@@ -46,6 +46,7 @@ static qboolean S_ValidSoundInterface( soundInterface_t *pSi )
 	if( !pSi->Shutdown ) return qfalse;
 	if( !pSi->StartSound ) return qfalse;
 	if( !pSi->StartLocalSound ) return qfalse;
+	if( !pSi->StartShapedSound ) return qfalse;
 	if( !pSi->StartBackgroundTrack ) return qfalse;
 	if( !pSi->StopBackgroundTrack ) return qfalse;
 	if( !pSi->RawSamples ) return qfalse;
@@ -84,6 +85,13 @@ void S_StartSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx )
 {
 	if( si.StartSound ) {
 		si.StartSound( origin, entnum, entchannel, sfx );
+	}
+}
+
+void S_StartShapedSound( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape )
+{
+	if( si.StartShapedSound ) {
+		si.StartShapedSound( origin, entnum, entchannel, sfx, shape );
 	}
 }
 

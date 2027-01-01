@@ -158,6 +158,13 @@ typedef struct {
 	/* Effects */
 	char  viewFlashEffect[MAX_QPATH];
 	char  worldFlashEffect[MAX_QPATH];
+    /* Sound aliases */
+    char  fireSound[MAX_QPATH];
+    char  lastShotSound[MAX_QPATH];
+    char  reloadSound[MAX_QPATH];
+    char  reloadEmptySound[MAX_QPATH];
+    char  raiseSound[MAX_QPATH];
+    char  putawaySound[MAX_QPATH];
 } weaponDef_t;
 
 /*
