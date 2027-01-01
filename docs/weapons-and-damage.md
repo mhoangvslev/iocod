@@ -162,6 +162,9 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 - Use takes what is within 128 units and roughly where the player looks.
 - Not done: the on-screen hint for the use key; weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more; the stock game's choice between several usable things also scores how centred each is.
 
+## The use key
+
+`+activate` is sent as the Quake III holdable-item button. CoD has no holdable items, so movement does not act on it; only the server does, to use what the player faces.
 ## A spent launcher
 
 From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; not watched in the running game.
