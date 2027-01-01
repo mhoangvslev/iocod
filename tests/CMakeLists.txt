@@ -90,6 +90,8 @@ iocod_test(step_sound ${SOURCE_DIR}/cgame/cg_stepsound.c)
 
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 
+iocod_test(efx ${SOURCE_DIR}/qcommon/bg_efx.c)
+
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
 set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c)
