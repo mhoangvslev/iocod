@@ -135,10 +135,10 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	}
 
 	flagBytes = ( ( numParts - 1 ) >> 3 ) + 1;
-	for ( i = 0; i < flagBytes; i++ ) {
+	for ( i = 0; i < flagBytes && i < (int)sizeof( flip ); i++ ) {
 		flip[i] = xmR_u8( &r );
 	}
-	for ( i = 0; i < flagBytes; i++ ) {
+	for ( i = 0; i < flagBytes && i < (int)sizeof( flip ); i++ ) {
 		simple[i] = xmR_u8( &r );
 	}
 
