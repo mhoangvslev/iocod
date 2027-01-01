@@ -361,6 +361,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reloadAmmoAdd"       ) ) WFINT( reloadAmmoAdd      );
     else if ( !Q_stricmp( key, "reloadStartAdd"      ) ) WFINT( reloadStartAdd     );
     else if ( !Q_stricmp( key, "noPartialReload"     ) ) WFINT( noPartialReload    );
+    else if ( !Q_stricmp( key, "clipOnly"            ) ) WFINT( clipOnly           );
 
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
@@ -481,6 +482,14 @@ qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
 
 int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def ) {
 	return ( old ? BG_Msec( old->dropTime ) : 0 ) + BG_Msec( def->raiseTime );
+}
+
+int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {
+	return def->clipOnly ? 0 : ammo;
+}
+
+qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo ) {
+	return def->clipOnly && clipAmmo <= 0 && reserveAmmo <= 0;
 }
 
 /*

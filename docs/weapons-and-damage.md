@@ -20,6 +20,9 @@ Standalone builds only, unless noted.
 - `semiAuto` in the weapon file sets the fire mode; `weaponClass` does not. Read from the stock UO `PM_Weapon`: when a `semiAuto` weapon's time runs out with the trigger still held, it stays at 1 msec until the trigger is let go. A press made during the fire time and held past it fires nothing.
 - A `boltAction` weapon fires again after `fireTime` plus `rechamberTime` (1.33 s for the Kar98k). Read from the stock UO `PM_Weapon`: every shot marks the weapon, and working the bolt is a state of its own that starts once the fire time is over and holds the weapon for `rechamberTime`.
 - With `rechamberWhileAds` 0 the sights come down while the bolt is worked, as the stock game does.
+- A `clipOnly` weapon with nothing left (a fired Panzerfaust, the last grenade) is taken from the player once the last shot's fire time is over, and the first weapon left comes up. Read from the stock UO game module, which does it as soon as the shot is made.
+- A `clipOnly` weapon keeps all its ammo in the clip, with no reserve, as the stock ammo count does: one Panzerfaust is one shot, and three frag grenades are three.
+- The Panzerfaust has no `emptyIdleAnim`; the view holds its last frame until the next weapon comes up, since a missing animation leaves the hands in their bind pose.
 - Not done: the stock game works the bolt again after a switch or melee cut it short, and ejects the case `rechamberBoltTime` into it. Here a switch simply ends it.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
 

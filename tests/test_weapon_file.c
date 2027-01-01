@@ -117,6 +117,20 @@ static void CyclesABoltActionAfterItsFireTime(void) {
 	CHECK(!BG_WeaponRechambering(&weapon, 10));
 }
 
+// a Panzerfaust's tube, or the last grenade, is gone once it is used
+static void ThrowsAwayASpentClipOnlyWeapon(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	CHECK(!BG_WeaponSpent(&weapon, 0, 0));
+	weapon.clipOnly = 1;
+	CHECK(BG_WeaponSpent(&weapon, 0, 0));
+	CHECK(!BG_WeaponSpent(&weapon, 1, 0));
+	CHECK(!BG_WeaponSpent(&weapon, 0, 1));
+	// and it has no spare ammo to begin with: one Panzerfaust is one shot
+	CHECK(BG_WeaponReserve(&weapon, 1) == 0);
+	weapon.clipOnly = 0;
+	CHECK(BG_WeaponReserve(&weapon, 60) == 60);
+}
+
 // one weapon goes down before the next comes up
 static void SwitchesInTheOldDropAndTheNewRaiseTime(void) {
 	static weaponDef_t old;
@@ -285,6 +299,7 @@ int main(void) {
 	WaitsWhenTheWeaponCannotFire();
 	CyclesABoltActionAfterItsFireTime();
 	SwitchesInTheOldDropAndTheNewRaiseTime();
+	ThrowsAwayASpentClipOnlyWeapon();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();

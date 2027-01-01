@@ -194,6 +194,7 @@ typedef struct {
 	int   segmentedReload;    /* rounds go in one group at a time (bg_reload_cod1.c) */
 	int   reloadAmmoAdd;      /* rounds in a group, 0: a whole magazine */
 	int   reloadStartAdd;     /* rounds that go in while getting ready */
+	int   clipOnly;           /* no spare magazines: thrown away when used up */
 	int   noPartialReload;    /* only with room for a whole group */
 
 	/* Ammo */
@@ -274,6 +275,9 @@ int BG_WeaponFireMsec( const weaponDef_t *def );
 qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime );
 // msec from asking for another weapon until it can fire; old may be NULL
 int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def );
+// the ammo carried outside the weapon, for a file that says to give this much
+int BG_WeaponReserve( const weaponDef_t *def, int ammo );
+qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo );
 qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	qboolean triggerHeld, qboolean canFire );
 

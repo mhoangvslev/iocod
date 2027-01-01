@@ -335,6 +335,7 @@ struct gclient_s {
 	int		weaponTime;		/* msec until the weapon can fire again */
 	reload_t	reload;
 	int		reloadSlot;		/* the weapon slot being reloaded */
+	qboolean	discardWeapon;		/* the last shot of a clip-only weapon was made */
 	melee_t		melee;
 
 #define COD1_WEAPON_SLOT_NUM 7
