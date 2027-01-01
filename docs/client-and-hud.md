@@ -1,5 +1,17 @@
 # Client, HUD, menus and sound
 
+## Shellshock
+
+A script's `shellshock(preset, seconds)` slows the player; the times are in the player state. The preset name is not sent yet, so every shock is shown with `scripts/default_mp.shock` (`cg_shock.c`):
+
+- **View:** sways on a smooth curve through random points, one every `viewKickPeriod`, up to `viewKickRadius` (a slope, so 0.05 is about 3 degrees), dying down over the last `viewKickFadeTime` seconds. Only what is drawn moves, not the aim.
+- **Mouse:** slowed to `mouse_sensitivityscale`, coming back over the last `mouse_fadeTime` seconds.
+- **Sound:** `shellshock_loop` until `soundLoopEndDelay` from the end, then `shellshock_end`.
+
+Retail behaviour was read from its client module, not run: the view sway, the mouse scale and the sound timing follow it. Retail's random points come from a table of its own, so the exact path differs.
+
+Not done: the screen blur (`screenBlend*`, needs the renderer to keep the last frame), muffling and reverb (`volume_*`, `soundRoomType`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the other presets (`melee`).
+
 ## Quick chat
 
 `mp_QuickMessage` (bound to V in `default_mp.cfg`) opens `ui_mp/wm_quickmessage.menu`, whose entries open the five `quick*` script menus. A pick goes to the script as a `menuresponse` naming the menu the entry is in. The script plays the voice line and calls `sayAll` or `sayTeam` with a string key; the chat line carries it after `\x15` and each client translates it (`g_scr_say.c`, `CG_TranslateChat`).
