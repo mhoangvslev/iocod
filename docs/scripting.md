@@ -53,4 +53,4 @@ The list is every name the stock gametype scripts pass (all `.gsc` files in the 
 
 To add one: find the script that needs it, check that a hostile server setting it could not harm the player (no file, network, password, name or input settings), add it to the list and to the tests in `tests/test_scr_cvar.c`, and say why here. Mod scripts that set other cvars get the warning.
 
-Not covered: the Quake 3 engine's `systeminfo` configstring, through which a server can still set cvars marked for it and any cvar the user created by hand (`cl_parse.c`).
+The Quake 3 engine has a second path, the `systeminfo` configstring. It is limited the same way (`code/client/cl_systeminfo.c`, tests in `tests/test_systeminfo.c`) to what the engine and game send: `fs_game`, `g_synchronousClients`, `pmove_fixed`, `pmove_msec`, `sv_cheats`, `sv_pakNames`, `sv_paks`, `sv_pure`, `sv_referencedPakNames`, `sv_referencedPaks`, `sv_serverid`, `sv_voipProtocol` and `timescale`. A new `CVAR_SYSTEMINFO` cvar in the game must be added there or clients ignore it.
