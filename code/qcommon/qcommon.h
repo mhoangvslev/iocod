@@ -743,6 +743,7 @@ void	FS_FilenameCompletion( const char *dir, const char *ext, char *filter,
 		qboolean stripExt, void(*callback)(const char *s), qboolean allowNonPureFilesOnDisk );
 
 const char *FS_GetCurrentGameDir(void);
+const char *FS_FileGameDir(const char *filename);
 qboolean FS_Which(const char *filename, void *searchPath);
 
 /*

@@ -1,6 +1,7 @@
 include(libraries/curl)
 include(libraries/freetype)
 include(libraries/jpeg)
+include(libraries/mpg123)
 include(libraries/ogg)
 include(libraries/opus)
 include(libraries/openal)
