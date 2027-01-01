@@ -5,7 +5,7 @@ Each type of stock asset is a way into a gap: list its attributes, see how retai
 **How this was made (2027-01-01, main `830e137`):**
 
 - The non-picture, non-sound files of the 28 stock packs were read with scripts, and the entity and material lumps of every map.
-- Retail's side comes from the tables of names in `uo_game_mp_x86.dll`, `uo_cgame_mp_x86.dll`, `uo_ui_mp_x86.dll` and the strings of `CoDUOMP.exe`. Addresses below are for the UO 1.51 files. **The code behind those names was not disassembled for this page**, so how retail uses a value is known only where a subsystem page says it was measured.
+- Retail's side comes from the tables of names in `uo_game_mp_x86.dll`, `uo_cgame_mp_x86.dll`, `uo_ui_mp_x86.dll` and the strings of `CoDUOMP.exe`. Addresses below are for the UO 1.51 files. Of the code behind those names only the footstep path was disassembled (gap 2), so elsewhere how retail uses a value is known only where a subsystem page says it was measured.
 - iocod was checked by reading its source. Neither retail nor iocod was run, except `misc/scoreboard.py --no-load` for the builtin counts.
 
 So "present" means iocod has code for it, not that it behaves like retail. A name iocod's source never mentions is a strong sign of a gap, not proof.
@@ -15,7 +15,7 @@ So "present" means iocod has code for it, not that it behaves like retail. A nam
 | # | Gap | Retail evidence | iocod | Player notices |
 |---|---|---|---|---|
 | 1 | Mounted machine guns: `misc_mg42` (54 placed; `weaponinfo`, `leftarc`, `rightarc`, `bottomarc`) | `HINT_MG42`, event `EV_FIRE_WEAPON_MG42`, stance `MG42` | spawned as a static model (`g_spawn.c`) | map machine guns cannot be used |
-| 2 | Walking and crawling footsteps (`step_walk_*`, `step_prone_*` aliases) | events `EV_FOOTSTEP_WALK_*` and `_PRONE_*` for 23 surfaces (game `0x20083428`) | only running steps; `PM_Footsteps` keeps Quake 3's rule that ducked and walking players are silent | an enemy who crouches or crawls cannot be heard |
+| 2 | Ladder climbing sounds, and the quieter walking step while leaning | `PM_Footsteps` (game `0x2000B960`) steps by climbing speed on a ladder; `0x20009970` picks the walk sound when leaning | no sound on ladders; leaning players sound like runners | an enemy on a ladder cannot be heard |
 | 3 | Head icons: `self.headicon`, `headiconteam`, `precacheHeadIcon` | client fields (game `0x2006F750`), `iHeadIcon` and `iHeadIconTeam` network fields (`CoDUOMP.exe`) | the builtin does nothing and the fields are not read | no icons over team mates or chatting players. **Needs a protocol change** |
 | 4 | Quick messages: `mp_QuickMessage`, `mp_quickmap`, `sayteam`, `pingplayer` | command table (cgame `0x3008ADB8`) | commands missing, both builtins empty | the quick chat keys do nothing |
 | 5 | Shellshock presets `scripts/*.shock` (8, 27 keys) | cvar table (cgame `0x30085DC0`): screen blur, view kick, sound muffling, volumes, mouse slowdown | `shellshock` ignores the preset name and only slows movement | explosions do not daze |
@@ -72,4 +72,4 @@ Server settings are a further entry point: retail's game module registers about 
 
 ## Next
 
-Gaps 2 and 4 are small and need no protocol change. Gap 1 is large enough to be its own piece of work. Gap 3 changes the network protocol. Before porting any of them, read the retail code that uses the names above: footsteps first (what decides between run, walk and prone).
+Gaps 2 and 4 are small and need no protocol change, except the leaning step, which needs a walking footstep event. Gap 1 is large enough to be its own piece of work. Gap 3 changes the network protocol. Before porting any of them, read the retail code that uses the names above. The footstep aliases `step_walk_*` and `step_prone_*` looked like a gap from the tables alone, but retail makes no sound for a walking, crouched or prone player on the ground either, as iocod does.
