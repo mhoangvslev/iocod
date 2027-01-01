@@ -385,6 +385,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "viewFlashEffect"     ) ) WFSTR( viewFlashEffect    );
     else if ( !Q_stricmp( key, "worldFlashEffect"    ) ) WFSTR( worldFlashEffect   );
     else if ( !Q_stricmp( key, "projExplosionEffect" ) ) WFSTR( projExplosionEffect );
+    else if ( !Q_stricmp( key, "projExplosionType"   ) ) WFSTR( projExplosionType );
 
     /* Unknown keys are silently ignored -- CoD1 has many more fields */
 }

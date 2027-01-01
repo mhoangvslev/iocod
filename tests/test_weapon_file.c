@@ -392,9 +392,10 @@ static void TestActionSound(void) {
 static void NamesItsExplosionEffect(void) {
 	weaponDef_t def;
 
-	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\projExplosionEffect\\fx/explosions/test.efx");
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\projExplosionEffect\\fx/explosions/test.efx\\projExplosionType\\grenade");
 	CHECK(BG_ParseWeaponDef("test_mp", &def));
 	CHECK(!strcmp(def.projExplosionEffect, "fx/explosions/test.efx"));
+	CHECK(!strcmp(def.projExplosionType, "grenade"));
 }
 
 int main(void) {

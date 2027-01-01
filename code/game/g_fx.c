@@ -1,12 +1,17 @@
 #include "g_local.h"
 #include "g_fx.h"
+#include "../qcommon/bg_impacts.h"
 
 static char	fxNames[MAX_SCRIPT_EFFECTS][MAX_QPATH];
 static int	fxCount;
+static impactTable_t	impacts;
+static qboolean			impactsLoaded;
 
 void G_FxReset( void ) {
 	memset( fxNames, 0, sizeof( fxNames ) );
 	fxCount = 0;
+	impacts.count = 0;
+	impactsLoaded = qfalse;
 }
 
 int G_FxRegister( const char *name ) {
@@ -47,6 +52,39 @@ void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward ) {
 	}
 }
 
-void G_FxExplode( const struct gentity_s *missile, const vec3_t normal ) {
-	G_FxPlay( missile->explosionFx, missile->r.currentOrigin, normal );
+static void LoadImpacts( void ) {
+	// the second is UO's, for mortars, smoke grenades and the like
+	static const char	*files[] = { "fx/iw_impacts.csv", "fx/gmi_impacts.csv" };
+	static char			text[32768];
+	int					i;
+
+	impactsLoaded = qtrue;
+	for ( i = 0; i < ARRAY_LEN( files ); i++ ) {
+		fileHandle_t	file = 0;
+		int				len = trap_FS_FOpenFile( files[i], &file, FS_READ );
+
+		if ( len > 0 && len < sizeof( text ) ) {
+			trap_FS_Read( text, len, file );
+			text[len] = 0;
+			BG_ParseImpacts( text, &impacts );
+		} else if ( len >= (int)sizeof( text ) ) {
+			G_Printf( "%s is too long\n", files[i] );
+		}
+		if ( file ) {
+			trap_FS_FCloseFile( file );
+		}
+	}
+}
+
+void G_FxExplode( const struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {
+	int		handle = missile->explosionFx;
+
+	if ( !handle && missile->explosionType[0] ) {
+		if ( !impactsLoaded ) {
+			LoadImpacts();
+		}
+		handle = G_FxRegister( BG_ImpactEffect( &impacts,
+			va( "%s_explode", missile->explosionType ), surfaceFlags ) );
+	}
+	G_FxPlay( handle, missile->r.currentOrigin, normal );
 }

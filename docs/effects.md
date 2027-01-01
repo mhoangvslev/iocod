@@ -58,4 +58,8 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 
 ## Explosions
 
-A grenade or rocket plays its weapon file's `projExplosionEffect` where it blows up, facing away from the surface, or upwards when its fuse runs out. The server does it with the same event as `playfx`, so no further protocol change is needed (`tests/test_script_fx.c`). The effect is the same on every surface, and no scorch mark is left.
+- Stock grenade and rocket weapon files leave `projExplosionEffect` empty. The effect comes from `fx/iw_impacts.csv`: lines of `type,surface,effect`, no header, `#` lines are comments (often quoted), a blank effect plays nothing. UO adds `fx/gmi_impacts.csv` with the same columns for mortars, smoke grenades and its own bullet types.
+- The row is `<projExplosionType>_explode` (that mapping is inferred from the names) for the surface hit, or `default` when there is none. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
+- A weapon file that does name a `projExplosionEffect` uses it instead.
+- The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
+- Gaps: decals (no scorch mark) and camera shake are not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.

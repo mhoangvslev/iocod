@@ -80,7 +80,16 @@ void G_ExplodeMissile( gentity_t *ent ) {
 	ent->s.eType = ET_GENERAL;
 	G_AddEvent( ent, EV_MISSILE_MISS, DirToByte( dir ) );
 #ifdef STANDALONE
-	G_FxExplode( ent, dir );
+	{
+		// the surface under it, if it is lying on one
+		trace_t		ground;
+		vec3_t		below;
+
+		VectorCopy( ent->r.currentOrigin, below );
+		below[2] -= 16;
+		trap_Trace( &ground, ent->r.currentOrigin, NULL, NULL, below, ent->s.number, MASK_SHOT );
+		G_FxExplode( ent, dir, ground.fraction < 1.0f ? ground.surfaceFlags : 0 );
+	}
 #endif
 
 	ent->freeAfterEvent = qtrue;
@@ -438,7 +447,9 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 
 	G_SetOrigin( ent, trace->endpos );
 #ifdef STANDALONE
-	G_FxExplode( ent, trace->plane.normal );
+	// 7 is flesh
+	G_FxExplode( ent, trace->plane.normal,
+		other->takedamage && other->client ? 7 << 20 : trace->surfaceFlags );
 #endif
 
 	// splash damage (doesn't apply to person directly hit)
