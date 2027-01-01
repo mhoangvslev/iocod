@@ -34,6 +34,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -1674,8 +1675,11 @@ static int GScr_Meth_PlaceSpawnpoint( gsc_Context *ctx )
         return 0;
     }
 
-    VectorCopy( ent->s.origin, ent->s.pos.trBase );
-    VectorCopy( ent->s.origin, ent->r.currentOrigin );
+    if ( !G_PlaceSpawnpoint( ent->s.origin, ent->s.number, MASK_PLAYERSOLID,
+                             &ent->s.groundEntityNum ) ) {
+        G_Printf( "WARNING: spawn point at %s is in solid\n", vtos( ent->s.origin ) );
+    }
+    G_SetOrigin( ent, ent->s.origin );
     trap_LinkEntity( ent );
     return 0;
 }

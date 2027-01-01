@@ -12,6 +12,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [scripting.md](scripting.md) | GSC VM, callbacks, builtins, map entities, bots |
 | [movement.md](movement.md) | stances, jump, ladder, lean, falling |
 | [stairs-and-view-bob.md](stairs-and-view-bob.md) | retail stair smoothing, walk bob and weapon swing, and how they were found |
+| [spawning.md](spawning.md) | spawn points and `placeSpawnpoint` |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
