@@ -9,6 +9,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 |---|---|
 | [maps-and-collision.md](maps-and-collision.md) | CoD BSP loading, patches, terrain |
 | [rendering.md](rendering.md) | world, materials, models, animation, fonts |
+| [ray-tracing-spike.md](ray-tracing-spike.md) | experiment: one map in Vulkan with ray-traced light and time of day |
 | [scripting.md](scripting.md) | GSC VM, callbacks, builtins, map entities, bots |
 | [movement.md](movement.md) | stances, jump, ladder, lean, falling |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |

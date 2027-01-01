@@ -1,0 +1,63 @@
+# Ray tracing spike
+
+`misc/rtspike` is an experiment, separate from the game: it draws one map's world geometry with
+Vulkan ray queries and a movable time of day. The game's renderer does not use any of it.
+
+## Why Vulkan
+The goal is ray-traced lighting and a time of day that can change, on more than one vendor's cards.
+`VK_KHR_ray_query` runs on NVIDIA RTX, AMD RX 6000 and later, and Intel Arc. Cards without ray
+tracing hardware are not served by this; the OpenGL renderer stays for them.
+
+## Run it
+Python 3, CMake and a C compiler. The Vulkan headers come from the Vulkan SDK, or are downloaded.
+
+```
+cmake -S misc/rtspike -B build-rtspike
+cmake --build build-rtspike --config Release
+python misc/rtspike/export_scene.py --data <game folder> mp_carentan carentan.rts
+build-rtspike/Release/rtspike carentan.rts
+```
+
+The scene file holds game data: keep it out of git.
+
+| Input | Does |
+|---|---|
+| W A S D, Space, left Ctrl, left Shift | fly, up, down, fast |
+| Right mouse drag | look |
+| `[` `]`, or drag the bar at the bottom | change the hour |
+| T | let time run, one game hour a second |
+| L | switch between ray tracing and the game's baked lightmaps |
+| Esc | quit |
+
+`--shot out.ppm --hour 7 --pos x y z --angles pitch yaw --samples 64` writes a picture without a
+window. The console prints the position and angles, to repeat a view. `RTSPIKE_VALIDATE=1` turns on
+the Vulkan validation layer.
+
+## How it works
+- One compute shader (`rtspike.comp`) traces everything, including what the camera sees. This is
+  not how a game renderer would draw the first hit; it keeps the spike small.
+- Each pixel gets one ray to the sun or moon, one to the sky and one to each lamp in range. Frames
+  add up while nothing changes, so the picture is grainy while moving and clears when still.
+- Solid, cut-out and blended triangles are separate acceleration structures. Cut-outs test the
+  texture's alpha for each candidate hit; blended layers (dirt, grass edges) are drawn over the
+  solid hit, nearest last. Sky surfaces are left out, so a ray that leaves the map sees the sky.
+- The sun passes through the worldspawn `sundirection` in the afternoon (`rt_sun.c`), with the
+  map's `suncolor` and `sundiffusecolor`. Its ray-traced shadows on `mp_carentan` line up with the
+  baked ones. At night a moon stands opposite and the map's `light` entities are switched on.
+
+The shader is committed compiled (`rtspike_spv.h`). After editing it:
+
+```
+cd misc/rtspike
+glslangValidator -V --target-env vulkan1.2 rtspike.comp --vn rtspike_spv -o rtspike_spv.h
+```
+
+Tests: `tests/test_rt_sun.c` for the time of day, `python misc/rtspike/test_export.py` for the
+map export (not run by the automated builds).
+
+## Not in the spike
+- Models: props, trees, vehicles, players and weapons. Their baked shadows show in the lightmap
+  view with nothing standing there.
+- Bounced light (a constant stands in for it), reflections, glass, water, fog, cloud textures.
+- Mipmaps and denoising.
+- The lamps' brightness and colour at night are a guess from the entity values, not retail light.
