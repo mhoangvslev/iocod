@@ -78,6 +78,7 @@ typedef struct {
     qhandle_t   worldModel;
 
     qhandle_t   anims[WA_COUNT];
+    qboolean    loopFiring;     /* loopFireSound is playing */
     int         currentAnim;
     int         animStartTime;
 
@@ -443,6 +444,7 @@ static void CL_WeaponThink( void )
     /* the dead and spectators have no weapon to work */
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
+        cl_weapon.loopFiring = qfalse;
         return;
     }
 
@@ -490,6 +492,19 @@ static void CL_WeaponThink( void )
     } else {
         shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
                               wantFire, canFire );
+    }
+
+    /* ---- Machine guns are heard as a loop, not shot by shot ---- */
+    if ( BG_LoopFireStep( &cl_weapon.def, &cl_weapon.loopFiring, shot,
+                          cl_weapon.weaponTime ) ) {
+        CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
+    }
+    if ( cl_weapon.loopFiring ) {
+        vec3_t eye;
+
+        VectorCopy( cl.snap.ps.origin, eye );
+        eye[2] += cl.snap.ps.viewheight;
+        CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
     }
 
     /* ---- Reloading, run as on the server ---- */

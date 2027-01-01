@@ -178,6 +178,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
+    else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
+    else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
     else if ( !Q_stricmp( key, "gunModel"            ) ) WFSTR( gunModel           );
     else if ( !Q_stricmp( key, "handModel"           ) ) WFSTR( handModel          );
     else if ( !Q_stricmp( key, "reticleCenter"       ) ) WFSTR( reticleCenter      );
@@ -573,6 +575,15 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	}
 	*weaponTime = BG_WeaponFireMsec( def );
 	return qtrue;
+}
+
+// the loop lasts from a shot until the weapon is ready again with no next one
+qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean shot,
+	int weaponTime ) {
+	qboolean was = *firing;
+
+	*firing = def->loopFireSound[0] && ( shot || ( was && weaponTime > 0 ) );
+	return was && !*firing;
 }
 
 // a weapon has just come up: a trigger held through the raise counts as used

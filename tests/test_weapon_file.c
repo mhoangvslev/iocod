@@ -398,7 +398,34 @@ static void NamesItsExplosionEffect(void) {
 	CHECK(!strcmp(def.projExplosionType, "grenade"));
 }
 
+// the MG34 has no single shot sound: a loop while it fires, then another
+static void ReadsTheMachineGunSounds(void) {
+	Stub_SetFile("weapons/mp/test_mp",
+		"WEAPONFILE\\loopFireSound\\mg_loop\\stopFireSound\\mg_cooldown");
+	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
+	CHECK(!strcmp(weapon.loopFireSound, "mg_loop"));
+	CHECK(!strcmp(weapon.stopFireSound, "mg_cooldown"));
+}
+
+static void LoopsTheFireSoundUntilTheFiringStops(void) {
+	qboolean firing = qfalse;
+
+	memset(&weapon, 0, sizeof(weapon));
+	strcpy(weapon.loopFireSound, "mg_loop");
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qfalse, 0) && !firing);
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && firing);
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qfalse, 20) && firing);	// between shots
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && firing);
+	CHECK(BG_LoopFireStep(&weapon, &firing, qfalse, 0) && !firing);	// it stops once
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qfalse, 0) && !firing);
+
+	weapon.loopFireSound[0] = '\0';
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && !firing);
+}
+
 int main(void) {
+	ReadsTheMachineGunSounds();
+	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
 	NamesItsExplosionEffect();
 	ThrowsAndExplodesAsTheWeaponFileSays();
