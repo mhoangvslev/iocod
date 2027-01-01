@@ -51,8 +51,70 @@ static void ReadsSoundAliases(void) {
 	CHECK(!strcmp(weapon.putawaySound, "weap_away"));
 }
 
+static void ReadsSemiAuto(void) {
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\weaponClass\\rifle\\semiAuto\\1");
+	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
+	CHECK(weapon.semiAuto == 1);
+}
+
+// shots fired in `frames` frames of `msec` with the trigger held all along
+static int HeldShots(int semiAuto, float fireTime, int msec, int frames) {
+	int i, shots = 0, weaponTime = 0;
+
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.semiAuto = semiAuto;
+	weapon.fireTime = fireTime;
+	for (i = 0; i < frames; i++) {
+		shots += BG_WeaponStep(&weapon, &weaponTime, msec, qtrue, qtrue);
+	}
+	return shots;
+}
+
+// the fire time counts down by the command's msec, not by server frames
+static void FiresAnAutomaticAtItsFireTime(void) {
+	CHECK(HeldShots(0, 0.07f, 10, 70) == 10);
+	CHECK(HeldShots(0, 0.11f, 10, 110) == 10);
+}
+
+static void FiresASemiAutomaticOncePerPull(void) {
+	int weaponTime = 0;
+
+	CHECK(HeldShots(1, 0.135f, 10, 200) == 1);
+
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 10, qfalse, qtrue));
+	CHECK(BG_WeaponStep(&weapon, &weaponTime, 10, qtrue, qtrue));
+	// pulled again before the fire time is over and held: still nothing
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 50, qfalse, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 50, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 100, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 100, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 10, qfalse, qtrue));
+	CHECK(BG_WeaponStep(&weapon, &weaponTime, 10, qtrue, qtrue));
+}
+
+static void WaitsWhenTheWeaponCannotFire(void) {
+	int weaponTime = 0;
+
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.fireTime = 0.1f;
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 10, qtrue, qfalse));
+	CHECK(weaponTime == 0);
+}
+
+static void HoldsABoltActionForItsRechamberTime(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.fireTime = 0.33f;
+	weapon.rechamberTime = 1.0f;
+	CHECK(BG_WeaponFireMsec(&weapon) == 1000);
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	ReadsSemiAuto();
+	FiresAnAutomaticAtItsFireTime();
+	FiresASemiAutomaticOncePerPull();
+	WaitsWhenTheWeaponCannotFire();
+	HoldsABoltActionForItsRechamberTime();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();

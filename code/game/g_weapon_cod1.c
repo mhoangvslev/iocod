@@ -445,11 +445,10 @@ void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec )
     client->ps.stats[STAT_AIM_SPREAD] = (int)( client->aimSpreadScale + 0.5f );
 }
 
-void G_FireWeapon( gentity_t *attacker )
+static void G_FireWeapon( gentity_t *attacker )
 {
     gclient_t   *client;
     int          slot;
-    const char  *weapName;
     weaponDef_t  wd;
     vec3_t       forward, right, up;
     vec3_t       muzzle;
@@ -468,34 +467,7 @@ void G_FireWeapon( gentity_t *attacker )
     /* No ammo: click */
     if ( client->weaponSlots[slot].clipAmmo <= 0 ) return;
 
-    weapName = client->weaponSlots[slot].name;
-
     if ( !G_CurrentWeaponDef( client, &wd ) ) return;
-
-    /* Semi-auto weapons (rifle, pistol): require fresh button press each shot.
-     * Full-auto (smg, mg): can hold trigger.
-     * Reference: GAME_MP_.c PM_Weapon checks weaponClass for fire mode. */
-    if ( !Q_stricmp( wd.weaponClass, "rifle" ) ||
-         !Q_stricmp( wd.weaponClass, "pistol" ) ||
-         !Q_stricmp( wd.weaponClass, "sniper" ) ) {
-        /* Semi-auto: require button press edge (latched) */
-        if ( !( client->latched_buttons & BUTTON_ATTACK ) )
-            return;
-        client->latched_buttons &= ~BUTTON_ATTACK;
-    }
-
-    /* Rate limit */
-    if ( level.time < client->nextFireTime ) return;
-    client->nextFireTime = level.time + (int)( wd.fireTime * 1000.0f );
-    if ( client->nextFireTime <= level.time )
-        client->nextFireTime = level.time + 100; /* safety minimum */
-
-    /* Rechamber: bolt-action rifles have extra delay between shots */
-    if ( wd.rechamberTime > 0.001f ) {
-        int rechamberMs = (int)( wd.rechamberTime * 1000.0f );
-        if ( rechamberMs > client->nextFireTime - level.time )
-            client->nextFireTime = level.time + rechamberMs;
-    }
 
     /* Consume ammo server-side and sync to client.
      * Throttle sync: only send on empty, low ammo, or every 5th round
@@ -622,6 +594,24 @@ void G_FireWeapon( gentity_t *attacker )
     } else {
         /* Bullet (default): hitscan with hit location */
         G_FireBullet( attacker, muzzle, forward, right, up, spread, damage, bulletMod );
+    }
+}
+
+/* The trigger and the weapon's timer.  Called once per usercmd. */
+void G_WeaponThink( gentity_t *ent, int msec )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  wd;
+    qboolean     held, loaded;
+
+    if ( !G_CurrentWeaponDef( client, &wd ) ) {
+        client->weaponTime = 0;
+        return;
+    }
+    held = ( client->buttons & BUTTON_ATTACK ) && client->ps.pm_type == PM_NORMAL;
+    loaded = client->weaponSlots[client->currentWeaponSlot].clipAmmo > 0;
+    if ( BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded ) ) {
+        G_FireWeapon( ent );
     }
 }
 

@@ -269,6 +269,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* Damage / timing */
     else if ( !Q_stricmp( key, "damage"              ) ) WFINT( damage             );
     else if ( !Q_stricmp( key, "meleeDamage"         ) ) WFINT( meleeDamage        );
+    else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
     else if ( !Q_stricmp( key, "rechamberTime"       ) ) WFFLT( rechamberTime      );
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
@@ -411,4 +412,32 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out )
 float BG_WeaponMoveOfsScale( float adsFrac )
 {
     return Com_Clamp( 0.0f, 1.0f, 1.0f - 2.0f * adsFrac );
+}
+
+// msec from one shot to the next; a bolt action also has to rechamber
+int BG_WeaponFireMsec( const weaponDef_t *def ) {
+	float seconds = def->fireTime > def->rechamberTime ? def->fireTime : def->rechamberTime;
+
+	return seconds > 0 ? (int)( seconds * 1000.0f + 0.5f ) : 100;
+}
+
+/*
+ * One user command's worth of weapon time, for the server and the client.
+ * Returns qtrue when a shot leaves the weapon. As in United Offensive's
+ * PM_Weapon, a semi-automatic whose trigger is still held when its time runs
+ * out stays at 1 msec, so it cannot fire until the trigger has been let go.
+ */
+qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
+	qboolean triggerHeld, qboolean canFire ) {
+	if ( *weaponTime > 0 ) {
+		*weaponTime -= msec;
+		if ( *weaponTime <= 0 ) {
+			*weaponTime = ( def->semiAuto && triggerHeld ) ? 1 : 0;
+		}
+	}
+	if ( *weaponTime > 0 || !triggerHeld || !canFire ) {
+		return qfalse;
+	}
+	*weaponTime = BG_WeaponFireMsec( def );
+	return qtrue;
 }

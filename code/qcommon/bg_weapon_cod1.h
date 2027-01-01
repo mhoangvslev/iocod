@@ -96,6 +96,7 @@ typedef struct {
 	/* Gameplay stats */
 	int   damage;
 	int   meleeDamage;
+	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
 	float rechamberTime;
 	float meleeTime;
@@ -184,6 +185,9 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+int BG_WeaponFireMsec( const weaponDef_t *def );
+qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
+	qboolean triggerHeld, qboolean canFire );
 
 /*
  * CoD2-compatible player anim type list loader.
