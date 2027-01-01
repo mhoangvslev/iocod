@@ -375,8 +375,59 @@ static void HoldsASemiAutomaticBroughtUpWithTheTriggerHeld(void) {
 	CHECK(BG_WeaponStep(&def, &weaponTime, 50, qtrue, qtrue));
 }
 
+static void TestActionSound(void) {
+	static weaponDef_t d;
+
+	strcpy(d.fireSound, "weap_fire");
+	strcpy(d.reloadSound, "weap_reload");
+	strcpy(d.raiseSound, "weap_raise");
+	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_FIRE), "weap_fire"));
+	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_START), "weap_reload"));
+	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_SWITCH), "weap_raise"));
+	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_END)[0]);
+	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_MELEE)[0]);
+	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
+}
+
+static void NamesItsExplosionEffect(void) {
+	weaponDef_t def;
+
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\projExplosionEffect\\fx/explosions/test.efx\\projExplosionType\\grenade");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.projExplosionEffect, "fx/explosions/test.efx"));
+	CHECK(!strcmp(def.projExplosionType, "grenade"));
+}
+
+// the MG34 has no single shot sound: a loop while it fires, then another
+static void ReadsTheMachineGunSounds(void) {
+	Stub_SetFile("weapons/mp/test_mp",
+		"WEAPONFILE\\loopFireSound\\mg_loop\\stopFireSound\\mg_cooldown");
+	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
+	CHECK(!strcmp(weapon.loopFireSound, "mg_loop"));
+	CHECK(!strcmp(weapon.stopFireSound, "mg_cooldown"));
+}
+
+static void LoopsTheFireSoundUntilTheFiringStops(void) {
+	qboolean firing = qfalse;
+
+	memset(&weapon, 0, sizeof(weapon));
+	strcpy(weapon.loopFireSound, "mg_loop");
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qfalse, 0) && !firing);
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && firing);
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qfalse, 20) && firing);	// between shots
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && firing);
+	CHECK(BG_LoopFireStep(&weapon, &firing, qfalse, 0) && !firing);	// it stops once
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qfalse, 0) && !firing);
+
+	weapon.loopFireSound[0] = '\0';
+	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && !firing);
+}
+
 int main(void) {
+	ReadsTheMachineGunSounds();
+	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
+	NamesItsExplosionEffect();
 	ThrowsAndExplodesAsTheWeaponFileSays();
 	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();
@@ -402,5 +453,6 @@ int main(void) {
 	ReadsFields();
 	RejectsAMissingFile();
 	RejectsAFileWithoutTheHeader();
+	TestActionSound();
 	return TEST_RESULT();
 }

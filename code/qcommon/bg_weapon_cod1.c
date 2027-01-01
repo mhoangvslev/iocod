@@ -178,6 +178,10 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
+    else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
+    else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
+    else if ( !Q_stricmp( key, "deploySound"         ) ) WFSTR( deploySound        );
+    else if ( !Q_stricmp( key, "breakdownSound"      ) ) WFSTR( breakdownSound     );
     else if ( !Q_stricmp( key, "gunModel"            ) ) WFSTR( gunModel           );
     else if ( !Q_stricmp( key, "handModel"           ) ) WFSTR( handModel          );
     else if ( !Q_stricmp( key, "reticleCenter"       ) ) WFSTR( reticleCenter      );
@@ -267,6 +271,9 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "adsRechamberAnim"    ) ) WFSTR( anims.adsRechamberAnim   );
     else if ( !Q_stricmp( key, "adsUpAnim"           ) ) WFSTR( anims.adsUpAnim          );
     else if ( !Q_stricmp( key, "adsDownAnim"         ) ) WFSTR( anims.adsDownAnim        );
+    else if ( !Q_stricmp( key, "lmgDeployAnim"       ) ) Q_strncpyz( out->anims.lmgDeployAnim, val, sizeof(out->anims.lmgDeployAnim) );
+    else if ( !Q_stricmp( key, "lmgDeployedAnim"     ) ) Q_strncpyz( out->anims.lmgDeployedAnim, val, sizeof(out->anims.lmgDeployedAnim) );
+    else if ( !Q_stricmp( key, "lmgBreakdownAnim"    ) ) Q_strncpyz( out->anims.lmgBreakdownAnim, val, sizeof(out->anims.lmgBreakdownAnim) );
 
     /* Damage / timing */
     else if ( !Q_stricmp( key, "damage"              ) ) WFINT( damage             );
@@ -384,6 +391,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* Effects */
     else if ( !Q_stricmp( key, "viewFlashEffect"     ) ) WFSTR( viewFlashEffect    );
     else if ( !Q_stricmp( key, "worldFlashEffect"    ) ) WFSTR( worldFlashEffect   );
+    else if ( !Q_stricmp( key, "projExplosionEffect" ) ) WFSTR( projExplosionEffect );
+    else if ( !Q_stricmp( key, "projExplosionType"   ) ) WFSTR( projExplosionType );
 
     /* Unknown keys are silently ignored -- CoD1 has many more fields */
 }
@@ -573,6 +582,23 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	return qtrue;
 }
 
+qboolean BG_WeaponDeploys( const weaponDef_t *def ) {
+	return !Q_stricmp( def->weaponClass, "lmg" );
+}
+
+qboolean BG_WeaponReady( const weaponDef_t *def, qboolean deployed, float adsFrac ) {
+	return !BG_WeaponDeploys( def ) || ( deployed && adsFrac >= 0.99f );
+}
+
+// the loop lasts from a shot until the weapon is ready again with no next one
+qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean shot,
+	int weaponTime ) {
+	qboolean was = *firing;
+
+	*firing = def->loopFireSound[0] && ( shot || ( was && weaponTime > 0 ) );
+	return was && !*firing;
+}
+
 // a weapon has just come up: a trigger held through the raise counts as used
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld ) {
@@ -708,4 +734,14 @@ void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 	missile->radius = def->explosionRadius;
 	missile->inner = def->explosionRadius > 0 ? def->explosionInnerDamage : 0;
 	missile->outer = def->explosionRadius > 0 ? def->explosionOuterDamage : 0;
+}
+
+/* The alias another player's weapon action plays, or "" */
+const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
+	switch ( act ) {
+	case WEAPON_ACT_FIRE:			return def->fireSound;
+	case WEAPON_ACT_RELOAD_START:	return def->reloadSound;
+	case WEAPON_ACT_SWITCH:			return def->raiseSound;
+	default:						return "";
+	}
 }

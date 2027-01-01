@@ -488,6 +488,9 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_S_PLAYALIAS:
 		CL_PlaySoundAlias( VMA(1), VMA(2), args[3] );
 		return 0;
+	case CG_S_PLAYWEAPON:
+		CL_PlayWeaponSound( VMA(1), args[2], VMA(3), args[4] );
+		return 0;
 	case CG_S_ADDLOOPALIAS:
 		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
 		return 0;

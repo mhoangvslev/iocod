@@ -23,6 +23,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_weapon_cod1.h"
+#endif
 #include "cg_stepsound.h"
 #include "cg_fx.h"
 
@@ -896,12 +899,20 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_CHANGE_WEAPON:
 		DEBUGNAME("EV_CHANGE_WEAPON");
+#ifdef STANDALONE
+		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_SWITCH ) ) {
+			break;
+		}
+#endif
 		if ( es->weapon != WP_NONE ) {
 			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
 		}
 		break;
 	case EV_RELOAD_START:
 		DEBUGNAME("EV_RELOAD_START");
+#ifdef STANDALONE
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_RELOAD_START );
+#endif
 		break;
 	case EV_RELOAD_END:
 		DEBUGNAME("EV_RELOAD_END");
@@ -911,6 +922,11 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
+#ifdef STANDALONE
+		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_FIRE ) ) {
+			break;
+		}
+#endif
 		CG_FireWeapon( cent );
 		break;
 

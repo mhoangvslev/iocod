@@ -38,6 +38,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_vehicle_def.h"
 #include "g_sound.h"
 #include "g_fx.h"
+#include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
@@ -1261,6 +1262,139 @@ static int GScr_Meth_GetOrigin( gsc_Context *ctx )
     }
     gsc_add_vec3( ctx, ent->inuse ? ent->r.currentOrigin : g_scrFreedOrigin[ ent - g_entities ] );
     return 1;
+}
+
+/* =========================================================================
+   Script movers: moveTo, rotateTo and their kin
+   ========================================================================= */
+
+static gMove_t g_scrMoves[ MAX_GENTITIES ];
+static gMove_t g_scrTurns[ MAX_GENTITIES ];
+
+static void G_Scr_NotifyEntity( gentity_t *ent, const char *eventName );
+
+/* Riders are not carried and nothing blocks a move. */
+static void G_Scr_RunMoves( void )
+{
+    int       i;
+    qboolean  moved, turned;
+    vec3_t    v;
+    gentity_t *ent;
+
+    for ( i = 0; i < level.num_entities; i++ ) {
+        ent = &g_entities[ i ];
+        if ( !ent->inuse || ( !g_scrMoves[ i ].active && !g_scrTurns[ i ].active ) ) {
+            continue;
+        }
+        moved = turned = qfalse;
+        if ( g_scrMoves[ i ].active ) {
+            moved = G_MoveRun( &g_scrMoves[ i ], level.time, v );
+            G_SetOrigin( ent, v );
+            if ( !moved ) {
+                ent->s.pos.trType = TR_INTERPOLATE;    /* the clients smooth it */
+            }
+        }
+        if ( g_scrTurns[ i ].active ) {
+            turned = G_MoveRun( &g_scrTurns[ i ], level.time, v );
+            VectorCopy( v, ent->s.angles );
+            VectorCopy( v, ent->s.apos.trBase );
+            VectorCopy( v, ent->r.currentAngles );
+            ent->s.apos.trType = turned ? TR_STATIONARY : TR_INTERPOLATE;
+        }
+        trap_LinkEntity( ent );
+        if ( moved ) {
+            G_Scr_NotifyEntity( ent, "movedone" );
+        }
+        if ( turned ) {
+            G_Scr_NotifyEntity( ent, "rotatedone" );
+        }
+    }
+}
+
+static float G_Scr_OptionalFloat( gsc_Context *ctx, int arg )
+{
+    return gsc_numargs( ctx ) > arg ? gsc_get_float( ctx, arg ) : 0;
+}
+
+/* (target, seconds [, speed up seconds, slow down seconds]) */
+static int GScr_Meth_MoveTo( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    to;
+
+    if ( !ent || ent->client || gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 0, to );
+    G_MoveTo( &g_scrMoves[ ent - g_entities ], ent->r.currentOrigin, to, gsc_get_float( ctx, 1 ),
+              G_Scr_OptionalFloat( ctx, 2 ), G_Scr_OptionalFloat( ctx, 3 ), level.time );
+    return 0;
+}
+
+/* (velocity, seconds) */
+static int GScr_Meth_MoveGravity( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    velocity;
+
+    if ( !ent || ent->client || gsc_numargs( ctx ) < 2 ) {
+        return 0;
+    }
+    gsc_get_vec3( ctx, 0, velocity );
+    G_MoveGravity( &g_scrMoves[ ent - g_entities ], ent->r.currentOrigin, velocity,
+                   gsc_get_float( ctx, 1 ), level.time );
+    return 0;
+}
+
+static void G_Scr_Turn( gsc_Context *ctx, gentity_t *ent, const vec3_t to )
+{
+    G_MoveTo( &g_scrTurns[ ent - g_entities ], ent->r.currentAngles, to, gsc_get_float( ctx, 1 ),
+              G_Scr_OptionalFloat( ctx, 2 ), G_Scr_OptionalFloat( ctx, 3 ), level.time );
+}
+
+/* (angles, seconds [, speed up seconds, slow down seconds]) */
+static int GScr_Meth_RotateTo( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    to;
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) >= 2 ) {
+        gsc_get_vec3( ctx, 0, to );
+        G_Scr_Turn( ctx, ent, to );
+    }
+    return 0;
+}
+
+/* (degrees, seconds [, speed up seconds, slow down seconds]) */
+static int G_Scr_RotateAxis( gsc_Context *ctx, int axis )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    to;
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) >= 2 ) {
+        VectorCopy( ent->r.currentAngles, to );
+        to[ axis ] += gsc_get_float( ctx, 0 );
+        G_Scr_Turn( ctx, ent, to );
+    }
+    return 0;
+}
+
+static int GScr_Meth_RotatePitch( gsc_Context *ctx ) { return G_Scr_RotateAxis( ctx, PITCH ); }
+static int GScr_Meth_RotateYaw( gsc_Context *ctx )   { return G_Scr_RotateAxis( ctx, YAW ); }
+static int GScr_Meth_RotateRoll( gsc_Context *ctx )  { return G_Scr_RotateAxis( ctx, ROLL ); }
+
+/* (degrees per second on each axis, seconds) */
+static int GScr_Meth_RotateVelocity( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t    velocity, to;
+
+    if ( ent && !ent->client && gsc_numargs( ctx ) >= 2 ) {
+        gsc_get_vec3( ctx, 0, velocity );
+        VectorMA( ent->r.currentAngles, gsc_get_float( ctx, 1 ), velocity, to );
+        G_Scr_Turn( ctx, ent, to );
+    }
+    return 0;
 }
 
 static int GScr_Meth_SetOrigin( gsc_Context *ctx )
@@ -4579,6 +4713,13 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "getname",         GScr_Meth_GetName );
     G_Scr_AddMethod( entMethodsObj, "getorigin",       GScr_Meth_GetOrigin );
     G_Scr_AddMethod( entMethodsObj, "setorigin",       GScr_Meth_SetOrigin );
+    G_Scr_AddMethod( entMethodsObj, "moveto",          GScr_Meth_MoveTo );
+    G_Scr_AddMethod( entMethodsObj, "movegravity",     GScr_Meth_MoveGravity );
+    G_Scr_AddMethod( entMethodsObj, "rotateto",        GScr_Meth_RotateTo );
+    G_Scr_AddMethod( entMethodsObj, "rotatepitch",     GScr_Meth_RotatePitch );
+    G_Scr_AddMethod( entMethodsObj, "rotateyaw",       GScr_Meth_RotateYaw );
+    G_Scr_AddMethod( entMethodsObj, "rotateroll",      GScr_Meth_RotateRoll );
+    G_Scr_AddMethod( entMethodsObj, "rotatevelocity",  GScr_Meth_RotateVelocity );
     G_Scr_AddMethod( entMethodsObj, "gethealth",       GScr_Meth_GetHealth );
     G_Scr_AddMethod( entMethodsObj, "sethealth",       GScr_Meth_SetHealth );
     G_Scr_AddMethod( entMethodsObj, "getteam",         GScr_Meth_GetTeam );
@@ -4829,6 +4970,8 @@ static void G_Scr_UnknownBuiltin( void *ctx, const char *name, int isMethod )
    ========================================================================= */
 void G_Scr_Init( void )
 {
+    memset( g_scrMoves, 0, sizeof( g_scrMoves ) );
+    memset( g_scrTurns, 0, sizeof( g_scrTurns ) );
     gsc_CreateOptions opts;
     char              serverinfo[ MAX_INFO_STRING ];
     const char       *mapnameRaw;
@@ -5137,6 +5280,7 @@ void G_Scr_Frame( float dt )
         }
     }
 
+    G_Scr_RunMoves();   /* before the scripts, so movedone resumes them this frame */
     gsc_update( g_scrCtx, dt );
     G_Scr_Hud_UpdateTimers();
     G_Scr_PublishCharacters();
@@ -5206,6 +5350,10 @@ void G_Scr_SetEntitySpawnVars( gentity_t *ent )
 
 void G_Scr_EntityFreed( gentity_t *ent )
 {
+    /* the next entity in this slot must not move as this one did */
+    g_scrMoves[ ent - g_entities ].active = qfalse;
+    g_scrTurns[ ent - g_entities ].active = qfalse;
+
     char globalName[ 32 ];
     int  entNum;
 
@@ -5257,6 +5405,19 @@ static void G_Scr_NotifyPlayer( int clientNum, const char *eventName, int numArg
 
     gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
     gsc_notify( g_scrCtx, gsc_top( g_scrCtx ) - 1, eventName, numArgs );
+    gsc_pop( g_scrCtx, 1 );
+}
+
+static void G_Scr_NotifyEntity( gentity_t *ent, const char *eventName )
+{
+    int entNum, top;
+
+    if ( !G_Scr_GetEntityNum( ent, &entNum ) || !g_scrEntityObjAlive[ entNum ] ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, ent );
+    gsc_notify( g_scrCtx, top, eventName, 0 );
     gsc_pop( g_scrCtx, 1 );
 }
 
