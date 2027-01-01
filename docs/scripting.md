@@ -10,7 +10,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin` and `menuresponse`.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
-- Script menus, script HUD and client cvars are sent to the client.
+- Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
 
 ## Entities, server, bots
 - `g_spawn.c` accepts CoD spawn points and class names; turrets and vehicles become static models or placeholders.
@@ -34,3 +34,23 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - **Builtins:** an earlier text match found the 66 stock UO `maps/mp` scripts calling 164 builtins, with 110 missing. That count is out of date: HUD and menu builtins are now registered. It needs re-measuring.
 - **Seen on `mp_foy` `dm` with no player:** `precachevehicle`, `precacheShellshock` and `settakedamage` are missing.
 - **Limits:** `mp_foy` needed more script threads and objects. With 64 player slots it also needs a larger `com_hunkMegs`.
+
+## Which settings a server may change
+
+`self setClientCvar(name, value)` reaches the player as the server command `scr_setcvar`. The client applies it only for the names listed in `serverCvars` (`code/cgame/cg_scrcvar.c`), compared without case; anything else is refused with a console warning.
+
+The list is every name the stock gametype scripts pass (all `.gsc` files in the retail `main` and `uo` packs, searched for `setClientCvar`; each passes a literal name):
+
+| Cvar | Used for |
+|---|---|
+| `cg_hudcompassMaxRange` | compass range |
+| `cg_objectiveText` | objective text |
+| `cl_stance` | forcing a player up where prone is not allowed |
+| `g_scriptMainMenu` | menu that Escape opens |
+| `g_scriptQuickMap` | quick map menu |
+| `scr_showweapontab` | showing the weapon tab |
+| `ui_weapontab` | weapon tab in the menus |
+
+To add one: find the script that needs it, check that a hostile server setting it could not harm the player (no file, network, password, name or input settings), add it to the list and to the tests in `tests/test_scr_cvar.c`, and say why here. Mod scripts that set other cvars get the warning.
+
+Not covered: the Quake 3 engine's `systeminfo` configstring, through which a server can still set cvars marked for it and any cvar the user created by hand (`cl_parse.c`).
