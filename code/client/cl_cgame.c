@@ -366,6 +366,11 @@ rescan:
 		                 argc >= 4 ? atoi(Cmd_Argv(3)) : -1 );
 		return qfalse;  // don't pass to cgame
 	}
+	// CoD1: the script's setViewmodel(), the hands to draw
+	if ( !strcmp( cmd, "viewmodel" ) ) {
+		CL_WeaponSetHands( Cmd_Argv( 1 ) );
+		return qfalse;
+	}
 	// CoD1: server ammo sync (wa <clip> <reserve>)
 	if ( !strcmp( cmd, "wa" ) ) {
 		extern void CL_WeaponAmmoSync( int clipAmmo, int reserveAmmo );
@@ -820,6 +825,9 @@ CL_CGameRendering
 =====================
 */
 void CL_CGameRendering( stereoFrame_t stereo ) {
+#ifdef STANDALONE
+	CL_WeaponSetViewFov();	// before cgame computes the field of view
+#endif
 	VM_Call( cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying );
 	VM_Debug( 0 );
 #ifdef STANDALONE

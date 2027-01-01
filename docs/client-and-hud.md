@@ -2,6 +2,9 @@
 
 ## Client (`code/client`)
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, ammo counts, and the hip fire reticle from the weapon file's `reticle*` keys.
+  - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.
+  - `adsUp`/`adsDown` are layered over the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too.
+  - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
 - **Third-person character** (`cl_character_cod1.c`): a local test path, drawn only with `cg_thirdPerson`. Other players have no CoD model.
 - Reload, melee, sights, lean and stance commands; CoD console font.
 

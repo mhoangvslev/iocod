@@ -387,3 +387,13 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out )
     BG_WD_FreeFile( raw );
     return qtrue;
 }
+
+/*
+ * How much of the move and stance offsets (standMove*, duckedOfs* and so on)
+ * is left while aiming.  United Offensive fades them out over the first half
+ * of raising the sights, so walking does not pull the sights off the centre.
+ */
+float BG_WeaponMoveOfsScale( float adsFrac )
+{
+    return Com_Clamp( 0.0f, 1.0f, 1.0f - 2.0f * adsFrac );
+}

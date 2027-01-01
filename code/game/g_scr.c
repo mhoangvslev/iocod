@@ -2424,6 +2424,10 @@ static int GScr_Meth_SetViewModel( gsc_Context *ctx )
 
     viewModel = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     Q_strncpyz( g_scrViewModels[ entNum ], viewModel, sizeof( g_scrViewModels[ entNum ] ) );
+    /* the viewmodel is drawn by the client, which has to be told */
+    if ( entNum < level.maxclients ) {
+        trap_SendServerCommand( entNum, va( "viewmodel \"%s\"", g_scrViewModels[ entNum ] ) );
+    }
     return 0;
 }
 
