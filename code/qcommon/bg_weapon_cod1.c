@@ -13,6 +13,7 @@ valid and represent the empty string / zero.
 */
 #include "q_shared.h"
 #include "bg_weapon_cod1.h"
+#include "../game/bg_public.h"
 
 /*
  * File I/O abstraction.
@@ -668,6 +669,16 @@ float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting ) {
 		return 1.0f;
 	}
 	return def->moveSpeedScale > 0 ? def->moveSpeedScale : 1.0f;
+}
+
+int BG_MissileWeapon( const char *weaponType ) {
+	if ( !Q_stricmp( weaponType, "grenade" ) ) {
+		return WP_GRENADE_LAUNCHER;
+	}
+	if ( !Q_stricmp( weaponType, "projectile" ) || !Q_stricmp( weaponType, "rocket" ) ) {
+		return WP_ROCKET_LAUNCHER;
+	}
+	return WP_NONE;
 }
 
 /* What a grenade or rocket weapon launches */
