@@ -21,6 +21,7 @@ qboolean G_Scr_HasGametype( void );
 /* Player lifecycle callbacks - mirror CoD's CodeCallback_* convention */
 void G_Scr_PlayerConnect( int clientNum );
 void G_Scr_PlayerBegin( int clientNum );
+qboolean G_Scr_GiveWeaponInHand( gentity_t *ent, const char *weapName );
 void G_Scr_PlayerMenuResponse( int clientNum, const char *menu, const char *response );
 void G_Scr_PlayerDisconnect( int clientNum );
 void G_Scr_PlayerSpawn( int clientNum );

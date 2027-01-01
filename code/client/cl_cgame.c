@@ -246,7 +246,11 @@ void CL_ConfigstringModified( void ) {
 		// parse serverId and other cvars
 		CL_SystemInfoChanged();
 	}
-
+#ifdef STANDALONE
+	else if ( index == CS_AMBIENT ) {
+		CL_StartAmbient();
+	}
+#endif
 }
 
 
@@ -287,6 +291,14 @@ rescan:
 	Cmd_TokenizeString( s );
 	cmd = Cmd_Argv(0);
 	argc = Cmd_Argc();
+
+#ifdef STANDALONE
+	// a script sound: played here, cgame does not see it
+	if ( !strcmp( cmd, "snd" ) ) {
+		CL_SoundCommand();
+		return qfalse;
+	}
+#endif
 
 	if ( !strcmp( cmd, "disconnect" ) ) {
 		// https://zerowing.idsoftware.com/bugzilla/show_bug.cgi?id=552
@@ -472,6 +484,17 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_FS_FCLOSEFILE:
 		FS_FCloseFile( args[1] );
 		return 0;
+#ifdef STANDALONE
+	case CG_S_PLAYALIAS:
+		CL_PlaySoundAlias( VMA(1), VMA(2), args[3] );
+		return 0;
+	case CG_S_PLAYWEAPON:
+		CL_PlayWeaponSound( VMA(1), args[2], VMA(3), args[4] );
+		return 0;
+	case CG_S_ADDLOOPALIAS:
+		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
+		return 0;
+#endif
 	case CG_FS_SEEK:
 		return FS_Seek( args[1], args[2], args[3] );
 	case CG_SENDCONSOLECOMMAND:
@@ -776,6 +799,10 @@ void CL_InitCGame( void ) {
 	mapname = Info_ValueForKey( info, "mapname" );
 	Com_sprintf( cl.mapname, sizeof( cl.mapname ), "maps/%s.bsp", mapname );
 
+#ifdef STANDALONE
+	CL_LoadSoundAliases( mapname );
+#endif
+
 	// load the dll or bytecode
 	interpret = Cvar_VariableValue("vm_cgame");
 	if(cl_connectedToPureServer)
@@ -799,6 +826,10 @@ void CL_InitCGame( void ) {
 	// reset any CVAR_CHEAT cvars registered by cgame
 	if ( !clc.demoplaying && !cl_connectedToCheatServer )
 		Cvar_SetCheatState();
+
+#ifdef STANDALONE
+	CL_StartAmbient();
+#endif
 
 	// we will send a usercmd this frame, which
 	// will cause the server to send us the first snapshot
@@ -846,7 +877,10 @@ CL_CGameRendering
 */
 void CL_CGameRendering( stereoFrame_t stereo ) {
 #ifdef STANDALONE
-	CL_WeaponSetViewFov();	// before cgame computes the field of view
+	// once a frame: runs the weapon, then hands cgame the field of view
+	if ( stereo != STEREO_RIGHT ) {
+		CL_WeaponSetViewFov();
+	}
 #endif
 	VM_Call( cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying );
 	VM_Debug( 0 );

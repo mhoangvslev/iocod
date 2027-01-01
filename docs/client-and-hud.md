@@ -72,7 +72,7 @@ Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and
 
 ## Scoreboard
 
-The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. Missing: rank icons and grouping by team (the server only knows playing or spectating).
+The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. In team gametypes both teams show, the higher team score first (a tie keeps the order, Americans at the start), each banner with its score and average ping. Names, colours and banners are the ones the scripts set (`g_TeamName_*`, `g_TeamColor_*`, `g_ScoresBanner_*`), sent as `sbteams`; each player's `statusicon` (rank, dead, connecting) is sent as `sbicons`. A script's `sessionteam` also updates the player's configstring.
 
 ## Menus (`code/ui`)
 Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_localize.c`, English only) and script menus. Several menu keywords are ignored.
@@ -82,10 +82,14 @@ Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_locali
 - Not like retail yet: script numbers show as `30.000000`, and strings printed by the server are not localised.
 
 ## Sound
-Essentially absent: script sounds are no-ops, and no sound alias loader or weapon sounds were found. The one engine change is a silent fallback for a missing default sound.
+Your own weapon plays its [sound aliases](sound.md). So do [script sounds](sound.md#script-sounds).
 
 ## UO needs
 
 - **Seen on `mp_foy`:** localised strings print raw and HUD elements overlap.
 - **Missing:** vehicle, binocular and artillery views; UO sounds, as all sound.
 - **Unchecked:** UO's HUD and menu files.
+
+## Missing Quake 3 media
+
+The stock packs do not have Quake 3's `viewBloodBlend` or its mark shaders (`gfx/damage/*`). A shader that is not there is not drawn: drawn anyway it is a flat grey square, which for the damage blob 8 units from the eye covered everything but the gun and the HUD for half a second after any damage. No damage effect on screen is drawn in its place yet; the stock packs have `viewBloodBlend1` to `5`, and how retail uses them has not been looked at.

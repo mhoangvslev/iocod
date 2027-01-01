@@ -1504,6 +1504,7 @@ qboolean CG_DrawOldScoreboard( void );
 
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
+qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
@@ -1515,6 +1516,7 @@ void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tag
 qboolean CG_DrawCodScoreboard( void );
 qboolean CG_CodScoreboardShowing( void );
 void CG_LoadScoreboardStrings( void );
+void CG_ParseScoreTeams( void );
 void CG_DrawTourneyScoreboard( void );
 
 //
@@ -1632,6 +1634,10 @@ int			trap_CM_MarkFragments( int numPoints, const vec3_t *points,
 // moves and the listener moves
 void		trap_S_StartSound( vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfx );
 void		trap_S_StopLoopingSound(int entnum);
+// play a sound alias; origin NULL: the listener's own sound
+void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
+void		trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum );
+void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );

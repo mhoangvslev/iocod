@@ -8,6 +8,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -- -k 0
 ```
 
+The build and the tests download libmpg123 the first time; see [sound.md](sound.md#mp3).
+
 ## Game data
 You need your own copy of the game; never commit its files. UO is selected with `+set fs_game uo`.
 

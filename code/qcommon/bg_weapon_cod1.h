@@ -15,6 +15,7 @@ typedef struct {
 	char fireAnim[MAX_QPATH];
 	char lastShotAnim[MAX_QPATH];
 	char rechamberAnim[MAX_QPATH];
+	char holdFireAnim[MAX_QPATH];	/* a grenade's pin pull */
 	char meleeAnim[MAX_QPATH];
 	char reloadAnim[MAX_QPATH];
 	char reloadEmptyAnim[MAX_QPATH];
@@ -95,9 +96,23 @@ typedef struct {
 
 	/* Gameplay stats */
 	int   damage;
+	int   minDamagePercent;		/* falloff, see BG_WeaponDamageAt */
+	float damageInnerRadius;
+	float damageOuterRadius;
+	float projectileSpeed;		/* grenades and rockets, see BG_WeaponMissile */
+	float projectileSpeedUp;
+	float fuseTime;				/* seconds */
+	float explosionRadius;
+	int   explosionInnerDamage;
+	int   explosionOuterDamage;
 	int   meleeDamage;
+	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
 	float rechamberTime;
+	float holdFireTime;
+	int   cookOffHold;	/* the fuse runs only once cooking has started */
+	int   boltAction;
+	int   rechamberWhileAds;
 	float meleeTime;
 	float reloadTime;
 	float reloadEmptyTime;
@@ -121,6 +136,8 @@ typedef struct {
 	float adsBobFactor;
 	float adsViewBobMult;
 	float adsSpread;
+	float adsSpreadDucked;
+	float adsSpreadProne;
 	float adsIdleAmount;
 	char  adsOverlayShader[MAX_QPATH];
 	char  adsOverlayReticle[32];
@@ -130,6 +147,12 @@ typedef struct {
 	float hipSpreadDuckedMin;
 	float hipSpreadProneMin;
 	float hipSpreadMax;
+	float hipSpreadDecayRate;	// of the whole min..max range, a second
+	float hipSpreadFireAdd;
+	float hipSpreadTurnAdd;
+	float hipSpreadMoveAdd;
+	float hipSpreadDuckedDecay;	// multiply the decay rate
+	float hipSpreadProneDecay;
 	float hipIdleAmount;
 	float moveSpeedScale;
 
@@ -139,6 +162,43 @@ typedef struct {
 	float reticleCenterSize;
 	float reticleSideSize;
 	float reticleMinOfs;
+
+	/* Recoil: degrees and degrees a second (bg_kick_cod1.c) */
+	float hipViewKickPitchMin;
+	float hipViewKickPitchMax;
+	float hipViewKickYawMin;
+	float hipViewKickYawMax;
+	float hipViewKickCenterSpeed;
+	float hipGunKickPitchMin;
+	float hipGunKickPitchMax;
+	float hipGunKickYawMin;
+	float hipGunKickYawMax;
+	float hipGunKickAccel;
+	float hipGunKickSpeedMax;
+	float hipGunKickSpeedDecay;
+	float hipGunKickStaticDecay;
+	float adsViewKickPitchMin;
+	float adsViewKickPitchMax;
+	float adsViewKickYawMin;
+	float adsViewKickYawMax;
+	float adsViewKickCenterSpeed;
+	float adsGunKickPitchMin;
+	float adsGunKickPitchMax;
+	float adsGunKickYawMin;
+	float adsGunKickYawMax;
+	float adsGunKickAccel;
+	float adsGunKickSpeedMax;
+	float adsGunKickSpeedDecay;
+	float adsGunKickStaticDecay;
+	float gunMaxPitch;
+	float gunMaxYaw;
+	int   aimDownSight;
+
+	int   segmentedReload;    /* rounds go in one group at a time (bg_reload_cod1.c) */
+	int   reloadAmmoAdd;      /* rounds in a group, 0: a whole magazine */
+	int   reloadStartAdd;     /* rounds that go in while getting ready */
+	int   clipOnly;           /* no spare magazines: thrown away when used up */
+	int   noPartialReload;    /* only with room for a whole group */
 
 	/* Ammo */
 	int   maxAmmo;
@@ -158,6 +218,13 @@ typedef struct {
 	/* Effects */
 	char  viewFlashEffect[MAX_QPATH];
 	char  worldFlashEffect[MAX_QPATH];
+    /* Sound aliases */
+    char  fireSound[MAX_QPATH];
+    char  lastShotSound[MAX_QPATH];
+    char  reloadSound[MAX_QPATH];
+    char  reloadEmptySound[MAX_QPATH];
+    char  raiseSound[MAX_QPATH];
+    char  putawaySound[MAX_QPATH];
 } weaponDef_t;
 
 /*
@@ -169,6 +236,79 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+typedef struct {
+	vec3_t	velocity;
+	int		fuseMsec;
+	float	radius;		/* of the blast; damage runs from inner to outer */
+	int		inner, outer;
+} missile_t;
+
+void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
+	const vec3_t ownerVelocity, missile_t *missile );
+void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
+	qboolean triggerHeld );
+/* The weapon_t that cgame knows a grenade or rocket by, WP_NONE for others */
+int BG_MissileWeapon( const char *weaponType );
+float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting );
+int BG_WeaponDamageAt( const weaponDef_t *def, float dist );
+
+typedef struct {
+	int			time;		/* msec the weapon is still busy */
+	int			delay;		/* msec until the blow lands */
+	qboolean	held;		/* the button, last step */
+} melee_t;
+
+#define MELEE_EV_START	1
+#define MELEE_EV_HIT	2
+
+int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean button );
+
+/* What other players are told of one command's weapon handling */
+typedef enum {
+	WEAPON_ACT_NONE,
+	WEAPON_ACT_FIRE,
+	WEAPON_ACT_RELOAD_START,
+	WEAPON_ACT_RELOAD_END,
+	WEAPON_ACT_MELEE,
+	WEAPON_ACT_SWITCH
+} weaponAct_t;
+
+weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
+	int reload, qboolean shot );
+const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act );
+float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
+float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
+int BG_WeaponFireMsec( const weaponDef_t *def );
+// is a bolt action being worked, with this much weapon time left?
+qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime );
+// msec from asking for another weapon until it can fire; old may be NULL
+int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def );
+// the ammo carried outside the weapon, for a file that says to give this much
+int BG_WeaponReserve( const weaponDef_t *def, int ammo );
+
+/* a hand grenade between the trigger being pulled and leaving the hand */
+typedef enum {
+	GRENADE_READY, GRENADE_PULLING, GRENADE_HELD, GRENADE_THROWING
+} grenadeState_t;
+
+typedef struct {
+	int			state;		/* grenadeState_t */
+	int			time;		/* msec left of the pull or the throw */
+	int			fuse;		/* msec left */
+	qboolean	cooking;
+} grenade_t;
+
+#define GRENADE_EV_PULL		1
+#define GRENADE_EV_COOK		2
+#define GRENADE_EV_THROW	4	/* it leaves the hand now, with fuse left */
+#define GRENADE_EV_COOKOFF	8	/* it goes off in the hand */
+
+/* held: the trigger is down. toggled: the sights button changed this step. */
+int BG_GrenadeStep( const weaponDef_t *def, grenade_t *grenade, int msec,
+	qboolean held, qboolean toggled, qboolean canStart );
+qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo );
+qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
+	qboolean triggerHeld, qboolean canFire );
 
 /*
  * CoD2-compatible player anim type list loader.

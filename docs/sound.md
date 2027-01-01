@@ -1,0 +1,102 @@
+# Sound
+
+The stock games name every sound by an **alias**. Scripts, weapon files and effects ask for `weap_kar98k_fire`, and alias files say which files that is and how to play them.
+
+iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`) and plays them for your own weapon, footsteps and scripts. The console command `soundalias <name>` lists the rows of a loaded alias and `playalias <name>` plays one.
+
+The retail behaviour below was read from the multiplayer executable of United Offensive (disassembly, not run), and the counts from the stock alias files.
+
+## Files
+
+- `soundloadspecs/mp/<map>.csv` lists the alias files the map uses, one name a line. `soundloadspecs/mp/default.csv` serves maps without one, which includes the CoD1 maps under United Offensive. Call of Duty without United Offensive ships no load specs, so iocod then reads every file in `soundaliases/`.
+- `soundaliases/<file>.csv` holds the aliases. Later pk3 files replace whole files of the same name.
+- The audio is below `sound/`: PCM WAV, and 1107 MP3 files.
+
+A map uses about 2500 rows.
+
+## Alias files
+
+Comma separated, with `"` quoting. A row that starts with `#` or has an empty first field is a comment. The first other row names the columns; `name` and `file` must be among them, the order is free, unknown columns are ignored, and an empty field keeps the default.
+
+| Column | Meaning | Default |
+|---|---|---|
+| `name` | alias, case does not matter | required |
+| `sequence` | tells the rows of one alias apart | 0 |
+| `file` | path below `sound/` | required |
+| `vol_min`, `vol_max` | volume range, may exceed 1 | 1; `vol_max` follows `vol_min` |
+| `pitch_min`, `pitch_max` | speed range | 1; `pitch_max` follows `pitch_min` |
+| `dist_min` | full volume within this many units | 120 |
+| `dist_max` | not started beyond this | five times `dist_min` (the comments in the stock files say "any distance"; the code does not) |
+| `lod_min`, `lod_max` | the row is for a listener in `[lod_min, lod_max)`, such as a distant gunshot | any |
+| `channel` | `auto`, `menu`, `weapon`, `voice`, `item`, `body`, `local`, `music`, `announcer`, `shellshock` | `auto` |
+| `type` | `streamed` or `loaded` | loaded |
+| `loop` | `looping` or `nonlooping` | nonlooping |
+| `probability` | weight when picking a row | 1 |
+| `masterslave` | `master`, or the volume to stay under while a master sound plays | neither |
+| `loadspec` | which maps use the row, see below | all |
+| `subtitle` | text for the line (not read by iocod yet) | none |
+
+### loadspec
+
+A list of words. It is matched with the map name (`mp_foy`, or `menu` in the menus) and with the game directory the map's BSP comes from (`main` or `uo`).
+
+- A list with the map name includes the row.
+- `game_uo` or `game_main` includes it for maps of that game.
+- `all_mp` includes it; `all_sp` does not.
+- `menu` rows are the only ones loaded for the menus.
+- A list that starts with `!` is the reverse: `! airfield game_uo` is every map except `airfield` and UO's.
+
+### Several rows
+
+Rows with one name are variants. Two with the same name and sequence count once: the one from the alias file whose name sorts last wins.
+
+Each play picks one row among those in range of the listener, weighted by `probability`. With three or more in range, the row played last is not played again.
+
+## Playing
+
+- Retail plays at 0.8 of a volume drawn from `vol_min` to `vol_max`, with a pitch drawn from its range.
+- A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
+- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md).
+- Another player's shot, reload and raise play `fireSound`, `reloadSound` and `raiseSound` at their position, from the weapon file of the weapon in their hand. cgame passes the weapon's name and the action to the client, which reads the file.
+
+## MP3
+
+`code/client/snd_codec_mp3.c` decodes with libmpg123 (LGPL 2.1), chosen by the maintainer on 2027-01-01. CMake downloads a pinned release and links it statically (`cmake/libraries/mpg123.cmake`). A sound is decoded whole unless it is ambience or music, and iocod does not stream the others: a file that decodes to more than 8 MB, or a third of the free hunk, is refused with a warning instead of ending the game. Retail streams the aliases marked `streamed`. `USE_INTERNAL_MPG123=OFF` uses the system's `libmpg123` if pkg-config finds one, and `USE_CODEC_MP3=OFF` leaves MP3 out, which is the default for Emscripten. Configuring needs network access the first time. With MSVC, the download is patched to leave out the generic ASM language, which its CMake project enables and MSVC cannot build.
+
+## Footsteps and landings
+
+cgame turns the footstep and fall events into `step_run_<surface>` and `land_<surface>`, from what the player stands on. Bits 20 to 24 of a material's surface flags are the surface type, read from the retail executable's table:
+
+`bark brick carpet cloth concrete dirt flesh foliage glass grass gravel ice metal mud paper plaster rock sand snow water wood asphalt` are 1 to 22. The alias files spell the last one `asphault`. Surfaces with no type use `dirt`, which is a guess. Terrain and curved collision patches take the type from the material their header names.
+
+The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
+
+Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. `step_sprint_*` and `gear_rattle_*` are not used.
+
+## Loop sounds
+
+`ent playLoopSound(alias)` puts the alias name in a `CS_SOUNDS` configstring and its index in the entity's `loopSound`, and `stopLoopSound` clears it. The entity is sent to everyone wherever they are; the client fades it by the alias's distances. Each client draws one row, volume and pitch when the loop starts and keeps them (`SA_Loop`). A name with a dot is a sound file, as movers of the engine use. Players' entities take their loop sound from the player state, so a script's loop on a player is lost.
+
+## Explosions
+
+A grenade or rocket that ends (`EV_MISSILE_HIT`, `MISS`, `MISS_METAL`) plays `grenade_explode_default` or `rocket_explode_default`, and a bounce plays `grenade_bounce_default`. Retail picks `grenade_explode_<surface>`, with the same surface names as footsteps; the events here do not carry the surface yet.
+
+## Script sounds
+
+| Builtin | Sent as | Heard by |
+|---|---|---|
+| `ent playSound(alias)` | server command `snd "alias" entity x y z` | everyone, from where the entity was |
+| `player playLocalSound(alias)` | server command `snd "alias"` to that client | that player |
+| `ambientPlay(alias)`, `ambientStop()` | configstring `CS_MUSIC` | everyone, late joiners too; looped in place of music |
+
+The client engine handles both (`code/client/cl_soundalias.c`); cgame does not see them. The alias is picked on each client, so two players may hear different variants. Retail sends an entity event with an alias index instead.
+
+## Known gaps
+
+- Other players' melee and the end of their reload are silent, and their last round and empty reload sound like any other: the [weapon event](weapons-and-damage.md#what-other-players-are-told) does not carry the clip.
+- The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
+- Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
+- OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
+- The menus' aliases are not loaded.
+- Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.
+- Subtitles and reverb presets (`eagle/*.eal`) are not read.

@@ -83,7 +83,7 @@ void G_ExplodeMissile( gentity_t *ent ) {
 
 	// splash damage
 	if ( ent->splashDamage ) {
-		if( G_RadiusDamage( ent->r.currentOrigin, ent, ent->parent, ent->splashDamage, 0.0f, ent->splashRadius, ent
+		if( G_RadiusDamage( ent->r.currentOrigin, ent, ent->parent, ent->splashDamage, ent->splashMinDamage, ent->splashRadius, ent
 			, ent->splashMethodOfDeath ) ) {
 			g_entities[ent->r.ownerNum].client->accuracy_hits++;
 		}
@@ -277,8 +277,13 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 	other = &g_entities[trace->entityNum];
 
 	// check for bounce
+	// (a CoD grenade bounces off players too)
+#ifdef STANDALONE
+	if ( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) {
+#else
 	if ( !other->takedamage &&
 		( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) ) {
+#endif
 		G_BounceMissile( ent, trace );
 		G_AddEvent( ent, EV_GRENADE_BOUNCE, 0 );
 		return;
@@ -431,7 +436,7 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 
 	// splash damage (doesn't apply to person directly hit)
 	if ( ent->splashDamage ) {
-		if( G_RadiusDamage( trace->endpos, ent, ent->parent, ent->splashDamage, 0.0f, ent->splashRadius,
+		if( G_RadiusDamage( trace->endpos, ent, ent->parent, ent->splashDamage, ent->splashMinDamage, ent->splashRadius,
 			other, ent->splashMethodOfDeath ) ) {
 			if( !hitClient ) {
 				g_entities[ent->r.ownerNum].client->accuracy_hits++;
@@ -478,6 +483,13 @@ void G_RunMissile( gentity_t *ent ) {
 		tr.fraction = 0;
 	}
 	else {
+#ifdef STANDALONE
+		// a rocket flies through trigger volumes, which no trace reports
+		if ( ent->s.pos.trType == TR_LINEAR && ent->damage ) {
+			G_DamageTriggersAlong( ent->r.currentOrigin, tr.endpos,
+				&g_entities[ent->r.ownerNum], ent->damage, ent->methodOfDeath );
+		}
+#endif
 		VectorCopy( tr.endpos, ent->r.currentOrigin );
 	}
 

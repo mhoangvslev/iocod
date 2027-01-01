@@ -6,6 +6,12 @@
 cmake_minimum_required(VERSION 3.25)
 project(iocod-tests LANGUAGES C)
 
+# The MP3 codec needs libmpg123, found or built the same way as for the client.
+# Included before enable_testing() so that mpg123's own tests are not added.
+set(USE_CODEC_MP3 ON)
+set(BUILD_CLIENT ON)
+option(USE_INTERNAL_MPG123 "Build libmpg123 from source" ON)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/libraries/mpg123.cmake)
 enable_testing()
 
 set(CMAKE_C_STANDARD 99)
@@ -42,6 +48,13 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 
+iocod_test(patch_surface)
+iocod_test(weapon_kick ${SOURCE_DIR}/qcommon/bg_kick_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_weapon_kick PRIVATE QAGAME)
+
+iocod_test(reload ${SOURCE_DIR}/qcommon/bg_reload_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_reload PRIVATE QAGAME)
+
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
 iocod_test(damage_trigger ${SOURCE_DIR}/game/g_damage_trigger.c)
@@ -50,6 +63,10 @@ iocod_test(weapon_slot ${SOURCE_DIR}/game/g_weaponslot.c)
 
 iocod_test(scr_startup ${SOURCE_DIR}/game/g_scr_startup.c)
 iocod_test(ai ${SOURCE_DIR}/game/g_ai.c)
+
+iocod_test(soundalias ${SOURCE_DIR}/qcommon/bg_soundalias.c)
+
+iocod_test(sound_command ${SOURCE_DIR}/game/g_sound.c)
 
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
@@ -63,6 +80,8 @@ iocod_test(default_cfg ${SOURCE_DIR}/qcommon/default_cfg.c)
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
 target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/gsc/include)
+iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c)
+target_compile_definitions(test_script_fx PRIVATE QAGAME)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 
 iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
@@ -74,8 +93,14 @@ iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
 iocod_test(nextbundle ${SOURCE_DIR}/renderercommon/tr_nextbundle.c)
 iocod_test(sunfile ${SOURCE_DIR}/renderercommon/tr_sunfile.c)
 iocod_test(xmodelcoll ${SOURCE_DIR}/qcommon/cm_xmodelcoll.c)
+iocod_test(step_sound ${SOURCE_DIR}/cgame/cg_stepsound.c)
+iocod_test(spread ${SOURCE_DIR}/qcommon/bg_spread_cod1.c)
 
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
+
+iocod_test(efx ${SOURCE_DIR}/qcommon/bg_efx.c)
+iocod_test(fxsim ${SOURCE_DIR}/cgame/cg_fxsim.c ${SOURCE_DIR}/qcommon/bg_efx.c)
+target_include_directories(test_fxsim PRIVATE ${SOURCE_DIR}/cgame)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
@@ -126,3 +151,8 @@ iocod_test(xmodel_attach ${SOURCE_DIR}/qcommon/xpose.c)
 iocod_test(xmodel_file ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xanim_file.c
     ${SOURCE_DIR}/qcommon/xpose.c)
 iocod_test(hitbox ${SOURCE_DIR}/qcommon/xpose.c)
+
+iocod_test(mp3 ${CMAKE_CURRENT_SOURCE_DIR}/../code/client/snd_codec_mp3.c)
+target_compile_definitions(test_mp3 PRIVATE USE_CODEC_MP3)
+target_include_directories(test_mp3 PRIVATE ${MPG123_INCLUDE_DIRS})
+target_link_libraries(test_mp3 PRIVATE ${MPG123_LIBRARIES})

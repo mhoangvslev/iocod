@@ -3601,6 +3601,28 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 	// if not defined in the in-memory shader descriptions,
 	// look for a single supported image file
 	//
+#ifdef STANDALONE
+	/* Images that effects draw over the scene, see FX_ShaderName in cgame:
+	 * "$b/" is blended by its alpha, "$a/" is added. No lighting, no depth write. */
+	if ( name[0] == '$' && ( name[1] == 'a' || name[1] == 'b' ) && name[2] == '/' ) {
+		image = R_FindImageFile( name + 3, IMGTYPE_COLORALPHA, IMGFLAG_MIPMAP | IMGFLAG_CLAMPTOEDGE );
+		if ( !image ) {
+			ri.Printf( PRINT_DEVELOPER, "Couldn't find effect image %s\n", name + 3 );
+			shader.defaultShader = qtrue;
+			return FinishShader();
+		}
+		stages[0].bundle[0].image[0] = image;
+		stages[0].active = qtrue;
+		stages[0].rgbGen = CGEN_EXACT_VERTEX;
+		stages[0].alphaGen = AGEN_VERTEX;
+		stages[0].stateBits = GLS_SRCBLEND_SRC_ALPHA |
+			( name[1] == 'a' ? GLS_DSTBLEND_ONE : GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+		shader.cullType = CT_TWO_SIDED;
+		shader.sort = SS_BLEND0;
+		return FinishShader();
+	}
+#endif
+
 	{
 		imgFlags_t flags;
 

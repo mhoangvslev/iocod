@@ -23,6 +23,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_view.c -- setup all the parameters (position, angle, etc)
 // for a 3D rendering
 #include "cg_local.h"
+#include "cg_blob.h"
+#include "cg_fx.h"
 
 
 /*
@@ -612,9 +614,6 @@ static void CG_DamageBlendBlob( void ) {
 		return;
 	}
 
-	if ( !cg.damageValue ) {
-		return;
-	}
 
 	//if (cg.cameraMode) {
 	//	return;
@@ -627,10 +626,9 @@ static void CG_DamageBlendBlob( void ) {
 
 	maxTime = DAMAGE_TIME;
 	t = cg.time - cg.damageTime;
-	if ( t <= 0 || t >= maxTime ) {
+	if ( !CG_DamageBlobShows( cgs.media.viewBloodShader, cg.damageValue, t, maxTime ) ) {
 		return;
 	}
-
 
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_SPRITE;
@@ -886,6 +884,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		CG_AddMarks();
 		CG_AddParticles ();
 		CG_AddLocalEntities();
+#ifdef STANDALONE
+		CG_AddFx();
+#endif
 	}
 	CG_AddViewWeapon( &cg.predictedPlayerState );
 

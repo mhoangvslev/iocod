@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_main.c -- initialization and primary entry point for cgame
 #include "cg_local.h"
+#include "cg_fx.h"
 #ifdef STANDALONE
 #include "cg_scrmsg.h"
 #endif
@@ -746,6 +747,11 @@ static void CG_RegisterSounds( void ) {
 		if ( soundName[0] == '*' ) {
 			continue;	// custom sound
 		}
+#ifdef STANDALONE
+		if ( !strchr( soundName, '.' ) ) {
+			continue;	// a sound alias, not a file
+		}
+#endif
 		cgs.gameSounds[i] = trap_S_RegisterSound( soundName, qfalse );
 	}
 
@@ -1200,6 +1206,11 @@ CG_StartMusic
 void CG_StartMusic( void ) {
 	char	*s;
 	char	parm1[MAX_QPATH], parm2[MAX_QPATH];
+
+#ifdef STANDALONE
+	// the string names a sound alias, which the engine plays
+	return;
+#endif
 
 	// start the background music
 	s = (char *)CG_ConfigString( CS_MUSIC );
@@ -1991,6 +2002,9 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	CG_InitLocalEntities();
 
 	CG_InitMarkPolys();
+#ifdef STANDALONE
+	CG_InitFx();
+#endif
 
 	// remove the last loading update
 	cg.infoScreenText[0] = 0;

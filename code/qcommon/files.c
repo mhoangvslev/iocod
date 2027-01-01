@@ -4341,6 +4341,27 @@ void	FS_FilenameCompletion( const char *dir, const char *ext, char *filter,
 	FS_FreeFileList( filenames );
 }
 
+/*
+=================
+FS_FileGameDir
+
+The game directory the file FS_ReadFile would give comes from, NULL if there is
+no such file
+=================
+*/
+const char *FS_FileGameDir(const char *filename)
+{
+	searchpath_t *search;
+
+	for(search = fs_searchpaths; search; search = search->next)
+	{
+		if(FS_FOpenFileReadDir(filename, search, NULL, qfalse, qfalse) > 0)
+			return search->pack ? search->pack->pakGamename : search->dir->gamedir;
+	}
+
+	return NULL;
+}
+
 const char *FS_GetCurrentGameDir(void)
 {
 	if(fs_gamedirvar->string[0])
