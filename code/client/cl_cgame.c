@@ -832,15 +832,13 @@ void CL_CGameRendering( stereoFrame_t stereo ) {
 	VM_Debug( 0 );
 #ifdef STANDALONE
 	/*
-	 * CoD1 client-side viewmodel path.
-	 * Optional second 2D pass keeps HUD above the weapon.
+	 * CoD1 client-side viewmodel path.  cgame draws only the 3D view above;
+	 * its HUD comes after the weapon so that the weapon cannot cover it.
 	 */
 	CL_DrawViewModel( stereo );
 	CL_DrawWeaponHud();
-	if ( Cvar_VariableIntegerValue( "cl_drawGunPostHud" ) ) {
-		VM_Call( cgvm, CG_DRAW_2D_ONLY, stereo );
-		VM_Debug( 0 );
-	}
+	VM_Call( cgvm, CG_DRAW_2D_ONLY, stereo );
+	VM_Debug( 0 );
 #endif
 }
 

@@ -93,6 +93,7 @@ typedef struct {
     int           height;
     char          text[ 128 ];
     char          shader[ MAX_QPATH ];
+    int           align;   /* x (0 left, 1 centre, 2 right) | y (0 top, 1 middle, 2 bottom) << 2 | bigfixed << 4 */
     G_ScrHudTimerMode_t timerMode;
     int           timerBaseMs;
     int           timerStartMs;
@@ -2690,14 +2691,14 @@ static void G_Scr_Hud_SendUpdateToClient( const G_ScrHudElem_t *hud, int clientN
 
     trap_SendServerCommand(
         clientNum,
-        va( "scr_hud set %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d %d \"%s\" \"%s\"",
+        va( "scr_hud set %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d %d \"%s\" \"%s\" %d",
             hud->id,
             hud->x,
             hud->y,
             hud->scale,
             hud->color[0], hud->color[1], hud->color[2], hud->color[3],
             hud->width, hud->height,
-            safeText, safeShader ) );
+            safeText, safeShader, hud->align ) );
 }
 
 static void G_Scr_Hud_SendUpdate( const G_ScrHudElem_t *hud )
@@ -2831,6 +2832,25 @@ static void G_Scr_Hud_ReadVec3Field( gsc_Context *ctx, int objIdx, const char *n
     gsc_pop( ctx, 1 );
 }
 
+/* index of a string field's value among three choices, 0 when unset */
+static int G_Scr_Hud_ReadChoiceField( gsc_Context *ctx, int objIdx, const char *name,
+    const char *second, const char *third )
+{
+    int choice = 0;
+
+    gsc_object_get_field( ctx, objIdx, name );
+    if ( gsc_type( ctx, -1 ) != GSC_TYPE_UNDEFINED ) {
+        const char *value = gsc_to_string( ctx, -1 );
+        if ( value && !Q_stricmp( value, second ) ) {
+            choice = 1;
+        } else if ( value && !Q_stricmp( value, third ) ) {
+            choice = 2;
+        }
+    }
+    gsc_pop( ctx, 1 );
+    return choice;
+}
+
 static void G_Scr_Hud_ReadCommonFields( gsc_Context *ctx, int selfObjIdx, G_ScrHudElem_t *hud )
 {
     float dim;
@@ -2845,6 +2865,10 @@ static void G_Scr_Hud_ReadCommonFields( gsc_Context *ctx, int selfObjIdx, G_ScrH
     G_Scr_Hud_ReadFloatField( ctx, selfObjIdx, "scale", &hud->scale );
     G_Scr_Hud_ReadFloatField( ctx, selfObjIdx, "alpha", &hud->color[3] );
     G_Scr_Hud_ReadVec3Field( ctx, selfObjIdx, "color", hud->color );
+
+    hud->align = G_Scr_Hud_ReadChoiceField( ctx, selfObjIdx, "alignx", "center", "right" )
+        | G_Scr_Hud_ReadChoiceField( ctx, selfObjIdx, "aligny", "middle", "bottom" ) << 2
+        | G_Scr_Hud_ReadChoiceField( ctx, selfObjIdx, "font", "bigfixed", "smallfixed" ) << 4;
 
     dim = (float)hud->width;
     G_Scr_Hud_ReadFloatField( ctx, selfObjIdx, "width", &dim );

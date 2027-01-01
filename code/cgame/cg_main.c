@@ -1898,6 +1898,11 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	// Load CoD1 font for HUD text
 	Com_Memset( &cgs.hudFont, 0, sizeof( cgs.hudFont ) );
 	trap_R_RegisterFont( "fonts/fontImage", 16, &cgs.hudFont );
+	{
+		char game[MAX_QPATH];
+		trap_Cvar_VariableStringBuffer( "fs_game", game, sizeof( game ) );
+		cgs.uoHud = !Q_stricmp( game, "uo" );
+	}
 	// Stance shaders needed by CG_OwnerDraw stance handler
 	cgs.cod1StanceStand  = trap_R_RegisterShaderNoMip( "gfx/hud/stance_stand" );
 	cgs.cod1StanceCrouch = trap_R_RegisterShaderNoMip( "gfx/hud/stance_crouch" );

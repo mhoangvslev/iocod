@@ -584,67 +584,59 @@ float CL_WeaponCurrentAnimFrame( void )
 }
 
 /* ===========================================================================
-   CL_DrawWeaponHud  -- ammo counter
+   CL_DrawWeaponHud  -- hip fire reticle, and the ammo counts for the HUD menu
    =========================================================================== */
+
+/* One reticle piece, position and size in 640x480 units around the screen centre. */
+static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t shader )
+{
+    float sx = cls.glconfig.vidWidth  / 640.0f;
+    float sy = cls.glconfig.vidHeight / 480.0f;
+
+    re.DrawRotatePic2( ( 320.0f + x - size * 0.5f ) * sx, ( 240.0f + y - size * 0.5f ) * sy,
+                       size * sx, size * sy, 0, 0, 1, 1, angle, shader );
+}
+
+static void DrawReticle( void )
+{
+    const weaponDef_t *d = &cl_weapon.def;
+    float spread, fov, ofs, side;
+
+    if ( cl_weapon.adsFrac > 0.0f ) return;
+
+    spread = ( cl.snap.ps.pm_flags & PMF_PRONE )  ? d->hipSpreadProneMin :
+             ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? d->hipSpreadDuckedMin :
+                                                    d->hipSpreadStandMin;
+    fov = Cvar_VariableValue( "cg_fov" );
+    if ( fov <= 1.0f || fov >= 180.0f ) fov = 80.0f;
+
+    /* where a shot at the edge of the spread cone lands on screen */
+    ofs = 320.0f * tan( DEG2RAD( spread ) ) / tan( DEG2RAD( fov * 0.5f ) );
+    if ( ofs < d->reticleMinOfs ) ofs = d->reticleMinOfs;
+
+    re.SetColor( NULL );
+    if ( d->reticleSide[0] ) {
+        qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
+        side = d->reticleSideSize;
+        DrawReticlePic( 0, ofs + side * 0.5f, side, 0, shader );
+        DrawReticlePic( -ofs - side * 0.5f, 0, side, 90, shader );
+        DrawReticlePic( 0, -ofs - side * 0.5f, side, 180, shader );
+        DrawReticlePic( ofs + side * 0.5f, 0, side, 270, shader );
+    }
+    if ( d->reticleCenter[0] ) {
+        DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
+    }
+}
 
 void CL_DrawWeaponHud( void )
 {
-    char        buf[32];
-    int         cx, cy;
-    int         sw, sh;
-    float       white[4]  = { 1.0f, 1.0f, 1.0f, 1.0f };
-    float       yellow[4] = { 1.0f, 0.8f, 0.2f, 1.0f };
-    float       red[4]    = { 1.0f, 0.2f, 0.2f, 1.0f };
-    qhandle_t   whiteShader;
+    qboolean show = cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL && cl_weapon.active;
 
-    if ( !cl.snap.valid )           return;
-    if ( cl.snap.ps.pm_type != 0 )  return;
+    /* cgame's ammo ownerdraw reads these; empty means nothing to show */
+    Cvar_Set( "cg_weaponClip",    show ? va( "%d", cl_weapon.clipAmmo )    : "" );
+    Cvar_Set( "cg_weaponReserve", show ? va( "%d", cl_weapon.reserveAmmo ) : "" );
 
-    sw = cls.glconfig.vidWidth;
-    sh = cls.glconfig.vidHeight;
-
-    /* ---- Crosshair (simple + shape, hidden during ADS with overlay) ---- */
-    if ( !( cl_weapon.adsActive && cl_weapon.adsOverlay ) ) {
-        int hlen = 10, gap = 3, thick = 2;
-        whiteShader = re.RegisterShader( "white" );
-        re.SetColor( white );
-        cx = sw / 2;
-        cy = sh / 2;
-        /* horizontal arms */
-        re.DrawStretchPic( (float)(cx - hlen - gap), (float)(cy - thick/2),
-                           (float)hlen, (float)thick,
-                           0,0,1,1, whiteShader );
-        re.DrawStretchPic( (float)(cx + gap),        (float)(cy - thick/2),
-                           (float)hlen, (float)thick,
-                           0,0,1,1, whiteShader );
-        /* vertical arms */
-        re.DrawStretchPic( (float)(cx - thick/2), (float)(cy - hlen - gap),
-                           (float)thick, (float)hlen,
-                           0,0,1,1, whiteShader );
-        re.DrawStretchPic( (float)(cx - thick/2), (float)(cy + gap),
-                           (float)thick, (float)hlen,
-                           0,0,1,1, whiteShader );
-        re.SetColor( NULL );
-    }
-
-    if ( !cl_weapon.active ) return;
-
-    /* ---- Ammo counter (bottom-right, CoD1 style) ---- */
-    {
-        float *ammoColor = white;
-        if ( cl_weapon.clipAmmo == 0 )
-            ammoColor = red;
-        else if ( cl_weapon.clipAmmo <= cl_weapon.def.clipSize / 4 )
-            ammoColor = yellow;
-
-        /* Clip count — large */
-        Com_sprintf( buf, sizeof(buf), "%d", cl_weapon.clipAmmo );
-        SCR_DrawBigString( sw - 140, sh - 52, buf, ammoColor[3], qtrue );
-
-        /* Separator + reserve — small */
-        Com_sprintf( buf, sizeof(buf), "/ %d", cl_weapon.reserveAmmo );
-        SCR_DrawSmallStringExt( sw - 80, sh - 36, buf, white, qfalse, qtrue );
-    }
+    if ( show ) DrawReticle();
 }
 
 /* ===========================================================================
@@ -983,8 +975,6 @@ void CL_WeaponCod1_Init( void )
     cl_startWeapon = Cvar_Get( "cl_startWeapon", "", CVAR_ARCHIVE ); // debug override
     cl_viewmodelFov      = Cvar_Get( "cl_viewmodelFov",      "0",       CVAR_ARCHIVE ); /* 0: cg_fov */
     cl_drawGun     = Cvar_Get( "cl_drawGun",     "1",       CVAR_ARCHIVE );
-    /* 0 = suppress Q3 cgame 2D (weapon name, ammo counter, machinegun HUD) */
-    (void)Cvar_Get( "cl_drawGunPostHud", "0", CVAR_ARCHIVE );
     cl_animDebug   = Cvar_Get( "cl_animDebug",   "0",       CVAR_TEMP   );
     cl_gunX        = Cvar_Get( "cl_gunX",        "0",       CVAR_ARCHIVE );
     cl_gunY        = Cvar_Get( "cl_gunY",        "0",       CVAR_ARCHIVE );

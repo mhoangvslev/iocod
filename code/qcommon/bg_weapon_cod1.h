@@ -132,6 +132,13 @@ typedef struct {
 	float hipIdleAmount;
 	float moveSpeedScale;
 
+	/* Hip fire reticle, sizes in 640x480 units */
+	char  reticleCenter[MAX_QPATH];
+	char  reticleSide[MAX_QPATH];
+	float reticleCenterSize;
+	float reticleSideSize;
+	float reticleMinOfs;
+
 	/* Ammo */
 	int   maxAmmo;
 	int   startAmmo;
