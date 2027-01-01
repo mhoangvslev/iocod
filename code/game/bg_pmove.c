@@ -2368,6 +2368,7 @@ static void PM_Weapon( void ) {
 	}
 
 	// check for item using
+#ifndef STANDALONE	// +activate sends this button, and CoD has no holdable items
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE ) {
 		if ( ! ( pm->ps->pm_flags & PMF_USE_ITEM_HELD ) ) {
 			if ( bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_MEDKIT
@@ -2383,6 +2384,7 @@ static void PM_Weapon( void ) {
 	} else {
 		pm->ps->pm_flags &= ~PMF_USE_ITEM_HELD;
 	}
+#endif
 
 
 	// make weapon function

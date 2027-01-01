@@ -183,7 +183,19 @@ static void StartsOnlyOnTheGround(void) {
 	CHECK(Sprinting());
 }
 
+// +activate arrives as BUTTON_USE_HOLDABLE, and CoD has no holdable items:
+// no event, which the client shows as "No item to use"
+static void UseNamesNoItem(void) {
+	int i;
+
+	Spawn();
+	Hold(100, 0, 0, 0, BUTTON_USE_HOLDABLE);
+	for (i = 0; i < MAX_PS_EVENTS; i++)
+		CHECK(ps.events[i] != EV_USE_ITEM0);
+}
+
 int main(void) {
+	UseNamesNoItem();
 	SpeedIsRetails();
 	LastsThreeSeconds();
 	AHeldKeyRecoversNothing();
