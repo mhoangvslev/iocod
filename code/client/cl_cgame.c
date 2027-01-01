@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cl_cgame.c  -- client system interaction with client game
 
 #include "client.h"
+#include "../qcommon/cm_xmodel.h"
 
 #include "../botlib/botlib.h"
 
@@ -245,7 +246,11 @@ void CL_ConfigstringModified( void ) {
 		// parse serverId and other cvars
 		CL_SystemInfoChanged();
 	}
-
+#ifdef STANDALONE
+	else if ( index == CS_AMBIENT ) {
+		CL_StartAmbient();
+	}
+#endif
 }
 
 
@@ -286,6 +291,14 @@ rescan:
 	Cmd_TokenizeString( s );
 	cmd = Cmd_Argv(0);
 	argc = Cmd_Argc();
+
+#ifdef STANDALONE
+	// a script sound: played here, cgame does not see it
+	if ( !strcmp( cmd, "snd" ) ) {
+		CL_SoundCommand();
+		return qfalse;
+	}
+#endif
 
 	if ( !strcmp( cmd, "disconnect" ) ) {
 		// https://zerowing.idsoftware.com/bugzilla/show_bug.cgi?id=552
@@ -471,6 +484,14 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_FS_FCLOSEFILE:
 		FS_FCloseFile( args[1] );
 		return 0;
+#ifdef STANDALONE
+	case CG_S_PLAYALIAS:
+		CL_PlaySoundAlias( VMA(1), VMA(2), args[3] );
+		return 0;
+	case CG_S_ADDLOOPALIAS:
+		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
+		return 0;
+#endif
 	case CG_FS_SEEK:
 		return FS_Seek( args[1], args[2], args[3] );
 	case CG_SENDCONSOLECOMMAND:
@@ -508,6 +529,11 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return CM_PointContents( VMA(1), args[2] );
 	case CG_CM_TRANSFORMEDPOINTCONTENTS:
 		return CM_TransformedPointContents( VMA(1), args[2], VMA(3), VMA(4) );
+	case CG_CM_REGISTERXMODEL:
+		return CM_RegisterXModel( VMA(1) );
+	case CG_CM_XMODELTRACE:
+		CM_XModelTrace( VMA(1), args[2], VMA(3), VMA(4), VMA(5), VMA(6), VMA(7), VMA(8), args[9] );
+		return 0;
 	case CG_CM_BOXTRACE:
 		CM_BoxTrace( VMA(1), VMA(2), VMA(3), VMA(4), VMA(5), args[6], args[7], /*int capsule*/ qfalse );
 		return 0;
@@ -603,6 +629,20 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_DRAWROTATEPIC2:
 		re.DrawRotatePic2( VMF(1), VMF(2), VMF(3), VMF(4), VMF(5), VMF(6), VMF(7), VMF(8), VMF(9), args[10] );
 		return 0;
+#ifdef STANDALONE
+	case CG_R_REGISTERXANIM:
+		return re.RegisterXAnim( VMA(1) );
+	case CG_R_XANIMNUMFRAMES:
+		return re.XAnimNumFrames( args[1] );
+	case CG_R_XANIMFRAMERATE:
+		return re.XAnimFramerate( args[1] );
+	case CG_R_UPDATEXMODELPOSE:
+		re.UpdatePlayerPose( args[1], args[2], VMF(3), args[4], VMF(5) );
+		return 0;
+	case CG_R_ATTACHXMODELPOSE:
+		re.AttachXModelPose( args[1], args[2], VMA(3) );
+		return 0;
+#endif
 	case CG_R_MODELBOUNDS:
 		re.ModelBounds( args[1], VMA(2), VMA(3) );
 		return 0;
@@ -756,6 +796,10 @@ void CL_InitCGame( void ) {
 	mapname = Info_ValueForKey( info, "mapname" );
 	Com_sprintf( cl.mapname, sizeof( cl.mapname ), "maps/%s.bsp", mapname );
 
+#ifdef STANDALONE
+	CL_LoadSoundAliases( mapname );
+#endif
+
 	// load the dll or bytecode
 	interpret = Cvar_VariableValue("vm_cgame");
 	if(cl_connectedToPureServer)
@@ -779,6 +823,10 @@ void CL_InitCGame( void ) {
 	// reset any CVAR_CHEAT cvars registered by cgame
 	if ( !clc.demoplaying && !cl_connectedToCheatServer )
 		Cvar_SetCheatState();
+
+#ifdef STANDALONE
+	CL_StartAmbient();
+#endif
 
 	// we will send a usercmd this frame, which
 	// will cause the server to send us the first snapshot

@@ -28,3 +28,22 @@ qboolean G_PlaceSpawnpoint( vec3_t origin, int passEntityNum, int contentMask, i
 	trap_Trace( &tr, origin, mins, maxs, origin, passEntityNum, contentMask );
 	return !tr.startsolid;
 }
+
+/*
+Maps put vehicles well above the ground and rely on them falling. Until they are
+simulated, drop each from just above its origin to what is under it.
+*/
+void G_DropVehicle( vec3_t origin, int passEntityNum, int contentMask ) {
+	vec3_t	start, end;
+	trace_t	tr;
+
+	VectorCopy( origin, start );
+	start[2] += 64;		// a sunk one comes up
+	VectorCopy( origin, end );
+	end[2] -= 262144;
+	trap_Trace( &tr, start, NULL, NULL, end, passEntityNum, contentMask );
+
+	if ( !tr.startsolid && tr.fraction < 1.0f ) {
+		VectorCopy( tr.endpos, origin );
+	}
+}

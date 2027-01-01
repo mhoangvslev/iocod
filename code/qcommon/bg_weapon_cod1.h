@@ -45,6 +45,7 @@ typedef struct {
 	char  gunModel[MAX_QPATH];    /* viewmodel xmodel (without "xmodel/") */
 	char  handModel[MAX_QPATH];   /* hands xmodel (without "xmodel/") */
 	char  worldModel[MAX_QPATH];  /* world/pickup xmodel (full path, e.g. "xmodel/weapon_colt45") */
+	int   rifleBullet;            /* goes for the dangerous part of a player, not the nearest */
 
 	/* Viewmodel positioning - stance-specific offsets (F/R/U = Forward/Right/Up) */
 	/* Standing position offsets */
@@ -157,6 +158,13 @@ typedef struct {
 	/* Effects */
 	char  viewFlashEffect[MAX_QPATH];
 	char  worldFlashEffect[MAX_QPATH];
+    /* Sound aliases */
+    char  fireSound[MAX_QPATH];
+    char  lastShotSound[MAX_QPATH];
+    char  reloadSound[MAX_QPATH];
+    char  reloadEmptySound[MAX_QPATH];
+    char  raiseSound[MAX_QPATH];
+    char  putawaySound[MAX_QPATH];
 } weaponDef_t;
 
 /*

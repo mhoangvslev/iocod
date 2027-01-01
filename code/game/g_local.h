@@ -155,6 +155,11 @@ struct gentity_s {
 	int			splashMethodOfDeath;
 
 	int			count;
+	// trigger_damage
+	int			accumulate;		// damage needed before it fires
+	int			threshold;		// weakest hit that counts
+	int			damageTaken;
+	qboolean	isDamageTrigger;
 
 	gentity_t	*chain;
 	gentity_t	*enemy;
@@ -522,6 +527,9 @@ const char *BuildShaderStateConfig( void );
 qboolean CanDamage (gentity_t *targ, vec3_t origin);
 void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace );
 #ifdef STANDALONE
+void G_DamageTrigger( gentity_t *self, gentity_t *attacker, int damage, int mod );
+void G_DamageTriggersAlong( const vec3_t start, const vec3_t end, gentity_t *attacker,
+							int damage, int mod );
 void G_ApplyDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, int take, int mod );
 #endif
 void G_Damage (gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod);
@@ -843,6 +851,8 @@ void	trap_GetUserinfo( int num, char *buffer, int bufferSize );
 void	trap_SetUserinfo( int num, const char *buffer );
 void	trap_GetServerinfo( char *buffer, int bufferSize );
 void	trap_SetBrushModel( gentity_t *ent, const char *name );
+qboolean trap_SetXModel( gentity_t *ent, const char *name );
+void G_SetModelCollision( gentity_t *ent );
 void	trap_Trace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask );
 int		trap_PointContents( const vec3_t point, int passEntityNum );
 qboolean trap_InPVS( const vec3_t p1, const vec3_t p2 );

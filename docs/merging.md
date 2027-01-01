@@ -1,32 +1,37 @@
 # Merging
 
-A pull request is merged by the owner unless it meets every condition below. Only then may auto-merge be turned on for it. If a condition cannot be checked, it waits for the owner.
+Pull requests are merged without asking the owner when they meet every condition below. One session does the merging, one stack at a time, so that stacks do not keep making each other rebase. A condition that cannot be checked is not met: the pull request waits.
 
 ## Conditions
 
-1. All platform builds and unit tests pass, with the branch up to date with `main`. GitHub enforces this.
+1. The Linux and Windows MSVC builds and unit tests pass, with the branch up to date with `main`. GitHub enforces this. The other platforms build only after the merge ([build-and-test.md](build-and-test.md#platforms)).
 2. The change includes its own test, shown failing before and passing after.
 3. The load test passes on `mp_carentan` and `mp_foy` in the sandbox (`misc/load_test.py`, [build-and-test.md](build-and-test.md)), and the result is in the pull request. CI has no game data, so this is the only check against real maps.
 4. The scoreboard shows nothing getting worse.
 
-Whoever turns auto-merge on checks 2 to 4 first and says in the pull request what they saw. GitHub does not check them.
+Whoever merges checks 2 to 4 first, and the pull request says what was seen. GitHub does not check them.
+
+Gameplay and visual changes do not wait for a play-test. The owner plays them after the merge, and what they find becomes a fix.
 
 ## These wait for the owner
 
-- Gameplay feel: movement, weapons and vehicles.
-- Visible HUD or rendering changes.
 - Network protocol changes.
 - New dependencies or licences.
 - Changes to CI, to the repository's merge settings or to this rule.
 
 ## How to merge
 
-Squash. Auto-merge is turned on with the squash method (`-f merge_method=squash`). The exception is a merge that brings in upstream history, which keeps a merge commit and waits for the owner.
+Squash, one commit per pull request. The exception is a merge that brings in upstream history, which keeps a merge commit and waits for the owner.
 
 ### Stacked pull requests
 
-A pull request built on another branch does not get auto-merge while its base is not `main`. After the lower one is squash-merged, `main` holds its changes as one new commit that the upper branch does not know about:
+GitHub's native stacks merge from the top: merging a pull request also merges every one below it, one commit each. Merge only as far up as everything meets the conditions.
 
-1. Change the upper pull request's base to `main` before deleting the lower branch.
-2. Run `git rebase --onto origin/main <last commit of the lower branch> <upper branch>`, so only the upper commits remain. This rewrites the branch, so only its author does it.
-3. Check the diff, then run the conditions again.
+The API refuses auto-merge and the ordinary merge call on a stack. Once the checks are green, merge the highest ready pull request with the asynchronous call, pinned to its head, and poll for the result:
+
+```
+gh api -X PUT repos/OWNER/REPO/pulls/NUMBER/merge-async -f merge_method=squash -f sha=HEAD_SHA
+gh api repos/OWNER/REPO/pulls/NUMBER/merge-async/UUID
+```
+
+A stack that has fallen behind `main` is rebased and checked again first. Only its author rewrites its branches, or someone who has told the author.

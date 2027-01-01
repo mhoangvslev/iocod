@@ -2361,6 +2361,18 @@ void Com_Setenv_f(void)
 
 /*
 ==================
+Com_ExecDefaults_f
+
+For the menu's "reset to defaults"
+==================
+*/
+static void Com_ExecDefaults_f(void)
+{
+	Cbuf_ExecuteText(EXEC_INSERT, va("exec %s\n", Com_DefaultConfigName()));
+}
+
+/*
+==================
 Com_ExecuteCfg
 
 For controlling environment variables
@@ -2369,7 +2381,7 @@ For controlling environment variables
 
 void Com_ExecuteCfg(void)
 {
-	Cbuf_ExecuteText(EXEC_NOW, "exec default.cfg\n");
+	Cbuf_ExecuteText(EXEC_NOW, va("exec %s\n", Com_DefaultConfigName()));
 	Cbuf_Execute(); // Always execute after exec to prevent text buffer overflowing
 
 	if(!Com_SafeMode())
@@ -2722,6 +2734,7 @@ void Com_Init( char *commandLine ) {
 	Cmd_AddCommand ("writeconfig", Com_WriteConfig_f );
 	Cmd_SetCommandCompletionFunc( "writeconfig", Cmd_CompleteCfgName );
 	Cmd_AddCommand("game_restart", Com_GameRestart_f);
+	Cmd_AddCommand("exec_defaults", Com_ExecDefaults_f);
 
 	Com_ExecuteCfg();
 

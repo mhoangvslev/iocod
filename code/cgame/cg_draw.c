@@ -46,36 +46,54 @@ char teamChat2[256];
 int CG_Text_Width(const char *text, float scale, int limit);
 int CG_Text_Height(const char *text, float scale, int limit);
 void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style);
+void CG_Text_PaintChar(float x, float y, float width, float height, float scale, float s, float t, float s2, float t2, qhandle_t hShader);
 
-/* the fixed fonts give every character the same room, as for the match clock */
+/* "bigfixed", the match clock: the stock game's heavy 30 point font, every
+   character in the middle of a 16 x 16 cell */
+static void CG_ScrHud_DrawFixed( const cgScrHudElem_t *elem, vec4_t color )
+{
+	const fontInfo_t	*font = &cgs.bigFixedFont;
+	const float		cell = 16.0f;
+	const float		scale = 0.36f * font->glyphScale;
+	int			i, len = strlen( elem->text );
+	float			x = elem->x - len * cell * 0.5f * ( elem->align & 3 );
+	/* the baseline */
+	float			y = elem->y + cell - cell * 0.5f * ( elem->align >> 2 & 3 );
+	vec4_t			shadow = { 0, 0, 0, 0 };
+
+	shadow[3] = color[3];
+	for ( i = 0; i < len; i++ ) {
+		const glyphInfo_t *glyph = &font->glyphs[elem->text[i] & 255];
+		float gx = x + i * cell + ( cell - glyph->imageWidth * scale ) * 0.5f;
+		float gy = y - glyph->top * scale;
+
+		trap_R_SetColor( shadow );
+		CG_Text_PaintChar( gx + 1, gy + 1, glyph->imageWidth, glyph->imageHeight, scale,
+			glyph->s, glyph->t, glyph->s2, glyph->t2, glyph->glyph );
+		trap_R_SetColor( color );
+		CG_Text_PaintChar( gx, gy, glyph->imageWidth, glyph->imageHeight, scale,
+			glyph->s, glyph->t, glyph->s2, glyph->t2, glyph->glyph );
+	}
+	trap_R_SetColor( NULL );
+}
+
 static void CG_ScrHud_DrawText( const cgScrHudElem_t *elem, vec4_t color )
 {
-	qboolean	fixed = ( elem->align >> 4 & 3 ) == 1;		/* bigfixed */
-	float		scale = fixed ? 0.4f : elem->scale;
-	float		advance = 14.4f;
+	float		scale = elem->scale;
 	float		x = elem->x, y = elem->y, width, height;
-	int			i, len = strlen( elem->text );
 	int			ay = elem->align >> 2 & 3;
 
-	width = fixed ? len * advance : CG_Text_Width( elem->text, scale, 0 );
+	if ( ( elem->align >> 4 & 3 ) == 1 ) {		/* bigfixed */
+		CG_ScrHud_DrawFixed( elem, color );
+		return;
+	}
+
+	width = CG_Text_Width( elem->text, scale, 0 );
 	height = CG_Text_Height( "0", scale, 0 );
 	x -= width * 0.5f * ( elem->align & 3 );
 	/* CG_Text_Paint takes the baseline */
 	y += height - height * 0.5f * ay;
-	if ( fixed ) {
-		y += 9;		/* where the stock game puts its big digits */
-	}
-
-	if ( !fixed ) {
-		CG_Text_Paint( x, y, scale, color, elem->text, 0, 0, 0 );
-		return;
-	}
-	for ( i = 0; i < len; i++ ) {
-		char c[2] = { elem->text[i], 0 };
-
-		CG_Text_Paint( x + i * advance + ( advance - CG_Text_Width( c, scale, 0 ) ) * 0.5f, y,
-			scale, color, c, 0, 0, ITEM_TEXTSTYLE_SHADOWED );
-	}
+	CG_Text_Paint( x, y, scale, color, elem->text, 0, 0, 0 );
 }
 
 void CG_ScrHud_Draw( void )

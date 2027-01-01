@@ -244,7 +244,7 @@ PROTOCOL
 ==============================================================
 */
 
-#define	PROTOCOL_VERSION	73	// 72: 32 bit fragment offsets; 73: 20 button bits, movement state
+#define	PROTOCOL_VERSION	74	// 72: 32 bit fragment offsets; 73: 20 button bits, movement state, 74: sprint
 #ifdef STANDALONE
 #define PROTOCOL_LEGACY_VERSION	6	// CoD1 v1.5 protocol
 #else
@@ -743,6 +743,7 @@ void	FS_FilenameCompletion( const char *dir, const char *ext, char *filter,
 		qboolean stripExt, void(*callback)(const char *s), qboolean allowNonPureFilesOnDisk );
 
 const char *FS_GetCurrentGameDir(void);
+const char *FS_FileGameDir(const char *filename);
 qboolean FS_Which(const char *filename, void *searchPath);
 
 /*
@@ -831,6 +832,7 @@ void 		QDECL Com_Printf( const char *fmt, ... ) Q_PRINTF_FUNC(1, 2);
 void 		QDECL Com_DPrintf( const char *fmt, ... ) Q_PRINTF_FUNC(1, 2);
 void 		QDECL Com_Error( int code, const char *fmt, ... ) Q_NO_RETURN Q_PRINTF_FUNC(2, 3);
 void 		Com_Quit_f( void ) Q_NO_RETURN;
+const char	*Com_DefaultConfigName( void );
 void		Com_GameRestart(int checksumFeed, qboolean disconnect);
 
 int			Com_Milliseconds( void );	// will be journaled properly

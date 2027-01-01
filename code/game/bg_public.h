@@ -97,7 +97,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_PARTICLES			(CS_LOCATIONS+MAX_LOCATIONS)
 #define MAX_SCRIPT_MENUS		32
 #define CS_SCRIPT_MENUS			(CS_PARTICLES+MAX_LOCATIONS)
-#define CS_MAX					(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
+// per client: what the player is made of, see bg_character.h
+#define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
+#define CS_MAX					(CS_CHARACTERS+MAX_CLIENTS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
@@ -169,6 +171,7 @@ typedef enum {
 #define PMF_SCOREBOARD		8192	// spectate as a scoreboard
 #define PMF_INVULEXPAND		16384	// invulnerability sphere set to full size
 #define PMF_PRONE			32768	// CoD1: player is in prone stance
+#define PMF_SPRINTING		65536	// UO: sprinting, which also keeps the weapon down
 #define	PMF_ALL_TIMES	(PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK|PMF_TIME_LADDER)
 
 #define	MAXTOUCH	32
@@ -268,6 +271,13 @@ typedef enum {
 #define	EF_FIRING			0x00000100		// for lightning gun
 #define	EF_KAMIKAZE			0x00000200
 #define	EF_MOVER_STOP		0x00000400		// will push otherwise
+#ifdef STANDALONE
+// A player's stance, for the animation others draw.  These take the bits of
+// EF_TICKING, EF_KAMIKAZE and EF_MOVER_STOP, which no CoD1 player has.
+#define	EF_CROUCHING		0x00000002
+#define	EF_PRONE			0x00000200
+#define	EF_ADS				0x00000400		// aiming down the sights, or walking
+#endif
 #define EF_AWARD_CAP		0x00000800		// draw the capture sprite
 #define	EF_TALK				0x00001000		// draw a talk balloon
 #define	EF_CONNECTION		0x00002000		// draw a connection trouble sprite

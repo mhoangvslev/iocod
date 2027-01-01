@@ -47,6 +47,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define SVF_CAPSULE				0x00000400	// use capsule for collision detection instead of bbox
 #define SVF_NOTSINGLECLIENT		0x00000800	// send entity to everyone but one client
 											// (entityShared_t->singleClient)
+#define SVF_XMODEL				0x00001000	// solid by its model's triangles, see trap_SetXModel
 
 
 
@@ -229,6 +230,8 @@ typedef enum {
 	
 	// 1.32
 	G_FS_SEEK,
+
+	G_SET_XMODEL,	// ( gentity_t *ent, const char *name );
 
 	BOTLIB_SETUP = 200,				// ( void );
 	BOTLIB_SHUTDOWN,				// ( void );

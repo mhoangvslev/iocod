@@ -2284,6 +2284,12 @@ void CG_Player( centity_t *cent ) {
 	}
 	ci = &cgs.clientinfo[ clientNum ];
 
+#ifdef STANDALONE
+	// players are CoD models; your own body is drawn by the client
+	CG_DrawCharacter( cent );
+	return;
+#endif
+
 	// it is possible to see corpses from disconnected players that may
 	// not have valid clientinfo
 	if ( !ci->infoValid ) {

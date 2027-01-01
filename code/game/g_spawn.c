@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#ifdef STANDALONE
+#include "g_spawnpoint.h"
+#endif
 #include "g_scr.h"
 
 qboolean	G_SpawnString( const char *key, const char *defaultString, char **out ) {
@@ -106,6 +109,8 @@ field_t fields[] = {
 	{"count", FOFS(count), F_INT},
 	{"health", FOFS(health), F_INT},
 	{"dmg", FOFS(damage), F_INT},
+	{"accumulate", FOFS(accumulate), F_INT},
+	{"threshold", FOFS(threshold), F_INT},
 	{"angles", FOFS(s.angles), F_VECTOR},
 	{"angle", FOFS(s.angles), F_ANGLEHACK},
 	{"targetShaderName", FOFS(targetShaderName), F_STRING},
@@ -185,14 +190,18 @@ void SP_team_neutralobelisk( gentity_t *ent );
 #endif
 void SP_item_botroam( gentity_t *ent ) { }
 
-// CoD compatibility: trigger_damage hurts touching players (like trigger_hurt)
 #ifdef STANDALONE
-void SP_cod_trigger_use( gentity_t *ent );
+// parked, for want of vehicle physics
+void SP_script_vehicle( gentity_t *ent ) {
+	G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
+	SP_misc_model( ent );
+}
 #endif
 
-void SP_cod_trigger_damage( gentity_t *ent ) {
-	SP_trigger_hurt(ent);
-}
+#ifdef STANDALONE
+void SP_cod_trigger_use( gentity_t *ent );
+void SP_cod_trigger_damage( gentity_t *ent );
+#endif
 
 spawn_t	spawns[] = {
 	// info entities don't do anything at all, but provide positional
@@ -283,7 +292,11 @@ spawn_t	spawns[] = {
 	{"script_brushmodel", SP_func_static},
 	{"script_model", SP_misc_model},
 	{"script_origin", SP_info_notnull},
+	#ifdef STANDALONE
 	{"trigger_damage", SP_cod_trigger_damage},
+#else
+	{"trigger_damage", SP_trigger_hurt},
+#endif
 #ifdef STANDALONE
 	{"trigger_use", SP_cod_trigger_use},
 #else
@@ -301,7 +314,11 @@ spawn_t	spawns[] = {
 	{"props_skyportal", SP_info_null},
 	{"info_vehicle_node", SP_path_corner},
 	{"info_vehicle_node_rotate", SP_path_corner},
+	#ifdef STANDALONE
+	{"script_vehicle", SP_script_vehicle},
+#else
 	{"script_vehicle", SP_misc_model},
+#endif
 	{"misc_gamemodel", SP_static_model},
 
 	// Additional CoD1 entities

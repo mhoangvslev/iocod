@@ -1218,6 +1218,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 	{
 		RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
 
+		RB_SunFx();
+
 		if (r_drawSun->integer)
 		{
 			RB_DrawSun(0.1f, tr.sunShader);

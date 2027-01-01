@@ -746,6 +746,11 @@ static void CG_RegisterSounds( void ) {
 		if ( soundName[0] == '*' ) {
 			continue;	// custom sound
 		}
+#ifdef STANDALONE
+		if ( !strchr( soundName, '.' ) ) {
+			continue;	// a sound alias, not a file
+		}
+#endif
 		cgs.gameSounds[i] = trap_S_RegisterSound( soundName, qfalse );
 	}
 
@@ -1200,6 +1205,11 @@ CG_StartMusic
 void CG_StartMusic( void ) {
 	char	*s;
 	char	parm1[MAX_QPATH], parm2[MAX_QPATH];
+
+#ifdef STANDALONE
+	// the string names a sound alias, which the engine plays
+	return;
+#endif
 
 	// start the background music
 	s = (char *)CG_ConfigString( CS_MUSIC );
@@ -1913,6 +1923,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	// Load CoD1 font for HUD text
 	Com_Memset( &cgs.hudFont, 0, sizeof( cgs.hudFont ) );
 	trap_R_RegisterFont( "fonts/fontImage", 16, &cgs.hudFont );
+	trap_R_RegisterFont( "fonts/fontImage", 30, &cgs.bigFixedFont );
 	CG_LoadScriptMessages();
 	{
 		char game[MAX_QPATH];

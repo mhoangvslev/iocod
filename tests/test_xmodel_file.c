@@ -1,0 +1,141 @@
+// xmodelparts and xanim files, as the renderer and the game module both read them
+#include <math.h>
+#include <stdlib.h>
+#include "q_shared.h"
+#include "xmodel_file.h"
+#include "xanim_file.h"
+#include "test.h"
+
+static byte	file[1024];
+static int	len;
+
+static void U8( int v ) { file[len++] = (byte)v; }
+static void U16( int v ) { U8( v ); U8( v >> 8 ); }
+static void F32( float f ) {
+	union { float f; unsigned int i; } u;
+
+	u.f = f;
+	U16( u.i & 0xffff );
+	U16( u.i >> 16 );
+}
+static void Str( const char *s ) {
+	do {
+		U8( *s );
+	} while ( *s++ );
+}
+
+// one root bone and a child ten units above it, turned half way round z
+static void Parts( void ) {
+	len = 0;
+	U16( 0x0E );
+	U16( 1 );		// bones with a parent
+	U16( 1 );		// roots
+	U8( 0 );
+	F32( 0 ); F32( 0 ); F32( 10 );
+	U16( 0 ); U16( 0 ); U16( 32767 );
+	Str( "root" );
+	F32( 0 ); F32( 0 ); F32( 0 ); F32( 0 ); F32( 0 ); F32( 0 );
+	Str( "head" );
+	F32( -1 ); F32( -2 ); F32( -3 ); F32( 4 ); F32( 5 ); F32( 6 );
+	U8( 5 );		// part classification, one for each bone
+	U8( 2 );
+}
+
+static void ReadsBonesBoundsAndClasses( void ) {
+	xmBone_t		bones[4];
+	xmBoneBox_t		boxes[4];
+
+	Parts();
+	CHECK( XModel_ReadParts( file, len, bones, boxes, 4 ) == 2 );
+	CHECK( !strcmp( bones[0].name, "root" ) && bones[0].parent == -1 );
+	CHECK( !strcmp( bones[1].name, "head" ) && bones[1].parent == 0 );
+	CHECK( bones[1].wTrans[2] == 10.0f );
+	CHECK( fabs( bones[1].wRot[3] - 1.0f ) < 0.001f );
+	CHECK( boxes[1].mins[1] == -2.0f && boxes[1].maxs[2] == 6.0f );
+	CHECK( boxes[0].partClass == 5 && boxes[1].partClass == 2 );
+	// the renderer has no use for the boxes
+	CHECK( XModel_ReadParts( file, len, bones, NULL, 4 ) == 2 );
+}
+
+static void RefusesAnotherVersionAndAShortFile( void ) {
+	xmBone_t	bones[4];
+
+	Parts();
+	file[0] = 20;
+	CHECK( XModel_ReadParts( file, len, bones, NULL, 4 ) < 0 );
+	CHECK( XModel_ReadParts( file, 3, bones, NULL, 4 ) < 0 );
+}
+
+static void ReadsTheLodNames( void ) {
+	char	names[XMODEL_MAX_LODS][MAX_QPATH];
+	vec3_t	mins, maxs;
+	xmR_t	r;
+	int		i, numLods;
+
+	len = 0;
+	U16( 0x0E );
+	for ( i = 0; i < 6; i++ ) {
+		F32( (float)i );
+	}
+	F32( 100 ); Str( "body_lod0" );
+	F32( 500 ); Str( "body_lod1" );
+	F32( 0 ); Str( "" );
+	xmR_init( &r, file, len );
+	CHECK( XModel_ReadLods( &r, names, &numLods, mins, maxs ) );
+	CHECK( numLods == 2 && !strcmp( names[0], "body_lod0" ) );
+	CHECK( mins[2] == 2.0f && maxs[0] == 3.0f );
+}
+
+static int	allocations;
+
+static void *Alloc( int size ) { allocations++; return malloc( size ); }
+static void Release( void *p ) { allocations--; free( p ); }
+
+// one part with two translation keys, ten frames apart
+static void Anim( void ) {
+	len = 0;
+	U16( 0x0E );
+	U16( 11 );		// frames
+	U16( 1 );		// parts
+	U8( 0 );		// no loop, no delta
+	U16( 30 );
+	U8( 0 );		// flip flags
+	U8( 0 );		// one-component rotation flags
+	Str( "head" );
+	U16( 0 );		// no rotation keys
+	U16( 2 );
+	U8( 0 ); U8( 10 );
+	F32( 0 ); F32( 0 ); F32( 0 );
+	F32( 20 ); F32( 0 ); F32( 0 );
+	U8( 0 );		// no notes
+}
+
+static void ReadsAndEvaluatesAnAnimation( void ) {
+	xmBone_t	bones[2];
+	xaAnim_t	*anim;
+
+	Anim();
+	anim = XAnim_Read( file, len, Alloc, Release );
+	CHECK( anim != NULL );
+	CHECK( anim->numFrames == 11 && anim->framerate == 30 );
+	memset( bones, 0, sizeof( bones ) );
+	strcpy( bones[0].name, "root" );
+	strcpy( bones[1].name, "Head" );
+	bones[0].parent = -1;
+	bones[1].parent = 0;
+	bones[0].lRot[0] = bones[1].lRot[0] = 1.0f;
+	XAnim_Eval( anim, 2.5f, bones, 2 );
+	CHECK( fabs( bones[1].wTrans[0] - 5.0f ) < 0.01f );
+	XAnim_Eval( anim, 50.0f, bones, 2 );
+	CHECK( fabs( bones[1].wTrans[0] - 20.0f ) < 0.01f );
+	XAnim_Free( anim, Release );
+	CHECK( allocations == 0 );
+}
+
+int main( void ) {
+	ReadsBonesBoundsAndClasses();
+	RefusesAnotherVersionAndAShortFile();
+	ReadsTheLodNames();
+	ReadsAndEvaluatesAnAnimation();
+	return TEST_RESULT();
+}

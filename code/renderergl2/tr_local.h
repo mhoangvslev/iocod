@@ -31,6 +31,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../renderercommon/tr_common.h"
 #include "tr_extratypes.h"
 #include "tr_extramath.h"
+#include "../renderercommon/tr_sunfile.h"
 #include "tr_fbo.h"
 #include "tr_postprocess.h"
 #include "../renderercommon/iqm.h"
@@ -1614,6 +1615,20 @@ typedef struct {
 	shader_t				*sunShader;
 	shader_t				*sunFlareShader;
 
+	// the Call of Duty sun (tr_sunfx.c)
+	char					sunFxName[MAX_QPATH];	// "sunfile" of the sky shader
+	vec3_t					sunFxDir;				// worldspawn "sundirection"
+	qboolean				sunFxHasDir;
+	qboolean				sunFxLoaded;
+	sunFile_t				sunFx;
+	shader_t				*sunSpriteShader;
+	shader_t				*sunLensShader;
+	GLuint					sunFxQuery[2];
+	float					sunFxQueryPixels[2];	// 0: no result to read
+	int						sunFxQueryIndex;
+	int						sunFxTime;
+	float					sunFxFlare, sunFxBlind, sunFxGlare;	// 0..1, fading
+
 	int						numLightmaps;
 	int						lightmapSize;
 	image_t					**lightmaps;
@@ -2140,6 +2155,11 @@ void RB_StageIteratorLightmappedMultitexture( void );
 void RB_AddQuadStamp( vec3_t origin, vec3_t left, vec3_t up, float color[4] );
 void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, float color[4], float s1, float t1, float s2, float t2 );
 void RB_InstantQuad( vec4_t quadVerts[4] );
+
+extern cvar_t	*r_sunEffects;
+void R_LoadSunFx( void );
+void R_ShutdownSunFx( void );
+void RB_SunFx( void );
 //void RB_InstantQuad2(vec4_t quadVerts[4], vec2_t texCoords[4], vec4_t color, shaderProgram_t *sp, vec2_t invTexRes);
 void RB_InstantQuad2(vec4_t quadVerts[4], vec2_t texCoords[4]);
 
