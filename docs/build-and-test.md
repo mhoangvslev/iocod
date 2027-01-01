@@ -19,6 +19,9 @@ python misc/load_test.py --data <game data folder>
 
 Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, script error or too few frames. It does not cover a client or a player.
 
+## Sandbox
+`container/sandbox/sandbox.py` runs a client, a server or the stock game in Docker, off your desktop: scripted keys, mouse and screenshots. See [container/sandbox](../container/sandbox/README.md). It builds the Linux version only.
+
 ## Platforms
 Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS are untested.
 
