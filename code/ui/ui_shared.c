@@ -724,6 +724,10 @@ void Item_SetScreenCoords(itemDef_t *item, float x, float y) {
     y += item->window.borderSize;
   }
 
+#ifdef STANDALONE
+  x += item->window.origin[0];
+  y += item->window.origin[1];
+#endif
   item->window.rect.x = x + item->window.rectClient.x;
   item->window.rect.y = y + item->window.rectClient.y;
   item->window.rect.w = item->window.rectClient.w;
@@ -2791,6 +2795,17 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 		return;
 	}
 
+	if (down) {
+		for (i = 0; i < menu->numExecKeys; i++) {
+			if (menu->execKeys[i] == key) {
+				itemDef_t it;
+				it.parent = menu;
+				Item_RunScript(&it, menu->execScripts[i]);
+				return;
+			}
+		}
+	}
+
 	// see if the mouse is within the window bounds and if so is this a mouse click
 	if (down && !(menu->window.flags & WINDOW_POPUP) && !Rect_ContainsPoint(&menu->window.rect, DC->cursorx, DC->cursory)) {
 		static qboolean inHandleKey = qfalse;
@@ -3012,6 +3027,12 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item) {
 	else {
 		textPtr = item->text;
 	}
+#ifdef STANDALONE
+	// wrap the words of the string, not its "@REFERENCE"
+	if (textPtr[0] == '@' && DC->localize) {
+		textPtr = DC->localize(textPtr + 1);
+	}
+#endif
 	if (*textPtr == '\0') {
 		return;
 	}
@@ -3031,7 +3052,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item) {
 			newLineWidth = textWidth;
 		}
 		textWidth = DC->textWidth(buff, item->textscale, 0);
-		if ( (newLine && textWidth > item->window.rect.w) || *p == '\n' || *p == '\0') {
+		if ( (newLine && item->window.rect.w > 0 && textWidth > item->window.rect.w) || *p == '\n' || *p == '\0') {
 			if (len) {
 				if (item->textalignment == ITEM_ALIGN_LEFT) {
 					item->textRect.x = item->textalignx;
@@ -5032,11 +5053,13 @@ qboolean ItemParse_cvar( itemDef_t *item, int handle ) {
 }
 
 #ifdef STANDALONE
-/* CoD1 extension: "origin x y" — 2D offset used for sub-window anchoring; parse and ignore */
+/* CoD1 extension: "origin x y", added to the item's rect (Item_SetScreenCoords) */
 qboolean ItemParse_origin( itemDef_t *item, int handle ) {
 	float x, y;
 	if (!PC_Float_Parse(handle, &x)) return qfalse;
 	if (!PC_Float_Parse(handle, &y)) return qfalse;
+	item->window.origin[0] = x;
+	item->window.origin[1] = y;
 	return qtrue;
 }
 
@@ -5902,33 +5925,22 @@ qboolean MenuParse_fadeCycle( itemDef_t *item, int handle ) {
 	return qtrue;
 }
 
-// CoD1: execKey menu keyword parser (key bindings)
-// This is a no-op that just skips over the execKey block to avoid parse errors
-// Full implementation would store key bindings and execute them when keys are pressed
+// CoD: execKey "1" { script } runs the script when the key is pressed (number keys
+// of the team and weapon menus). Only single character keys are bound.
 qboolean MenuParse_execKey( itemDef_t *item, int handle ) {
+	menuDef_t *menu = (menuDef_t*)item;
 	pc_token_t token;
-	// execKey "keyname" { ... }
-	// Read the key name
-	if (!trap_PC_ReadToken(handle, &token)) {
+	const char *script;
+
+	if (!trap_PC_ReadToken(handle, &token) || !PC_Script_Parse(handle, &script)) {
 		return qfalse;
 	}
-	// Read the opening brace
-	if (!trap_PC_ReadToken(handle, &token)) {
-		return qfalse;
+	if (token.string[0] && !token.string[1] && menu->numExecKeys < MAX_EXEC_KEYS) {
+		menu->execKeys[menu->numExecKeys] = tolower((unsigned char)token.string[0]);
+		menu->execScripts[menu->numExecKeys] = script;
+		menu->numExecKeys++;
 	}
-	if (token.string[0] != '{') {
-		return qfalse;
-	}
-	// Skip to matching closing brace
-	int depth = 1;
-	while (depth > 0 && trap_PC_ReadToken(handle, &token)) {
-		if (token.string[0] == '{') {
-			depth++;
-		} else if (token.string[0] == '}') {
-			depth--;
-		}
-	}
-	return (depth == 0);
+	return qtrue;
 }
 
 

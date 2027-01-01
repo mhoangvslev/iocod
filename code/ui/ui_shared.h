@@ -37,6 +37,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define MAX_MENUS 64
 #define MAX_MENUITEMS 96
 #define MAX_COLOR_RANGES 10
+#define MAX_EXEC_KEYS 24
 #define MAX_OPEN_MENUS 16
 
 #define WINDOW_MOUSEOVER			0x00000001	// mouse is over it, non exclusive
@@ -143,6 +144,9 @@ typedef struct {
   vec4_t borderColor;             // border color
   vec4_t outlineColor;            // border color
   qhandle_t background;           // background asset  
+#ifdef STANDALONE
+  vec2_t origin;                  // CoD "origin": added to the rect
+#endif
 } windowDef_t;
 
 typedef windowDef_t Window;
@@ -273,6 +277,9 @@ typedef struct {
   vec4_t focusColor;								// focus color for items
   vec4_t disableColor;							// focus color for items
   itemDef_t *items[MAX_MENUITEMS];	// items this menu contains   
+  int execKeys[MAX_EXEC_KEYS];		// CoD "execKey": run a script on a key
+  const char *execScripts[MAX_EXEC_KEYS];
+  int numExecKeys;
 } menuDef_t;
 
 typedef struct {
@@ -326,6 +333,9 @@ typedef struct {
   void (*drawHandlePic) (float x, float y, float w, float h, qhandle_t asset);
   void (*drawStretchPic) (float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader );
   void (*drawText) (float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style );
+#ifdef STANDALONE
+  const char *(*localize) (const char *reference);  // "@REFERENCE" without the @; may be NULL
+#endif
   int (*textWidth) (const char *text, float scale, int limit);
   int (*textHeight) (const char *text, float scale, int limit);
   qhandle_t (*registerModel) (const char *p);
