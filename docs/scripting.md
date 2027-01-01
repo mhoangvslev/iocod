@@ -8,11 +8,17 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 ## Script layer (`code/game/g_scr.c`, standalone only)
 - `G_Scr_Init` compiles the gametype, `_callbacksetup` and map scripts and runs them; `G_RunFrame` ticks them.
 - Gametypes: dm, tdm, hq, sd, re, bel. UO's ctf, dom and bas fall back to dm.
-- Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin` and `menuresponse`.
+- Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
 - The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|look|aim|goto|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
 - Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
+
+## Triggers
+- `trigger_multiple` and `trigger_once` raise `trigger` on the trigger, with the player, when walked into. They keep the Quake 3 `wait` (0.5 s unless the map says otherwise); retail's rate has not been measured.
+- `trigger_use` is an unseen volume that raises `trigger` on the use key, within 128 units of its origin and roughly faced.
+- CoD's spawnflags are not read as Quake 3 team filters, which had kept the `mp_hurtgen` minefields from ever firing.
+- Not raised: `trigger_damage`, `trigger_hurt` and `trigger_lookat`.
 
 ## Player damage
 - `G_Damage` computes the hit location, then calls `CodeCallback_PlayerDamage` through `gsc_call_now`, which runs it up to its first `wait` before returning. The script applies the damage with `finishPlayerDamage`, changed or not, or blocks it by not calling it. It may apply it to another player (reflected friendly fire).
@@ -35,7 +41,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - A debug workaround for `game["menu_team"]` is still in the code.
 
 ## Tested
-`misc/load_test.py`, `mp_carentan` and `mp_foy`. With `--players`, a two-client dm match on `mp_foy`, including that shots do nothing during a ceasefire (the stock damage callback drops them).
+`misc/load_test.py`, `mp_carentan` and `mp_foy`. With `--players`, a two-client dm match on `mp_foy`, including that shots do nothing during a ceasefire (the stock damage callback drops them). With `--triggers`, the `trigger` notify from a `trigger_multiple` and a `trigger_use` on `mp_carentan` and a minefield on `mp_hurtgen`.
 
 ## UO needs
 

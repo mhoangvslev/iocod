@@ -27,6 +27,8 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
                          int hitLoc );
 
 /* Called on damage so scripts can handle CodeCallback_PlayerDamage */
+/* raises the "trigger" notify on a trigger, with the player */
+void G_Scr_Trigger( gentity_t *trigger, gentity_t *player );
 qboolean G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacker,
                          int damage, int dflags, int mod, const char *weapon,
                          vec3_t point, vec3_t dir, int hitLoc );
@@ -51,6 +53,7 @@ void G_Scr_SetEntitySpawnVars( gentity_t *ent );
 #define G_Scr_PlayerDisconnect(n)     ((void)0)
 #define G_Scr_PlayerSpawn(n)          ((void)0)
 #define G_Scr_PlayerKilled(a,b,c,d,e,f,g,h)     ((void)0)
+#define G_Scr_Trigger(a,b) ((void)0)
 #define G_Scr_PlayerDamage(a,b,c,d,e,f,g,h,i,j) (qfalse)
 #define G_Scr_EntitySpawned(e)        ((void)0)
 #define G_Scr_EntityFreed(e)          ((void)0)

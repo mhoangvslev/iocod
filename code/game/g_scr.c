@@ -5107,6 +5107,25 @@ static void G_Scr_NotifyPlayer( int clientNum, const char *eventName, int numArg
     gsc_pop( g_scrCtx, 1 );
 }
 
+void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
+{
+    int clientNum, entNum, top;
+
+    /* an entity that no script has asked for has nothing waiting on it */
+    if ( !g_scrActive || !g_scrCtx ||
+         !G_Scr_GetEntityNum( trigger, &entNum ) || !g_scrEntityObjAlive[ entNum ] ||
+         !G_Scr_GetClientNumForEntity( player, &clientNum ) ||
+         g_scrPlayerRefs[ clientNum ] == GSC_NOREF ) {
+        return;
+    }
+
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, trigger );
+    gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
+    gsc_notify( g_scrCtx, top, "trigger", 1 );
+    gsc_pop( g_scrCtx, 1 );
+}
+
 void G_Scr_PlayerConnect( int clientNum )
 {
     if ( !g_scrActive || !g_scrCtx ) {

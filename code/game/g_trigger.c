@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#include "g_scr.h"
 
 
 void InitTrigger( gentity_t *self ) {
@@ -48,6 +49,12 @@ void multi_trigger( gentity_t *ent, gentity_t *activator ) {
 		return;		// can't retrigger until the wait is over
 	}
 
+#ifdef STANDALONE
+	// CoD's trigger spawnflags are not Quake's team filters
+	if ( activator->client ) {
+		G_Scr_Trigger( ent, activator );
+	}
+#else
 	if ( activator->client ) {
 		if ( ( ent->spawnflags & 1 ) &&
 			activator->client->sess.sessionTeam != TEAM_RED ) {
@@ -58,6 +65,7 @@ void multi_trigger( gentity_t *ent, gentity_t *activator ) {
 			return;
 		}
 	}
+#endif
 
 	G_UseTargets (ent, ent->activator);
 
@@ -108,6 +116,24 @@ void SP_trigger_multiple( gentity_t *ent ) {
 }
 
 
+
+#ifdef STANDALONE
+static void Use_CodTrigger( gentity_t *self, gentity_t *other, gentity_t *activator ) {
+	if ( activator && activator->client ) {
+		G_Scr_Trigger( self, activator );
+	}
+}
+
+/*
+CoD trigger_use: an unseen volume that a player activates with the use key.
+Scripts wait for its "trigger" notify.
+*/
+void SP_cod_trigger_use( gentity_t *ent ) {
+	InitTrigger( ent );
+	ent->use = Use_CodTrigger;
+	trap_LinkEntity( ent );
+}
+#endif
 
 /*
 ==============================================================================
