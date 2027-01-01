@@ -18,9 +18,11 @@ cgame (`cg_character.c`) poses the body with a stock animation and skins every o
 - **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
 - **Named tag** (the weapon, `tag_weapon_right`): the root bone goes to that bone of the body.
 
+The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`). The local third-person path still takes them as positions.
+
 A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`).
 
-Known gaps: standing idle (`pb_stand_alert`) whatever the player does, dead players are not drawn, no corpses, no shadow or chat icon, lit fullbright like other xmodels. Not yet compared with the stock game.
+Known gaps: standing idle (`pb_stand_alert`) whatever the player does, dead players are not drawn, no corpses, no shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` and `mp_foy` with a test client; not yet compared side by side with the stock game.
 
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.

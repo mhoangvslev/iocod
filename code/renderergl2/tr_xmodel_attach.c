@@ -53,3 +53,20 @@ void XModel_AttachBones( const xmBone_t *parent, int numParent,
 		}
 	}
 }
+
+void XModel_OffsetPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        int anim, float frame, xmBone_t *out ) {
+	int i;
+
+	// CoD animation translations are offsets from the bind pose.  The evaluator
+	// writes the bones that have keys, so start from nothing and add the bind pose.
+	memcpy( out, bind, sizeof( *out ) * numBones );
+	for ( i = 0; i < numBones; i++ ) {
+		VectorClear( out[i].lTrans );
+	}
+	eval( anim, frame, out, numBones );
+	for ( i = 0; i < numBones; i++ ) {
+		VectorAdd( out[i].lTrans, bind[i].lTrans, out[i].lTrans );
+	}
+}
