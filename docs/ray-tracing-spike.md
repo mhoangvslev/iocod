@@ -111,7 +111,7 @@ window. The console prints the position and angles, to repeat a view. `RTSPIKE_V
 the Vulkan validation layer.
 
 ## How it works
-- One compute shader (`rtspike.comp`) traces everything, including what the camera sees. This is
+- One compute shader (`code/rtworld/rt_world.comp`) traces everything, including what the camera sees. This is
   not how a game renderer would draw the first hit; it keeps the spike small.
 - Each sample traces a path: the sun or moon and each lamp in range from the surface seen, then up
   to two bounces off other surfaces, which also collect sky light. With bounce off, one sky ray and

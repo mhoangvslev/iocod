@@ -99,6 +99,17 @@ typedef struct {
 	VkDeviceSize size;
 } buffer_t;
 
+static int HasMemory(uint32_t bits, VkMemoryPropertyFlags want) {
+	VkPhysicalDeviceMemoryProperties props;
+	uint32_t i;
+
+	vkGetPhysicalDeviceMemoryProperties(rtPhysical, &props);
+	for (i = 0; i < props.memoryTypeCount; i++)
+		if ((bits & (1u << i)) && (props.memoryTypes[i].propertyFlags & want) == want)
+			return 1;
+	return 0;
+}
+
 static uint32_t MemoryType(uint32_t bits, VkMemoryPropertyFlags want) {
 	VkPhysicalDeviceMemoryProperties props;
 	uint32_t i;
@@ -127,9 +138,12 @@ static buffer_t CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, int ho
 	flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
 	alloc.pNext = &flags;
 	alloc.allocationSize = need.size;
-	alloc.memoryTypeIndex = MemoryType(need.memoryTypeBits, hostVisible
-		? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-		: VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+	// what the host reads every frame should be in cached memory: uncached reads are very slow
+	alloc.memoryTypeIndex = MemoryType(need.memoryTypeBits, !hostVisible ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
+		: VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
+		  (hostVisible == 2 && HasMemory(need.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+			VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT)
+			? VK_MEMORY_PROPERTY_HOST_CACHED_BIT : 0));
 	VK(vkAllocateMemory(rtDevice, &alloc, NULL, &b.memory));
 	VK(vkBindBufferMemory(rtDevice, b.buffer, b.memory, 0));
 	address.buffer = b.buffer;
@@ -783,8 +797,8 @@ void RT_Load(const rtScene_t *scene, uint32_t w, uint32_t h) {
 	traceWidth = w;
 	traceHeight = h;
 	CreatePipeline(scene, &gpu);
-	readColour = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 1);
-	readDepth = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 1);
+	readColour = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 2);
+	readDepth = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 2);
 	VK(vkMapMemory(rtDevice, readColour.memory, 0, VK_WHOLE_SIZE, 0, (void **)&colourPixels));
 	VK(vkMapMemory(rtDevice, readDepth.memory, 0, VK_WHOLE_SIZE, 0, (void **)&depthPixels));
 }

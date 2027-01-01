@@ -25,7 +25,7 @@ models, effects, marks, sky and HUD are drawn over it as before. See docs/ray-tr
 
 #define MAX_RT_LAMPS 256
 
-static cvar_t *r_rayTracing, *r_rtHour, *r_rtSamples, *r_rtScale;
+static cvar_t *r_rayTracing, *r_rtHour, *r_rtSamples, *r_rtScale, *r_rtExposure;
 
 static struct {
 	qboolean loaded, failed;
@@ -36,7 +36,7 @@ static struct {
 	unsigned char *colour;
 	float *depth;
 	GLuint textures[2], program, vao;
-	GLint projection;
+	GLint projection, tracedSky;
 	rtPush_t last;
 	uint32_t frame;
 	float exposure;
@@ -56,6 +56,8 @@ void R_RT_Register( void ) {
 	r_rtHour = ri.Cvar_Get( "r_rtHour", "-1", CVAR_ARCHIVE );		// -1: the map's own sun
 	r_rtSamples = ri.Cvar_Get( "r_rtSamples", "2", CVAR_ARCHIVE );
 	r_rtScale = ri.Cvar_Get( "r_rtScale", "1", CVAR_ARCHIVE | CVAR_LATCH );
+	// brightness of the traced world; the viewer's own would be 1, about twice as light as the game
+	r_rtExposure = ri.Cvar_Get( "r_rtExposure", "0.3", CVAR_ARCHIVE );
 }
 
 void R_RT_Unload( void ) {
@@ -323,12 +325,14 @@ static void CreateComposite( void ) {
 		"#version 150\n"
 		"uniform sampler2D colour, distance;\n"
 		"uniform vec2 projection;\n"
+		"uniform bool tracedSky;\n"
 		"in vec2 uv;\n"
 		"out vec4 outColor;\n"
 		"void main() {\n"
 		"	float d = texture(distance, uv).r;\n"
-		"	if (d <= 0.0) discard;\n"		// sky: GL draws its own
-		"	gl_FragDepth = clamp((projection.y - projection.x * d) / d * 0.5 + 0.5, 0.0, 0.999999);\n"
+		"	if (d <= 0.0 && !tracedSky) discard;\n"		// sky: GL draws its own
+		"	gl_FragDepth = d <= 0.0 ? 0.999999\n"
+		"		: clamp((projection.y - projection.x * d) / d * 0.5 + 0.5, 0.0, 0.999999);\n"
 		"	outColor = vec4(texture(colour, uv).rgb, 1.0);\n"
 		"}\n";
 	const GLuint vs = Compile( GL_VERTEX_SHADER, vertex ), fs = Compile( GL_FRAGMENT_SHADER, fragment );
@@ -345,6 +349,7 @@ static void CreateComposite( void ) {
 	if ( !ok )
 		RT_Fail( "the compositing shader does not link" );
 	rt.projection = qglGetUniformLocation( rt.program, "projection" );
+	rt.tracedSky = qglGetUniformLocation( rt.program, "tracedSky" );
 	GL_BindNullProgram();
 	qglUseProgram( rt.program );
 	qglUniform1i( qglGetUniformLocation( rt.program, "colour" ), 0 );
@@ -428,7 +433,7 @@ qboolean RB_RT_DrawWorld( void ) {
 	rt.frame = memcmp( &push, &rt.last, sizeof( push ) ) ? 0 : rt.frame + 1;
 	rt.last = push;
 	push.frame = rt.frame;
-	push.sunDir[3] = rt.exposure;
+	push.sunDir[3] = rt.exposure * Com_Clamp( 0.05f, 4.0f, r_rtExposure->value );
 	RT_Render( &push, rt.colour, rt.depth );
 	rt.exposure += ( RT_Exposure( RT_TakeAverage(), push.up[3] ) - rt.exposure ) * 0.05f;
 
@@ -446,6 +451,8 @@ qboolean RB_RT_DrawWorld( void ) {
 	GL_BindNullProgram();
 	qglUseProgram( rt.program );
 	qglUniform2f( rt.projection, view->projectionMatrix[10], view->projectionMatrix[14] );
+	// the game's sky is a daytime one: at another hour the traced sky stands in for it
+	qglUniform1i( rt.tracedSky, r_rtHour->value >= 0 );
 	qglDrawArrays( GL_TRIANGLES, 0, 3 );
 	qglUseProgram( 0 );
 	qglBindVertexArray( 0 );
