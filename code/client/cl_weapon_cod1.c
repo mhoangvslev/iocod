@@ -543,14 +543,6 @@ static void CL_WeaponThink( void )
                           cl_weapon.weaponTime ) ) {
         CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
     }
-    if ( cl_weapon.loopFiring ) {
-        vec3_t eye;
-
-        VectorCopy( cl.snap.ps.origin, eye );
-        eye[2] += cl.snap.ps.viewheight;
-        CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
-    }
-
     /* ---- Reloading, run as on the server ---- */
     interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
         cl_weapon.melee.time > 0, cl_weapon.deployed );
@@ -837,6 +829,19 @@ static float CL_WeaponBaseFov( void )
     float fov = Cvar_VariableValue( "cg_fov" );
 
     return fov > 1.0f ? fov : 80.0f;
+}
+
+/* Your machine gun's loop, added again every frame it fires.  cgame's frame
+ * starts by clearing the loops, so this has to come after it. */
+void CL_WeaponLoopSound( void )
+{
+    vec3_t eye;
+
+    if ( !cl_weapon.loopFiring || !cl.snap.valid )
+        return;
+    VectorCopy( cl.snap.ps.origin, eye );
+    eye[2] += cl.snap.ps.viewheight;
+    CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
 }
 
 /* Called before cgame draws the world, so the world, the zoom and the gun of a
