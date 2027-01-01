@@ -608,7 +608,7 @@ static void CL_WeaponThink( void )
  *
  * The frame of the current arms-and-weapon animation (idle, fire, reload...).
  *
- * Where they sit on screen is a second animation on top, moving tag_torso only:
+ * Where they sit on screen is a second animation, moving tag_torso only:
  * adsUp runs from the hip pose to the sight pose and adsDown back, so it is
  * needed at the hip too (CL_WeaponPoseAnim).
  */
@@ -924,42 +924,13 @@ void CL_DrawViewModel( stereoFrame_t stereo )
 
     AnglesToAxis( gunAngles, entityAxis );
 
-    /* --- DObj pose evaluation (must happen before tag_ads query) --- */
+    /* --- DObj pose evaluation --- */
     if ( re.UpdateDObjPose && ( cl_weapon.handModel || cl_weapon.gunModel ) ) {
         float     poseFrame;
         qhandle_t poseAnim = CL_WeaponPoseAnim( &poseFrame );
 
         re.UpdateDObjPose( cl_weapon.handModel, cl_weapon.gunModel,
                            curAnim, animFrame, poseAnim, poseFrame );
-    }
-
-    /* --- tag_ads camera offset ---
-     *
-     * CoD1 ADS works by repositioning the viewmodel so that the tag_ads bone
-     * (the iron-sight / optic alignment point) sits exactly at the camera
-     * origin.  We query the bone's local-space position from the current
-     * animated pose, then shift modelOrigin by -(tag_ads_pos) * adsFrac
-     * so the transition is smooth.
-     *
-     * The pose bones are stored in model-local space (root at origin), so
-     * the returned tag->origin is the bone's offset from model origin.
-     * We need to rotate that offset into world space using entityAxis before
-     * subtracting it from modelOrigin.
-     */
-    if ( cl_weapon.adsFrac > 0.0f && re.LerpTag ) {
-        orientation_t tagAds;
-        qhandle_t     tagModel = cl_weapon.gunModel ? cl_weapon.gunModel : cl_weapon.handModel;
-
-        Com_Memset( &tagAds, 0, sizeof(tagAds) );
-        if ( re.LerpTag( &tagAds, tagModel, 0, 0, 0.0f, "tag_ads" ) ) {
-            /* tagAds.origin is in model-local space; rotate to world */
-            vec3_t tagWorld;
-            tagWorld[0] =  DotProduct( tagAds.origin, entityAxis[0] );
-            tagWorld[1] = -DotProduct( tagAds.origin, entityAxis[1] );
-            tagWorld[2] =  DotProduct( tagAds.origin, entityAxis[2] );
-            /* Shift model so tag_ads lands at camera origin */
-            VectorMA( modelOrigin, -cl_weapon.adsFrac, tagWorld, modelOrigin );
-        }
     }
 
     if ( cl_animDebug && cl_animDebug->integer )

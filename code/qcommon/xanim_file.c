@@ -282,3 +282,56 @@ int XAnim_Eval( const xaAnim_t *anim, float fframe, xmBone_t *bones, int numBone
 	XModel_ComputeWorldBones( bones, numBones );
 	return matched;
 }
+
+static const xaPartAnim_t *FindPart( const xaAnim_t *anim, const char *name ) {
+	int i;
+
+	for ( i = 0; i < anim->numParts; i++ ) {
+		if ( !Q_stricmp( anim->parts[i].partName, name ) ) {
+			return &anim->parts[i];
+		}
+	}
+	return NULL;
+}
+
+void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float bFrame,
+		xmBone_t *bones, int numBones ) {
+	static xmBone_t	other[XMODEL_MAX_BONES * 2];
+	int				i, axis;
+
+	if ( numBones > XMODEL_MAX_BONES * 2 ) {
+		numBones = XMODEL_MAX_BONES * 2;
+	}
+	Com_Memcpy( other, bones, sizeof( bones[0] ) * numBones );
+	XAnim_Eval( a, aFrame, bones, numBones );
+	XAnim_Eval( b, bFrame, other, numBones );
+
+	for ( i = 0; i < numBones; i++ ) {
+		const xaPartAnim_t	*pa = FindPart( a, bones[i].name );
+		const xaPartAnim_t	*pb = FindPart( b, bones[i].name );
+
+		if ( !pb ) {
+			continue;
+		}
+		if ( pb->rotTrack.numKeys > 0 ) {
+			if ( pa && pa->rotTrack.numKeys > 0 ) {
+				vec4_t from;
+
+				Vector4Copy( bones[i].lRot, from );
+				Slerp( from, other[i].lRot, 0.5f, bones[i].lRot );
+			} else {
+				Vector4Copy( other[i].lRot, bones[i].lRot );
+			}
+		}
+		if ( pb->transTrack.numKeys > 0 ) {
+			if ( pa && pa->transTrack.numKeys > 0 ) {
+				for ( axis = 0; axis < 3; axis++ ) {
+					bones[i].lTrans[axis] = 0.5f * ( bones[i].lTrans[axis] + other[i].lTrans[axis] );
+				}
+			} else {
+				VectorCopy( other[i].lTrans, bones[i].lTrans );
+			}
+		}
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}
