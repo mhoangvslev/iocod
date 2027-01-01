@@ -616,6 +616,13 @@ qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean sho
 	return was && !*firing;
 }
 
+// the stock UO game's bounce: the reflected velocity, and whether it rests here
+qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out ) {
+	VectorMA( velocity, -2 * DotProduct( velocity, normal ), normal, out );
+	VectorScale( out, 0.4f, out );
+	return normal[2] > 0.7f && VectorLength( out ) < 20;
+}
+
 // a weapon has just come up: a trigger held through the raise counts as used
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld ) {

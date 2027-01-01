@@ -146,6 +146,8 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - With `cookOffHold` (every MP grenade) the fuse runs only from the throw, unless the sights button is pressed or released while the grenade is held: that starts the cooking. A cooked grenade flies with what is left of `fuseTime`, and one held to the end goes off in the hand.
 - The grenade is not drawn once the last one has left the hand, and the putaway of a spent grenade or launcher before the next weapon takes its time unseen.
 - A semi-automatic that comes up with the trigger still held does not fire until it is pulled again.
+- A bounce keeps 0.4 of the speed. The grenade rests once it is under 20 units a second on ground with a normal above 0.7 (`BG_GrenadeBounce`), read from the stock UO game module. With Quake III's bounce, a grenade thrown straight down on a slope of `mp_foy` ended 720 to 800 units away, so it seemed never to go off.
+- Not done: the stock game keeps only 0.1 in water and on one kind of surface, and pushes the grenade 0.1 unit off what it hit where iocod pushes 1.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
 ## Picking up

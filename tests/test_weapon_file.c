@@ -446,6 +446,19 @@ static void LoopsTheFireSoundUntilTheFiringStops(void) {
 	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && !firing);
 }
 
+// the stock game's grenade keeps 0.4 of its speed, and rests under 20 units a
+// second on ground no steeper than a normal of 0.7
+static void BouncesAGrenadeAsTheStockGame(void) {
+	vec3_t v = {300, 0, -400}, flat = {0, 0, 1}, steep = {0.8f, 0, 0.6f};
+	vec3_t slow = {30, 0, -30}, faster = {60, 0, -30}, out;
+
+	CHECK(!BG_GrenadeBounce(v, flat, out));
+	CHECK(fabs(out[0] - 120) < 0.01f && fabs(out[2] - 160) < 0.01f);
+	CHECK(BG_GrenadeBounce(slow, flat, out));		// 17 after the bounce
+	CHECK(!BG_GrenadeBounce(faster, flat, out));	// 27
+	CHECK(!BG_GrenadeBounce(slow, steep, out));		// it rolls on
+}
+
 // lowering the weapon, a melee or picking up a machine gun end a reload
 static void InterruptsAReload(void) {
 	static weaponDef_t d;
@@ -459,6 +472,7 @@ static void InterruptsAReload(void) {
 }
 
 int main(void) {
+	BouncesAGrenadeAsTheStockGame();
 	ReadsTheMachineGunSounds();
 	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
