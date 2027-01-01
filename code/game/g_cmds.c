@@ -659,7 +659,7 @@ CoD1 weapon slot switching.  Cycles through occupied weapon slots
 and sends the new weapon info to the client.
 =================
 */
-static void G_SendSlotWeapon( gentity_t *ent, int slot ) {
+void G_SendSlotWeapon( gentity_t *ent, int slot ) {
 	gclient_t *cl = ent->client;
 	cl->currentWeaponSlot = slot;
 	trap_SendServerCommand( ent->s.number,

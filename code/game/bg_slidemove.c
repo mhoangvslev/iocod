@@ -118,6 +118,15 @@ qboolean	PM_SlideMove( qboolean gravity ) {
 		// save entity for contact
 		PM_AddTouchEnt( trace.entityNum );
 
+#ifdef STANDALONE
+		// to a player on the ground, a slope too steep to stand on is a wall,
+		// not a ramp to slide up (retail UO 1.51 holds the player at its foot)
+		if ( pml.walking && trace.plane.normal[2] > 0 && trace.plane.normal[2] < MIN_WALK_NORMAL ) {
+			trace.plane.normal[2] = 0;
+			VectorNormalize( trace.plane.normal );
+		}
+#endif
+
 		time_left -= time_left * trace.fraction;
 
 		if (numplanes >= MAX_CLIP_PLANES) {
@@ -284,6 +293,27 @@ static void PM_StepView( const vec3_t start, const vec3_t slid, float stepSize )
 }
 
 /*
+Whether the steep slope in the way goes on above what a step can clear, or is
+only the face of a low lip that the player can step over.
+*/
+static qboolean PM_SteepAboveStep( const vec3_t landing, const vec3_t start,
+		const vec3_t normal, float stepHeight ) {
+	trace_t	trace;
+	vec3_t	from, to, dir;
+
+	// look into the slope from where the step landed, at the top of the step
+	VectorSet( dir, -normal[0], -normal[1], 0 );
+	VectorNormalize( dir );
+	VectorCopy( landing, from );
+	from[2] = start[2] + stepHeight;
+	VectorMA( from, STEPSIZE, dir, to );
+	pm->trace( &trace, from, pm->mins, pm->maxs, to, pm->ps->clientNum, pm->tracemask );
+
+	return trace.fraction < 1.0f && trace.plane.normal[2] > 0
+		&& trace.plane.normal[2] < MIN_WALK_NORMAL;
+}
+
+/*
 CoD1-style PM_StepSlideMove: allows step-up during jumps by tracking the
 expected jump peak (ps->jumpOriginZ).  When stepping up mid-jump the step
 height is clamped so the player never rises above the peak, and the upward
@@ -398,6 +428,14 @@ void PM_StepSlideMove( qboolean gravity ) {
 
 		if ( trace.fraction < 0.0625f ) {
 			// trace hit almost immediately — step result is worse, revert
+			VectorCopy( slide_o, pm->ps->origin );
+			VectorCopy( slide_v, pm->ps->velocity );
+			goto jumpfix;
+		}
+
+		// a step must not leave a walking player higher up on a steep slope
+		if ( pml.walking && trace.fraction < 1.0f && trace.plane.normal[2] < MIN_WALK_NORMAL
+			&& trace.endpos[2] > start_o[2] && PM_SteepAboveStep( trace.endpos, start_o, trace.plane.normal, stepHeight ) ) {
 			VectorCopy( slide_o, pm->ps->origin );
 			VectorCopy( slide_v, pm->ps->velocity );
 			goto jumpfix;

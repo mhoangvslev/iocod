@@ -26,6 +26,7 @@ Cvars:
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
+#include "cl_reloadsound.h"
 #include "../qcommon/bg_spread_cod1.h"
 
 
@@ -254,6 +255,7 @@ void CL_GiveWeapon( const char *name )
     /* Start with raise animation if available */
     SetAnim( cl_weapon.anims[WA_RAISE] ? WA_RAISE : WA_IDLE );
     cl_weapon.active = qtrue;
+    CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
     CL_PlaySoundAlias( d->raiseSound, NULL, 0 );
 
     Com_Printf( "Weapon: %s  gun=%s hands=%s  clip=%d reserve=%d\n",
@@ -364,8 +366,9 @@ static void ReloadAnim( int events )
         anim = WA_RELOAD_START;
     }
     if ( events & RELOAD_EV_LOOP ) {
-        CL_PlaySoundAlias( !cl_weapon.clipAmmo && cl_weapon.def.reloadEmptySound[0]
-            ? cl_weapon.def.reloadEmptySound : cl_weapon.def.reloadSound, NULL, 0 );
+        CL_PlayReloadAlias( !cl_weapon.clipAmmo && cl_weapon.def.reloadEmptySound[0]
+            ? cl_weapon.def.reloadEmptySound : cl_weapon.def.reloadSound, NULL,
+            cl.snap.ps.clientNum );
         anim = ( !cl_weapon.clipAmmo && !cl_weapon.def.segmentedReload &&
                  cl_weapon.anims[WA_RELOAD_EMPTY] ) ? WA_RELOAD_EMPTY : WA_RELOAD;
     }
@@ -405,6 +408,10 @@ static void FireRound( qboolean inAds )
     SetAnim( fireAnim );
     CL_PlaySoundAlias( cl_weapon.clipAmmo == 0 && cl_weapon.def.lastShotSound[0]
         ? cl_weapon.def.lastShotSound : cl_weapon.def.fireSound, NULL, 0 );
+    if ( cl_weapon.clipAmmo > 0 && BG_WeaponBoltDelayMsec( &cl_weapon.def ) >= 0 ) {
+        CL_BoltSoundQueue( cl.snap.ps.clientNum, cl_weapon.def.rechamberSound, NULL,
+            cls.realtime + BG_WeaponBoltDelayMsec( &cl_weapon.def ) );
+    }
 
     {
         float rnd[4];
@@ -451,7 +458,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
-    qboolean   canFire, shot;
+    qboolean   canFire, shot, interrupted;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -475,6 +482,7 @@ static void CL_WeaponThink( void )
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
         cl_weapon.loopFiring = qfalse;
+        CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
         return;
     }
 
@@ -535,17 +543,10 @@ static void CL_WeaponThink( void )
                           cl_weapon.weaponTime ) ) {
         CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
     }
-    if ( cl_weapon.loopFiring ) {
-        vec3_t eye;
-
-        VectorCopy( cl.snap.ps.origin, eye );
-        eye[2] += cl.snap.ps.viewheight;
-        CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
-    }
-
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ||
-         ( BG_WeaponDeploys( &cl_weapon.def ) && !cl_weapon.deployed ) ) {
+    interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
+        cl_weapon.melee.time > 0, cl_weapon.deployed );
+    if ( interrupted ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
@@ -555,6 +556,13 @@ static void CL_WeaponThink( void )
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
+    /* an interruption cuts the sound of a reload or of the bolt; either that
+     * runs its time is left to ring out */
+    if ( interrupted )
+        CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
+    else if ( cl_weapon.reload.state == RELOAD_NONE &&
+              !( cl_weapon.def.boltAction && cl_weapon.weaponTime > 0 ) )
+        CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qtrue );
 
     /* a bolt action is worked once its fire time is over */
     if ( !shot && cl_weapon.anims[WA_RECHAMBER] &&
@@ -614,7 +622,8 @@ static void CL_WeaponThink( void )
         /* the next shot cuts the fire animation short */
         if ( shot ) {
             FireRound( cl_weapon.adsActive );
-        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
+        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) &&
+                    !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
@@ -636,7 +645,7 @@ static void CL_WeaponThink( void )
     case WA_LAST_SHOT:
         /* without an empty pose, hold the last frame: no animation at all
          * leaves the hands in their bind pose, across the view */
-        if ( cl_weapon.def.anims.emptyIdleAnim[0] &&
+        if ( !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) &&
              ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
         }
@@ -672,7 +681,7 @@ static void CL_WeaponThink( void )
  *
  * The frame of the current arms-and-weapon animation (idle, fire, reload...).
  *
- * Where they sit on screen is a second animation on top, moving tag_torso only:
+ * Where they sit on screen is a second animation, moving tag_torso only:
  * adsUp runs from the hip pose to the sight pose and adsDown back, so it is
  * needed at the hip too (CL_WeaponPoseAnim).
  */
@@ -820,6 +829,19 @@ static float CL_WeaponBaseFov( void )
     float fov = Cvar_VariableValue( "cg_fov" );
 
     return fov > 1.0f ? fov : 80.0f;
+}
+
+/* Your machine gun's loop, added again every frame it fires.  cgame's frame
+ * starts by clearing the loops, so this has to come after it. */
+void CL_WeaponLoopSound( void )
+{
+    vec3_t eye;
+
+    if ( !cl_weapon.loopFiring || !cl.snap.valid )
+        return;
+    VectorCopy( cl.snap.ps.origin, eye );
+    eye[2] += cl.snap.ps.viewheight;
+    CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
 }
 
 /* Called before cgame draws the world, so the world, the zoom and the gun of a
@@ -996,43 +1018,13 @@ void CL_DrawViewModel( stereoFrame_t stereo )
 
     AnglesToAxis( gunAngles, entityAxis );
 
-    /* --- DObj pose evaluation (must happen before tag_ads query) --- */
+    /* --- DObj pose evaluation --- */
     if ( re.UpdateDObjPose && ( cl_weapon.handModel || cl_weapon.gunModel ) ) {
         float     poseFrame;
         qhandle_t poseAnim = CL_WeaponPoseAnim( &poseFrame );
 
         re.UpdateDObjPose( cl_weapon.handModel, cl_weapon.gunModel,
                            curAnim, animFrame, poseAnim, poseFrame );
-    }
-
-    /* --- tag_ads camera offset ---
-     *
-     * CoD1 ADS works by repositioning the viewmodel so that the tag_ads bone
-     * (the iron-sight / optic alignment point) sits exactly at the camera
-     * origin.  We query the bone's local-space position from the current
-     * animated pose, then shift modelOrigin by -(tag_ads_pos) * adsFrac
-     * so the transition is smooth.
-     *
-     * The pose bones are stored in model-local space (root at origin), so
-     * the returned tag->origin is the bone's offset from model origin.
-     * We need to rotate that offset into world space using entityAxis before
-     * subtracting it from modelOrigin.
-     */
-    /* a machine gun's own animations place it: it is not brought to the eye */
-    if ( cl_weapon.adsFrac > 0.0f && re.LerpTag && !BG_WeaponDeploys( &cl_weapon.def ) ) {
-        orientation_t tagAds;
-        qhandle_t     tagModel = cl_weapon.gunModel ? cl_weapon.gunModel : cl_weapon.handModel;
-
-        Com_Memset( &tagAds, 0, sizeof(tagAds) );
-        if ( re.LerpTag( &tagAds, tagModel, 0, 0, 0.0f, "tag_ads" ) ) {
-            /* tagAds.origin is in model-local space; rotate to world */
-            vec3_t tagWorld;
-            tagWorld[0] =  DotProduct( tagAds.origin, entityAxis[0] );
-            tagWorld[1] = -DotProduct( tagAds.origin, entityAxis[1] );
-            tagWorld[2] =  DotProduct( tagAds.origin, entityAxis[2] );
-            /* Shift model so tag_ads lands at camera origin */
-            VectorMA( modelOrigin, -cl_weapon.adsFrac, tagWorld, modelOrigin );
-        }
     }
 
     if ( cl_animDebug && cl_animDebug->integer )
@@ -1203,6 +1195,10 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
     const char *alias;
     int i;
 
+    CL_ReloadSoundAct( entnum, act );
+    if ( !weapon[0] ) {
+        return;
+    }
     for ( i = 0; i < ARRAY_LEN( cache ) && Q_stricmp( cache[i].name, weapon ); i++ ) {
     }
     if ( i == ARRAY_LEN( cache ) ) {
@@ -1213,8 +1209,22 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
         memset( &cache[i].def, 0, sizeof( cache[i].def ) );
         BG_ParseWeaponDef( weapon, &cache[i].def );
     }
+    /* a shot is only heard of now and then: allow for the snapshot it rides in */
+    if ( act == WEAPON_ACT_FIRE && cache[i].def.loopFireSound[0] ) {
+        CL_LoopFireShot( entnum, cache[i].def.loopFireSound, cache[i].def.stopFireSound,
+            origin, cls.realtime + BG_WeaponFireMsec( &cache[i].def ) + 150 );
+    }
     alias = BG_WeaponActionSound( &cache[i].def, act );
-    if ( alias[0] ) {
+    if ( !alias[0] ) {
+        return;
+    }
+    if ( act == WEAPON_ACT_FIRE && BG_WeaponBoltDelayMsec( &cache[i].def ) >= 0 ) {
+        CL_BoltSoundQueue( entnum, cache[i].def.rechamberSound, origin,
+            cls.realtime + BG_WeaponBoltDelayMsec( &cache[i].def ) );
+    }
+    if ( act == WEAPON_ACT_RELOAD_START ) {
+        CL_PlayReloadAlias( alias, origin, entnum );
+    } else {
         CL_PlaySoundAlias( alias, origin, entnum );
     }
 }

@@ -56,8 +56,13 @@ Each play picks one row among those in range of the listener, weighted by `proba
 
 - Retail plays at 0.8 of a volume drawn from `vol_min` to `vol_max`, with a pitch drawn from its range.
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
-- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md). A machine gun has no `fireSound`: its `loopFireSound` plays from the first shot until it is ready again with no next one, and then `stopFireSound` (the cool-down) plays once (`BG_LoopFireStep`). Other players' machine guns are still silent, and this has not been compared with the stock game by ear.
+- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md). A machine gun has no `fireSound`: its `loopFireSound` plays from the first shot until it is ready again with no next one, and then `stopFireSound` (the cool-down) plays once (`BG_LoopFireStep`). The client adds the loop after cgame's frame (`CL_WeaponLoopSound`): cgame starts each frame by clearing the looping sounds, and a loop added before it is never heard. This has not been compared with the stock game by ear.
 - Another player's shot, reload and raise play `fireSound`, `reloadSound` and `raiseSound` at their position, from the weapon file of the weapon in their hand. cgame passes the weapon's name and the action to the client, which reads the file.
+- Another player's machine gun loops `loopFireSound` where they fired it, from a shot until none has followed within `fireTime` plus 150 ms (for the snapshot rate), then plays `stopFireSound`. The client works this out from the shot events, so nothing is added to the network protocol. Switching, a melee or death stop it without the cool-down.
+- A bolt-action weapon (`boltAction` 1) plays `rechamberSound` `fireTime` after a shot, hip or aimed, as the bolt is worked. Your own does not after the last round; another player's does, since the event does not carry the clip.
+
+### Where this differs from the stock game
+On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end (for a machine gun whose sights are released it also cancels the reload; read from the retail game code, its sound left running is inferred, not heard). A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
 ## MP3
 
@@ -71,7 +76,7 @@ cgame turns the footstep and fall events into `step_run_<surface>` and `land_<su
 
 The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
 
-Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. `step_sprint_*` and `gear_rattle_*` are not used.
+Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. A sprinting player's own steps are `step_sprint_<surface>` with `gear_rattle_sprint` ([movement.md](movement.md#seen-and-heard)); the other `gear_rattle_*` are not used.
 
 ## Loop sounds
 

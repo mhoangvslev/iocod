@@ -2030,7 +2030,8 @@ static qboolean ParseShader( char **text )
 			continue;
 		}
 		// polygonOffset
-		else if ( !Q_stricmp( token, "polygonOffset" ) )
+		else if ( !Q_stricmp( token, "polygonOffset" ) ||
+			!Q_stricmp( token, "polygonOffset2" ) )	// CoD: effect marks
 		{
 			shader.polygonOffset = qtrue;
 			continue;
@@ -3746,22 +3747,8 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 			ri.Printf( PRINT_DEVELOPER, "AutoAlpha(blend): %s (fmt=0x%x lm=%d)\n",
 			           shader.name, image->internalFormat, shader.lightmapIndex );
 
-			/* Soft alpha overlays should stay translucent; use vertex lighting to
-			 * avoid fullbright results from missing explicit shader scripts. */
-			stages[0].bundle[0].image[0] = image;
-			stages[0].active = qtrue;
-			stages[0].alphaGen = AGEN_SKIP;
-
-			if ( shader.lightmapIndex == LIGHTMAP_WHITEIMAGE )
-			{
-				stages[0].rgbGen = CGEN_IDENTITY_LIGHTING;
-			}
-			else
-			{
-				stages[0].rgbGen = CGEN_EXACT_VERTEX;
-			}
-
-			stages[0].stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
+			/* Soft alpha overlays stay translucent and are lit like what they lie on */
+			R_ImplicitBlendStage( &stages[0], image, tr.lightmaps, shader.lightmapIndex );
 			shader.sort = shader.polygonOffset ? SS_DECAL : SS_BLEND0;
 			return FinishShader();
 		}

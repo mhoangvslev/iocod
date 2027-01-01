@@ -132,6 +132,7 @@ typedef struct
 	void (*Shutdown)(void);
 	void (*StartSound)( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx );
 	void (*StartLocalSound)( sfxHandle_t sfx, int channelNum );
+	void (*StopShapedSound)( int entnum, int sfx, qboolean local );
 	void (*StartShapedSound)( vec3_t origin, int entnum, int entchannel, sfxHandle_t sfx, const soundShape_t *shape );
 	void (*StartBackgroundTrack)( const char *intro, const char *loop );
 	void (*StopBackgroundTrack)( void );

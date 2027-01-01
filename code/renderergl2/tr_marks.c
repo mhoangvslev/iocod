@@ -179,6 +179,11 @@ void R_BoxSurfaces_r(mnode_t *node, vec3_t mins, vec3_t maxs, surfaceType_t **li
 		else if (*(surf->data) != SF_GRID &&
 			 *(surf->data) != SF_TRIANGLES)
 			*surfViewCount = tr.viewCount;
+		// every leaf of a CoD map lists every surface: taking them unchecked fills
+		// the list with surfaces nowhere near the mark
+		else if ( tr.world->cod1 && !BoundsIntersect( mins, maxs,
+				surf->cullinfo.bounds[0], surf->cullinfo.bounds[1] ) )
+			*surfViewCount = tr.viewCount;
 		// check the viewCount because the surface may have
 		// already been added if it spans multiple leafs
 		if (*surfViewCount != tr.viewCount) {
@@ -440,7 +445,8 @@ int R_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projectio
 				}
 			}
 		}
-		else if(*surfaces[i] == SF_TRIANGLES && r_marksOnTriangleMeshes->integer) {
+		// a CoD map is made of nothing else
+		else if(*surfaces[i] == SF_TRIANGLES && (r_marksOnTriangleMeshes->integer || tr.world->cod1)) {
 
 			srfBspSurface_t *surf = (srfBspSurface_t *) surfaces[i];
 
@@ -452,6 +458,17 @@ int R_MarkFragments( int numPoints, const vec3_t *points, const vec3_t projectio
 					v = surf->verts[tri[j]].xyz;
 					R_VaoUnpackNormal(fNormal, surf->verts[tri[j]].normal);
 					VectorMA(v, MARKER_OFFSET, fNormal, clipPoints[0][j]);
+				}
+
+				// as for faces: not on what stands at a sharp angle to the projection,
+				// nor on the far side of a thin wall
+				if ( tr.world->cod1 ) {
+					vec3_t	fNormal;
+
+					R_VaoUnpackNormal( fNormal, surf->verts[tri[0]].normal );
+					if ( DotProduct( fNormal, projectionDir ) > -0.5 ) {
+						continue;
+					}
 				}
 
 				// add the fragments of this face

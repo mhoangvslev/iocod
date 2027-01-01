@@ -356,7 +356,6 @@ static float PM_CmdScale( usercmd_t *cmd ) {
 
 #ifdef STANDALONE
 // UO's sprint, as measured in the stock game: docs/movement.md
-#define SPRINT_SPEED_SCALE		1.6f
 #define SPRINT_BACK_SCALE		0.7f
 #define SPRINT_STRAFE_SCALE		0.8f
 #define SPRINT_DRAIN			(1.0f / 3.0f)	// fatigue per second
@@ -429,7 +428,7 @@ static float PM_SprintScale( void ) {
 	}
 	x = forward < 0 ? forward * SPRINT_BACK_SCALE : forward;
 	y = right * SPRINT_STRAFE_SCALE;
-	return SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
+	return BG_SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
 }
 #endif
 
@@ -1581,6 +1580,39 @@ static void PM_GroundTraceMissed( void ) {
 }
 
 
+#ifdef STANDALONE
+/*
+A player resting against a steep bank touches it, so a trace straight down can
+hit the bank and not the ground under their feet. Look again from just off the
+bank, and give the walkable ground found there, if any is close under them.
+*/
+static qboolean PM_GroundBesideSteep( trace_t *trace ) {
+	trace_t	off, down;
+	vec3_t	dir, start, end;
+
+	if ( trace->allsolid || trace->fraction == 1.0f
+		|| trace->plane.normal[2] <= 0 || trace->plane.normal[2] >= MIN_WALK_NORMAL ) {
+		return qfalse;
+	}
+	VectorSet( dir, trace->plane.normal[0], trace->plane.normal[1], 0 );
+	VectorNormalize( dir );
+	VectorMA( pm->ps->origin, 0.5f, dir, start );
+	start[2] += 0.5f;
+	pm->trace( &off, pm->ps->origin, pm->mins, pm->maxs, start, pm->ps->clientNum, pm->tracemask );
+	if ( off.fraction < 1.0f ) {
+		return qfalse;
+	}
+	VectorCopy( start, end );
+	end[2] -= 1.0f;
+	pm->trace( &down, start, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask );
+	if ( down.fraction == 1.0f || down.startsolid || down.plane.normal[2] < MIN_WALK_NORMAL ) {
+		return qfalse;
+	}
+	*trace = down;
+	return qtrue;
+}
+#endif
+
 /*
 =============
 PM_GroundTrace
@@ -1595,6 +1627,14 @@ static void PM_GroundTrace( void ) {
 	point[2] = pm->ps->origin[2] - 0.25;
 
 	pm->trace (&trace, pm->ps->origin, pm->mins, pm->maxs, point, pm->ps->clientNum, pm->tracemask);
+#ifdef STANDALONE
+	if ( pm->ps->groundEntityNum != ENTITYNUM_NONE ) {
+		// settle there, or pushing into a corner creeps up until it falls
+		if ( PM_GroundBesideSteep( &trace ) ) {
+			VectorCopy( trace.endpos, pm->ps->origin );
+		}
+	}
+#endif
 	pml.groundTrace = trace;
 
 	// do something corrective if the trace starts in a solid...
@@ -2368,6 +2408,7 @@ static void PM_Weapon( void ) {
 	}
 
 	// check for item using
+#ifndef STANDALONE	// +activate sends this button, and CoD has no holdable items
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE ) {
 		if ( ! ( pm->ps->pm_flags & PMF_USE_ITEM_HELD ) ) {
 			if ( bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_MEDKIT
@@ -2383,6 +2424,7 @@ static void PM_Weapon( void ) {
 	} else {
 		pm->ps->pm_flags &= ~PMF_USE_ITEM_HELD;
 	}
+#endif
 
 
 	// make weapon function
@@ -2937,15 +2979,10 @@ void PmoveSingle (pmove_t *pmove) {
 	// torso animation
 	PM_TorsoAnimation();
 
-	// footstep events / legs animations
-	PM_Footsteps();
-
-	// entering / leaving water splashes
-	PM_WaterEvents();
-
 #ifdef STANDALONE
 	// CoD1: clamp velocity when it exceeds 2x the actual displacement velocity
-	// This prevents retaining impossibly high velocity after hitting walls/obstacles
+	// This prevents retaining impossibly high velocity after hitting walls/obstacles,
+	// and comes before the footsteps so that a blocked player makes none
 	{
 		vec3_t	displacement;
 		float	vel_sq, disp_vel_sq;
@@ -2961,6 +2998,12 @@ void PmoveSingle (pmove_t *pmove) {
 		}
 	}
 #endif
+
+	// footstep events / legs animations
+	PM_Footsteps();
+
+	// entering / leaving water splashes
+	PM_WaterEvents();
 
 	// snap some parts of playerstate to save network bandwidth
 	trap_SnapVector( pm->ps->velocity );

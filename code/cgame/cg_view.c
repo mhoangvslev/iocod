@@ -866,6 +866,15 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	// update cg.predictedPlayerState
 	CG_PredictPlayerState();
 
+#ifdef STANDALONE
+	if ( cg.predictedPlayerState.stats[STAT_HEALTH] <= 0 ) {
+		cg.breath.winded = qfalse;
+	} else if ( CG_BreathDue( &cg.breath, cg.predictedPlayerState.pm_flags,
+			cg.predictedPlayerState.sprintFatigue, cg.time ) ) {
+		trap_S_PlayAlias( "fatigue_breath", NULL, cg.predictedPlayerState.clientNum );
+	}
+#endif
+
 	// decide on third person view
 	cg.renderingThirdPerson = cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR
 							&& (cg_thirdPerson.integer || (cg.snap->ps.stats[STAT_HEALTH] <= 0));

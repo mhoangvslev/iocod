@@ -290,6 +290,7 @@ static void R_LoadCod1Marksurfaces( const byte *base ) {
 	out = ri.Hunk_Alloc( count * sizeof( *out ), h_low );
 
 	s_worldData.marksurfaces    = out;
+	s_worldData.cod1             = qtrue;
 	s_worldData.nummarksurfaces = count;
 
 	for ( i = 0; i < count; i++ ) {

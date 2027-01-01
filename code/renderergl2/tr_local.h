@@ -417,6 +417,9 @@ typedef struct {
 
 } shaderStage_t;
 
+// tr_implicit.c
+void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex );
+
 struct shaderCommands_s;
 
 typedef enum {
@@ -1225,6 +1228,7 @@ typedef struct {
 	cod1Cell_t   *cod1Cells;
 	int          numCod1CullGroups;
 	cod1CullGroup_t *cod1CullGroups;
+	qboolean	cod1;		// triangle soups, listed by every leaf
 } world_t;
 
 

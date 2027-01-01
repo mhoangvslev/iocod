@@ -4,7 +4,7 @@
 #include "cg_fx.h"
 #include "cg_fxsim.h"
 
-#define MAX_FX_FILES		64
+#define MAX_FX_FILES		128
 #define MAX_FX_PARTICLES	1024
 #define MAX_FX_DEPTH		4		// effects that play other effects
 
@@ -19,6 +19,7 @@ static fxFile_t		fxFiles[MAX_FX_FILES];
 static int			fxFileCount;
 static fxParticle_t	particles[MAX_FX_PARTICLES];
 static qhandle_t	particleShader[MAX_FX_PARTICLES];
+static vec3_t		particleNormal[MAX_FX_PARTICLES];	// of a decal's surface
 static int			nextParticle;
 
 static float FX_Random( void ) {
@@ -32,9 +33,12 @@ void CG_InitFx( void ) {
 	nextParticle = 0;
 }
 
+static int CG_RegisterFxShader( const char *name ) {
+	return trap_R_RegisterShader( name );
+}
+
 static void CG_LoadFx( fxFile_t *file ) {
 	static char		text[32768];
-	char			shaderName[MAX_QPATH];
 	fileHandle_t	f;
 	int				i, j, length;
 	efxList_t		*list;
@@ -57,9 +61,8 @@ static void CG_LoadFx( fxFile_t *file ) {
 	for ( i = 0; i < file->effect.numPrims; i++ ) {
 		list = &file->effect.prims[i].lists[EFXL_SHADERS];
 		for ( j = list->first; j < list->first + list->count; j++ ) {
-			FX_ShaderName( file->effect.items[j], file->effect.prims[i].flags,
-				shaderName, sizeof( shaderName ) );
-			file->shaders[j] = trap_R_RegisterShader( shaderName );
+			file->shaders[j] = FX_RegisterShader( file->effect.items[j],
+				file->effect.prims[i].flags, CG_RegisterFxShader );
 		}
 	}
 }
@@ -113,7 +116,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 		}
 
 		if ( prim->type != EFX_PARTICLE && prim->type != EFX_ORIENTEDPARTICLE &&
-			prim->type != EFX_TAIL && prim->type != EFX_LIGHT ) {
+			prim->type != EFX_TAIL && prim->type != EFX_LIGHT && prim->type != EFX_DECAL ) {
 			continue;
 		}
 		for ( j = 0; j < count && j < 64; j++ ) {
@@ -122,6 +125,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			FX_SpreadDelay( particle, prim, time, j, count < 64 ? count : 64 );
 			particleShader[nextParticle] = prim->lists[EFXL_SHADERS].count ?
 				file->shaders[prim->lists[EFXL_SHADERS].first + particle->item] : 0;
+			VectorCopy( axis[0], particleNormal[nextParticle] );
 			// when full, the oldest is replaced
 			nextParticle = ( nextParticle + 1 ) % MAX_FX_PARTICLES;
 		}
@@ -219,6 +223,12 @@ void CG_AddFx( void ) {
 			trap_R_AddLightToScene( state.origin, state.size, state.rgb[0], state.rgb[1], state.rgb[2] );
 		} else if ( !particleShader[i] ) {
 			continue;
+		} else if ( particles[i].prim->type == EFX_DECAL ) {
+			// left on the surface once; cg_marks draws it from now on
+			CG_ImpactMarkFor( particleShader[i], state.origin, particleNormal[i], state.rotation,
+				state.rgb[0], state.rgb[1], state.rgb[2], Com_Clamp( 0, 1, state.alpha ),
+				qtrue, state.size, qfalse, particles[i].life );
+			particles[i].prim = NULL;
 		} else if ( particles[i].prim->type == EFX_TAIL ) {
 			CG_AddTail( particleShader[i], &state );
 		} else {
