@@ -1070,7 +1070,8 @@ void ClientBegin( int clientNum ) {
 
 	// Until the script spawns them, a scripted player is a spectator: its
 	// threads must not see one who has picked no team as alive.
-	if ( G_Scr_IsActive() ) {
+	// A level without a gametype keeps the player it just spawned.
+	if ( G_Scr_HasGametype() ) {
 		client->sess.sessionTeam = TEAM_SPECTATOR;
 		client->sess.spectatorState = SPECTATOR_FREE;
 		client->ps.pm_type = PM_SPECTATOR;

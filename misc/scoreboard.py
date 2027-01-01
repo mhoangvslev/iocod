@@ -212,8 +212,11 @@ def engine_builtins(source):
     return result
 
 
+GAMETYPE_SOURCE = "code/game/g_scr_startup.c"
+
+
 def known_gametypes(source):
-    body = c_body(source, "G_Scr_GetGametypeString") or ""
+    body = c_body(source, "G_ScrGametypeName") or ""
     return set(re.findall(r'Q_stricmp\(\s*buf,\s*"(\w+)"', body))
 
 
@@ -298,7 +301,8 @@ def report(options):
     source = (ROOT / "code/game/g_scr.c").read_text(encoding="utf-8", errors="replace")
 
     content, gametypes = census(main_files, uo_files, uo_only)
-    recognised = [g for g in gametypes if g in known_gametypes(source)]
+    startup = (ROOT / GAMETYPE_SOURCE).read_text(encoding="utf-8", errors="replace")
+    recognised = [g for g in gametypes if g in known_gametypes(startup)]
 
     calls = collections.Counter()
     script_count, absent = {}, {}

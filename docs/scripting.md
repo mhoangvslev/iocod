@@ -6,7 +6,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - String literals turn `\n`, `\t`, `\"` and `\\` into the character; other backslashes stay as written. Not compared with retail.
 
 ## Script layer (`code/game/g_scr.c`, standalone only)
-- `G_Scr_Init` compiles the gametype, `_callbacksetup` and map scripts; `G_RunFrame` ticks them. The map's `main` runs first, then the gametype's, then `CodeCallback_StartGameType`. The order matters: the gametype deletes the entities of other gametypes, and some map scripts copy those first (`mp_foy` leaves the wrecked base assault bunkers in every other gametype).
+- `G_Scr_Init` compiles a level's scripts and runs them; `G_RunFrame` ticks them. Which scripts is decided by `G_ScrPlanStartup` (`code/game/g_scr_startup.c`, `tests/test_scr_startup.c`), below. The map's `main` runs first, then the gametype's, then `CodeCallback_StartGameType`. The order matters: the gametype deletes the entities of other gametypes, and some map scripts copy those first (`mp_foy` leaves the wrecked base assault bunkers in every other gametype).
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
 - Gametypes: dm, tdm, hq, sd, re, bel. UO's ctf, dom and bas fall back to dm.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
@@ -14,6 +14,17 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
 - Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
+
+## Level startup
+
+| Level | When | Runs | Players |
+|---|---|---|---|
+| Gametype | any map not matched below | the gametype, `_callbacksetup` and `maps/mp/<map>.gsc` | spectators until the script spawns them |
+| Level script | the BSP is not under `maps/mp/`, there is no `maps/mp/<map>.gsc` and there is a `maps/<map>.gsc` | `maps/<map>.gsc` only; no `CodeCallback_*`, and `g_scriptGametype` is empty | spawned by the engine |
+
+- The server's `mapname` keeps the `mp/` of a multiplayer map, which is how the two are told apart.
+- `G_Scr_IsActive` means scripts are running; `G_Scr_HasGametype` means a gametype also owns spawning and respawning. Use the second for anything a gametype takes over from the engine.
+- Level scripts are for single player ([single-player.md](single-player.md)). No stock single player map has been checked for what it still misses, and it is not measured how retail single player calls into its scripts beyond the map script.
 
 ## Triggers
 - `trigger_multiple` and `trigger_once` raise `trigger` on the trigger, with the player, when walked into. They keep the Quake 3 `wait` (0.5 s unless the map says otherwise); retail's rate has not been measured.

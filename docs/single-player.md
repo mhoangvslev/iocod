@@ -24,7 +24,7 @@ Read from the maintainer's retail copy (CoD and UO) on 2027-01-01, stock packs o
 Read at `b43943c`.
 
 - One game source for all modes. Movement, weapons, damage, vehicles and the script VM are the parts SP would reuse.
-- `G_Scr_Init` falls back to `maps/<name>.gsc` when `maps/mp/<name>.gsc` is missing, but still starts a gametype and the MP callbacks. No SP map has been run.
+- A map outside `maps/mp/` with its own `maps/<name>.gsc` starts without a gametype or the MP callbacks ([scripting.md](scripting.md#level-startup)).
 - The UI refuses `startSinglePlayer`. `GT_SINGLE_PLAYER` and `ui_singlePlayerActive` are left over from Quake 3 and are not CoD SP.
 - `BG_ParseWeaponDef` reads `weapons/sp` before `weapons/mp` in every mode. Stock names do not collide, but a mod's could.
 - Of the 215 builtins that only SP scripts call, about 10 are registered.
