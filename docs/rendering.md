@@ -50,7 +50,9 @@ This was read from the stock executable and cgame and checked against the data o
 
 **Light types:** 1 sun (direction points to the sun, stored colour unused); 2 point, attenuation 1/d²; 3 point, 1/(a d); 4 point, 1/(b + a d²); 5 spot, 1/d², cone cosine a, exponent b; 7 spot, 1/(b + a d²), cone cosine c, exponent e. A spot shines along minus its direction. A point or spot light adds ambient 0.1 and diffuse 0.8 of its colour; there is no radius limit.
 
-**Worldspawn:** `ambient` (above 2 it is in bytes, times 4/255), `_color`, `sunlight` (default 1), `diffuseFraction` (0.5), `suncolor`, `sundiffusecolor` (default `suncolor`); colours are divided by their largest part. Ambient is `_color * ambient`. With `F = sunlight - ambient`, the sun is `suncolor * (1 - diffuseFraction) * F` and the sky is `sundiffusecolor * diffuseFraction * F`. The sun's direction is the type 1 light's. Stock halves all of this when overbright is on (fullscreen), which looks the same apart from clipping; iocod always uses the windowed values.
+**Worldspawn:** `ambient` (above 2 it is in bytes, times 4/255), `_color`, `sunlight` (default 1), `diffuseFraction` (0.5), `suncolor`, `sundiffusecolor` (default `suncolor`); colours are divided by their largest part. Ambient is `_color * ambient`. With `F = sunlight - ambient`, the sun is `suncolor * (1 - diffuseFraction) * F` and the sky is `sundiffusecolor * diffuseFraction * F`. The sun's direction is the type 1 light's. Stock halves all of this when overbright is on (fullscreen), which looks the same apart from clipping; iocod always uses the windowed values. iocod's renderer applies an overbright factor even in a window, so the vertex colours are written times `tr.identityLight`; without that every model is twice as bright as stock.
+
+Compared with stock on `mp_foy` with that scaling: view gun, hands and a tank were within about 3 levels of 255 at four spots.
 
 **Sky fill:** scaled by how much sky is visible, never below 0.25 in a leaf that sees sky. Normally a light from above (ambient 0.75, diffuse 0.25) and one from below (diffuse -0.25), so a normal gets `sky * (0.75 + 0.25 N.z)`. In a leaf with more than eight lights it is one light from above, 0.5 and 0.5.
 
@@ -60,7 +62,7 @@ This was read from the stock executable and cgame and checked against the data o
 
 **Where a model is sampled** (one sample, not smoothed over time): view hands and gun together at the eye; players and corpses 32 units up standing, 20 crouched, 12 prone; other entities at their origin; map props at the centre of their bounds.
 
-**Gaps:** dynamic lights still use the renderer's own pass, not stock's extra hardware light. Lean does not move the view weapon's sample point. Not yet compared with stock on screen. The CPU cost has not been measured.
+**Gaps:** dynamic lights still use the renderer's own pass, not stock's extra hardware light. Lean does not move the view weapon's sample point. The CPU cost has not been measured.
 
 ## Other
 - CoD font `.dat` files (`code/renderercommon/tr_font.c` ~375).

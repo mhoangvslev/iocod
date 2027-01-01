@@ -216,5 +216,16 @@ int main(void) {
 	CHECK(traces == before);
 	CHECK(NEAR3(rgb, 0.2, 0.2, 0.2));
 
+	// with overbright on, the screen doubles what is drawn: the vertex colour is halved
+	{
+		vec3_t			lit = { 1, 0.5f, 0 };
+		unsigned short	color[4];
+
+		ML_VertexColor(lit, 0.5f, color);
+		CHECK(color[0] == 32767 && color[1] == 16383 && color[2] == 0 && color[3] == 65535);
+		ML_VertexColor(lit, 1, color);
+		CHECK(color[0] == 65535 && color[1] == 32767);
+	}
+
 	return TEST_RESULT();
 }

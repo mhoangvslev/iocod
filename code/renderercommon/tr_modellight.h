@@ -81,4 +81,8 @@ void ML_Sample( mlWorld_t *world, const vec3_t point, mlSample_t *sample );
 // the colour a texture is multiplied by, for a vertex of the sampled model
 void ML_Shade( const mlSample_t *sample, const vec3_t xyz, const vec3_t normal, vec3_t rgb );
 
+// that colour as the renderer's 16 bit vertex colour. identityLight is the renderer's
+// overbright factor: colours are scaled down by it here and back up on the screen
+void ML_VertexColor( const vec3_t rgb, float identityLight, unsigned short color[4] );
+
 #endif

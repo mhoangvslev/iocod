@@ -506,6 +506,15 @@ void ML_Sample( mlWorld_t *world, const vec3_t point, mlSample_t *sample ) {
 	}
 }
 
+void ML_VertexColor( const vec3_t rgb, float identityLight, unsigned short color[4] ) {
+	int i;
+
+	for ( i = 0; i < 3; i++ ) {
+		color[i] = (unsigned short)( rgb[i] * identityLight * 65535 );
+	}
+	color[3] = 65535;
+}
+
 void ML_Shade( const mlSample_t *sample, const vec3_t xyz, const vec3_t normal, vec3_t rgb ) {
 	int i, j;
 

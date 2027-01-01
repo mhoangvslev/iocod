@@ -24,8 +24,14 @@ void R_SetModelLightWorld( mlWorld_t *light ) {
 	lastValid = qfalse;
 }
 
+static void R_VertexColor( int i, const vec3_t rgb ) {
+	ML_VertexColor( rgb, tr.identityLight, tess.color[i] );
+}
+
 static void R_WhiteVertex( int i ) {
-	tess.color[i][0] = tess.color[i][1] = tess.color[i][2] = tess.color[i][3] = 65535;
+	const vec3_t white = { 1, 1, 1 };
+
+	R_VertexColor( i, white );
 }
 
 // menus draw models with no world to light them; the view weapon's pass says otherwise
@@ -71,10 +77,7 @@ void R_LightEntityVertexes( int firstVert, int numVerts ) {
 		}
 		VectorNormalize( normal );
 		ML_Shade( &lastSample, xyz, normal, rgb );
-		for ( j = 0; j < 3; j++ ) {
-			tess.color[firstVert + i][j] = (uint16_t)( rgb[j] * 65535 );
-		}
-		tess.color[firstVert + i][3] = 65535;
+		R_VertexColor( firstVert + i, rgb );
 	}
 }
 
@@ -120,8 +123,13 @@ void R_ColorStaticModel( const srfStaticModel_t *srf, int firstVert ) {
 			R_WhiteVertex( firstVert + i );
 			continue;
 		}
-		for ( j = 0; j < 4; j++ ) {
-			tess.color[firstVert + i][j] = srf->colors[i][j] * 257;
+		{
+			vec3_t rgb;
+
+			for ( j = 0; j < 3; j++ ) {
+				rgb[j] = srf->colors[i][j] / 255.0f;
+			}
+			R_VertexColor( firstVert + i, rgb );
 		}
 	}
 }
