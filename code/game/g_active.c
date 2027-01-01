@@ -1117,7 +1117,7 @@ void ClientThink_real( gentity_t *ent ) {
 	if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 #ifdef STANDALONE
 		/* CoD1: respawn is script-driven via self.spawn() in gametype GSC. */
-		if ( G_ForceRespawnDue( G_Scr_IsActive(), g_forcerespawn.integer,
+		if ( G_ForceRespawnDue( G_Scr_HasGametype(), g_forcerespawn.integer,
 				level.time, client->respawnTime ) ) {
 			ClientRespawn( ent );
 		}
