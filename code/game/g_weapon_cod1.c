@@ -48,6 +48,38 @@ static void G_WeaponRespawn( gentity_t *ent )
     trap_LinkEntity( ent );
 }
 
+#define DROPPED_WEAPON_LIFE   30000
+#define DROPPED_WEAPON_GRAB   1000   /* msec before its owner can take it back */
+
+/* a thrown weapon falls, bounces and comes to rest; the trigger box around it
+ * is far too big to collide with, so it moves as a small one */
+static void G_DroppedWeaponThink( gentity_t *ent )
+{
+    static const vec3_t mins = { -4, -4, 0 }, maxs = { 4, 4, 4 };
+    vec3_t  origin;
+    trace_t tr;
+
+    if ( level.time - ent->timestamp >= DROPPED_WEAPON_LIFE ) {
+        G_FreeEntity( ent );
+        return;
+    }
+    ent->nextthink = level.time + 1;
+    if ( ent->s.pos.trType == TR_STATIONARY ) {
+        return;
+    }
+    BG_EvaluateTrajectory( &ent->s.pos, level.time, origin );
+    trap_Trace( &tr, ent->r.currentOrigin, mins, maxs, origin, ent->r.ownerNum, MASK_SOLID );
+    if ( tr.startsolid ) {
+        G_SetOrigin( ent, ent->r.currentOrigin );
+    } else {
+        VectorCopy( tr.endpos, ent->r.currentOrigin );
+        if ( tr.fraction < 1.0f ) {
+            G_BounceItem( ent, &tr );
+        }
+    }
+    trap_LinkEntity( ent );
+}
+
 /*
  * Touch_WeaponCod1 -- player walks into a weapon pickup trigger
  */
@@ -62,6 +94,11 @@ void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
 
     /* Only alive players can pick up weapons */
     if ( client->ps.pm_type != PM_NORMAL ) return;
+
+    if ( ( ent->flags & FL_DROPPED_ITEM ) && other->s.number == ent->r.ownerNum &&
+         level.time - ent->timestamp < DROPPED_WEAPON_GRAB ) {
+        return;
+    }
 
     weapName    = WeaponNameFromClass( ent->classname );
     clipAmmo    = ent->count;    /* clip size stored during spawn   */
@@ -98,6 +135,12 @@ void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
     trap_SendServerCommand( other->s.number,
         va( "weapon %s %d %d", weapName, clipAmmo, reserveAmmo ) );
 
+    /* a dropped weapon is gone once taken; one the map placed comes back */
+    if ( ent->flags & FL_DROPPED_ITEM ) {
+        G_FreeEntity( ent );
+        return;
+    }
+
     /* Temporarily hide the entity and disable its trigger */
     ent->r.contents = 0;
     ent->r.svFlags |= SVF_NOCLIENT;
@@ -130,7 +173,7 @@ void SP_weapon_cod1( gentity_t *ent )
         ent->damage = 90;   /* default reserve */
     } else {
         ent->count  = wd.clipSize;
-        ent->damage = wd.startAmmo;
+        ent->damage = BG_WeaponReserve( &wd, wd.startAmmo );
     }
 
     /* Determine world model */
@@ -215,20 +258,24 @@ void G_DropCurrentWeapon( gentity_t *ent )
 
     VectorScale( forward, 150.0f, vel );
     vel[2] += 200.0f + (float)( rand() % 100 - 50 );
-    drop->s.pos.trType  = TR_GRAVITY;
-    drop->s.pos.trTime  = level.time;
-    VectorCopy( drop->s.origin, drop->s.pos.trBase );
-    VectorCopy( vel, drop->s.pos.trDelta );
 
     /* Pickup trigger (ref: BG_PlayerTouchesItem ±36 horiz, -88/+18 vert) */
     VectorSet( drop->r.mins, -36, -36, -88 );
     VectorSet( drop->r.maxs,  36,  36,  18 );
     drop->r.contents = CONTENTS_TRIGGER;
     drop->touch      = Touch_WeaponCod1;
-    drop->nextthink  = level.time + 30000; /* despawn after 30s */
-    drop->think      = G_FreeEntity;
+    drop->flags     |= FL_DROPPED_ITEM;
+    drop->r.ownerNum = ent->s.number;
+    drop->timestamp  = level.time;
+    drop->physicsBounce = 0.3f;
+    drop->think      = G_DroppedWeaponThink;
+    drop->nextthink  = level.time + 1;
 
+    /* G_SetOrigin makes the entity stand still, so throw it afterwards */
     G_SetOrigin( drop, drop->s.origin );
+    drop->s.pos.trType = TR_GRAVITY;
+    drop->s.pos.trTime = level.time;
+    VectorCopy( vel, drop->s.pos.trDelta );
     trap_LinkEntity( drop );
 
     /* Clear the weapon from the player */

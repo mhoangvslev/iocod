@@ -475,6 +475,7 @@ void Cmd_FollowCycle_f( gentity_t *ent, int dir );
 //
 void G_CheckTeamItems( void );
 void G_RunItem( gentity_t *ent );
+void G_BounceItem( gentity_t *ent, trace_t *trace );
 void RespawnItem( gentity_t *ent );
 
 void UseHoldableItem( gentity_t *ent );
