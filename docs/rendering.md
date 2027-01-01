@@ -7,7 +7,8 @@
 - **Cells** (`tr_world.c` ~750): cells and cull groups are loaded, but surfaces are only frustum-culled. Portals, AABB trees and occluders are not implemented.
 
 ## Materials
-- `tr_shader.c`: `map clamp`, `constLighting`, sorts `outerBlend` and `distortion`, decal offset. Parsed and ignored: `nextbundle`, `perlight`, `requires`, `waterMap`, `cubemap`, `texEnvCombine`, vendor blocks, `nofog`, `sunfile`.
+- `tr_shader.c`: `map clamp`, `constLighting`, sorts `outerBlend` and `distortion`, decal offset. Parsed and ignored: `perlight`, `requires`, `waterMap`, `cubemap`, `texEnvCombine`, vendor blocks, `nofog`, `sunfile`.
+- `nextbundle` starts a second texture unit. A `$lightmap` there lights the stage (`renderercommon/tr_nextbundle.c`, unit test `nextbundle`); the stage keeps its own blending, which is how the dirt and snow overlays on terrain are written. Any other second unit (water overlays, masks) is ignored.
 - Standalone only (~3611): alpha test or blend is guessed from the material name. `foliage_masked` images store the mask inverted (leaves are alpha 0, the empty card about 0.86), so they keep alpha below 0.5; other `_masked` images keep 0.5 and above. `_cullnone` in the name draws both sides. Leaves are not yet compared with stock for frost and brightness (there is no fog yet).
 - `tr_image_dds.c`: DXT1 alpha, and software DXT decoding for GLES and WebGL (base mip only).
 

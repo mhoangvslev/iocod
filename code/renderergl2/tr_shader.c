@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "tr_local.h"
+#include "../renderercommon/tr_nextbundle.h"
 
 // tr_shader.c -- this file deals with the parsing and definition of shaders
 
@@ -1374,19 +1375,14 @@ static qboolean ParseStage( shaderStage_t *stage, char **text )
 			continue;
 		}
 		//
-		// CoD1: nextbundle - additional texture bundle inline in stage, skip it
+		// CoD1: nextbundle - a second texture unit. Only the lightmap is used.
 		//
 		else if ( !Q_stricmp( token, "nextbundle" ) )
 		{
-			int depth = 0;
-			while ( 1 ) {
-				token = COM_ParseExt( text, qtrue );
-				if ( !token[0] ) break;
-				if ( token[0] == '{' ) depth++;
-				else if ( token[0] == '}' ) {
-					if ( depth == 0 ) break; /* end of stage */
-					depth--;
-				}
+			if ( R_ParseNextBundle( text ) && shader.lightmapIndex >= 0 && tr.lightmaps ) {
+				stage->bundle[TB_LIGHTMAP].image[0] = tr.lightmaps[shader.lightmapIndex];
+				stage->bundle[TB_LIGHTMAP].isLightmap = qtrue;
+				stage->bundle[TB_LIGHTMAP].tcGen = TCGEN_LIGHTMAP;
 			}
 			break; /* stage closing '}' consumed */
 		}
@@ -2486,6 +2482,27 @@ static void CollapseStagesToLightall(shaderStage_t *diffuse,
 }
 
 
+// Stages lit through "nextbundle" keep their own blending, so the collapse below
+// passes them by; give them the lightmap shader.
+static void LightNextBundleStages(void)
+{
+	int i;
+
+	for (i = 0; i < MAX_SHADER_STAGES; i++)
+	{
+		shaderStage_t *pStage = &stages[i];
+
+		if (!pStage->active || !pStage->bundle[TB_LIGHTMAP].isLightmap
+			|| (pStage->glslShaderIndex & LIGHTDEF_LIGHTTYPE_MASK) == LIGHTDEF_USE_LIGHTMAP)
+			continue;
+
+		pStage->glslShaderGroup = tr.lightallShader;
+		pStage->glslShaderIndex = LIGHTDEF_USE_LIGHTMAP;
+		if (pStage->bundle[0].numTexMods)
+			pStage->glslShaderIndex |= LIGHTDEF_USE_TCGEN_AND_TCMOD;
+	}
+}
+
 static int CollapseStagesToGLSL(void)
 {
 	int i, j, numStages;
@@ -3356,6 +3373,7 @@ static shader_t *FinishShader( void ) {
 	// look for multitexture potential
 	//
 	stage = CollapseStagesToGLSL();
+	LightNextBundleStages();
 
 	if ( shader.lightmapIndex >= 0 && !hasLightmapStage ) {
 		if (vertexLightmap) {

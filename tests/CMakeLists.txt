@@ -51,6 +51,8 @@ iocod_test(scr_message ${SOURCE_DIR}/cgame/cg_scrmsg.c)
 
 iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
 
+iocod_test(nextbundle ${SOURCE_DIR}/renderercommon/tr_nextbundle.c)
+
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
