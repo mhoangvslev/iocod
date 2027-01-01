@@ -1,10 +1,12 @@
 # AI, navigation and skeletons
 
-The plan for bots (MP) and soldiers (SP). Only the interface below is built. See [single-player.md](single-player.md) for the order of work.
+The plan for bots (MP) and soldiers (SP). Of the AI itself only the interface below is built, plus the server-side posing of multiplayer players described under Skeleton. See [single-player.md](single-player.md) for the order of work.
 
 ## Decisions
 - **One AI module for SP and MP (maintainer, 2027-01-01).** Bots and soldiers share behaviour and animations, with a navigation mesh and Jolt, neither of which retail has.
 - **One skeleton (maintainer, 2027-01-01).** An animation made for one mode should play on the other.
+- **Retail soldier behaviour first, then trees (maintainer, 2027-01-01).** Soldiers first run the stock `animscripts`; equivalent XML behaviour trees are then produced from that behaviour.
+- **Navigation mesh code (maintainer, 2027-01-01).** The maintainer offers their own navigation mesh code under GPL-2.0-or-later.
 
 ## Proposed design
 Not decided yet.
@@ -28,9 +30,12 @@ Not decided yet.
 Two goals exist: walk to a point and face a point. Both are carried out directly, in a straight line, with no pathfinding, sight or combat, so a walk that runs into something stays busy until the goal is dropped. `testclient <n> walk <x> <y>` drives a server-side player through it. Goal types for targets, cover or scripted actions, and what the agent sees of the world, are added with the behaviour that needs them.
 
 ## Retail soldier behaviour
-SP behaviour is written in the stock `animscripts`. Two ways, not decided:
-- **Native behaviour (recommended).** Bots and soldiers really share it. Mission scripts keep their calls, but fights will differ from retail.
-- **Run the stock `animscripts`.** SP behaves like retail, and bots share little beyond pathing.
+SP behaviour is written in the stock `animscripts`. It is carried over in two steps:
+
+1. **Run the stock `animscripts`** as retail does. This gives the reference to compare against. They do not run yet ([single-player.md](single-player.md#what-iocod-has-today)).
+2. **Produce equivalent XML behaviour trees**, on the shared module, so that bots can use the behaviour too. A tree replaces a script once the same scenario gives the same behaviour under both.
+
+The stock scripts are game data and this repository is public: commit no copy of them. How to produce the trees without carrying over their text (written from observed behaviour, or converted on the player's machine from their own files) is open.
 
 ## References
 - [Unvanquished](https://github.com/Unvanquished/Unvanquished): Recast mesh generation inside the game (`src/shared/navgen`, GPL-2.0-or-later headers), tile cache, behaviour trees as text files. Its engine, Daemon, does not hold the bot code.

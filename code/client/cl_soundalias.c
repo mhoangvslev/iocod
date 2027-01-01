@@ -1,5 +1,6 @@
 // Loading the sound aliases of the current map. See docs/sound.md.
 #include "client.h"
+#include "cl_reloadsound.h"
 #include "../qcommon/bg_soundalias.h"
 
 static char *ReadText( const char *path ) {
@@ -40,14 +41,14 @@ static float Roll( void ) {
 	return ( rand() & 0x7fff ) / 32768.0f;
 }
 
-void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
+int CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	const soundAlias_t	*a;
 	soundShape_t		shape;
 	sfxHandle_t			sfx;
 	float				distance = 0;
 
 	if ( !name[0] ) {
-		return;
+		return 0;
 	}
 	Com_Memset( &shape, 0, sizeof( shape ) );
 	shape.local = origin == NULL;
@@ -58,19 +59,19 @@ void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	a = SA_Pick( name, distance, Roll );
 	if ( !a ) {
 		Com_DPrintf( "no sound alias '%s'\n", name );
-		return;
+		return 0;
 	}
 	// channels without a place in the world are heard as the listener's own
 	if ( a->channel == SA_CHANNEL_MENU || a->channel >= SA_CHANNEL_LOCAL ) {
 		shape.local = qtrue;
 	}
 	if ( !shape.local && distance >= a->distMax ) {
-		return;
+		return 0;
 	}
 
 	sfx = S_RegisterSound( va( "sound/%s", a->file ), qfalse );
 	if ( !sfx ) {
-		return;
+		return 0;
 	}
 	shape.volume = SA_Volume( a, Roll() );
 	shape.pitch = SA_Pitch( a, Roll() );
@@ -78,6 +79,44 @@ void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	shape.distMax = a->distMax;
 	S_StartShapedSound( origin, entnum, a->channel == SA_CHANNEL_WEAPON ? CHAN_WEAPON : CHAN_AUTO,
 		sfx, &shape );
+	return sfx;
+}
+
+// a reload sound, which CL_ReloadSound* can stop
+void CL_PlayReloadAlias( const char *name, vec3_t origin, int entnum ) {
+	int	sfx = CL_PlaySoundAlias( name, origin, entnum );
+
+	if ( sfx ) {
+		CL_ReloadSoundStarted( entnum, sfx, origin == NULL );
+	}
+}
+
+void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
+
+// the bolt sounds that are due and other players' machine guns, once a frame
+void CL_WeaponSoundFrame( int now ) {
+	loopFire_t	l;
+	int			i;
+	boltSound_t	b;
+
+	while ( CL_BoltSoundNext( now, &b ) ) {
+		if ( clc.state == CA_ACTIVE ) {
+			CL_PlayReloadAlias( b.alias, b.local ? NULL : b.origin, b.entnum );
+		}
+	}
+	for ( i = 0; i < MAX_CLIENTS; i++ ) {
+		loopFireState_t	state = CL_LoopFireFrame( i, now, &l );
+
+		if ( state == LOOPFIRE_SILENT || clc.state != CA_ACTIVE ) {
+			continue;
+		}
+		// cgame clears the loops each frame, so add it after cgame has run
+		if ( state == LOOPFIRE_PLAYING ) {
+			CL_AddLoopAlias( i, l.origin, l.loop );
+		} else {
+			CL_PlaySoundAlias( l.stop, l.origin, i );
+		}
+	}
 }
 
 // The loop sound of an entity, added again every frame it plays. The name is an

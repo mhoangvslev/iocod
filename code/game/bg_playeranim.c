@@ -32,7 +32,8 @@ enum {
 static const char *listNames[PAL_NUM_LISTS] = {
 	"idle", "idlecr", "idleprone", "walk", "walkbk", "walkcr", "walkcrbk",
 	"walkprone", "walkpronebk", "run", "runbk", "runcr", "runcrbk",
-	"jump", "jumpbk", "land", "death"
+	"jump", "jumpbk", "land", "death",
+	"fireweapon", "meleeattack", "reload", "dropweapon"
 };
 
 typedef struct {
@@ -437,6 +438,7 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 
 	if ( !track->seenTime || time - track->seenTime > PA_SEEN_GAP || time < track->seenTime ) {
 		track->event = 0;
+		track->action = PAA_NONE;
 		track->inAir = inAir;
 		track->state = now;
 		track->airTime = time;
@@ -474,6 +476,70 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 	}
 }
 
+int BG_PlayerAnimEventAction( int event ) {
+	switch ( event ) {
+	case EV_FIRE_WEAPON:	return PAA_FIRE;
+	case EV_RELOAD_START:	return PAA_RELOAD_START;
+	case EV_RELOAD_END:		return PAA_RELOAD_END;
+	case EV_MELEE:			return PAA_MELEE;
+	case EV_CHANGE_WEAPON:	return PAA_SWITCH;
+	default:				return PAA_NONE;
+	}
+}
+
+void BG_PlayerAnimAction( const playerAnimScript_t *script, playerAnimTrack_t *track,
+		int action, int time ) {
+	int list, variant = 0;
+
+	if ( !track->seenTime ) {
+		return;
+	}
+	if ( action == PAA_RELOAD_END ) {
+		if ( track->action == PAA_RELOAD_START ) {
+			track->action = PAA_NONE;
+		}
+		return;
+	}
+	switch ( action ) {
+	case PAA_FIRE:			list = PAL_FIRE; break;
+	case PAA_MELEE:			list = PAL_MELEE; variant = track->meleeCount++; break;
+	case PAA_RELOAD_START:	list = PAL_RELOAD; break;
+	case PAA_SWITCH:		list = PAL_DROP; break;
+	default:				return;
+	}
+	// a new action ends the last one, even if the script shows nothing for it
+	track->action = PAA_NONE;
+	if ( BG_PlayerAnimSelect( script, list, &track->state, variant, &track->actionChoice ) ) {
+		track->action = action;
+		track->actionTime = time;
+	}
+}
+
+// an event lasts as long as the script says, or as its animation
+static int PA_Duration( const playerAnimChoice_t *choice, int (*animTime)( const char *name ) ) {
+	const char	*name = choice->legs ? choice->legs : choice->torso;
+	int			duration = choice->duration;
+
+	if ( !duration && name ) {
+		duration = animTime( name );
+	}
+	return duration ? duration : PA_POSE_TIME;
+}
+
+// the parts an event names replace the movement's, playing once
+static void PA_Override( playerAnimPose_t *pose, const playerAnimChoice_t *choice, int start ) {
+	if ( choice->legs ) {
+		pose->legs = choice->legs;
+		pose->legsStart = start;
+		pose->legsLoop = qfalse;
+	}
+	if ( choice->torso ) {
+		pose->torso = choice->torso;
+		pose->torsoStart = start;
+		pose->torsoLoop = qfalse;
+	}
+}
+
 void BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
 		int time, int (*animTime)( const char *name ), playerAnimPose_t *pose ) {
 	playerAnimChoice_t	move;
@@ -488,29 +554,26 @@ void BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *tra
 	pose->legsStart = pose->torsoStart = 0;
 	pose->legsLoop = pose->torsoLoop = qtrue;
 
-	// a landing lasts as long as the script says, or as its animation
-	if ( track->event == PAL_LAND ) {
-		int duration = track->eventChoice.duration;
+	// a jump is held until the ground; landings and weapon actions run out
+	if ( track->event == PAL_LAND
+		&& time - track->eventTime >= PA_Duration( &track->eventChoice, animTime ) ) {
+		track->event = 0;
+	}
+	if ( track->action
+		&& time - track->actionTime >= PA_Duration( &track->actionChoice, animTime ) ) {
+		track->action = PAA_NONE;
+	}
+	if ( track->event ) {
+		PA_Override( pose, &track->eventChoice, track->eventTime );
+	}
+	// over the jump for the torso, but the legs stay with the jump
+	if ( track->action ) {
+		playerAnimChoice_t action = track->actionChoice;
 
-		if ( !duration && track->eventChoice.legs ) {
-			duration = animTime( track->eventChoice.legs );
+		if ( track->event ) {
+			action.legs = NULL;
 		}
-		if ( time - track->eventTime >= duration ) {
-			track->event = 0;
-		}
-	}
-	if ( !track->event ) {
-		return;
-	}
-	if ( track->eventChoice.legs ) {
-		pose->legs = track->eventChoice.legs;
-		pose->legsStart = track->eventTime;
-		pose->legsLoop = qfalse;
-	}
-	if ( track->eventChoice.torso ) {
-		pose->torso = track->eventChoice.torso;
-		pose->torsoStart = track->eventTime;
-		pose->torsoLoop = qfalse;
+		PA_Override( pose, &action, track->actionTime );
 	}
 }
 

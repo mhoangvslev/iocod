@@ -45,40 +45,115 @@ void CG_LoadScoreboardStrings( void ) {
 	Localize_LoadFile( "mpscript.str" );
 }
 
+// as the game's "sbteams" gives them; [0] allies, [1] axis
+static struct {
+	char	name[64];
+	vec4_t	color;
+	char	banner[MAX_QPATH];
+} sbTeams[2];
+
+void CG_ParseScoreTeams( void ) {
+	int i;
+
+	for ( i = 0; i < 2; i++ ) {
+		const char *name = CG_Argv( 1 + i * 3 );
+		float *c = sbTeams[i].color;
+
+		// the scripts set a localized string reference
+		while ( *name && !isalpha( (unsigned char)*name ) ) {
+			name++;
+		}
+		Q_strncpyz( sbTeams[i].name, *name ? Localize_GetString( name ) : "", sizeof( sbTeams[i].name ) );
+		if ( sscanf( CG_Argv( 2 + i * 3 ), "%f %f %f", &c[0], &c[1], &c[2] ) != 3 ) {
+			c[0] = c[1] = c[2] = 1.0f;
+		}
+		c[3] = 1.0f;
+		Q_strncpyz( sbTeams[i].banner, CG_Argv( 3 + i * 3 ), sizeof( sbTeams[i].banner ) );
+	}
+}
+
 // align: 0 starts at x, 1 ends at x, 2 is centred on x
-static void SB_Text( float x, float y, float scale, const char *text, int align ) {
+static void SB_ColorText( float x, float y, float scale, float *color, const char *text, int align ) {
 	if ( align ) {
 		x -= CG_Text_Width( text, scale, 0 ) / (float)align;
 	}
-	CG_Text_Paint( x, y + SB_TEXT_DROP, scale, colorWhite, text, 0, 0, ITEM_TEXTSTYLE_SHADOWED );
+	CG_Text_Paint( x, y + SB_TEXT_DROP, scale, color, text, 0, 0, ITEM_TEXTSTYLE_SHADOWED );
 }
 
-// one group of players with its banner; returns the y below it
-static float SB_Group( float y, team_t team, const char *banner, const char *one, const char *many ) {
-	static vec4_t ownRow = { 0.5f, 0.5f, 0.5f, 0.6f };
-	int i, count = 0;
+static void SB_Text( float x, float y, float scale, const char *text, int align ) {
+	SB_ColorText( x, y, scale, colorWhite, text, align );
+}
+
+static int SB_Count( team_t team, int *ping ) {
+	int i, count = 0, pinged = 0, total = 0;
 
 	for ( i = 0; i < cg.numScores; i++ ) {
-		if ( cg.scores[i].team == team ) {
-			count++;
+		if ( cg.scores[i].team != team ) {
+			continue;
+		}
+		count++;
+		if ( cg.scores[i].ping >= 0 ) {
+			total += cg.scores[i].ping;
+			pinged++;
 		}
 	}
-	if ( !count ) {
+	if ( ping ) {
+		*ping = pinged ? total / pinged : 0;
+	}
+	return count;
+}
+
+// one group of players with its banner; returns the y below it. A team shows while either
+// team has players, with its score and average ping on the banner.
+static float SB_Group( float y, team_t team, const char *banner, const char *one, const char *many ) {
+	static vec4_t grey = { 0.5f, 0.5f, 0.5f, 0.6f };
+	static vec4_t teamRow;
+	const int side = team == TEAM_RED ? 0 : team == TEAM_BLUE ? 1 : -1;
+	float *color = side >= 0 ? sbTeams[side].color : colorWhite;
+	int i, ping, count;
+
+	count = SB_Count( team, &ping );
+	if ( !count && ( side < 0 || ( !SB_Count( TEAM_RED, NULL ) && !SB_Count( TEAM_BLUE, NULL ) ) ) ) {
 		return y;
+	}
+	if ( side >= 0 && sbTeams[side].banner[0] ) {
+		banner = sbTeams[side].banner;
 	}
 
 	CG_DrawPic( SB_TEXT_LEFT, y, 382, 24, trap_R_RegisterShaderNoMip( banner ) );
-	SB_Text( 135, y + 16, SB_HEAD_SCALE, va( (char *)( count == 1 ? one : many ), va( "%i", count ) ), 0 );
+	if ( side >= 0 && sbTeams[side].name[0] ) {
+		// va() has a few buffers, so the count can go into a second one
+		SB_ColorText( 135, y + 16, SB_HEAD_SCALE, color, va( "%s (%s)", sbTeams[side].name,
+			va( (char *)( count == 1 ? one : many ), va( "%i", count ) ) ), 0 );
+	} else {
+		SB_ColorText( 135, y + 16, SB_HEAD_SCALE, color,
+			va( (char *)( count == 1 ? one : many ), va( "%i", count ) ), 0 );
+	}
+	if ( side >= 0 ) {
+		SB_ColorText( SB_ROW_SCORE, y + 17, SB_HEAD_SCALE, color, va( "%i", cg.teamScores[side] ), 1 );
+		SB_ColorText( SB_ROW_PING, y + 17, SB_HEAD_SCALE, color, va( "%i", ping ), 1 );
+	}
 	y += 24;
 
 	for ( i = 0; i < cg.numScores; i++ ) {
 		const score_t *score = &cg.scores[i];
+		const char *icon;
 
 		if ( score->team != team || y > 425 ) {
 			continue;
 		}
 		if ( score->client == cg.snap->ps.clientNum ) {
-			CG_FillRect( SB_TEXT_LEFT, y, 382, 12, ownRow );
+			if ( side >= 0 ) {
+				VectorCopy( color, teamRow );
+				teamRow[3] = 0.25f;
+				CG_FillRect( SB_TEXT_LEFT, y, 382, 12, teamRow );
+			} else {
+				CG_FillRect( SB_TEXT_LEFT, y, 382, 12, grey );
+			}
+		}
+		icon = CG_ScoreIcon( score->client );
+		if ( *icon ) {
+			CG_DrawPic( SB_TEXT_LEFT + 1, y, 12, 12, trap_R_RegisterShaderNoMip( icon ) );
 		}
 		SB_Text( SB_NAME_X, y + 9, SB_SMALL_SCALE, cgs.clientinfo[score->client].name, 0 );
 		if ( team != TEAM_SPECTATOR ) {
@@ -163,8 +238,18 @@ qboolean CG_DrawCodScoreboard( void ) {
 	one = Localize_GetString( "CGAME_SB_PLAYER" );
 	many = Localize_GetString( "CGAME_SB_PLAYERS" );
 	y = 95;
-	y = SB_Group( y, TEAM_RED, "gfx/hud/hud@mpflag_american.dds", one, many );
-	y = SB_Group( y, TEAM_BLUE, "gfx/hud/hud@mpflag_german.dds", one, many );
+	// the leading team first
+	{
+		static int first = TEAM_RED;
+		const char *flags[2] = { "gfx/hud/hud@mpflag_american.dds", "gfx/hud/hud@mpflag_german.dds" };
+		int team;
+
+		first = CG_ScoreFirstTeam( cg.teamScores[0], cg.teamScores[1], first );
+		team = first;
+		y = SB_Group( y, team, flags[team == TEAM_BLUE], one, many );
+		team = first == TEAM_RED ? TEAM_BLUE : TEAM_RED;
+		y = SB_Group( y, team, flags[team == TEAM_BLUE], one, many );
+	}
 	y = SB_Group( y, TEAM_FREE, "gfx/hud/hud@mpflag_none.dds", one, many );
 	Com_sprintf( spectators, sizeof( spectators ), "%s (%%s)", Localize_GetString( "CGAME_SPECTATORS" ) );
 	SB_Group( y, TEAM_SPECTATOR, "gfx/hud/hud@mpflag_spectator.dds", spectators, spectators );

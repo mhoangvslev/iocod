@@ -662,6 +662,11 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	{
 		int hitLoc = 0;
 		vec3_t deathDir;
+#ifdef STANDALONE
+		if ( self->client ) {
+			hitLoc = G_KillHitLoc( self->client->lasthurt_hitLoc, meansOfDeath );
+		}
+#endif
 		if ( self->client ) {
 			VectorCopy( self->client->damage_from, deathDir );
 			VectorSubtract( deathDir, self->r.currentOrigin, deathDir );
@@ -1032,10 +1037,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	}
 
 	// CoD1: compute hit location for player targets
-	// (skip if caller already applied hitloc multiplier, e.g. G_FireBullet)
+	// (a blast has none; skip too if the caller already applied the
+	// multiplier, e.g. G_FireBullet)
 	{
 		int hitLoc = 0;
-		if ( client && point && !( dflags & DAMAGE_NO_HITLOC ) ) {
+		if ( client && point && !( dflags & ( DAMAGE_NO_HITLOC | DAMAGE_RADIUS ) ) ) {
 			hitLoc = G_CalcHitLocFromPoint( point, targ );
 			damage = (int)( (float)damage * g_fHitLocDamageMult[hitLoc] );
 		}
@@ -1048,6 +1054,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		if ( g_debugDamage.integer ) {
 			G_Printf( "target:%i health:%i damage:%i\n",
 				targ->s.number, targ->health, take );
+		}
+
+		// a bullet's location was traced; the script reports its own below
+		if ( client ) {
+			client->lasthurt_hitLoc = hitLoc ? hitLoc : G_TracedHitLoc( targ, point );
 		}
 
 		// Suicide and telefrag always kill, whatever the script says

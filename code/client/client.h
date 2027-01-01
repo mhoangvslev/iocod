@@ -653,7 +653,10 @@ void CL_SoundCommand( void );
 #define CS_AMBIENT 2
 void CL_StartAmbient( void );
 // origin NULL: the listener's own sound
-void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum );
+int CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum );
+void CL_WeaponSoundFrame( int now );
+void CL_PlayReloadAlias( const char *name, vec3_t origin, int entnum );
+void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum );
 void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
 
 /* cl_weapon_cod1.c */
@@ -665,6 +668,8 @@ void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo );
 void CL_WeaponAmmoSync( int clipAmmo, int reserveAmmo );
 void CL_WeaponSetHands( const char *model );
 void CL_WeaponSetViewFov( void );
+void CL_WeaponLoopSound( void );
+void CL_WeaponAddKick( vec3_t angles );
 void CL_DrawWeaponHud( void );
 const char *CL_WeaponCurrentPlayerAnimTypeName( void );
 int CL_WeaponCurrentPlayerAnimType( void );

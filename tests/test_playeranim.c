@@ -11,6 +11,7 @@ static const char *script =
 "set weapons sticks = stick_mp AND other_stick_mp\r\n"
 "set weaponclass autofire = mg AND smg\r\n"
 "set movetype crouching = idlecr AND runcr\r\n"
+"set movetype moving = walk AND run AND runcr\r\n"
 "ANIMATIONS\r\n"
 "STATE RELAXED\r\n"
 "{\r\n"
@@ -74,9 +75,50 @@ static const char *script =
 "EVENTS\r\n"
 "fireweapon\r\n"
 "{\r\n"
+"	weaponclass autofire, movetype moving\r\n"
+"	{\r\n"
+"		// nothing to play\r\n"
+"	}\r\n"
+"	weaponclass autofire\r\n"
+"	{\r\n"
+"		torso shoot_auto duration 150\r\n"
+"	}\r\n"
+"	weaponclass grenade, movetype idle\r\n"
+"	{\r\n"
+"		both throw\r\n"
+"	}\r\n"
 "	default\r\n"
 "	{\r\n"
 "		torso shoot\r\n"
+"	}\r\n"
+"}\r\n"
+"meleeattack\r\n"
+"{\r\n"
+"	default\r\n"
+"	{\r\n"
+"		torso swing_a duration 400\r\n"
+"		torso swing_b duration 300\r\n"
+"	}\r\n"
+"}\r\n"
+"dropweapon\r\n"
+"{\r\n"
+"	default\r\n"
+"	{\r\n"
+"		torso put_away\r\n"
+"	}\r\n"
+"}\r\n"
+"raiseweapon\r\n"
+"{\r\n"
+"}\r\n"
+"reload\r\n"
+"{\r\n"
+"	weaponclass pistol\r\n"
+"	{\r\n"
+"		torso reload_pistol\r\n"
+"	}\r\n"
+"	default\r\n"
+"	{\r\n"
+"		torso reload_rifle\r\n"
 "	}\r\n"
 "}\r\n"
 "jump\r\n"
@@ -146,9 +188,9 @@ static void CheckMovement( int eFlags, float forward, float right, int moveType,
 	}
 }
 
-// every made up animation lasts half a second
+// every made up animation lasts half a second, but for a held pose
 static int AnimTime( const char *name ) {
-	return 500;
+	return strcmp( name, "put_away" ) ? 500 : 0;
 }
 
 // one snapshot of a player facing north
@@ -220,6 +262,123 @@ static void TestFrames( void ) {
 	CHECK( BG_PlayerAnimLength( 31, 30 ) == 1033 );
 	CHECK( BG_PlayerAnimLength( 1, 30 ) == 0 );
 	CHECK( BG_PlayerAnimLength( 31, 0 ) == 0 );
+}
+
+// one snapshot of a player standing or running with a weapon
+static playerAnimPose_t Hold( playerAnimTrack_t *track, int time, float north,
+		const char *weapon, const char *weaponClass, int action ) {
+	playerAnimInput_t	in;
+	playerAnimPose_t	pose;
+
+	memset( &in, 0, sizeof( in ) );
+	in.yaw = 90;
+	in.velocity[1] = north;
+	in.onGround = qtrue;
+	in.weapon = weapon;
+	in.weaponClass = weaponClass;
+	BG_PlayerAnimTrack( &parsed, track, &in, time );
+	if ( action ) {
+		BG_PlayerAnimAction( &parsed, track, action, time );
+	}
+	BG_PlayerAnimPose( &parsed, track, time, AnimTime, &pose );
+	return pose;
+}
+
+#define RIFLE( t, action )	Hold( &track, t, 0, "kar98k_mp", "rifle", action )
+#define SMG( t, v, action )	Hold( &track, t, v, "mp40_mp", "smg", action )
+
+// firing, reloading, melee and switching weapons
+static void TestActions( void ) {
+	playerAnimTrack_t	track;
+	playerAnimPose_t	pose;
+
+	memset( &track, 0, sizeof( track ) );
+	RIFLE( 1000, PAA_NONE );
+
+	// a shot moves the torso, once, while the legs carry on
+	pose = RIFLE( 1050, PAA_FIRE );
+	CHECK( !strcmp( pose.torso, "shoot" ) && !strcmp( pose.legs, "stand" ) );
+	CHECK( pose.torsoStart == 1050 && !pose.torsoLoop && pose.legsLoop );
+	// the next shot starts it again
+	pose = RIFLE( 1400, PAA_FIRE );
+	CHECK( pose.torsoStart == 1400 );
+	// without a duration in the script it lasts as long as the animation
+	pose = RIFLE( 1890, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "shoot" ) );
+	pose = RIFLE( 1900, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "stand" ) && pose.torsoLoop );
+
+	// with one it lasts that long
+	memset( &track, 0, sizeof( track ) );
+	pose = SMG( 1000, 0, PAA_FIRE );
+	CHECK( !strcmp( pose.torso, "shoot_auto" ) );
+	pose = SMG( 1149, 0, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "shoot_auto" ) );
+	pose = SMG( 1150, 0, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "stand_auto" ) );
+	// the script plays nothing for this one on the move
+	pose = SMG( 1200, 190, PAA_FIRE );
+	CHECK( !strcmp( pose.torso, pose.legs ) );
+
+	// "both" takes the legs too
+	memset( &track, 0, sizeof( track ) );
+	pose = Hold( &track, 1000, 0, "frag_mp", "grenade", PAA_FIRE );
+	CHECK( !strcmp( pose.legs, "throw" ) && !strcmp( pose.torso, "throw" ) );
+	CHECK( !pose.legsLoop && pose.legsStart == 1000 );
+
+	// a reload goes by the weapon, and ends when the server says
+	memset( &track, 0, sizeof( track ) );
+	pose = Hold( &track, 1000, 0, "colt_mp", "pistol", PAA_RELOAD_START );
+	CHECK( !strcmp( pose.torso, "reload_pistol" ) );
+	pose = Hold( &track, 1100, 0, "colt_mp", "pistol", PAA_RELOAD_END );
+	CHECK( !strcmp( pose.torso, "stand" ) );
+	// the end of a reload does not cut a shot short
+	RIFLE( 1200, PAA_FIRE );
+	pose = RIFLE( 1250, PAA_RELOAD_END );
+	CHECK( !strcmp( pose.torso, "shoot" ) && pose.torsoStart == 1200 );
+
+	// melee takes the next line of its block each time, each with its length
+	memset( &track, 0, sizeof( track ) );
+	pose = RIFLE( 1000, PAA_MELEE );
+	CHECK( !strcmp( pose.torso, "swing_a" ) );
+	pose = RIFLE( 1399, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "swing_a" ) );
+	pose = RIFLE( 1500, PAA_MELEE );
+	CHECK( !strcmp( pose.torso, "swing_b" ) );
+	pose = RIFLE( 1800, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "stand" ) );
+
+	// switching drops whatever was going on; a pose with no length is held a while
+	RIFLE( 2000, PAA_RELOAD_START );
+	pose = SMG( 2100, 0, PAA_SWITCH );
+	CHECK( !strcmp( pose.torso, "put_away" ) );
+	pose = SMG( 2100 + PA_POSE_TIME - 1, 0, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "put_away" ) );
+	pose = SMG( 2100 + PA_POSE_TIME, 0, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "stand_auto" ) );
+
+	// out of sight for a while: what they were doing is over
+	RIFLE( 4000, PAA_RELOAD_START );
+	pose = RIFLE( 6000, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "stand" ) );
+
+	// no player seen yet, nothing to act with
+	memset( &track, 0, sizeof( track ) );
+	BG_PlayerAnimAction( &parsed, &track, PAA_FIRE, 1000 );
+	pose = RIFLE( 1050, PAA_NONE );
+	CHECK( !strcmp( pose.torso, "stand" ) );
+}
+
+// the events which say what a player does with their weapon, read alike by the
+// client which draws them and the server which poses them
+static void TestEventActions( void ) {
+	CHECK( BG_PlayerAnimEventAction( EV_FIRE_WEAPON ) == PAA_FIRE );
+	CHECK( BG_PlayerAnimEventAction( EV_RELOAD_START ) == PAA_RELOAD_START );
+	CHECK( BG_PlayerAnimEventAction( EV_RELOAD_END ) == PAA_RELOAD_END );
+	CHECK( BG_PlayerAnimEventAction( EV_MELEE ) == PAA_MELEE );
+	CHECK( BG_PlayerAnimEventAction( EV_CHANGE_WEAPON ) == PAA_SWITCH );
+	CHECK( BG_PlayerAnimEventAction( EV_JUMP ) == PAA_NONE );
+	CHECK( BG_PlayerAnimEventAction( EV_NONE ) == PAA_NONE );
 }
 
 int main( void ) {
@@ -317,6 +476,8 @@ int main( void ) {
 	CHECK( BG_PlayerStanceFlags( PMF_DUCKED, BUTTON_WALKING ) == ( EF_CROUCHING | EF_ADS ) );
 
 	TestTrack();
+	TestActions();
+	TestEventActions();
 	TestFrames();
 
 	return TEST_RESULT();

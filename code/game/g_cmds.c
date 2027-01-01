@@ -28,6 +28,51 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../../ui/menudef.h"			// for the voice chats
 #endif
 
+#ifdef STANDALONE
+// The scripts put ranks, "dead" and "connecting" in self.statusicon
+static void SendScoreIcons( gentity_t *ent, int count ) {
+	char	entry[128], list[900], icon[64];
+	int		j, length = 0, first = 1;
+
+	list[0] = 0;
+	for ( j = 0 ; j < count ; j++ ) {
+		G_Scr_ClientString( level.sortedClients[j], "statusicon", icon, sizeof( icon ) );
+		if ( !icon[0] || strchr( icon, '"' ) ) {
+			continue;
+		}
+		Com_sprintf( entry, sizeof( entry ), " %i \"%s\"", level.sortedClients[j], icon );
+		if ( length + strlen( entry ) >= sizeof( list ) ) {
+			trap_SendServerCommand( ent-g_entities, va( "sbicons %i%s", first, list ) );
+			first = length = 0;
+			list[0] = 0;
+		}
+		strcpy( list + length, entry );
+		length += strlen( entry );
+	}
+	trap_SendServerCommand( ent-g_entities, va( "sbicons %i%s", first, list ) );
+}
+
+// The team names, colours and banners the scripts chose for this map
+static void SendScoreTeams( gentity_t *ent ) {
+	static const char *cvars[] = {
+		"g_TeamName_Allies", "g_TeamColor_Allies", "g_ScoresBanner_Allies",
+		"g_TeamName_Axis", "g_TeamColor_Axis", "g_ScoresBanner_Axis"
+	};
+	char	value[128], list[900];
+	int		j;
+
+	list[0] = 0;
+	for ( j = 0 ; j < ARRAY_LEN( cvars ) ; j++ ) {
+		trap_Cvar_VariableStringBuffer( cvars[j], value, sizeof( value ) );
+		if ( strchr( value, '"' ) ) {
+			value[0] = 0;
+		}
+		Q_strcat( list, sizeof( list ), va( " \"%s\"", value ) );
+	}
+	trap_SendServerCommand( ent-g_entities, va( "sbteams%s", list ) );
+}
+#endif
+
 /*
 ==================
 DeathmatchScoreboardMessage
@@ -109,6 +154,8 @@ void DeathmatchScoreboardMessage( gentity_t *ent ) {
 		}
 		trap_SendServerCommand( ent-g_entities, va("sbdeaths%s", deaths) );
 	}
+	SendScoreIcons( ent, i );
+	SendScoreTeams( ent );
 #endif
 
 	trap_SendServerCommand( ent-g_entities, va("scores %i %i %i%s", i, 
@@ -612,7 +659,7 @@ CoD1 weapon slot switching.  Cycles through occupied weapon slots
 and sends the new weapon info to the client.
 =================
 */
-static void G_SendSlotWeapon( gentity_t *ent, int slot ) {
+void G_SendSlotWeapon( gentity_t *ent, int slot ) {
 	gclient_t *cl = ent->client;
 	cl->currentWeaponSlot = slot;
 	trap_SendServerCommand( ent->s.number,
@@ -695,45 +742,6 @@ static void Cmd_DropWeapon_f( gentity_t *ent ) {
 	G_DropCurrentWeapon( ent );
 }
 
-/*
-=================
-Cmd_ReloadSync_f
-
-Client notifies server that a reload completed.
-Updates server-side weapon slot ammo to match client values.
-Validates against weapon def limits to prevent cheating.
-=================
-*/
-static void Cmd_ReloadSync_f( gentity_t *ent ) {
-	gclient_t *cl = ent->client;
-	char       arg1[MAX_TOKEN_CHARS], arg2[MAX_TOKEN_CHARS];
-	int        slot, newClip, newReserve, totalBefore, totalAfter;
-	weaponDef_t wd;
-
-	if ( !cl ) return;
-	slot = cl->currentWeaponSlot;
-	if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return;
-	if ( !cl->weaponSlots[slot].name[0] ) return;
-
-	trap_Argv( 1, arg1, sizeof(arg1) );
-	trap_Argv( 2, arg2, sizeof(arg2) );
-	newClip    = atoi( arg1 );
-	newReserve = atoi( arg2 );
-
-	/* Validate: total ammo should not increase (no ammo duplication) */
-	totalBefore = cl->weaponSlots[slot].clipAmmo + cl->weaponSlots[slot].reserveAmmo;
-	totalAfter  = newClip + newReserve;
-	if ( totalAfter > totalBefore ) return; /* reject: would create ammo */
-
-	/* Validate: clip can't exceed weapon def clipSize */
-	if ( BG_ParseWeaponDef( cl->weaponSlots[slot].name, &wd ) ) {
-		if ( newClip > wd.clipSize ) return; /* reject */
-	}
-	if ( newClip < 0 || newReserve < 0 ) return; /* reject negative */
-
-	cl->weaponSlots[slot].clipAmmo    = newClip;
-	cl->weaponSlots[slot].reserveAmmo = newReserve;
-}
 #endif
 
 /*
@@ -2171,8 +2179,6 @@ void ClientCommand( int clientNum ) {
 		Cmd_WeaponSlot_f (ent);
 	else if (Q_stricmp (cmd, "dropweapon") == 0)
 		Cmd_DropWeapon_f (ent);
-	else if (Q_stricmp (cmd, "rld") == 0)
-		Cmd_ReloadSync_f (ent);
 #endif
 	else if (Q_stricmp (cmd, "stats") == 0)
 		Cmd_Stats_f( ent );

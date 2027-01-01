@@ -183,7 +183,58 @@ static void StartsOnlyOnTheGround(void) {
 	CHECK(Sprinting());
 }
 
+// +activate arrives as BUTTON_USE_HOLDABLE, and CoD has no holdable items:
+// no event, which the client shows as "No item to use"
+static void UseNamesNoItem(void) {
+	int i;
+
+	Spawn();
+	Hold(100, 0, 0, 0, BUTTON_USE_HOLDABLE);
+	for (i = 0; i < MAX_PS_EVENTS; i++)
+		CHECK(ps.events[i] != EV_USE_ITEM0);
+}
+
+// Average time between footstep events over two seconds
+static float StepInterval(int buttons) {
+	pmove_t pm;
+	int t, seq, first = 0, last = 0, steps = 0;
+
+	Spawn();
+	Hold(400, 127, 0, 0, buttons);
+	memset(&pm, 0, sizeof(pm));
+	pm.ps = &ps;
+	pm.trace = Trace;
+	pm.pointcontents = PointContents;
+	pm.tracemask = MASK_PLAYERSOLID;
+	for (t = 0; t < 2000; t += 8) {
+		seq = ps.eventSequence;
+		now += 8;
+		pm.cmd.serverTime = now;
+		pm.cmd.forwardmove = 127;
+		pm.cmd.buttons = buttons;
+		Pmove(&pm);
+		for (; seq < ps.eventSequence; seq++) {
+			if (ps.events[seq & (MAX_PS_EVENTS - 1)] == EV_FOOTSTEP) {
+				if (!steps++)
+					first = now;
+				last = now;
+			}
+		}
+	}
+	return steps > 1 ? (float)(last - first) / (steps - 1) : 0;
+}
+
+// retail's sprinting stride is longer: the steps come no faster than running
+static void SprintStepsKeepTheRunningPace(void) {
+	float running = StepInterval(0);
+
+	CHECK(running > 0);
+	CHECK(fabs(StepInterval(BUTTON_SPRINT) - running) <= running * 0.05f);
+}
+
 int main(void) {
+	UseNamesNoItem();
+	SprintStepsKeepTheRunningPace();
 	SpeedIsRetails();
 	LastsThreeSeconds();
 	AHeldKeyRecoversNothing();

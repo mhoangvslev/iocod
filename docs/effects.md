@@ -1,0 +1,79 @@
+# Effects
+
+Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). Script effects are drawn (see below); muzzle flashes and impacts are not.
+
+## File format
+
+A file is a list of primitives: a type name and a block. The types are `Particle`, `Line`, `Tail`, `Cylinder`, `Emitter`, `OrientedParticle`, `Decal`, `Light`, `FxRunner`, `Sound` and `CameraShake`.
+
+| In a block | Form |
+|---|---|
+| number (`count`, `life`, `gravity`, ...) | `a`, or `a b` for a value between the two |
+| vector (`origin`, `velocity`, ...) | `x y z`, or six numbers for the two ends of a range |
+| `flags`, `spawnFlags` | words |
+| `rgb`, `alpha`, `size`, `size2`, `length` | a block with `start`, `end`, `parm` and `flags` (how to get from start to end); `rgb` takes colours |
+| `shaders`, `models`, `sounds`, `playfx`, `emitfx`, `impactfx`, `deathfx` | a `[ ]` list of names; the last three name child effects |
+| `name` | the editor's label, ignored |
+
+Keys are matched without case. A key that the file does not give is left marked unset: **what retail uses then has not been established**, and the drawing code has to settle it.
+
+All 2198 files in the stock packs (the low detail copies included) read with nothing skipped: 9209 primitives (2027-01-01). The most in one file is 22 primitives and 69 names, against limits of 32 and 96.
+
+## How a particle behaves
+
+`code/cgame/cg_fxsim.c` (tests in `tests/test_fxsim.c`). None of this has been compared with retail yet; each line is a reading of the file format that a side by side capture can correct.
+
+- `origin`, `velocity` and `acceleration` are in effect space, x along the effect's direction. `absoluteVel` and `absoluteAccel` put them in world space.
+- `gravity` is added to the acceleration along world z, so negative values fall.
+- `orgOnSphere` and `orgOnCylinder` move the start by `radius` (and `height`) at random.
+- `linear` goes from `start` to `end` over the life. `nonlinear` holds `start` until `parm` percent of the life. `clamp` reaches `end` at `parm` percent and holds it. `wave` and `random` are treated as `linear`. Without a flag the value stays at `start`.
+- `evenDistribution` spaces the delays of one play evenly over the `delay` range, the first at its start.
+- Defaults when a key is missing: one particle, 50 ms, white, opaque, size 1, `end` equal to `start`.
+
+## From a script to the screen
+
+1. `loadfx` puts the file's name in a configstring (`CS_EFFECTS`, 128 names) and returns its handle (`code/game/g_fx.c`).
+2. `playfx(handle, origin [, forward])` raises the event `EV_PLAY_FX`, with the handle and the direction (up if none). The position is rounded to whole units.
+3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files.
+
+A shader name is the name of a shader script in `fxshaders/*.shader`, which may draw an image of another name (`debree/debree_gib_brick_a` draws the concrete chunk). Every name in the stock impact and grenade effects has one (153 names over 37 effects). For a name without a script the client takes the image, relative to `gfx/efx_assets/` unless it starts with `gfx/`, as `$b/<image>` (blended by alpha, for `useAlpha`) or `$a/<image>` (added).
+
+At most 1024 particles live at once; a new one then replaces the oldest.
+
+## Compared with retail
+
+The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, before even spacing). Fire is close in size and look. Fireplace smoke is bigger, lower and more distinct than retail's. **Chimney smoke differs most:** retail's is a dark compact column, iocod's pale, yellowish, thinner and drifting more. The cause is not known; the file's colours and the particle colour both reach the screen.
+
+## What else points at effects
+
+- Scripts: `loadfx`, `playfx`, `playfxontag`, `playloopedfx`, mostly through `maps/mp/<map>_fx.gsc` and `maps/mp/_fx.gsc`.
+- Weapon files: `viewFlashEffect`, `worldFlashEffect`, `shellEjectEffect` and the projectile effect keys.
+- `fx/*impacts.csv`: impact type and surface type to effect.
+
+## Not done
+
+- `Line`, `Cylinder`, `Emitter` (and `emitfx`), `Sound`, `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
+- `playfxontag` and `playloopedfx`.
+- Muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).
+
+## Explosions
+
+- Stock grenade and rocket weapon files leave `projExplosionEffect` empty. The effect comes from `fx/iw_impacts.csv`: lines of `type,surface,effect`, no header, `#` lines are comments (often quoted), a blank effect plays nothing. UO adds `fx/gmi_impacts.csv` with the same columns for mortars, smoke grenades and its own bullet types.
+- The row is `<projExplosionType>_explode` (that mapping is inferred from the names) for the surface hit, or `default` when there is none. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
+- A weapon file that does name a `projExplosionEffect` uses it instead.
+- The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
+- Gaps: camera shake is not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
+- Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
+- Which surface was hit on terrain and curves depends on the collision loader giving patches their surface flags; without it every ground blast is the generic one.
+
+## Bullet impacts
+
+- A bullet plays `bullet_<weaponClass>_normal` from the impact tables where it hits (`G_FxBulletImpact`, `tests/test_script_fx.c`), through the same event as `playfx`. Multiplayer weapon files have no key that names the type: the mapping from class is inferred from the names, and `turret` is taken as `hmg` without evidence.
+- Not done: the `_reflect` rows (empty for most surfaces), and muzzle flashes and shell ejection, which belong on the `tag_flash` and `tag_brass` bones.
+
+## Marks
+
+A `Decal` primitive leaves a mark on the surface the effect was played on, facing the effect's direction: bullet holes come from the bullet impact effects, scorch marks from the explosion effects. Its `size` is the mark's radius, its `life` how long it stays (20 to 30 seconds in the stock effects), and `rotation` and `alpha` apply once. The stock scripts for them (`fxshaders/impact.shader`) use `polygonOffset2`, which iocod treats as `polygonOffset`; their `perlight` stage (dynamic lights) is skipped, and `cullRange` is not applied. The mark list holds 256 polygons, after which the oldest go; how many marks retail keeps has not been measured.
+
+Marks need the renderer to find the surfaces under them. In a CoD map every surface is a triangle soup and every leaf of the tree lists every surface, so the renderer checks each surface's bounds against the mark and marks triangles whatever `r_marksOnTriangleMeshes` says (`tests/test_marks.c`).
+

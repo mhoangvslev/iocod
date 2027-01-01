@@ -63,7 +63,12 @@ if(BUILD_STANDALONE)
     list(APPEND CLIENT_DEFINITIONS STANDALONE NO_QVM)
     list(APPEND CLIENT_SOURCES
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_efx.c
+        ${SOURCE_DIR}/qcommon/bg_kick_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_reload_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_spread_cod1.c
         ${SOURCE_DIR}/client/cl_weapon_cod1.c
+        ${SOURCE_DIR}/client/cl_reloadsound.c
         ${SOURCE_DIR}/client/cl_soundalias.c
         ${SOURCE_DIR}/client/cl_character_cod1.c
         ${GSC_SOURCES}
