@@ -357,6 +357,24 @@ static void NumbersGrenadesAndRocketsForTheClient(void) {
 	CHECK(BG_MissileWeapon("bullet") == WP_NONE);
 }
 
+// retail's raise is weapon time, so a held trigger is used up when it ends
+static void HoldsASemiAutomaticBroughtUpWithTheTriggerHeld(void) {
+	weaponDef_t def = {0};
+	int weaponTime = 0;
+
+	def.semiAuto = 1;
+	def.fireTime = 0.1f;
+	BG_WeaponRaised(&def, &weaponTime, qtrue);
+	CHECK(!BG_WeaponStep(&def, &weaponTime, 50, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&def, &weaponTime, 50, qfalse, qtrue));
+	CHECK(BG_WeaponStep(&def, &weaponTime, 50, qtrue, qtrue));
+
+	def.semiAuto = 0;
+	weaponTime = 0;
+	BG_WeaponRaised(&def, &weaponTime, qtrue);
+	CHECK(BG_WeaponStep(&def, &weaponTime, 50, qtrue, qtrue));
+}
+
 int main(void) {
 	ReadsSoundAliases();
 	ThrowsAndExplodesAsTheWeaponFileSays();
@@ -371,6 +389,7 @@ int main(void) {
 	FiresAnAutomaticAtItsFireTime();
 	FiresASemiAutomaticOncePerPull();
 	WaitsWhenTheWeaponCannotFire();
+	HoldsASemiAutomaticBroughtUpWithTheTriggerHeld();
 	CyclesABoltActionAfterItsFireTime();
 	SwitchesInTheOldDropAndTheNewRaiseTime();
 	ThrowsAwayASpentClipOnlyWeapon();

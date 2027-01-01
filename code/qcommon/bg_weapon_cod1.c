@@ -573,6 +573,14 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	return qtrue;
 }
 
+// a weapon has just come up: a trigger held through the raise counts as used
+void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
+	qboolean triggerHeld ) {
+	if ( def->semiAuto && triggerHeld ) {
+		*weaponTime = 1;
+	}
+}
+
 // how far up the sights are: 0 at the hip, 1 aiming
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising ) {
 	float seconds = raising ? def->adsTransInTime : def->adsTransOutTime;

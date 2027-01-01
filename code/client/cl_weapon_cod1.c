@@ -515,8 +515,10 @@ static void CL_WeaponThink( void )
     switch ( cl_weapon.currentAnim )
     {
     case WA_RAISE:
-        if ( ElapsedSec() >= StateDuration( WA_RAISE, cl_weapon.def.raiseTime ) )
+        if ( ElapsedSec() >= StateDuration( WA_RAISE, cl_weapon.def.raiseTime ) ) {
+            BG_WeaponRaised( &cl_weapon.def, &cl_weapon.weaponTime, wantFire );
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
+        }
         break;
 
     case WA_DROP:
@@ -554,9 +556,10 @@ static void CL_WeaponThink( void )
         break;
 
     case WA_HOLDFIRE:
-        /* the pin is out until the throw, or the grenade goes off */
-        if ( cl_weapon.grenade.state == GRENADE_READY )
-            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
+        /* the pin is out until the throw, or the grenade goes off; the last
+         * one leaves nothing to show until the next weapon comes up */
+        if ( cl_weapon.grenade.state == GRENADE_READY && cl_weapon.clipAmmo > 0 )
+            SetAnim( WA_IDLE );
         break;
 
     case WA_RECHAMBER:
