@@ -588,14 +588,13 @@ float CL_WeaponCurrentAnimFrame( void )
    CL_DrawWeaponHud  -- hip fire reticle, and the ammo counts for the HUD menu
    =========================================================================== */
 
-/* One reticle piece, position and size in 640x480 units around the screen centre. */
+/* One reticle piece. x and y are its centre from the middle of the screen, and all
+ * sizes are real pixels: the stock game does not grow the pieces with the resolution. */
 static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t shader )
 {
-    float sx = cls.glconfig.vidWidth  / 640.0f;
-    float sy = cls.glconfig.vidHeight / 480.0f;
-
-    re.DrawRotatePic2( ( 320.0f + x - size * 0.5f ) * sx, ( 240.0f + y - size * 0.5f ) * sy,
-                       size * sx, size * sy, 0, 0, 1, 1, angle, shader );
+    re.DrawRotatePic2( cls.glconfig.vidWidth * 0.5f + x - size * 0.5f,
+                       cls.glconfig.vidHeight * 0.5f + y - size * 0.5f,
+                       size, size, 0, 0, 1, 1, angle, shader );
 }
 
 static void DrawReticle( void )
@@ -615,11 +614,14 @@ static void DrawReticle( void )
     fovY = 2.0f * RAD2DEG( atan( tan( DEG2RAD( fov * 0.5f ) )
                                  * cls.glconfig.vidHeight / cls.glconfig.vidWidth ) );
 
-    /* the stock game's gap: linear in the angle, across and down */
+    /* the stock game's gap: linear in the angle, across and down. reticleMinOfs is in
+     * the same 640x480 units. */
     ofs = spread * 640.0f / fov;
     if ( ofs < d->reticleMinOfs ) ofs = d->reticleMinOfs;
+    ofs *= cls.glconfig.vidWidth / 640.0f;
     ofsY = spread * 480.0f / fovY;
     if ( ofsY < d->reticleMinOfs ) ofsY = d->reticleMinOfs;
+    ofsY *= cls.glconfig.vidHeight / 480.0f;
 
     /* it fades as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
     color[3] = 1.0f - scale / 255.0f;
@@ -629,10 +631,11 @@ static void DrawReticle( void )
     if ( d->reticleSide[0] ) {
         qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
         side = d->reticleSideSize;
-        DrawReticlePic( 0, ofsY + side * 0.5f, side, 0, shader );
-        DrawReticlePic( -ofs - side * 0.5f, 0, side, 90, shader );
-        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 180, shader );
-        DrawReticlePic( ofs + side * 0.5f, 0, side, 270, shader );
+        /* the visible end of the picture points at the centre */
+        DrawReticlePic( 0, ofsY + side * 0.5f, side, 180, shader );
+        DrawReticlePic( -ofs - side * 0.5f, 0, side, 270, shader );
+        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 0, shader );
+        DrawReticlePic( ofs + side * 0.5f, 0, side, 90, shader );
     }
     if ( d->reticleCenter[0] ) {
         DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
