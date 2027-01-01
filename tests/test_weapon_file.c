@@ -37,7 +37,22 @@ static void FadesMoveOffsetsWhileAiming(void) {
 	CHECK(BG_WeaponMoveOfsScale(1.0f) == 0.0f);
 }
 
+static void ReadsSoundAliases(void) {
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\fireSound\\weap_test_fire"
+		"\\lastShotSound\\weap_test_last\\reloadSound\\weap_test_reload"
+		"\\reloadEmptySound\\weap_test_empty\\raiseSound\\weap_raise"
+		"\\putawaySound\\weap_away");
+	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
+	CHECK(!strcmp(weapon.fireSound, "weap_test_fire"));
+	CHECK(!strcmp(weapon.lastShotSound, "weap_test_last"));
+	CHECK(!strcmp(weapon.reloadSound, "weap_test_reload"));
+	CHECK(!strcmp(weapon.reloadEmptySound, "weap_test_empty"));
+	CHECK(!strcmp(weapon.raiseSound, "weap_raise"));
+	CHECK(!strcmp(weapon.putawaySound, "weap_away"));
+}
+
 int main(void) {
+	ReadsSoundAliases();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();

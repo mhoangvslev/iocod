@@ -9,6 +9,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_main.c
     ${SOURCE_DIR}/cgame/cg_newdraw.c
     ${SOURCE_DIR}/cgame/cg_compass.c
+    ${SOURCE_DIR}/cgame/cg_stepsound.c
     ${SOURCE_DIR}/ui/ui_shared.c
     ${SOURCE_DIR}/game/bg_misc.c
     ${SOURCE_DIR}/game/bg_pmove.c
@@ -113,6 +114,7 @@ if(BUILD_STANDALONE)
     ${SOURCE_DIR}/game/g_scr_level.c
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
+        ${SOURCE_DIR}/game/g_sound.c
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/game/g_hitbox.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c

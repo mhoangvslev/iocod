@@ -128,6 +128,18 @@ static void CG_EntityEffects( centity_t *cent ) {
 
 	// add loop sound
 	if ( cent->currentState.loopSound ) {
+#ifdef STANDALONE
+		vec3_t	origin;
+
+		// a brush model's origin is not where it is
+		VectorCopy( cent->lerpOrigin, origin );
+		if ( cent->currentState.solid == SOLID_BMODEL ) {
+			VectorAdd( origin, cgs.inlineModelMidpoints[ cent->currentState.modelindex ], origin );
+		}
+		// a sound alias (playLoopSound) or a file
+		trap_S_AddLoopAlias( cent->currentState.number, origin,
+			CG_ConfigString( CS_SOUNDS + cent->currentState.loopSound ) );
+#else
 		if (cent->currentState.eType != ET_SPEAKER) {
 			trap_S_AddLoopingSound( cent->currentState.number, cent->lerpOrigin, vec3_origin, 
 				cgs.gameSounds[ cent->currentState.loopSound ] );
@@ -135,6 +147,7 @@ static void CG_EntityEffects( centity_t *cent ) {
 			trap_S_AddRealLoopingSound( cent->currentState.number, cent->lerpOrigin, vec3_origin, 
 				cgs.gameSounds[ cent->currentState.loopSound ] );
 		}
+#endif
 	}
 
 

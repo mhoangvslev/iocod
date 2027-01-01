@@ -12,6 +12,7 @@ UO `mp_foy` has terrain patches with fewer than three indices; they are skipped.
 - Visibility is not read: everything is visible.
 - Submodels get brushes only, no patches.
 - All patch contents are forced to `CONTENTS_SOLID`.
+- A patch header's first 32 bits are the material index (low 16 bits) and the type (`0x10000` terrain). Surface flags come from that material; on `mp_foy` all 2990 headers index a valid one.
 - `qfiles.h` and the loader describe lumps 24 to 26 differently.
 - Possible fault: `cm.surfaces` is sized by patch count but indexed by leaf surfaces (`cm_trace.c` ~274, ~717) without a bounds check.
 

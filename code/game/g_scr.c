@@ -36,6 +36,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_local.h"
 #include "g_weaponslot.h"
 #include "g_vehicle_def.h"
+#include "g_sound.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
@@ -2573,10 +2574,67 @@ static int GScr_Meth_GetAttachIgnoreCollision( gsc_Context *ctx )
     return 1;
 }
 
-static int GScr_Meth_PlaySound( gsc_Context *ctx )           { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_PlayLocalSound( gsc_Context *ctx )      { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_StopLoopSound( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
+/* ent playSound( alias ): heard by everyone, from where the entity is */
+static int GScr_Meth_PlaySound( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    char       command[MAX_STRING_CHARS];
+    vec3_t     origin;
+
+    if ( !ent || gsc_numargs( ctx ) < 1 )
+        return 0;
+
+    // a brush model's origin is not where it is
+    if ( ent->r.bmodel ) {
+        VectorAdd( ent->r.absmin, ent->r.absmax, origin );
+        VectorScale( origin, 0.5f, origin );
+    } else {
+        VectorCopy( ent->r.currentOrigin, origin );
+    }
+
+    if ( G_SoundCommand( command, sizeof( command ), G_Scr_GetOptionalStringArg( ctx, 0, "" ),
+            ent->s.number, origin ) )
+        trap_SendServerCommand( -1, command );
+    return 0;
+}
+
+/* player playLocalSound( alias ): only that player hears it */
+static int GScr_Meth_PlayLocalSound( gsc_Context *ctx )
+{
+    char command[MAX_STRING_CHARS];
+    int  clientNum;
+
+    if ( gsc_numargs( ctx ) < 1 || !G_Scr_GetClientNumForEntity( G_Scr_GetSelf( ctx ), &clientNum ) )
+        return 0;
+
+    if ( G_SoundCommand( command, sizeof( command ), G_Scr_GetOptionalStringArg( ctx, 0, "" ), 0, NULL ) )
+        trap_SendServerCommand( clientNum, command );
+    return 0;
+}
+/* ent playLoopSound( alias ): the entity carries it until stopLoopSound */
+static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )
+{
+    gentity_t  *ent = G_Scr_GetSelf( ctx );
+    const char *alias = G_Scr_GetOptionalStringArg( ctx, 0, "" );
+
+    if ( !ent || !alias[0] )
+        return 0;
+
+    ent->s.loopSound = G_SoundIndex( (char *)alias );
+    // heard past what can be seen: the client fades it by distance
+    ent->r.svFlags |= SVF_BROADCAST;
+    trap_LinkEntity( ent );    // only linked entities reach the clients
+    return 0;
+}
+
+static int GScr_Meth_StopLoopSound( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent )
+        ent->s.loopSound = 0;
+    return 0;
+}
 
 static int GScr_Meth_ClonePlayer( gsc_Context *ctx )
 {
@@ -4077,9 +4135,20 @@ static int GScr_Fn_GetCvar( gsc_Context *ctx )
     return GScr_Fn_GetDvar( ctx );
 }
 
-/* ambientPlay / ambientStop — sound stubs (not yet implemented) */
-static int GScr_Fn_AmbientPlay( gsc_Context *ctx ) { (void)ctx; return 0; }
-static int GScr_Fn_AmbientStop( gsc_Context *ctx ) { (void)ctx; return 0; }
+/* ambientPlay( alias [, fade] ) / ambientStop: a configstring, so that late joiners hear it */
+static int GScr_Fn_AmbientPlay( gsc_Context *ctx )
+{
+    if ( gsc_numargs( ctx ) >= 1 )
+        trap_SetConfigstring( CS_MUSIC, G_Scr_GetOptionalStringArg( ctx, 0, "" ) );
+    return 0;
+}
+
+static int GScr_Fn_AmbientStop( gsc_Context *ctx )
+{
+    (void)ctx;
+    trap_SetConfigstring( CS_MUSIC, "" );
+    return 0;
+}
 
 /* setCullFog / setExpFog — the client draws it, see g_fog.c */
 void G_FogString( qboolean exponential, const float *args, int numArgs, char *out, int outSize );
