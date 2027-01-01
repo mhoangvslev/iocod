@@ -18,7 +18,12 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - `trigger_multiple` and `trigger_once` raise `trigger` on the trigger, with the player, when walked into. They keep the Quake 3 `wait` (0.5 s unless the map says otherwise); retail's rate has not been measured.
 - `trigger_use` is an unseen volume that raises `trigger` on the use key, within 128 units of its origin and roughly faced.
 - CoD's spawnflags are not read as Quake 3 team filters, which had kept the `mp_hurtgen` minefields from ever firing.
-- Not raised: `trigger_damage`, `trigger_hurt` and `trigger_lookat`.
+- `trigger_damage` raises `trigger` when damaged, and no longer hurts whoever touches it. Its spawnflags ignore damage types (1 pistol, 2 rifle, 4 projectile, 8 explosion, 16 splash, 32 melee, 64 flame, 256 everything else, which includes the `radiusDamage` builtin). `threshold` is the weakest hit that counts, `accumulate` the damage needed in all, `wait` (1 s by default) and `random` the time before it can fire again. Rules are in `g_damage_trigger.c`; the keys and flags follow the game's entity definitions.
+- Bullets and melee are tested against the volume's box. An explosion reaches it without a line of sight, since the volume wraps the thing it stands for. Neither has been measured on retail.
+- `other` is the attacker when that is a player, and undefined otherwise.
+- A deleted entity still answers `.origin` with where it was. `mp_foy` needs it: one thread deletes the bell tower's trigger before another reads its position.
+- Grenades and rockets do not exist yet. Until then only a scripted explosion brings down the `mp_foy` bell tower, which ignores small arms.
+- Not raised: `trigger_hurt` and `trigger_lookat`.
 
 ## Player damage
 - `G_Damage` computes the hit location, then calls `CodeCallback_PlayerDamage` through `gsc_call_now`, which runs it up to its first `wait` before returning. The script applies the damage with `finishPlayerDamage`, changed or not, or blocks it by not calling it. It may apply it to another player (reflected friendly fire).

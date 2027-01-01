@@ -16,6 +16,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [spawning.md](spawning.md) | spawn points and `placeSpawnpoint` |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
+| [vehicles.md](vehicles.md) | UO vehicle definitions, what retail does with each key, what iocod lacks |
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
 | [build-and-test.md](build-and-test.md) | build options, game data, unit tests, load test |
 | [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |

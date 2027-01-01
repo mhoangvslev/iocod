@@ -1,4 +1,4 @@
-# Spawn points
+# Spawn points and parked vehicles
 
 Mainly `code/game/g_spawnpoint.c`.
 
@@ -13,6 +13,9 @@ Retail UO 1.51 does this, and iocod now does the same:
 4. If the box is still in solid there, print a warning.
 
 iocod sweeps with `MASK_PLAYERSOLID`. Retail's mask has two more content bits (`0x10`, `0x800000`) that iocod's player collision does not use.
+
+## Vehicles
+Stock maps place `script_vehicle` above the ground (8 to 231 units on `mp_foy`), where retail's vehicle physics lets them fall. Vehicles are not simulated yet, so `G_DropVehicle` moves each one down at spawn, from 64 units above its origin to the first solid under it. It keeps the map's angles, so on a slope one end floats or sinks. Where retail comes to rest has not been measured.
 
 ## How it was found and checked
 - The retail behaviour was read statically from the UO 1.51 multiplayer game library. Retail was not run.

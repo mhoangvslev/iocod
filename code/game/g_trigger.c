@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 #include "g_local.h"
 #include "g_scr.h"
+#ifdef STANDALONE
+#include "g_damage_trigger.h"
+#endif
 
 
 void InitTrigger( gentity_t *self ) {
@@ -131,6 +134,49 @@ Scripts wait for its "trigger" notify.
 void SP_cod_trigger_use( gentity_t *ent ) {
 	InitTrigger( ent );
 	ent->use = Use_CodTrigger;
+	trap_LinkEntity( ent );
+}
+
+/* trigger_damage has had a hit; the caller says how hard and of what kind */
+void G_DamageTrigger( gentity_t *self, gentity_t *attacker, int damage, int mod ) {
+	if ( self->nextthink ||
+		 !G_DamageTriggerHit( self->spawnflags, self->threshold, self->accumulate,
+							  &self->damageTaken, mod, damage ) ) {
+		return;
+	}
+
+	self->activator = attacker;
+	self->think = multi_wait;
+	self->nextthink = level.time + ( self->wait + self->random * crandom() ) * 1000;
+
+	G_Scr_Trigger( self, attacker );
+	G_UseTargets( self, attacker );
+}
+
+/* Bullets pass through trigger volumes, so no trace reports them */
+void G_DamageTriggersAlong( const vec3_t start, const vec3_t end, gentity_t *attacker,
+							int damage, int mod ) {
+	int i;
+
+	for ( i = MAX_CLIENTS; i < level.num_entities; i++ ) {
+		gentity_t *ent = &g_entities[ i ];
+
+		if ( ent->inuse && ent->isDamageTrigger &&
+			 G_SegmentTouchesBox( start, end, ent->r.absmin, ent->r.absmax ) ) {
+			G_DamageTrigger( ent, attacker, damage, mod );
+		}
+	}
+}
+
+/*
+CoD trigger_damage: an unseen volume that scripts wait on for "trigger"
+once it has been damaged. It does no harm to players.
+*/
+void SP_cod_trigger_damage( gentity_t *ent ) {
+	G_SpawnFloat( "wait", "1", &ent->wait );
+	InitTrigger( ent );
+	ent->takedamage = qtrue;	// so that explosions find it
+	ent->isDamageTrigger = qtrue;
 	trap_LinkEntity( ent );
 }
 #endif
