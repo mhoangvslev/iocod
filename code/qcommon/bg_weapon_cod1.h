@@ -224,6 +224,7 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting );
 int BG_WeaponDamageAt( const weaponDef_t *def, float dist );
 
 typedef struct {

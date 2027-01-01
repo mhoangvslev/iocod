@@ -199,8 +199,22 @@ static void DamageFallsOffWithRange(void) {
 	CHECK(BG_WeaponDamageAt(&weapon, 9000) == 70);
 }
 
+// measured from the stock UO game module: moveSpeedScale multiplies the speed,
+// and is ignored when it is not above zero
+static void WeaponWeightSlowsThePlayer(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	CHECK(BG_WeaponSpeedScale(&weapon, qfalse) == 1.0f);
+	weapon.moveSpeedScale = 0.9f;
+	CHECK(BG_WeaponSpeedScale(&weapon, qfalse) == 0.9f);
+	weapon.moveSpeedScale = 1.2f;
+	CHECK(BG_WeaponSpeedScale(&weapon, qfalse) == 1.2f);
+	// the weight of the weapon does not count while sprinting
+	CHECK(BG_WeaponSpeedScale(&weapon, qtrue) == 1.0f);
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();
 	PicksWhatOtherPlayersSee();
 	MeleesOncePerPressAfterTheDelay();
