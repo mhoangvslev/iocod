@@ -227,6 +227,8 @@ typedef struct {
     char  putawaySound[MAX_QPATH];
 	char  projExplosionEffect[MAX_QPATH];
 	char  projExplosionType[16];
+    char  loopFireSound[MAX_QPATH];   /* while a machine gun fires */
+    char  stopFireSound[MAX_QPATH];   /* when it stops */
 } weaponDef_t;
 
 /*
@@ -311,6 +313,10 @@ int BG_GrenadeStep( const weaponDef_t *def, grenade_t *grenade, int msec,
 qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo );
 qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	qboolean triggerHeld, qboolean canFire );
+/* After BG_WeaponStep: *firing says whether loopFireSound plays, and the return
+ * value that it has just stopped, which is when stopFireSound plays */
+qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean shot,
+	int weaponTime );
 
 /*
  * CoD2-compatible player anim type list loader.
