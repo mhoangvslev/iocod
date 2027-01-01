@@ -10,7 +10,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 ## Script layer (`code/game/g_scr.c`, standalone only)
 - `G_Scr_Init` compiles a level's scripts and runs them; `G_RunFrame` ticks them. Which scripts is decided by `G_ScrPlanStartup` (`code/game/g_scr_startup.c`, `tests/test_scr_startup.c`), below. The map's `main` runs first, then the gametype's, then `CodeCallback_StartGameType`. The order matters: the gametype deletes the entities of other gametypes, and some map scripts copy those first (`mp_foy` leaves the wrecked base assault bunkers in every other gametype).
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
-- Gametypes: dm, tdm, hq, sd, re, bel and UO's ctf, dom and bas (`g_scr_startup.c`). Anything else runs dm. The last three are recognised but no match of them has been played.
+- Gametypes: dm, tdm, hq, sd, re, bel and UO's dom (`g_scr_startup.c`). Anything else runs dm, including UO's ctf and bas for now.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
 - The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
@@ -64,7 +64,9 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 
 ## UO needs
 
-- **Gametypes:** `ctf`, `dom` and `bas` start their scripts; their matches have not been played.
+- **Gametypes:** `dom` starts and players respawn; capturing has not been tried. Two UO modes do not play yet:
+  - `ctf` needs `map_restart(true)`, which keeps `game[]` across the restart. Without it `level.roundstarttime` is never set and the first respawn fails.
+  - `bas` also needs it, and killed players never respawn: `Respawn()` waits for a `respawn_<team>` notification that does not reach it. Cause unknown.
 - **Builtins:** an earlier text match found the 66 stock UO `maps/mp` scripts calling 164 builtins, with 110 missing. That count is out of date: HUD and menu builtins are now registered. It needs re-measuring.
 - **Seen on `mp_foy` `dm` with no player:** `precachevehicle`, `precacheShellshock` and `settakedamage` are missing.
 - **Limits:** `mp_foy` needed more script threads and objects. With 64 player slots it also needs a larger `com_hunkMegs`.

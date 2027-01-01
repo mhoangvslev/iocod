@@ -39,7 +39,7 @@ void G_ScrNormalizeMapName( const char *rawMapName, char *out, int outSize )
 
 /* =========================================================================
    G_ScrGametypeName
-   Returns the CoD1 MP gametype name ("dm", "tdm", "hq", "sd", "re", "bel", "ctf", "dom", "bas").
+   Returns the CoD1 MP gametype name ("dm", "tdm", "hq", "sd", "re", "bel", "dom").
    g_gametype in Q3 is an integer (0=FFA, 3=TDM, 4=CTF…).
    In CoD1 MP it is a string cvar set by the server: +set g_gametype dm
    We read the raw string; if it looks like a CoD1 name we use it directly,
@@ -51,9 +51,7 @@ static void G_ScrGametypeName( const char *buf, char *out, int outSize )
     if ( Q_stricmp( buf, "dm"  ) == 0 || Q_stricmp( buf, "tdm" ) == 0 ||
          Q_stricmp( buf, "hq"  ) == 0 || Q_stricmp( buf, "sd"  ) == 0 ||
          Q_stricmp( buf, "re"  ) == 0 || Q_stricmp( buf, "bel" ) == 0 ||
-         /* United Offensive's */
-         Q_stricmp( buf, "ctf" ) == 0 || Q_stricmp( buf, "dom" ) == 0 ||
-         Q_stricmp( buf, "bas" ) == 0 ) {
+         Q_stricmp( buf, "dom" ) == 0 ) {
         Q_strncpyz( out, buf, outSize );
         Q_strlwr( out );    /* the script files are lower case */
         return;

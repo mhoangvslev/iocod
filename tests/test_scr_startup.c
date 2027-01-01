@@ -34,13 +34,14 @@ int main( void ) {
 	G_ScrPlanStartup( "mp/mp_carentan", "koth", Exists, &s );
 	CHECK( !strcmp( s.gametype, "dm" ) );
 
-	// United Offensive's three
-	G_ScrPlanStartup( "mp/mp_carentan", "ctf", Exists, &s );
-	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/ctf" ) );
-	G_ScrPlanStartup( "mp/mp_carentan", "dom", Exists, &s );
+	// United Offensive's Domination
+	G_ScrPlanStartup( "mp/mp_carentan", "DOM", Exists, &s );
 	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/dom" ) );
-	G_ScrPlanStartup( "mp/mp_carentan", "BAS", Exists, &s );
-	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/bas" ) );
+	// its CTF and Base Assault do not play yet, so they run dm
+	G_ScrPlanStartup( "mp/mp_carentan", "ctf", Exists, &s );
+	CHECK( !strcmp( s.gametype, "dm" ) );
+	G_ScrPlanStartup( "mp/mp_carentan", "bas", Exists, &s );
+	CHECK( !strcmp( s.gametype, "dm" ) );
 
 	// a multiplayer map without a script of its own is still multiplayer
 	present = "maps/mp_custom";
