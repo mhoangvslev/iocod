@@ -213,6 +213,17 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+
+typedef struct {
+	int			time;		/* msec the weapon is still busy */
+	int			delay;		/* msec until the blow lands */
+	qboolean	held;		/* the button, last step */
+} melee_t;
+
+#define MELEE_EV_START	1
+#define MELEE_EV_HIT	2
+
+int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean button );
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
 float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
 int BG_WeaponFireMsec( const weaponDef_t *def );
