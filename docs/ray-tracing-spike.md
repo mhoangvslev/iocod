@@ -18,6 +18,10 @@ qmake6 <repository>/code/thirdparty/laigter/laigter.pro    # in an empty build f
 make                                                       # MSVC: nmake
 ```
 
+On Windows, run those in a Visual Studio x64 command prompt, then `windeployqt release\laigter.exe`
+so it finds the Qt DLLs. Tried with MSVC 2022 and Qt 6.8.3 (`qtbase` and `qttools` only, about
+0.4 GB with the downloader). The build writes the ignored `.qm` files into the source folder.
+
 Then add `--laigter <path to laigter>` to the export. `misc/rtspike/laigter.preset` holds the
 settings: tiling on, no bevel round the edges (the default bevel shows as a seam on every repeat)
 and a strength of 180 instead of 250, which was too lumpy on plaster. It was compared with a few
@@ -38,6 +42,10 @@ The scene file holds game data: keep it out of git.
 Measured on Windows before bounced light, bumps and exposure were added, with MSVC and a GeForce RTX 5070 Ti, `mp_carentan` at 1920x1080: 0.7 to
 0.8 ms per sample with `--shot`, and the window holds 240 fps, the monitor's refresh rate (it is
 vsynced). The first seconds after opening can be much slower. AMD and Intel cards are not tried yet.
+
+With bounced light, bumps and exposure, same card and map: exporting with Laigter takes about 85 s,
+`--shot` at 1920x1080 takes 3.7 to 3.9 ms per sample, and a 1920x1080 window (four samples per
+frame) runs at about 200 fps.
 
 | Input | Does |
 |---|---|

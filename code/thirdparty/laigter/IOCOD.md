@@ -9,6 +9,10 @@ part of it, into iocod: the combined program would then have to be GPL-3.0.
 
 Changes from upstream:
 - `src/image_loader.cpp`: use `QImage::mirrored` before Qt 6.9.
+- `src/open_gl_widget.cpp`: build a temporary struct without a C compound literal, which MSVC
+  rejects.
+- `laigter.pro`: pass the GCC flags and `-lgomp` to GCC and Clang only. MSVC builds without OpenMP,
+  as its default OpenMP lacks the `collapse` clause Laigter uses.
 - Removed `.github/`, `images/presskit/` and the prebuilt `dist/7zsd.sfx`.
 
 Build with Qt 6 (base, OpenGL widgets and tools); it is not part of iocod's build:

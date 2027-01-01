@@ -57,7 +57,8 @@ CONFIG += core ui c++11
 
 QMAKE_CXXFLAGS_RELEASE *= -O3
 
-!macx {
+# MSVC takes none of these. Its own OpenMP lacks collapse(), so it builds without
+!macx:!msvc {
 QMAKE_CXXFLAGS += -fopenmp
 QMAKE_LFLAGS += -fopenmp
 

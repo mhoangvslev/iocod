@@ -256,7 +256,7 @@ void OpenGlWidget::update_scene()
       m_parallaxTexture[pi] = nullptr;
 
       processor_revisions.resize(pi+1);
-      processor_revisions[pi] = (processor_revisions_t){processor->getID(), {0}};
+      processor_revisions[pi] = processor_revisions_t{processor->getID(), {0}};
     }
 
 
