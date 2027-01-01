@@ -5,6 +5,9 @@
 - **Collision patches and terrain** (lumps 24 to 26): `CMod_LoadCollisionPatches`, `CM_GenerateTerrainCollide` in `cm_patch.c`.
 - `maps/x.bsp` falls back to `maps/mp/x.bsp`. A bad inline model index returns 0. Leaf brush traces are bounds-checked.
 
+## Point traces on terrain
+Terrain is a soup of triangles, and a point trace (a bullet, a grenade) along a shared edge could miss both and go under the map. A terrain triangle now counts a hit up to 0.125 units past its edge (`tests/test_terrain_trace.c`). Measured on `mp_foy` near the road before the change: about 0.3% of a sweep of grenade throws ended below the ground. The amount is iocod's choice, not the stock game's.
+
 ## Game differences
 UO `mp_foy` has terrain patches with fewer than three indices; they are skipped.
 
