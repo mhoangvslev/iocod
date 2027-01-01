@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "tr_local.h"
 #include "tr_fbo.h"
 #include "tr_dsa.h"
+#include "../renderercommon/tr_rotatepic.h"
 
 backEndData_t	*backEndData;
 backEndState_t	backEnd;
@@ -897,8 +898,7 @@ const void *RB_RotatePic2 ( const void *data ) {
 	const rotatePicCommand_t *cmd = (const rotatePicCommand_t *)data;
 	shader_t *shader;
 	int numVerts, numIndexes;
-	float cx, cy, s, c, a;
-	float dx[4], dy[4];
+	float corners[4][2];
 	int i;
 
 	if ( glRefConfig.framebufferObject )
@@ -936,21 +936,11 @@ const void *RB_RotatePic2 ( const void *data ) {
 		VectorCopy4( color, tess.color[ numVerts + 3 ] );
 	}
 
-	/* Rotate four corners around the rect centre */
-	cx = cmd->x + cmd->w * 0.5f;
-	cy = cmd->y + cmd->h * 0.5f;
-	a  = DEG2RAD( cmd->angle );
-	s  = sinf( a );
-	c  = cosf( a );
-
-	dx[0] = -cmd->w * 0.5f;  dy[0] = -cmd->h * 0.5f;
-	dx[1] =  cmd->w * 0.5f;  dy[1] = -cmd->h * 0.5f;
-	dx[2] =  cmd->w * 0.5f;  dy[2] =  cmd->h * 0.5f;
-	dx[3] = -cmd->w * 0.5f;  dy[3] =  cmd->h * 0.5f;
+	R_RotatedPicCorners( cmd->x, cmd->y, cmd->w, cmd->h, cmd->angle, corners );
 
 	for ( i = 0; i < 4; i++ ) {
-		tess.xyz[ numVerts + i ][0] = cx + dx[i] * c - dy[i] * s;
-		tess.xyz[ numVerts + i ][1] = cy + dx[i] * s + dy[i] * c;
+		tess.xyz[ numVerts + i ][0] = corners[i][0];
+		tess.xyz[ numVerts + i ][1] = corners[i][1];
 		tess.xyz[ numVerts + i ][2] = 0;
 	}
 

@@ -99,6 +99,9 @@ vmCvar_t	g_proxMineTimeout;
 #endif
 
 static cvarTable_t		gameCvarTable[] = {
+#ifdef STANDALONE
+	{ NULL, "g_northYaw", "0", CVAR_SERVERINFO | CVAR_ROM, 0, qfalse },
+#endif
 	// don't override the cheat state set by the system
 	{ &g_cheats, "sv_cheats", "", 0, 0, qfalse },
 
