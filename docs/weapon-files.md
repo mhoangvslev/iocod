@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 169 parsed, 106 used.
+Totals: 293 attributes, 172 parsed, 109 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -139,9 +139,9 @@ Totals: 293 attributes, 169 parsed, 106 used.
 | `sharedAmmoCap` |  |  | game, client |
 | `damage` | yes | yes | shared, game, client |
 | `meleeDamage` | yes | yes | weapon state, game, client |
-| `damageInnerRadius` |  |  | game, client |
-| `damageOuterRadius` |  |  | shared, game, client |
-| `minDamagePercent` |  |  | game, client |
+| `damageInnerRadius` | yes | yes | game, client |
+| `damageOuterRadius` | yes | yes | shared, game, client |
+| `minDamagePercent` | yes | yes | game, client |
 | `fireDelay` | yes |  | reload, game, client |
 | `meleeDelay` | yes | yes | weapon state, game, client |
 | `fireTime` | yes | yes | weapon state, reload, game, client |

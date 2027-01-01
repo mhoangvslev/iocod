@@ -349,13 +349,13 @@ static void CalcMuzzlePointCod1( gentity_t *ent, vec3_t forward, vec3_t muzzle )
  */
 static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
                            vec3_t forward, vec3_t right, vec3_t up,
-                           float spreadDeg, int damage, int mod )
+                           float spreadDeg, const weaponDef_t *wd, int mod )
 {
     vec3_t    end;
     trace_t   tr;
     gentity_t *traceEnt;
     float     spreadRad, rndR, rndU;
-    int       hitLoc;
+    int       hitLoc, damage;
 
     if ( spreadDeg < 0.0f ) spreadDeg = 0.0f;
     spreadRad = (float)tan( (double)spreadDeg * M_PI / 180.0 ) * BULLET_RANGE;
@@ -381,6 +381,8 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
 
     traceEnt = &g_entities[ tr.entityNum ];
     if ( !traceEnt->takedamage ) return;
+
+    damage = BG_WeaponDamageAt( wd, Distance( muzzle, tr.endpos ) );
 
     /* Hit location damage multiplier (CoD1 body-region system) */
     hitLoc = G_CalcHitLocFromPoint( tr.endpos, traceEnt );
@@ -592,7 +594,8 @@ static void G_FireWeapon( gentity_t *attacker )
 
     } else {
         /* Bullet (default): hitscan with hit location */
-        G_FireBullet( attacker, muzzle, forward, right, up, spread, damage, bulletMod );
+        wd.damage = damage;
+        G_FireBullet( attacker, muzzle, forward, right, up, spread, &wd, bulletMod );
     }
 }
 

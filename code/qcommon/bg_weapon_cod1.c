@@ -268,6 +268,9 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
 
     /* Damage / timing */
     else if ( !Q_stricmp( key, "damage"              ) ) WFINT( damage             );
+    else if ( !Q_stricmp( key, "minDamagePercent"    ) ) WFINT( minDamagePercent   );
+    else if ( !Q_stricmp( key, "damageInnerRadius"   ) ) WFFLT( damageInnerRadius  );
+    else if ( !Q_stricmp( key, "damageOuterRadius"   ) ) WFFLT( damageOuterRadius  );
     else if ( !Q_stricmp( key, "meleeDamage"         ) ) WFINT( meleeDamage        );
     else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
@@ -553,4 +556,18 @@ weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
 		return WEAPON_ACT_RELOAD_END;
 	}
 	return WEAPON_ACT_NONE;
+}
+
+/* A bullet's damage after travelling dist, as the stock game works it out */
+int BG_WeaponDamageAt( const weaponDef_t *def, float dist ) {
+	float	percent = def->minDamagePercent;
+
+	if ( def->damageOuterRadius <= 0 || dist <= def->damageInnerRadius ) {
+		return def->damage;
+	}
+	if ( dist <= def->damageOuterRadius && def->damageOuterRadius > def->damageInnerRadius ) {
+		percent += ( 1.0f - ( dist - def->damageInnerRadius ) /
+			( def->damageOuterRadius - def->damageInnerRadius ) ) * ( 100.0f - percent );
+	}
+	return (int)( def->damage * percent * 0.01f );
 }

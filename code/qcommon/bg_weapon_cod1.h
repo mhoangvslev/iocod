@@ -95,6 +95,9 @@ typedef struct {
 
 	/* Gameplay stats */
 	int   damage;
+	int   minDamagePercent;		/* falloff, see BG_WeaponDamageAt */
+	float damageInnerRadius;
+	float damageOuterRadius;
 	int   meleeDamage;
 	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
@@ -221,6 +224,7 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+int BG_WeaponDamageAt( const weaponDef_t *def, float dist );
 
 typedef struct {
 	int			time;		/* msec the weapon is still busy */
