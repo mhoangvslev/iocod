@@ -27,6 +27,13 @@ function(iocod_test name)
     add_test(NAME ${name} COMMAND test_${name})
 endfunction()
 
+# New tests register themselves in cases/<name>.cmake, so that branches do not
+# all append to this file. The files are read after it, so they see what it sets.
+file(GLOB TEST_CASES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cases/*.cmake)
+foreach(case IN LISTS TEST_CASES)
+    cmake_language(EVAL CODE "cmake_language(DEFER CALL include [[${case}]])")
+endforeach()
+
 iocod_test(hitloc ${SOURCE_DIR}/game/g_hitloc.c)
 target_compile_definitions(test_hitloc PRIVATE QAGAME)
 
