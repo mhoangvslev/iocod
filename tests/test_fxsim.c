@@ -130,7 +130,27 @@ static void TestNames(void) {
 	CHECK(!strcmp(out, "$a/gfx/effects/spark"));
 }
 
+// evenDistribution: the delays of one play are spread over the range, not picked at random
+static void TestEvenDistribution(void) {
+	fxParticle_t p;
+	efxPrim_t *prim = Parse("count 5\nlife 10\ndelay 100 600\nspawnFlags evenDistribution");
+	int i;
+
+	randomValue = 0.99f;
+	for (i = 0; i < 5; i++) {
+		FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+		FX_SpreadDelay(&p, prim, 0, i, 5);
+		CHECK(p.born == 100 + i * 100);
+	}
+
+	prim = Parse("life 10\ndelay 100 600");		// without the flag the random delay stays
+	FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+	FX_SpreadDelay(&p, prim, 0, 0, 5);
+	CHECK(p.born == 595);
+}
+
 int main(void) {
+	TestEvenDistribution();
 	TestNames();
 	TestCountAndLife();
 	TestMotion();

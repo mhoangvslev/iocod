@@ -32,6 +32,9 @@ int FX_SpawnCount( const efxPrim_t *prim, fxRandom_t rnd );
 void FX_SpawnParticle( fxParticle_t *particle, const efxPrim_t *prim, const vec3_t origin,
 	vec3_t axis[3], int time, fxRandom_t rnd );
 
+// With evenDistribution, sets when the index'th of count particles of one play is born
+void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, int index, int count );
+
 // Where and how it is at time. False before it is born and after it has died.
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state );
 

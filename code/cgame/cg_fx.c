@@ -119,6 +119,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 		for ( j = 0; j < count && j < 64; j++ ) {
 			particle = &particles[nextParticle];
 			FX_SpawnParticle( particle, prim, origin, axis, time, FX_Random );
+			FX_SpreadDelay( particle, prim, time, j, count < 64 ? count : 64 );
 			particleShader[nextParticle] = prim->lists[EFXL_SHADERS].count ?
 				file->shaders[prim->lists[EFXL_SHADERS].first + particle->item] : 0;
 			// when full, the oldest is replaced

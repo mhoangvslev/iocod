@@ -152,3 +152,10 @@ void FX_ShaderName( const char *name, int primFlags, char *out, int outSize ) {
 	Com_sprintf( out, outSize, "%s%s%s", primFlags & EFXF_USEALPHA ? "$b/" : "$a/",
 		Q_stricmpn( name, "gfx/", 4 ) ? "gfx/efx_assets/" : "", name );
 }
+
+void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, int index, int count ) {
+	if ( !( prim->spawnFlags & EFXS_EVENDISTRIBUTION ) || !prim->delay.set || count < 1 ) {
+		return;
+	}
+	particle->born = time + (int)( prim->delay.min + ( prim->delay.max - prim->delay.min ) * index / count );
+}
