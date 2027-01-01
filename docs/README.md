@@ -34,8 +34,7 @@ Almost no code branches on the game. The differences found are data (`radiant/gm
 These come from a single reading of the source and were not reproduced at run time.
 
 1. Script sounds are no-ops and no sound alias loader was found ([client-and-hud.md](client-and-hud.md)).
-2. `finishPlayerDamage` does nothing, so scripts cannot change damage ([scripting.md](scripting.md)).
-3. Collision surfaces may be indexed out of bounds ([maps-and-collision.md](maps-and-collision.md)).
+2. Collision surfaces may be indexed out of bounds ([maps-and-collision.md](maps-and-collision.md)).
 
 ## UO needs
 

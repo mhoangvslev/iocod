@@ -625,6 +625,14 @@ GSC_API int gsc_call(gsc_Context *state, const char *namespace, const char *func
 	return GSC_OK;
 }
 
+GSC_API int gsc_call_now(gsc_Context *state, const char *namespace, const char *function, int nargs)
+{
+	int status = gsc_call(state, namespace, function, nargs);
+	if(status != GSC_OK)
+		return status;
+	return vm_run_last_thread(state->vm) ? GSC_OK : GSC_ERROR;
+}
+
 GSC_API int gsc_push_object(gsc_Context *state, void *object)
 {
 	return vm_pushobject(state->vm, object);

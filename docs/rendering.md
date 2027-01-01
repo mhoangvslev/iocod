@@ -14,6 +14,11 @@
 - Map fog: `setCullFog` (linear) and `setExpFog` reach the client in `CS_SCENEFOG` (`g_fog.c`) and the renderer applies it in the generic and lightall shaders (`r_sceneFog`), OpenGL2 only. Linear fog leaves the sky unfogged: the `env/foy` pictures are already painted flat, at about the `setCullFog` colour, from halfway down, with clouds above. Exponential fog still covers the sky, which has not been compared with retail. The sky shader's `sunfile` (`scripts/*.sun`: sun sprite, flare, glare) is ignored. The transition time and cull distance are not used.
 - Standalone defaults draw without HDR or post-processing (`r_hdr 0`, `r_postProcess 0`, `r_mapOverBrightBits 1`), which matches retail brightness indoors and on roofs on `mp_foy`. A saved config keeps its old `r_hdr` and `r_postProcess`.
 
+## Static models
+- `misc_model` and `misc_gamemodel` without a `targetname` are placed by the renderer from the map's entity string (`R_LoadCod1StaticModels` in `tr_bsp_cod1.c`), v59 maps only. They are world surfaces (`SF_STATICMODEL`) that share their model's vertexes, so they need no entity and no `refEntity_t`. `modelscale` and `modelscale_vec` are applied.
+- The server frees the same props (`SP_static_model`), so the two rules must stay the same.
+- They are frustum culled one by one. No dynamic lights or decals on them. Frame time with them has not been measured.
+
 ## Models and animation
 - **XModel v14** (`tr_model_xmodel.c`): converted to the MD3 path. LOD 0 only, one bone per vertex, no tangents, fullbright.
 - **XAnim v14** (`tr_model_xanim.c`): CPU skinning, legs and torso blend, hand and gun pose. Root motion and note tracks are discarded. Pose data appears to be shared by all instances of a model.
@@ -24,7 +29,7 @@
 - Limits: vertexes per batch 4096, poly vertexes 4096.
 
 ## Not found
-Effects files (`.efx`), UO-specific model or BSP variants (vehicles). Whether static `misc_model` props draw correctly is unverified.
+Effects files (`.efx`), UO-specific model or BSP variants (vehicles). Static `misc_model` props have been looked at from a few spots on `mp_foy` and `mp_ponyri`.
 
 ## UO needs
 

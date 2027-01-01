@@ -6,6 +6,9 @@
 - **Movement state** (lean, jump, landing and shellshock fields of `playerState_t`) is sent in standalone builds so the client can predict it. `tests/test_net_delta.c` covers both.
 - **CoD1 legacy protocol 6** keeps its wire format. Parsing is partial: entity baselines stop with an error. Retail network compatibility is not a goal.
 
+## Snapshot size
+A snapshot holds at most 256 entities (`MAX_SNAPSHOT_ENTITIES`); the rest are dropped without a warning, in entity number order. Visibility is not read on v59 maps, so every linked entity counts. Static map props and spawn points are therefore kept out (see `rendering.md`). With one `dm` test client, `mp_foy` sends about 123 entities and `mp_ponyri` about 75.
+
 ## Gaps
 - `movementDir` is sent in 4 bits; see the ladder gap in [movement.md](movement.md).
 

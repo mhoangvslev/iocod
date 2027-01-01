@@ -138,6 +138,19 @@ void SP_misc_teleporter_dest( gentity_t *ent ) {
 /*QUAKED misc_model (1 0 0) (-16 -16 -16) (16 16 16)
 "model"		arbitrary .md3 file to display
 */
+void SP_misc_model( gentity_t *ent );
+
+void SP_static_model( gentity_t *ent ) {
+	// A prop nothing can refer to never changes. The renderer draws it from
+	// the map (R_LoadCod1StaticModels), so it needs no entity: large maps
+	// have far more props than fit in a snapshot.
+	if ( !ent->targetname ) {
+		G_FreeEntity( ent );
+		return;
+	}
+	SP_misc_model( ent );
+}
+
 void SP_misc_model( gentity_t *ent ) {
 
 	ent->s.modelindex = G_ModelIndex( ent->model );
