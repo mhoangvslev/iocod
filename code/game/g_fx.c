@@ -1,12 +1,17 @@
 #include "g_local.h"
 #include "g_fx.h"
+#include "../qcommon/bg_impacts.h"
 
 static char	fxNames[MAX_SCRIPT_EFFECTS][MAX_QPATH];
 static int	fxCount;
+static impactTable_t	impacts;
+static qboolean			impactsLoaded;
 
 void G_FxReset( void ) {
 	memset( fxNames, 0, sizeof( fxNames ) );
 	fxCount = 0;
+	impacts.count = 0;
+	impactsLoaded = qfalse;
 }
 
 int G_FxRegister( const char *name ) {
@@ -45,4 +50,55 @@ void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward ) {
 	} else {
 		VectorSet( event->s.origin2, 0, 0, 1 );
 	}
+}
+
+static void LoadImpacts( void ) {
+	// the second is UO's, for mortars, smoke grenades and the like
+	static const char	*files[] = { "fx/iw_impacts.csv", "fx/gmi_impacts.csv" };
+	static char			text[65536];
+	int					i;
+
+	impactsLoaded = qtrue;
+	for ( i = 0; i < ARRAY_LEN( files ); i++ ) {
+		fileHandle_t	file = 0;
+		int				len = trap_FS_FOpenFile( files[i], &file, FS_READ );
+
+		if ( len > 0 && len < sizeof( text ) ) {
+			trap_FS_Read( text, len, file );
+			text[len] = 0;
+			BG_ParseImpacts( text, &impacts );
+		} else if ( len >= (int)sizeof( text ) ) {
+			G_Printf( "%s is too long\n", files[i] );
+		}
+		if ( file ) {
+			trap_FS_FCloseFile( file );
+		}
+	}
+}
+
+static int TableEffect( const char *type, int surfaceFlags ) {
+	if ( !impactsLoaded ) {
+		LoadImpacts();
+	}
+	return G_FxRegister( BG_ImpactEffect( &impacts, type, surfaceFlags ) );
+}
+
+void G_FxBulletImpact( const char *weaponClass, const vec3_t origin, const vec3_t normal, int surfaceFlags ) {
+	if ( !weaponClass[0] || ( surfaceFlags & ( SURF_SKY | SURF_NOIMPACT ) ) ) {
+		return;
+	}
+	// mounted guns have no rows of their own
+	if ( !Q_stricmp( weaponClass, "turret" ) ) {
+		weaponClass = "hmg";
+	}
+	G_FxPlay( TableEffect( va( "bullet_%s_normal", weaponClass ), surfaceFlags ), origin, normal );
+}
+
+void G_FxExplode( const struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {
+	int		handle = missile->explosionFx;
+
+	if ( !handle && missile->explosionType[0] ) {
+		handle = TableEffect( va( "%s_explode", missile->explosionType ), surfaceFlags );
+	}
+	G_FxPlay( handle, missile->r.currentOrigin, normal );
 }

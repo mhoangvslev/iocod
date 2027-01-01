@@ -1890,6 +1890,24 @@ void CG_AssetCache( void ) {
 	cgDC.Assets.sliderThumb = trap_R_RegisterShaderNoMip( ASSET_SLIDER_THUMB );
 }
 #endif
+#ifdef STANDALONE
+// the stance item's figures, and the white ones the stamina gauge cuts from
+static void CG_RegisterStanceShaders( void ) {
+	int i;
+
+	for ( i = 0; i < CG_NUM_STANCES; i++ ) {
+		cgs.cod1Stance[i] = trap_R_RegisterShaderNoMip( CG_StanceShader( i, qfalse ) );
+		cgs.cod1Fatigue[i] = trap_R_RegisterShaderNoMip( CG_StanceShader( i, qtrue ) );
+	}
+	// Call of Duty without United Offensive names them like this, and cannot sprint
+	if ( !cgs.cod1Stance[CG_STANCE_STAND] ) {
+		cgs.cod1Stance[CG_STANCE_STAND] = trap_R_RegisterShaderNoMip( "gfx/hud/stance_stand" );
+		cgs.cod1Stance[CG_STANCE_CROUCH] = trap_R_RegisterShaderNoMip( "gfx/hud/stance_crouch" );
+		cgs.cod1Stance[CG_STANCE_PRONE] = trap_R_RegisterShaderNoMip( "gfx/hud/stance_prone" );
+	}
+}
+#endif
+
 /*
 =================
 CG_Init
@@ -1932,9 +1950,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 		cgs.uoHud = !Q_stricmp( game, "uo" );
 	}
 	// Stance shaders needed by CG_OwnerDraw stance handler
-	cgs.cod1StanceStand  = trap_R_RegisterShaderNoMip( "gfx/hud/stance_stand" );
-	cgs.cod1StanceCrouch = trap_R_RegisterShaderNoMip( "gfx/hud/stance_crouch" );
-	cgs.cod1StanceProne  = trap_R_RegisterShaderNoMip( "gfx/hud/stance_prone" );
+	CG_RegisterStanceShaders();
 #endif
 
 	CG_RegisterCvars();

@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 //
+#include "cg_sprint.h"
 #include "../qcommon/q_shared.h"
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
@@ -213,6 +214,7 @@ typedef struct centity_s {
 typedef struct markPoly_s {
 	struct markPoly_s	*prevMark, *nextMark;
 	int			time;
+	int			duration;		// ms on the wall
 	qhandle_t	markShader;
 	qboolean	alphaFade;		// fade alpha instead of rgb
 	float		color[4];
@@ -510,6 +512,7 @@ typedef struct {
 
 	float		stepChange;				// for stair up smoothing
 	int			stepTime;
+	cgBreath_t	breath;					// heavy breathing after a sprint
 
 	float		duckChange;				// for duck viewheight smoothing
 	int			duckTime;
@@ -1115,9 +1118,8 @@ typedef struct {
 #ifdef STANDALONE
 	fontInfo_t	hudFont;		/* CoD1 font used for HUD text */
 	fontInfo_t	bigFixedFont;	// the match clock
-	qhandle_t	cod1StanceStand;	/* gfx/hud/stance_stand  */
-	qhandle_t	cod1StanceCrouch;	/* gfx/hud/stance_crouch */
-	qhandle_t	cod1StanceProne;	/* gfx/hud/stance_prone  */
+	qhandle_t	cod1Stance[CG_NUM_STANCES];		// the stance item's figure
+	qhandle_t	cod1Fatigue[CG_NUM_STANCES];	// and the stamina gauge over it
 	qboolean	uoHud;				/* HUD menus use United Offensive's ownerdraw ids */
 	cgScrHudElem_t scrHudElems[MAX_SCR_HUD_ELEMS];
 #endif
@@ -1443,6 +1445,12 @@ void	CG_ImpactMark( qhandle_t markShader,
 				    float r, float g, float b, float a, 
 					qboolean alphaFade, 
 					float radius, qboolean temporary );
+void	CG_ImpactMarkFor( qhandle_t markShader, 
+				    const vec3_t origin, const vec3_t dir, 
+					float orientation, 
+				    float r, float g, float b, float a, 
+					qboolean alphaFade, 
+					float radius, qboolean temporary, int duration );
 
 //
 // cg_localents.c

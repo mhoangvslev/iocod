@@ -173,6 +173,7 @@ typedef enum {
 #define PMF_SCOREBOARD		8192	// spectate as a scoreboard
 #define PMF_INVULEXPAND		16384	// invulnerability sphere set to full size
 #define PMF_PRONE			32768	// CoD1: player is in prone stance
+#define BG_SPRINT_SPEED_SCALE	1.6f	// UO: run speed times this
 #define PMF_SPRINTING		65536	// UO: sprinting, which also keeps the weapon down
 #define	PMF_ALL_TIMES	(PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK|PMF_TIME_LADDER)
 
@@ -231,8 +232,15 @@ typedef enum {
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
-	STAT_AIM_SPREAD					// hip fire spread, 0..255 from the stance minimum to the maximum
+	STAT_AIM_SPREAD,				// hip fire spread, 0..255 from the stance minimum to the maximum
+	STAT_DEPLOY,					// a light machine gun's state, DEPLOY_* bits
+	STAT_DEPLOY_YAW					// the way a deployed one points, as ANGLE2SHORT
 } statIndex_t;
+
+#define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
+#define DEPLOY_ON		2	// set by pmove: it is set down
+#define DEPLOY_STAND	4	// on a mount that keeps the player standing
+#define DEPLOY_CROUCH	8	// on a mount that keeps the player crouched; neither: prone
 
 
 // player_state->persistant[] indexes
