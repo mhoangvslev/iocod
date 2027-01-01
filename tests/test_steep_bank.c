@@ -283,7 +283,114 @@ static void APlayerWhoGetsNowhereMakesNoFootsteps(void) {
 	CHECK(steps == 0);
 }
 
+// One player alone, about to move
+static void Spawn(pmove_t *pm, float z, int ground) {
+	memset(&ps, 0, sizeof(ps));
+	VectorSet(ps.origin, 0, 0, z);
+	ps.speed = 190;
+	ps.gravity = 800;
+	ps.stats[STAT_HEALTH] = ps.stats[STAT_MAX_HEALTH] = 100;
+	ps.groundEntityNum = ground;
+	memset(pm, 0, sizeof(*pm));
+	pm->ps = &ps;
+	pm->trace = Trace;
+	pm->pointcontents = PointContents;
+	pm->tracemask = MASK_PLAYERSOLID;
+}
+
+// Retail UO 1.51 steps in the air only during a jump or up a ladder
+static void APlayerInTheAirDoesNotStepUp(void) {
+	pmove_t pm;
+
+	Box(floorBrush, -4096, 4096, -128, -64);
+	Box(bank, 16, 4096, -64, 10);
+	Box(secondBank, 8192, 8193, -64, 0);
+	Spawn(&pm, 0.5f, ENTITYNUM_NONE);
+	VectorSet(ps.velocity, 190, 0, 60);
+	pm.cmd.serverTime = 16;
+	pm.cmd.forwardmove = 127;
+	Pmove(&pm);
+	CHECK(ps.origin[2] < 3.0f);
+	CHECK(ps.origin[0] < 1.5f);
+}
+
+// Nowhere to go forward, and a ledge 8 up under the place a step would reach
+static void LedgeTrace(trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs,
+		const vec3_t end, int passEntityNum, int contentMask) {
+	(void)mins;
+	(void)maxs;
+	(void)passEntityNum;
+	(void)contentMask;
+	memset(tr, 0, sizeof(*tr));
+	tr->fraction = 1.0f;
+	tr->entityNum = ENTITYNUM_WORLD;
+	if (start[0] != end[0] || start[1] != end[1]) {
+		tr->fraction = 0;
+		VectorSet(tr->plane.normal, -1, 0, 0);
+	} else if (end[2] < start[2]) {
+		float top = start[2] > 10 ? 8.125f : 0.125f;
+
+		if (end[2] < top) {
+			tr->fraction = (start[2] - top) / (start[2] - end[2]);
+			VectorSet(tr->plane.normal, 0, 0, 1);
+		}
+	}
+	VectorCopy(start, tr->endpos);
+	tr->endpos[2] += tr->fraction * (end[2] - start[2]);
+}
+
+// A step is taken only when it gets the player further than sliding does
+static void AStepThatGetsNoFurtherIsNotTaken(void) {
+	pmove_t pm;
+
+	Spawn(&pm, 0.125f, ENTITYNUM_WORLD);
+	pm.trace = LedgeTrace;
+	pm.cmd.serverTime = 16;
+	pm.cmd.forwardmove = 127;
+	Pmove(&pm);
+	CHECK(ps.origin[2] < 1.0f);
+}
+
+// Falls from a height onto flat ground and returns the landing events
+static void Drop(float height, int *footsteps, int *falls) {
+	pmove_t pm;
+	int frame;
+
+	Box(floorBrush, -4096, 4096, -64, 0);
+	Box(bank, 8192, 8193, -64, 0);
+	Box(secondBank, 8192, 8193, -64, 0);
+	Spawn(&pm, height + 0.125f, ENTITYNUM_NONE);
+	*footsteps = *falls = 0;
+	for (frame = 1; frame <= 100; frame++) {
+		int seq = ps.eventSequence;
+
+		pm.cmd.serverTime = frame * 8;
+		Pmove(&pm);
+		for (; seq < ps.eventSequence; seq++) {
+			int event = ps.events[seq & (MAX_PS_EVENTS - 1)];
+
+			*footsteps += event >= EV_FOOTSTEP && event <= EV_FOOTSTEP_METAL;
+			*falls += event == EV_FALL_SHORT;
+		}
+	}
+}
+
+// Retail UO 1.51: silent up to 4 units, a footstep up to 12, then a landing
+static void ALandingIsHeardOnlyAfterARealDrop(void) {
+	int footsteps, falls;
+
+	Drop(2, &footsteps, &falls);
+	CHECK(footsteps == 0 && falls == 0);
+	Drop(8, &footsteps, &falls);
+	CHECK(footsteps == 1 && falls == 0);
+	Drop(24, &footsteps, &falls);
+	CHECK(footsteps == 0 && falls == 1);
+}
+
 int main(void) {
+	APlayerInTheAirDoesNotStepUp();
+	AStepThatGetsNoFurtherIsNotTaken();
+	ALandingIsHeardOnlyAfterARealDrop();
 	APlayerWhoGetsNowhereMakesNoFootsteps();
 	ACornerOfSteepBanksKeepsThePlayerOnTheGround();
 	ASteepBankStopsThePlayerDead();
