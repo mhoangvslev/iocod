@@ -587,6 +587,11 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	return qtrue;
 }
 
+// after the last shot: with no empty pose, the end of the fire animation stays
+qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo ) {
+	return clipAmmo <= 0 && !def->anims.emptyIdleAnim[0];
+}
+
 qboolean BG_WeaponDeploys( const weaponDef_t *def ) {
 	return !Q_stricmp( def->weaponClass, "lmg" );
 }

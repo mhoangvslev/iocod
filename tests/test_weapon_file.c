@@ -390,6 +390,17 @@ static void TestActionSound(void) {
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
 }
 
+// a spent launcher's fire animation throws the tube away; going back to the
+// idle pose would put it in the hands again
+static void KeepsTheShotPoseWithNothingLeftAndNoEmptyPose(void) {
+	weaponDef_t def = {0};
+
+	CHECK(BG_WeaponHoldsShotPose(&def, 0));
+	CHECK(!BG_WeaponHoldsShotPose(&def, 1));
+	Q_strncpyz(def.anims.emptyIdleAnim, "empty", sizeof(def.anims.emptyIdleAnim));
+	CHECK(!BG_WeaponHoldsShotPose(&def, 0));
+}
+
 static void NamesItsExplosionEffect(void) {
 	weaponDef_t def;
 
@@ -441,6 +452,7 @@ int main(void) {
 	FiresAnAutomaticAtItsFireTime();
 	FiresASemiAutomaticOncePerPull();
 	WaitsWhenTheWeaponCannotFire();
+	KeepsTheShotPoseWithNothingLeftAndNoEmptyPose();
 	HoldsASemiAutomaticBroughtUpWithTheTriggerHeld();
 	CyclesABoltActionAfterItsFireTime();
 	SwitchesInTheOldDropAndTheNewRaiseTime();
