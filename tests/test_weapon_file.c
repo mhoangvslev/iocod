@@ -182,8 +182,26 @@ static void PicksWhatOtherPlayersSee(void) {
 	CHECK(BG_WeaponAction(qtrue, 0, 3, 0, qfalse) == WEAPON_ACT_SWITCH);
 }
 
+// measured from the stock UO game module: full to damageInnerRadius, then a
+// straight line down to minDamagePercent at damageOuterRadius, truncated
+static void DamageFallsOffWithRange(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.damage = 70;
+	weapon.minDamagePercent = 35;
+	weapon.damageInnerRadius = 1500;
+	weapon.damageOuterRadius = 5500;
+	CHECK(BG_WeaponDamageAt(&weapon, 0) == 70);
+	CHECK(BG_WeaponDamageAt(&weapon, 1500) == 70);
+	CHECK(BG_WeaponDamageAt(&weapon, 3500) == 47);	// 67.5%
+	CHECK(BG_WeaponDamageAt(&weapon, 5500) == 24);
+	CHECK(BG_WeaponDamageAt(&weapon, 9000) == 24);
+	weapon.damageInnerRadius = weapon.damageOuterRadius = 0;
+	CHECK(BG_WeaponDamageAt(&weapon, 9000) == 70);
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	DamageFallsOffWithRange();
 	PicksWhatOtherPlayersSee();
 	MeleesOncePerPressAfterTheDelay();
 	CannotMeleeWithoutMeleeDamage();
