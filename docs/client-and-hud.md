@@ -40,7 +40,7 @@ A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`)
 
 ### Death
 
-The server sets one of three death animation numbers before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries it and the stance. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death). A body whose death was not seen is drawn lying, on the last frame.
+The server sets one of three death animation numbers and the time of death (`entityState.time2`) before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries them and the stance. The animation runs from that time, so a body first seen later lies still. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death).
 
 Known gaps: firing, reloading, weapon switching, melee and pain are not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 

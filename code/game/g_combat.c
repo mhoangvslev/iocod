@@ -646,6 +646,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	{
 		static int lastDeath;
 
+		// names this death to the clients: the body made of the player has it too
+		self->s.time2 = level.time;
 		death = lastDeath;
 		lastDeath = ( lastDeath + 1 ) % 3;
 		anim = death == 0 ? BOTH_DEATH1 : death == 1 ? BOTH_DEATH2 : BOTH_DEATH3;

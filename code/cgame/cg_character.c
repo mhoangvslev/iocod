@@ -9,8 +9,6 @@
 #include "../game/bg_playeranim.h"
 
 #define	ANIM_SCRIPT_SIZE	65536
-#define	DEATH_KEEP_TIME		7000	// a body is gone by then (BodySink)
-#define	SEEN_GAP			500		// not drawn for this long: what we knew is old
 
 typedef struct {
 	character_t	character;
@@ -21,9 +19,7 @@ typedef struct {
 typedef struct {
 	qboolean			valid;
 	int					clientNum;
-	int					death;			// the server's death animation, 0..2
-	int					startTime;
-	int					lastSeen;
+	int					time;			// the server's time of death
 	playerAnimChoice_t	choice;
 	cgModels_t			body;
 } cgDeath_t;
@@ -36,7 +32,6 @@ typedef struct {
 } cgPlayer_t;
 
 static cgPlayer_t			players[MAX_CLIENTS];
-static cgDeath_t			clientDeaths[MAX_CLIENTS];	// each client's latest
 static cgDeath_t			bodies[MAX_GENTITIES];		// what each dead entity shows
 static playerAnimScript_t	animScript;
 static qboolean				animScriptRead;
@@ -79,7 +74,6 @@ static cgPlayer_t *CG_CharacterForClient( int clientNum ) {
 	// a new map or renderer forgets the handles; cg_t is cleared with them
 	if ( !cg.charactersLoaded[clientNum] ) {
 		memset( p, 0, sizeof( *p ) );
-		memset( &clientDeaths[clientNum], 0, sizeof( clientDeaths[clientNum] ) );
 	} else if ( !strcmp( p->text, text ) ) {
 		return p;
 	}
@@ -116,61 +110,41 @@ static void CG_AnimInput( const centity_t *cent, const cgModels_t *m, playerAnim
 	in->weaponClass = m->character.weaponClass;
 }
 
-// the death this dead player or body shows; NULL if it has no character
+// The death this dead player or body shows.  The server puts the time of death
+// in time2, so the player and the body made of them share it, and a body first
+// seen long after lies still: its animation is over.
 static cgDeath_t *CG_DeathFor( const centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
 	cgDeath_t			*body = &bodies[es->number];
-	cgDeath_t			*latest;
 	cgPlayer_t			*p;
 	playerAnimState_t	state;
 	int					death = ( es->legsAnim & ~ANIM_TOGGLEBIT ) / 2;
 
-	if ( body->valid && body->clientNum == es->clientNum && body->death == death
-		&& cg.time >= body->lastSeen && cg.time - body->lastSeen < SEEN_GAP ) {
-		body->lastSeen = cg.time;
-		return body;
-	}
-
-	p = CG_CharacterForClient( es->clientNum );
-	latest = &clientDeaths[es->clientNum];
-	if ( latest->valid && latest->death == death && cg.time >= latest->startTime
-		&& cg.time - latest->startTime < DEATH_KEEP_TIME ) {
-		// the dying player's death, carried on by the body
-		*body = *latest;
-	} else {
-		qboolean justDied = p->track.seenTime && cg.time >= p->track.seenTime
-			&& cg.time - p->track.seenTime < SEEN_GAP;
-
+	if ( !body->valid || body->clientNum != es->clientNum || body->time != es->time2 ) {
+		p = CG_CharacterForClient( es->clientNum );
 		memset( body, 0, sizeof( *body ) );
 		body->valid = qtrue;
 		body->clientNum = es->clientNum;
-		body->death = death;
+		body->time = es->time2;
 		body->body.character = p->live.character;
-		if ( justDied ) {
+		if ( BG_PlayerAnimSawDeath( &p->track, es->time2 ) ) {
 			// how they were moving before the shot pushed them
 			state = p->track.state;
-			body->startTime = cg.time;
 		} else {
-			// died out of sight: lying there already
-			playerAnimTrack_t	seen;
+			playerAnimTrack_t	now;
 			playerAnimInput_t	in;
 
-			memset( &seen, 0, sizeof( seen ) );
+			memset( &now, 0, sizeof( now ) );
 			CG_AnimInput( cent, &body->body, &in );
-			BG_PlayerAnimTrack( &animScript, &seen, &in, cg.time );
-			state = seen.state;
-			body->startTime = cg.time - 100000;
+			BG_PlayerAnimTrack( &animScript, &now, &in, cg.time );
+			state = now.state;
 		}
 		state.weapon = body->body.character.weapon;
 		state.weaponClass = body->body.character.weaponClass;
 		BG_PlayerAnimDeath( &animScript, &state, death, es->clientNum, &body->choice );
-		if ( justDied ) {
-			*latest = *body;
-		}
 	}
 	// its own models: the player may be back and drawn alive meanwhile
 	CG_RegisterCharacter( &body->body, MAX_CLIENTS + es->number );
-	body->lastSeen = cg.time;
 	return body;
 }
 
@@ -183,8 +157,7 @@ static qboolean CG_HasBody( const entityState_t *player ) {
 
 		if ( es->eType == ET_PLAYER && es->number >= MAX_CLIENTS
 			&& es->clientNum == player->clientNum && ( es->eFlags & EF_DEAD )
-			&& ( es->legsAnim & ~ANIM_TOGGLEBIT ) / 2
-				== ( player->legsAnim & ~ANIM_TOGGLEBIT ) / 2 ) {
+			&& es->time2 == player->time2 ) {
 			return qtrue;
 		}
 	}
@@ -286,15 +259,14 @@ void CG_DrawCharacter( centity_t *cent ) {
 		}
 		if ( body->choice.legs ) {
 			CG_AddCharacter( cent, &body->body,
-				body->choice.legs, body->startTime, qfalse,
+				body->choice.legs, body->time, qfalse,
 				body->choice.torso ? body->choice.torso : body->choice.legs,
-				body->startTime, qfalse );
+				body->time, qfalse );
 		}
 		return;
 	}
 
 	p = CG_CharacterForClient( es->clientNum );
-	bodies[es->number].valid = qfalse;
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
 	if ( own ) {
