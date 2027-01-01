@@ -62,6 +62,10 @@ With bounced light, bumps and exposure, same card and map: exporting with Laigte
 `--shot` at 1920x1080 takes 3.7 to 3.9 ms per sample, and a 1920x1080 window (four samples per
 frame) runs at about 200 fps.
 
+With all four maps: exporting takes about 140 s, `--shot` takes 4 to 5 ms per sample and the window
+runs at about 180 fps. Switching gloss, occlusion and parallax off makes no difference that shows
+above the run-to-run spread.
+
 | Input | Does |
 |---|---|
 | W A S D, Space, left Ctrl, left Shift | fly, up, down, fast |
