@@ -32,5 +32,15 @@ int FX_SpawnCount( const efxPrim_t *prim, fxRandom_t rnd );
 void FX_SpawnParticle( fxParticle_t *particle, const efxPrim_t *prim, const vec3_t origin,
 	vec3_t axis[3], int time, fxRandom_t rnd );
 
+// With evenDistribution, sets when the index'th of count particles of one play is born
+void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, int index, int count );
+
 // Where and how it is at time. False before it is born and after it has died.
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state );
+
+// The path of a child effect as named inside an effect file
+void FX_EffectPath( const char *name, char *out, int outSize );
+
+// The shader to register for a name of a shader list: an image drawn over the scene,
+// "$b/" blended by its alpha or "$a/" added to what is behind it
+void FX_ShaderName( const char *name, int primFlags, char *out, int outSize );

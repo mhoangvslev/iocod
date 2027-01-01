@@ -1,6 +1,6 @@
 # Effects
 
-Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). **Nothing draws them yet.**
+Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). Script effects are drawn (see below); muzzle flashes and impacts are not.
 
 ## File format
 
@@ -27,7 +27,22 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 - `gravity` is added to the acceleration along world z, so negative values fall.
 - `orgOnSphere` and `orgOnCylinder` move the start by `radius` (and `height`) at random.
 - `linear` goes from `start` to `end` over the life. `nonlinear` holds `start` until `parm` percent of the life. `clamp` reaches `end` at `parm` percent and holds it. `wave` and `random` are treated as `linear`. Without a flag the value stays at `start`.
+- `evenDistribution` spaces the delays of one play evenly over the `delay` range, the first at its start.
 - Defaults when a key is missing: one particle, 50 ms, white, opaque, size 1, `end` equal to `start`.
+
+## From a script to the screen
+
+1. `loadfx` puts the file's name in a configstring (`CS_EFFECTS`, 128 names) and returns its handle (`code/game/g_fx.c`).
+2. `playfx(handle, origin [, forward])` raises the event `EV_PLAY_FX`, with the handle and the direction (up if none). The position is rounded to whole units.
+3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files.
+
+A shader name is an image, relative to `gfx/efx_assets/` unless it starts with `gfx/`. No stock shader script defines any of them. The client registers them as `$b/<image>` (blended by alpha, for `useAlpha`) or `$a/<image>` (added), a form the renderer turns into an unlit sprite. That retail adds the ones without `useAlpha` is a reading of the flag, not a measurement.
+
+At most 1024 particles live at once; a new one then replaces the oldest.
+
+## Compared with retail
+
+The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, before even spacing). Fire is close in size and look. Fireplace smoke is bigger, lower and more distinct than retail's. **Chimney smoke differs most:** retail's is a dark compact column, iocod's pale, yellowish, thinner and drifting more. The cause is not known; the file's colours and the particle colour both reach the screen.
 
 ## What else points at effects
 
@@ -37,4 +52,6 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 
 ## Not done
 
-Drawing the primitives, the script builtins, muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).
+- `Line`, `Cylinder`, `Decal`, `Emitter` (and `emitfx`), `Sound`, `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
+- `playfxontag` and `playloopedfx`.
+- Muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).

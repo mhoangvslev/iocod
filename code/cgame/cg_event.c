@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "cg_stepsound.h"
+#include "cg_fx.h"
 
 // for the voice chats
 #ifdef MISSIONPACK
@@ -721,6 +722,13 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	}
 
+#ifdef STANDALONE
+	case EV_PLAY_FX:
+		DEBUGNAME("EV_PLAY_FX");
+		CG_PlayFx( es->eventParm, position, es->origin2 );
+		break;
+
+#endif
 	case EV_STEP_VIEW:		// smooth out stairs, up and down
 		DEBUGNAME("EV_STEP_VIEW");
 		if ( clientNum != cg.predictedPlayerState.clientNum ) {

@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // be a valid snapshot this frame
 
 #include "cg_local.h"
+#include "cg_fx.h"
 #include "cg_scrcvar.h"
 #include "cg_scoredeaths.h"
 
@@ -572,6 +573,9 @@ static void CG_MapRestart( void ) {
 
 	CG_InitLocalEntities();
 	CG_InitMarkPolys();
+#ifdef STANDALONE
+	CG_InitFx();
+#endif
 	CG_ClearParticles ();
 
 	// make sure the "3 frags left" warnings play again

@@ -116,7 +116,42 @@ static void TestShaderChoice(void) {
 	CHECK(p.item == 2);
 }
 
+static void TestNames(void) {
+	char out[64];
+
+	FX_EffectPath("fx/fire/a", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+	FX_EffectPath("fire/a.efx", out, sizeof(out));
+	CHECK(!strcmp(out, "fx/fire/a.efx"));
+
+	FX_ShaderName("smoke/puff", EFXF_USEALPHA, out, sizeof(out));
+	CHECK(!strcmp(out, "$b/gfx/efx_assets/smoke/puff"));
+	FX_ShaderName("gfx/effects/spark", 0, out, sizeof(out));
+	CHECK(!strcmp(out, "$a/gfx/effects/spark"));
+}
+
+// evenDistribution: the delays of one play are spread over the range, not picked at random
+static void TestEvenDistribution(void) {
+	fxParticle_t p;
+	efxPrim_t *prim = Parse("count 5\nlife 10\ndelay 100 600\nspawnFlags evenDistribution");
+	int i;
+
+	randomValue = 0.99f;
+	for (i = 0; i < 5; i++) {
+		FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+		FX_SpreadDelay(&p, prim, 0, i, 5);
+		CHECK(p.born == 100 + i * 100);
+	}
+
+	prim = Parse("life 10\ndelay 100 600");		// without the flag the random delay stays
+	FX_SpawnParticle(&p, prim, origin, up, 0, Random);
+	FX_SpreadDelay(&p, prim, 0, 0, 5);
+	CHECK(p.born == 595);
+}
+
 int main(void) {
+	TestEvenDistribution();
+	TestNames();
 	TestCountAndLife();
 	TestMotion();
 	TestSphere();

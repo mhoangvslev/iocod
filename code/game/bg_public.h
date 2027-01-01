@@ -99,7 +99,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_SCRIPT_MENUS			(CS_PARTICLES+MAX_LOCATIONS)
 // per client: what the player is made of, see bg_character.h
 #define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
-#define CS_MAX					(CS_CHARACTERS+MAX_CLIENTS)
+#define MAX_SCRIPT_EFFECTS		128
+#define CS_EFFECTS				(CS_CHARACTERS+MAX_CLIENTS)	// effects scripts have loaded
+#define CS_MAX					(CS_EFFECTS+MAX_SCRIPT_EFFECTS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
@@ -474,6 +476,7 @@ typedef enum {
 	EV_TAUNT_GUARDBASE,
 	EV_TAUNT_PATROL,
 	EV_STEP_VIEW,			// eventParm is the height stepped, plus 128
+	EV_PLAY_FX,				// eventParm is the script's effect handle, origin2 its direction
 
 } entity_event_t;
 
