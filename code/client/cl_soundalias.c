@@ -1,0 +1,58 @@
+// Loading the sound aliases of the current map. See docs/sound.md.
+#include "client.h"
+#include "../qcommon/bg_soundalias.h"
+
+static char *ReadText( const char *path ) {
+	void	*text;
+
+	FS_ReadFile( path, &text );
+	return text;
+}
+
+static void FreeText( char *text ) {
+	FS_FreeFile( text );
+}
+
+static char **ListFiles( const char *dir, const char *ext, int *count ) {
+	return FS_ListFiles( dir, ext, count );
+}
+
+void CL_LoadSoundAliases( const char *mapname ) {
+	static const saFiles_t	files = { ReadText, FreeText, ListFiles, FS_FreeFileList };
+	char		map[MAX_QPATH];
+	const char	*game;
+
+	// the server sends "mp/mp_foy" or "mp_foy"
+	COM_StripExtension( COM_SkipPath( (char *)mapname ), map, sizeof( map ) );
+	Q_strlwr( map );
+
+	// rows can be limited to "game_main" or "game_uo": where the map comes from
+	game = FS_FileGameDir( cl.mapname );
+	if ( !game ) {
+		game = "";
+	}
+
+	SA_LoadMap( map, game, &files );
+	Com_Printf( "%d sound aliases loaded for %s\n", SA_Count(), map );
+}
+
+// "soundalias <name>" lists the rows of an alias
+void CL_SoundAlias_f( void ) {
+	const soundAlias_t	*a;
+	int					i, count;
+
+	if ( Cmd_Argc() != 2 ) {
+		Com_Printf( "usage: soundalias <name>\n" );
+		return;
+	}
+	a = SA_Find( Cmd_Argv( 1 ), &count );
+	if ( !a ) {
+		Com_Printf( "no sound alias '%s'\n", Cmd_Argv( 1 ) );
+		return;
+	}
+	for ( i = 0; i < count; i++, a++ ) {
+		Com_Printf( "%s %d: sound/%s%s, volume %g-%g, distance %g-%g, %s\n", a->name, a->sequence,
+			a->file, FS_FileGameDir( va( "sound/%s", a->file ) ) ? "" : " (missing)",
+			a->volMin, a->volMax, a->distMin, a->distMax, a->source );
+	}
+}

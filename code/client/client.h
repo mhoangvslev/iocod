@@ -643,6 +643,10 @@ qboolean CL_VideoRecording( void );
 void CL_WriteDemoMessage ( msg_t *msg, int headerBytes );
 
 #ifdef STANDALONE
+/* cl_soundalias.c */
+void CL_LoadSoundAliases( const char *mapname );
+void CL_SoundAlias_f( void );
+
 /* cl_weapon_cod1.c */
 void CL_WeaponCod1_Init( void );
 void CL_WeaponCod1_Shutdown( void );
