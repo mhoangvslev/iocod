@@ -196,11 +196,8 @@ def compile_map(work, name, tools, wine=None, light=True):
     run([q3map, "-vis", "-game", "uo", f"{name}.bsp"], maps, wine)
     if not light:
         return
-    if wine:
-        print("lighting skipped: flare.exe does not run under Wine")
-        return
-
-    # flare looks for the game in ../game next to itself, so give it a copy of both.
+    # flare finds the game data through the folder named "game" in the path of the map it is
+    # given, so light a copy under such a folder and bring the result back.
     flare = work / "flaretool"
     shutil.rmtree(flare, ignore_errors=True)
     (flare / "bin").mkdir(parents=True)
@@ -209,10 +206,14 @@ def compile_map(work, name, tools, wine=None, light=True):
             shutil.copy(path, flare / "bin")
     for game in ("main", "uo"):
         shutil.copytree(work / game, flare / "game" / game, ignore=shutil.ignore_patterns("maps"))
-    before = bsp.stat().st_mtime_ns
-    result = run([str(flare / "bin" / "flare.exe"), "-game", "uo", str(maps / name)], maps, None)
-    if result.returncode or bsp.stat().st_mtime_ns == before:
+    staged = flare / "game" / "uo" / "maps" / "mp"
+    shutil.copytree(maps, staged)
+    lit = staged / f"{name}.bsp"
+    before = lit.read_bytes()
+    result = run([str(flare / "bin" / "flare.exe"), "-game", "uo", str(staged / name)], staged, wine)
+    if result.returncode or lit.read_bytes() == before:
         raise Error("flare did not light the map; see its output above")
+    shutil.copy(lit, bsp)
 
 
 def main(argv=None):

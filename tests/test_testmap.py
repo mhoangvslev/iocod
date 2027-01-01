@@ -2,6 +2,7 @@
 
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -123,6 +124,35 @@ class Writing(unittest.TestCase):
         (self.root / "CoDUOMP.exe").write_bytes(b"")
         with self.assertRaises(testmap.Error):
             testmap.write(self.root, "iot_snow", testmap.snow_map())
+
+
+class Compiling(unittest.TestCase):
+    def test_flare_runs_on_a_copy_under_a_folder_named_game(self):
+        # flare finds the game data through the "game" folder in the path of the map it is given
+        with tempfile.TemporaryDirectory() as tmp:
+            work, tools = Path(tmp) / "Call of Duty", Path(tmp) / "bin"
+            testmap.write(work, "iot_snow", testmap.snow_map(), stand_ins=True)
+            tools.mkdir()
+            (tools / "flare.exe").write_bytes(b"")
+            lit = []
+
+            def fake(command, cwd, wine):
+                if command[0].endswith("flare.exe"):
+                    target = Path(command[-1])
+                    lit.append(target)
+                    target.with_suffix(".bsp").write_bytes(b"lit")
+                elif "-vis" not in command:
+                    (Path(cwd) / "iot_snow.bsp").write_bytes(b"unlit")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            real, testmap.run = testmap.run, fake
+            try:
+                testmap.compile_map(work, "iot_snow", tools, wine="wine")
+            finally:
+                testmap.run = real
+            flare = work.resolve() / "flaretool"
+            self.assertEqual(lit, [flare / "game" / "uo" / "maps" / "mp" / "iot_snow"])
+            self.assertEqual((work / "uo/maps/mp/iot_snow.bsp").read_bytes(), b"lit")
 
 
 def fake_bsp(lightmap_rgb, uv, material="textures/x/snow", pages=1):

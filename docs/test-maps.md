@@ -35,14 +35,30 @@ Its tests go in `tests/test_testmap.py`, which needs neither game data nor a com
 
 | Step | State |
 |---|---|
-| Build and visibility under Wine, with stand-ins | works |
+| Build, visibility and lighting under Wine, with stand-ins | works |
+| The same on Windows, with the game's own materials | works |
+| Running `iot_snow` in retail and iocod | works |
 | iocod's dedicated server loads the result | loads collision and runs; scripts need game data |
-| Lighting (`flare.exe`) under Wine | fails: "Filesystem call made without initialization" |
-| Lighting on Windows | **not run** |
-| Compiling with the game's own materials | **not run** |
-| Running the map in retail | **not run** |
 
-So no brightness number has been measured yet. That needs a Windows run.
+## What `iot_snow` showed
+
+With the default sun (strength 1, 60 degrees up) the snow's lightmap is 110, 110, 110, which is
+`0.866 x 255 / 2`: **a lightmap value of 255 stands for twice full bright.**
+
+The same spectator view on Windows data, mean colour of the snow. Both games ran windowed in the
+[sandbox](../container/sandbox/README.md); iocod was `4b6df00`.
+
+| Game and setting | Snow RGB |
+|---|---|
+| Retail | 180, 183, 184 |
+| iocod, defaults (`r_mapOverBrightBits 2`, `r_overBrightBits 1`) | 127, 129, 130 |
+| iocod, `r_overBrightBits 0` | 92, 94, 94 |
+| iocod, auto exposure off | 255, 255, 255 |
+
+Retail's value is the texture (about 206, 211, 215) times the lightmap times two. iocod without auto
+exposure lights the snow far more than that, and auto exposure then darkens the whole picture by the
+scene's average, so how white snow looks depends on what else is in view. Which factor in iocod's
+lightmap path is wrong has not been traced.
 
 ## The `.map` format
 
@@ -66,8 +82,10 @@ Quake 3's text format, with these differences:
 - The same game folder needs a `default.cfg` in `uo/` or `main/`.
 - Collision for static models is baked into the BSP at compile time. Vehicle collision is there too,
   as one `script_vehicle_collmap` brush model for each vehicle type, named by its `targetname`.
-- The lighting program is separate (`flare`). It is reported to look for the game in `../game` next
-  to its own program file, so the tool copies both into `flaretool/`. This is the untested part.
+- The lighting program is separate (`flare`). It finds the game data through a folder named `game`
+  in the path of the map it is given, not through `-game` alone. Without one it stops with
+  "0 files in pk3 files" and "Filesystem call made without initialization". The tool therefore lights a
+  copy under `flaretool/game/` and brings the `.bsp` back.
 
 ## Sun keys
 
