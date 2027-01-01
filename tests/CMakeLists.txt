@@ -78,6 +78,7 @@ iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
 iocod_test(nextbundle ${SOURCE_DIR}/renderercommon/tr_nextbundle.c)
 iocod_test(sunfile ${SOURCE_DIR}/renderercommon/tr_sunfile.c)
 iocod_test(xmodelcoll ${SOURCE_DIR}/qcommon/cm_xmodelcoll.c)
+iocod_test(step_sound ${SOURCE_DIR}/cgame/cg_stepsound.c)
 
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 

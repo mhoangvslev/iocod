@@ -2,7 +2,7 @@
 
 The stock games name every sound by an **alias**. Scripts, weapon files and effects ask for `weap_kar98k_fire`, and alias files say which files that is and how to play them.
 
-iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`) and plays them for your own weapon and for scripts. The console command `soundalias <name>` lists the rows of a loaded alias and `playalias <name>` plays one.
+iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`) and plays them for your own weapon, footsteps and scripts. The console command `soundalias <name>` lists the rows of a loaded alias and `playalias <name>` plays one.
 
 The retail behaviour below was read from the multiplayer executable of United Offensive (disassembly, not run), and the counts from the stock alias files.
 
@@ -58,6 +58,16 @@ Each play picks one row among those in range of the listener, weighted by `proba
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
 - Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md).
 
+## Footsteps and landings
+
+cgame turns the footstep and fall events into `step_run_<surface>` and `land_<surface>`, from what the player stands on. Bits 20 to 24 of a material's surface flags are the surface type, read from the retail executable's table:
+
+`bark brick carpet cloth concrete dirt flesh foliage glass grass gravel ice metal mud paper plaster rock sand snow water wood asphalt` are 1 to 22. The alias files spell the last one `asphault`. Surfaces with no type use `dirt`, which is a guess; terrain collision patches have no type yet.
+
+The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
+
+Movement raises events only when running, so `step_walk_*`, `step_sprint_*`, crouch and prone sounds and `gear_rattle_*` are not used.
+
 ## Script sounds
 
 | Builtin | Sent as | Heard by |
@@ -70,7 +80,7 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 
 ## Known gaps
 
-- Footsteps and other players' weapons are silent.
+- Other players' weapons are silent.
 - `playLoopSound` and `stopLoopSound` do nothing. The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
 - MP3 aliases are skipped until there is a decoder.
 - Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
