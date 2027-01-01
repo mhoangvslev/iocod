@@ -173,6 +173,7 @@ typedef enum {
 #define PMF_SCOREBOARD		8192	// spectate as a scoreboard
 #define PMF_INVULEXPAND		16384	// invulnerability sphere set to full size
 #define PMF_PRONE			32768	// CoD1: player is in prone stance
+#define BG_SPRINT_SPEED_SCALE	1.6f	// UO: run speed times this
 #define PMF_SPRINTING		65536	// UO: sprinting, which also keeps the weapon down
 #define	PMF_ALL_TIMES	(PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK|PMF_TIME_LADDER)
 
