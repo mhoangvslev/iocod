@@ -26,3 +26,60 @@ int G_WeaponSlotNumber( const char *name ) {
 	}
 	return -1;
 }
+
+/*
+=================
+G_WeaponPickup
+
+What a weapon lying there gives. As in United Offensive, walking into one takes
+only the ammunition of a weapon already carried; a new one needs the use key.
+=================
+*/
+pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name,
+	qboolean used, int *slot ) {
+	int i;
+
+	for ( i = 0; i < numSlots; i++ ) {
+		if ( !Q_stricmp( held[i], name ) ) {
+			*slot = i;
+			return PICKUP_AMMO;
+		}
+	}
+	return used ? PICKUP_WEAPON : PICKUP_NONE;
+}
+
+// a maximum of 0 is no maximum
+int G_TakeAmmo( int have, int offered, int max ) {
+	if ( max > 0 && have + offered > max ) {
+		return have > max ? have : max;
+	}
+	return have + offered;
+}
+
+/*
+=================
+G_PickupSlot
+
+The slot for a new weapon that belongs in "slot", -1 if there is no room.
+"drop" says that what is in it has to be thrown down. The two primary slots are
+0 and 1, and with both full only the one in hand is given up.
+=================
+*/
+int G_PickupSlot( const char *const *held, int current, int slot, qboolean *drop ) {
+	*drop = qfalse;
+	if ( slot > 1 ) {
+		*drop = held[slot][0] != '\0';
+		return slot;
+	}
+	if ( !held[0][0] ) {
+		return 0;
+	}
+	if ( !held[1][0] ) {
+		return 1;
+	}
+	if ( current != 0 && current != 1 ) {
+		return -1;
+	}
+	*drop = qtrue;
+	return current;
+}
