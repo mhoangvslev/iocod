@@ -183,7 +183,10 @@ typedef enum {
 	CG_CEIL,
 	CG_TESTPRINTINT,
 	CG_TESTPRINTFLOAT,
-	CG_ACOS
+	CG_ACOS,
+
+	CG_CM_REGISTERXMODEL,	// ( const char *name );
+	CG_CM_XMODELTRACE		// ( trace_t *tr, int handle, origin, angles, start, mins, maxs, end, int mask );
 } cgameImport_t;
 
 

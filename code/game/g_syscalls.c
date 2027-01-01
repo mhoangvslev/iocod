@@ -83,6 +83,10 @@ int trap_FS_GetFileList(  const char *path, const char *extension, char *listbuf
 	return syscall( G_FS_GETFILELIST, path, extension, listbuf, bufsize );
 }
 
+qboolean trap_SetXModel( gentity_t *ent, const char *name ) {
+	return syscall( G_SET_XMODEL, ent, name );
+}
+
 int trap_FS_Seek( fileHandle_t f, long offset, int origin ) {
 	return syscall( G_FS_SEEK, f, offset, origin );
 }

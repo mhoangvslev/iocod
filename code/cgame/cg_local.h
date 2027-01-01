@@ -1592,6 +1592,9 @@ clipHandle_t trap_CM_InlineModel( int index );		// 0 = world, 1+ = bmodels
 clipHandle_t trap_CM_TempBoxModel( const vec3_t mins, const vec3_t maxs );
 int			trap_CM_PointContents( const vec3_t p, clipHandle_t model );
 int			trap_CM_TransformedPointContents( const vec3_t p, clipHandle_t model, const vec3_t origin, const vec3_t angles );
+int		trap_CM_RegisterXModel( const char *name );
+void		trap_CM_XModelTrace( trace_t *results, int handle, const vec3_t origin, const vec3_t angles,
+					  const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask );
 void		trap_CM_BoxTrace( trace_t *results, const vec3_t start, const vec3_t end,
 					  const vec3_t mins, const vec3_t maxs,
 					  clipHandle_t model, int brushmask );

@@ -9,6 +9,8 @@ set(COMMON_SOURCES
     ${SOURCE_DIR}/qcommon/cm_polylib.c
     ${SOURCE_DIR}/qcommon/cm_test.c
     ${SOURCE_DIR}/qcommon/cm_trace.c
+    ${SOURCE_DIR}/qcommon/cm_xmodel.c
+    ${SOURCE_DIR}/qcommon/cm_xmodelcoll.c
     ${SOURCE_DIR}/qcommon/cmd.c
     ${SOURCE_DIR}/qcommon/common.c
     ${SOURCE_DIR}/qcommon/cvar.c

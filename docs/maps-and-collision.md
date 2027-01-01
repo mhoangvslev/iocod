@@ -19,3 +19,13 @@ UO `mp_foy` has terrain patches with fewer than three indices; they are skipped.
 
 - **Met:** `mp_foy` collision loads (empty terrain patches are skipped).
 - **Unknown:** other UO maps, and whether UO adds BSP data that is ignored. Only `mp_foy` has been loaded.
+
+## Model collision
+
+An xmodel file carries collision triangles beside what is drawn. `script_model` entities are solid by them, which is how the `mp_foy` bunkers have floors, walls and stairs. Map props (`misc_model`) need nothing: the map compiler baked their collision into the BSP.
+
+- `qcommon/cm_xmodelcoll.c` reads the triangles and sweeps a box against them; unit test `xmodelcoll`. A surface with no content bits is drawn only.
+- `qcommon/cm_xmodel.c` keeps the loaded models by name. It is cleared with the map.
+- The game calls `trap_SetXModel` (`G_SetModelCollision`) when a `script_model` spawns or gets a model. The server then links the entity by the turned model's bounds, so models that scripts move or turn keep up, and sends `SOLID_XMODEL` so the client predicts against the same triangles.
+- `notsolid` and `solid` work on them. `pointContents` ignores them: triangles enclose nothing.
+- Vehicles and `script_vehicle_collmap` are not covered.

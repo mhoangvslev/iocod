@@ -153,6 +153,15 @@ int		trap_CM_TransformedPointContents( const vec3_t p, clipHandle_t model, const
 	return syscall( CG_CM_TRANSFORMEDPOINTCONTENTS, p, model, origin, angles );
 }
 
+int	trap_CM_RegisterXModel( const char *name ) {
+	return syscall( CG_CM_REGISTERXMODEL, name );
+}
+
+void	trap_CM_XModelTrace( trace_t *results, int handle, const vec3_t origin, const vec3_t angles,
+	const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask ) {
+	syscall( CG_CM_XMODELTRACE, results, handle, origin, angles, start, mins, maxs, end, mask );
+}
+
 void	trap_CM_BoxTrace( trace_t *results, const vec3_t start, const vec3_t end,
 						  const vec3_t mins, const vec3_t maxs,
 						  clipHandle_t model, int brushmask ) {
