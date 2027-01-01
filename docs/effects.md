@@ -79,5 +79,5 @@ Marks need the renderer to find the surfaces under them. In a CoD map every surf
 
 ## Muzzle flash
 
-Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn; lights and child effects are not, so a shot does not light the room. Not yet drawn: `worldFlashEffect` (other players' weapons), a flash on vehicle and mounted guns, and `shellEjectEffect`, which uses 3D models.
+Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn, also those of effects the file runs (many stock flash files, the M1 Garand's among them, only name another one). Lights are not, so a shot does not light the room. Not yet drawn: `worldFlashEffect` (other players' weapons), a flash on vehicle and mounted guns, and `shellEjectEffect`, which uses 3D models.
 

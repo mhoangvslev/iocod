@@ -5,10 +5,16 @@
 #include "../cgame/cg_fxsim.h"
 
 #define MAX_FLASH_PARTICLES	64
+#define MAX_FLASH_FILES		16		// a flash file and what it runs, for a few weapons
 
-static efxEffect_t	effect;
-static char			effectPath[MAX_QPATH];
-static qhandle_t	shaders[EFX_MAX_ITEMS];
+typedef struct {
+	char		path[MAX_QPATH];
+	efxEffect_t	effect;
+	qhandle_t	shaders[EFX_MAX_ITEMS];
+} flashFile_t;
+
+static flashFile_t	files[MAX_FLASH_FILES];
+static int			fileCount;
 static fxParticle_t	particles[MAX_FLASH_PARTICLES];
 static qhandle_t	particleShader[MAX_FLASH_PARTICLES];
 static int			nextParticle;
@@ -22,66 +28,80 @@ static int CL_FlashRegisterShader( const char *name ) {
 }
 
 void CL_FlashClear( void ) {
-	// shader handles do not outlast the renderer, so the file is read again
-	effectPath[0] = '\0';
+	// shader handles do not outlast the renderer, so the files are read again
+	fileCount = 0;
 	memset( particles, 0, sizeof( particles ) );
 }
 
-static void CL_FlashLoad( const char *path ) {
-	char	*text;
-	int		i, j;
+// A file is read once. When the cache is full the later ones are not drawn.
+static const efxEffect_t *CL_FlashLoad( const char *path ) {
+	flashFile_t	*file;
+	char		*text;
+	int			i, j;
 
-	// particles of the weapon before point into the effect that is about to go
-	CL_FlashClear();
-	Q_strncpyz( effectPath, path, sizeof( effectPath ) );
-	memset( &effect, 0, sizeof( effect ) );
+	for ( i = 0; i < fileCount; i++ ) {
+		if ( !Q_stricmp( files[i].path, path ) ) {
+			return &files[i].effect;
+		}
+	}
+	if ( fileCount >= MAX_FLASH_FILES ) {
+		return NULL;
+	}
+	file = &files[fileCount++];
+	Q_strncpyz( file->path, path, sizeof( file->path ) );
+	memset( &file->effect, 0, sizeof( file->effect ) );
 	if ( FS_ReadFile( path, (void **)&text ) <= 0 || !text ) {
 		Com_Printf( "effect not found: %s\n", path );
-		return;
+		return &file->effect;
 	}
-	BG_ParseEfx( text, &effect );
+	BG_ParseEfx( text, &file->effect );
 	FS_FreeFile( text );
-	for ( i = 0; i < effect.numPrims; i++ ) {
-		const efxList_t *list = &effect.prims[i].lists[EFXL_SHADERS];
+	for ( i = 0; i < file->effect.numPrims; i++ ) {
+		const efxList_t *list = &file->effect.prims[i].lists[EFXL_SHADERS];
 
 		for ( j = list->first; j < list->first + list->count; j++ ) {
-			shaders[j] = FX_RegisterShader( effect.items[j], effect.prims[i].flags,
-				CL_FlashRegisterShader );
+			file->shaders[j] = FX_RegisterShader( file->effect.items[j],
+				file->effect.prims[i].flags, CL_FlashRegisterShader );
 		}
+	}
+	return &file->effect;
+}
+
+static void CL_FlashSpawn( const efxEffect_t *effect, const efxPrim_t *prim, int time ) {
+	const efxList_t	*list = &prim->lists[EFXL_SHADERS];
+	const qhandle_t	*shaders = NULL;
+	vec3_t			none = { 0, 0, 0 };
+	vec3_t			forward[3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+	int				i, j, count;
+
+	for ( i = 0; i < fileCount; i++ ) {
+		if ( effect == &files[i].effect ) {
+			shaders = files[i].shaders;
+		}
+	}
+	if ( !shaders || !list->count || ( prim->type != EFX_PARTICLE &&
+			prim->type != EFX_ORIENTEDPARTICLE && prim->type != EFX_TAIL ) ) {
+		return;
+	}
+	count = FX_SpawnCount( prim, CL_FlashRandom );
+	for ( j = 0; j < count && j < 16; j++ ) {
+		fxParticle_t *particle = &particles[nextParticle];
+
+		FX_SpawnParticle( particle, prim, none, forward, time, CL_FlashRandom );
+		FX_SpreadDelay( particle, prim, time, j, count < 16 ? count : 16 );
+		particleShader[nextParticle] = shaders[list->first + particle->item];
+		nextParticle = ( nextParticle + 1 ) % MAX_FLASH_PARTICLES;
 	}
 }
 
 void CL_FlashFire( const char *path, int time ) {
-	vec3_t	none = { 0, 0, 0 };
-	vec3_t	forward[3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
 	char	full[MAX_QPATH];
-	int		i, j;
 
 	if ( !path[0] ) {
 		return;
 	}
 	FX_EffectPath( path, full, sizeof( full ) );
-	if ( Q_stricmp( full, effectPath ) ) {
-		CL_FlashLoad( full );
-	}
-	for ( i = 0; i < effect.numPrims; i++ ) {
-		const efxPrim_t *prim = &effect.prims[i];
-		const efxList_t *list = &prim->lists[EFXL_SHADERS];
-		int count = FX_SpawnCount( prim, CL_FlashRandom );
-
-		if ( !list->count || ( prim->type != EFX_PARTICLE &&
-				prim->type != EFX_ORIENTEDPARTICLE && prim->type != EFX_TAIL ) ) {
-			continue;
-		}
-		for ( j = 0; j < count && j < 16; j++ ) {
-			fxParticle_t *particle = &particles[nextParticle];
-
-			FX_SpawnParticle( particle, prim, none, forward, time, CL_FlashRandom );
-			FX_SpreadDelay( particle, prim, time, j, count < 16 ? count : 16 );
-			particleShader[nextParticle] = shaders[list->first + particle->item];
-			nextParticle = ( nextParticle + 1 ) % MAX_FLASH_PARTICLES;
-		}
-	}
+	FX_Walk( full, time, CL_FlashLoad, CL_FlashSpawn, CL_FlashRandom );
 }
 
 static void CL_FlashQuad( qhandle_t shader, vec3_t corner[4], const fxState_t *state ) {

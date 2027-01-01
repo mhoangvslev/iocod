@@ -47,3 +47,9 @@ int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( c
 
 // Takes a state reckoned in the frame of a bone, effect direction x, to the world
 void FX_Place( fxState_t *state, const vec3_t origin, vec3_t axis[3] );
+
+typedef const efxEffect_t *(*fxLoad_t)( const char *path );	// NULL if there is none
+typedef void (*fxSpawn_t)( const efxEffect_t *effect, const efxPrim_t *prim, int time );
+
+// Calls spawn for each primitive of the effect and of the effects it runs, at the time it starts
+void FX_Walk( const char *path, int time, fxLoad_t load, fxSpawn_t spawn, fxRandom_t rnd );
