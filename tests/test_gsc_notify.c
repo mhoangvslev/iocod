@@ -1,0 +1,91 @@
+// Notifications in the script VM: a thread that waits for the same event in a
+// loop must see every one, also several sent in one server frame.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <gsc.h>
+
+#include "test.h"
+
+static const char *source;
+static int seen[16];
+static int numSeen;
+
+static void *Allocate( void *ctx, int size ) { return malloc( size ); }
+static void Free( void *ctx, void *ptr ) { free( ptr ); }
+
+static const char *ReadFile( void *ctx, const char *filename, int *status )
+{
+	*status = GSC_OK;
+	return source;
+}
+
+static int Record( gsc_Context *ctx )
+{
+	if ( numSeen < 16 ) {
+		seen[numSeen++] = (int)gsc_get_int( ctx, 0 );
+	}
+	return 0;
+}
+
+// Runs main() for a few server frames and leaves what it recorded in seen
+static void Run( const char *script )
+{
+	gsc_CreateOptions opts;
+	gsc_Context *ctx;
+	int i;
+
+	memset( &opts, 0, sizeof( opts ) );
+	opts.allocate_memory = Allocate;
+	opts.free_memory = Free;
+	opts.read_file = ReadFile;
+	opts.main_memory_size = 192 * 1024 * 1024;
+	opts.temp_memory_size = 16 * 1024 * 1024;
+	opts.string_table_memory_size = 8 * 1024 * 1024;
+	opts.default_self = "self";
+	opts.max_threads = 16;
+
+	source = script;
+	numSeen = 0;
+	ctx = gsc_create( opts );
+	CHECK( ctx != NULL );
+	if ( !ctx ) {
+		return;
+	}
+	gsc_register_function( ctx, NULL, "record", Record );
+	gsc_add_tagged_object( ctx, "#level" );
+	gsc_set_global( ctx, "level" );
+	CHECK( gsc_compile( ctx, "test", 0 ) == GSC_OK );
+	CHECK( gsc_link( ctx ) == GSC_OK );
+	CHECK( gsc_call( ctx, "test", "main", 0 ) == GSC_OK );
+	for ( i = 0; i < 40; i++ ) {
+		gsc_update( ctx, 0.05f );
+	}
+	gsc_destroy( ctx );
+}
+
+int main( void )
+{
+	// several notifications in one frame
+	Run( "main() { level thread listen(); wait 0.1;\n"
+		 "  level notify(\"hit\", 1); level notify(\"hit\", 2); level notify(\"hit\", 3); }\n"
+		 "listen() { for (;;) { level waittill(\"hit\", n); record(n); } }\n" );
+	CHECK( numSeen == 3 );
+	CHECK( seen[0] == 1 && seen[1] == 2 && seen[2] == 3 );
+
+	// an endon sent between them still ends the thread
+	Run( "main() { level thread listen(); wait 0.1;\n"
+		 "  level notify(\"hit\", 1); level notify(\"stop\"); level notify(\"hit\", 2); }\n"
+		 "listen() { level endon(\"stop\"); for (;;) { level waittill(\"hit\", n); record(n); } }\n" );
+	CHECK( numSeen <= 1 );
+
+	// a thread that notifies what it waits for is not run forever
+	Run( "main() { level thread listen(); wait 0.1; level notify(\"hit\", 1); }\n"
+		 "listen() { for (;;) { level waittill(\"hit\", n); record(n);\n"
+		 "  level notify(\"hit\", n + 1); } }\n" );
+	CHECK( numSeen == 16 );
+	CHECK( seen[15] == 16 );
+
+	return TEST_RESULT();
+}
