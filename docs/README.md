@@ -21,6 +21,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [build-and-test.md](build-and-test.md) | build options, game data, unit tests, load test |
 | [scoreboard.md](scoreboard.md) | the command that shows the distance to retail |
 | [test-maps.md](test-maps.md) | small maps for comparing with retail; map format and compiler |
+| [asset-coverage.md](asset-coverage.md) | every stock asset type, what iocod reads, ranked gaps |
 | [single-player.md](single-player.md) | how retail splits SP and MP, and the plan to share one codebase |
 | [ai.md](ai.md) | plan for shared bot and soldier AI, navigation mesh and one skeleton |
 | [merging.md](merging.md) | when a pull request may merge on its own |
