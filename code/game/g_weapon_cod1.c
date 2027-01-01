@@ -596,13 +596,26 @@ static void G_FireWeapon( gentity_t *attacker )
     }
 }
 
+/* Tell other players; the player's own client runs the weapon itself */
+static void G_WeaponEvent( gentity_t *ent, weaponAct_t act )
+{
+    static const int event[] = {
+        EV_NONE, EV_FIRE_WEAPON, EV_RELOAD_START, EV_RELOAD_END, EV_MELEE,
+        EV_CHANGE_WEAPON
+    };
+
+    if ( act != WEAPON_ACT_NONE ) {
+        G_AddEvent( ent, event[act], 0 );
+    }
+}
+
 /* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
 void G_WeaponThink( gentity_t *ent, int msec )
 {
     gclient_t   *client = ent->client;
     weaponDef_t  wd;
-    qboolean     normal, held, loaded, pulled, button;
-    int          events, *clip, *reserve;
+    qboolean     normal, held, loaded, pulled, button, switched, shot;
+    int          events, melee, oldReload, *clip, *reserve;
 
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
         client->weaponTime = 0;
@@ -610,6 +623,9 @@ void G_WeaponThink( gentity_t *ent, int msec )
         return;
     }
     normal = client->ps.pm_type == PM_NORMAL;
+    switched = normal && client->reloadSlot >= 0 &&
+        client->reloadSlot != client->currentWeaponSlot;
+    oldReload = client->reload.state;
     /* switching weapons drops the reload and the melee, and takes the raise time */
     if ( !normal || client->reloadSlot != client->currentWeaponSlot ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
@@ -621,26 +637,33 @@ void G_WeaponThink( gentity_t *ent, int msec )
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
 
     button = ( client->buttons & BUTTON_MELEE ) && normal;
-    events = BG_MeleeStep( &wd, &client->melee, msec, button );
-    if ( events & MELEE_EV_START ) {
+    melee = BG_MeleeStep( &wd, &client->melee, msec, button );
+    if ( melee & MELEE_EV_START ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
     }
-    if ( events & MELEE_EV_HIT ) {
+    if ( melee & MELEE_EV_HIT ) {
         G_MeleeDamage( ent, wd.meleeDamage );
     }
 
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
     loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time;
-    if ( BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded ) ) {
+    shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
+    if ( shot ) {
         G_FireWeapon( ent );
     }
 
-    if ( !normal || client->melee.time ) return;
-    pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
-    events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
-        ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
-    if ( events & RELOAD_EV_DONE ) {
-        trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
+    if ( normal && !client->melee.time ) {
+        pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
+        events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
+            ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
+        if ( events & RELOAD_EV_DONE ) {
+            trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
+        }
+    }
+
+    if ( normal ) {
+        G_WeaponEvent( ent, BG_WeaponAction( switched, melee, oldReload,
+            client->reload.state, shot ) );
     }
 }
 

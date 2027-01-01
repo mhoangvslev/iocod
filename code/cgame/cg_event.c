@@ -896,7 +896,18 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_CHANGE_WEAPON:
 		DEBUGNAME("EV_CHANGE_WEAPON");
-		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
+		if ( es->weapon != WP_NONE ) {
+			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
+		}
+		break;
+	case EV_RELOAD_START:
+		DEBUGNAME("EV_RELOAD_START");
+		break;
+	case EV_RELOAD_END:
+		DEBUGNAME("EV_RELOAD_END");
+		break;
+	case EV_MELEE:
+		DEBUGNAME("EV_MELEE");
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");

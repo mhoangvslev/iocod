@@ -232,6 +232,19 @@ typedef struct {
 #define MELEE_EV_HIT	2
 
 int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean button );
+
+/* What other players are told of one command's weapon handling */
+typedef enum {
+	WEAPON_ACT_NONE,
+	WEAPON_ACT_FIRE,
+	WEAPON_ACT_RELOAD_START,
+	WEAPON_ACT_RELOAD_END,
+	WEAPON_ACT_MELEE,
+	WEAPON_ACT_SWITCH
+} weaponAct_t;
+
+weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
+	int reload, qboolean shot );
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
 float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
 int BG_WeaponFireMsec( const weaponDef_t *def );
