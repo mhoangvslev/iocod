@@ -12,6 +12,16 @@
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.
 
+## Script messages and loading screen
+
+- The stock scripts pass a string reference and its values: `iprintln(&"MPSCRIPT_CONNECTED", self)`. A reference is `FILE_KEY`, looked up in `localizedstrings/english/file.str`; `mpscript.str` has `CONNECTED` as `%s Connected`.
+- The game sends the arguments separated by `\x15`, a player as their name (`g_scr.c`); `cg_scrmsg.c` translates each and fills `%s` / `&&1`. The list of `.str` files loaded there was taken from the references in the stock gametype scripts; cgame cannot list a directory.
+- Script HUD text (`settext`) is translated the same way, `[{+activate}]` naming the bound key (printable keys only; others show the command).
+- Message position and size were chosen by eye, not measured against retail.
+- CoD's data has neither Quake's `levelShotDetail` shader nor its menu fonts; drawing with them gave a white grid with garbled text while a map loaded. The detail layer is skipped when missing and `UI_DrawProportionalString` uses `fonts/fontImage`. The lines it writes are still Quake's and overlap the artwork; the stock loading screen has not been compared.
+
+## HUD details
+
 - The 2D pass runs after the viewmodel (`CG_DRAW_2D_ONLY`), so the weapon never covers the HUD.
 - The ammo counts reach the HUD menu through the `cg_weaponClip` and `cg_weaponReserve` cvars.
 - UO's `menudef.h` numbers the health bar, shader and tank items differently from CoD's; `fs_game uo` selects its numbers.

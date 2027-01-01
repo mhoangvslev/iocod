@@ -34,6 +34,12 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_weapons.c
 )
 
+if(BUILD_STANDALONE)
+    list(APPEND CGAME_SOURCES
+        ${SOURCE_DIR}/cgame/cg_scrmsg.c
+        ${SOURCE_DIR}/ui/ui_localize.c)
+endif()
+
 set(CGAME_BINARY_SOURCES ${SOURCE_DIR}/cgame/cg_syscalls.c)
 set(CGAME_QVM_SOURCES ${SOURCE_DIR}/cgame/cg_syscalls.asm)
 
