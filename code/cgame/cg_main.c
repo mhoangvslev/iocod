@@ -1913,6 +1913,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	// Load CoD1 font for HUD text
 	Com_Memset( &cgs.hudFont, 0, sizeof( cgs.hudFont ) );
 	trap_R_RegisterFont( "fonts/fontImage", 16, &cgs.hudFont );
+	trap_R_RegisterFont( "fonts/fontImage", 30, &cgs.bigFixedFont );
 	CG_LoadScriptMessages();
 	{
 		char game[MAX_QPATH];

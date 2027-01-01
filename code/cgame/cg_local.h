@@ -1111,6 +1111,7 @@ typedef struct {
 
 #ifdef STANDALONE
 	fontInfo_t	hudFont;		/* CoD1 font used for HUD text */
+	fontInfo_t	bigFixedFont;	// the match clock
 	qhandle_t	cod1StanceStand;	/* gfx/hud/stance_stand  */
 	qhandle_t	cod1StanceCrouch;	/* gfx/hud/stance_crouch */
 	qhandle_t	cod1StanceProne;	/* gfx/hud/stance_prone  */

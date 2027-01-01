@@ -25,7 +25,7 @@ Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and
 - The 2D pass runs after the viewmodel (`CG_DRAW_2D_ONLY`), so the weapon never covers the HUD.
 - The ammo counts reach the HUD menu through the `cg_weaponClip` and `cg_weaponReserve` cvars.
 - UO's `menudef.h` numbers the health bar, shader and tank items differently from CoD's; `fs_game uo` selects its numbers.
-- Script HUD elements honour `alignX`, `alignY` and the `bigfixed` font (match clock).
+- Script HUD elements honour `alignX`, `alignY` and the `bigfixed` font, the match clock: the stock 30 point font (`fontImage_30`), each character centred in a 16 x 16 cell of the 640 x 480 screen, with a drop shadow.
 - Not like retail yet: the reticle does not widen with movement or fire, the clock uses the console font, the health bar's colour below full health is a guess, and no weapon name shows on switching.
 
 ## Scoreboard
