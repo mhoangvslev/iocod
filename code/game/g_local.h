@@ -337,6 +337,8 @@ struct gclient_s {
 	int		weaponTime;		/* msec until the weapon can fire again */
 	reload_t	reload;
 	int		reloadSlot;		/* the weapon slot being reloaded */
+	qboolean	weaponRaising;		/* a new weapon is not up yet */
+	float		deployFrac;		/* how far a machine gun is set down, 0 to 1 */
 	grenade_t	grenade;		/* the one in hand, if the pin is out */
 	qboolean	discardWeapon;		/* the last shot of a clip-only weapon was made */
 	melee_t		melee;

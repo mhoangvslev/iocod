@@ -1059,6 +1059,11 @@ void ClientThink_real( gentity_t *ent ) {
 	// CoD1 weapon fire: server-side bullet/projectile
 	G_WeaponThink( ent, msec );
 
+	/* nothing is used from behind a machine gun that is set down */
+	if ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) {
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
 	/* CoD1 activate: +activate key triggers nearest usable entity.
 	 * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
 	 * Uses proximity box (128 units) + view angle check (dot >= 0.76),

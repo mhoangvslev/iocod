@@ -180,6 +180,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
     else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
+    else if ( !Q_stricmp( key, "deploySound"         ) ) WFSTR( deploySound        );
+    else if ( !Q_stricmp( key, "breakdownSound"      ) ) WFSTR( breakdownSound     );
     else if ( !Q_stricmp( key, "gunModel"            ) ) WFSTR( gunModel           );
     else if ( !Q_stricmp( key, "handModel"           ) ) WFSTR( handModel          );
     else if ( !Q_stricmp( key, "reticleCenter"       ) ) WFSTR( reticleCenter      );
@@ -269,6 +271,9 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "adsRechamberAnim"    ) ) WFSTR( anims.adsRechamberAnim   );
     else if ( !Q_stricmp( key, "adsUpAnim"           ) ) WFSTR( anims.adsUpAnim          );
     else if ( !Q_stricmp( key, "adsDownAnim"         ) ) WFSTR( anims.adsDownAnim        );
+    else if ( !Q_stricmp( key, "lmgDeployAnim"       ) ) Q_strncpyz( out->anims.lmgDeployAnim, val, sizeof(out->anims.lmgDeployAnim) );
+    else if ( !Q_stricmp( key, "lmgDeployedAnim"     ) ) Q_strncpyz( out->anims.lmgDeployedAnim, val, sizeof(out->anims.lmgDeployedAnim) );
+    else if ( !Q_stricmp( key, "lmgBreakdownAnim"    ) ) Q_strncpyz( out->anims.lmgBreakdownAnim, val, sizeof(out->anims.lmgBreakdownAnim) );
 
     /* Damage / timing */
     else if ( !Q_stricmp( key, "damage"              ) ) WFINT( damage             );
@@ -575,6 +580,14 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	}
 	*weaponTime = BG_WeaponFireMsec( def );
 	return qtrue;
+}
+
+qboolean BG_WeaponDeploys( const weaponDef_t *def ) {
+	return !Q_stricmp( def->weaponClass, "lmg" );
+}
+
+qboolean BG_WeaponReady( const weaponDef_t *def, qboolean deployed, float adsFrac ) {
+	return !BG_WeaponDeploys( def ) || ( deployed && adsFrac >= 0.99f );
 }
 
 // the loop lasts from a shot until the weapon is ready again with no next one
