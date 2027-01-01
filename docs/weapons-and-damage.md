@@ -21,6 +21,11 @@ Standalone builds only, unless noted.
 - A weapon with `rechamberTime` fires again after the longer of it and `fireTime`. Whether the stock game adds the two instead is not yet checked.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
 
+## Aiming down sights
+- The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not.
+- The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
+- Not done: `rechamberWhileAds`, `adsReloadTransTime` and the overlay's own timing.
+
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
 - Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`.

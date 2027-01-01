@@ -177,6 +177,8 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
+float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
 int BG_WeaponFireMsec( const weaponDef_t *def );
 qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	qboolean triggerHeld, qboolean canFire );

@@ -434,3 +434,34 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	*weaponTime = BG_WeaponFireMsec( def );
 	return qtrue;
 }
+
+// how far up the sights are: 0 at the hip, 1 aiming
+float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising ) {
+	float seconds = raising ? def->adsTransInTime : def->adsTransOutTime;
+	float rate = seconds > 0.001f ? 1.0f / seconds : 8.0f;
+
+	adsFrac += ( raising ? rate : -rate ) * msec * 0.001f;
+	return Com_Clamp( 0.0f, 1.0f, adsFrac );
+}
+
+/*
+ * The field of view of the world and the weapon. As United Offensive's cgame
+ * does it, the zoom covers the last adsZoomInFrac of the way up, and is gone
+ * again over the first adsZoomOutFrac of the way down.
+ */
+float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising ) {
+	float part = raising ? def->adsZoomInFrac : def->adsZoomOutFrac;
+	float t;
+
+	if ( def->adsZoomFov <= 1.0f || adsFrac <= 0.0f ) {
+		return baseFov;
+	}
+	if ( adsFrac >= 1.0f ) {
+		return def->adsZoomFov;
+	}
+	t = adsFrac - ( 1.0f - part );
+	if ( t <= 0.0f || part <= 0.0f ) {
+		return baseFov;
+	}
+	return baseFov - ( baseFov - def->adsZoomFov ) * ( t / part );
+}
