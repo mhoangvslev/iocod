@@ -20,7 +20,7 @@ build-rtspike/Release/rtspike carentan.rts
 
 The scene file holds game data: keep it out of git.
 
-Measured on Windows with MSVC and a GeForce RTX 5070 Ti, `mp_carentan` at 1920x1080: 0.7 to
+Measured on Windows before bounced light, bumps and exposure were added, with MSVC and a GeForce RTX 5070 Ti, `mp_carentan` at 1920x1080: 0.7 to
 0.8 ms per sample with `--shot`, and the window holds 240 fps, the monitor's refresh rate (it is
 vsynced). The first seconds after opening can be much slower. AMD and Intel cards are not tried yet.
 
@@ -30,6 +30,8 @@ vsynced). The first seconds after opening can be much slower. AMD and Intel card
 | Right mouse drag | look |
 | `[` `]`, or drag the bar at the bottom | change the hour |
 | T | let time run, one game hour a second |
+| B | bounced light on or off |
+| N | surface bumps on or off |
 | L | switch between ray tracing and the game's baked lightmaps |
 | Esc | quit |
 
@@ -40,8 +42,13 @@ the Vulkan validation layer.
 ## How it works
 - One compute shader (`rtspike.comp`) traces everything, including what the camera sees. This is
   not how a game renderer would draw the first hit; it keeps the spike small.
-- Each pixel gets one ray to the sun or moon, one to the sky and one to each lamp in range. Frames
-  add up while nothing changes, so the picture is grainy while moving and clears when still.
+- Each sample traces a path: the sun or moon and each lamp in range from the surface seen, then up
+  to two bounces off other surfaces, which also collect sky light. With bounce off, one sky ray and
+  a flat fill stand in. The window takes four samples per frame, and frames add up while nothing
+  changes, so the picture is grainy while moving and clears when still.
+- Exposure follows the average brightness of the last picture, only part of the way, so dim rooms
+  stay dim (`RT_Exposure`).
+- Bumps are estimated in the shader from the texture's brightness; there are no material maps.
 - Solid, cut-out and blended triangles are separate acceleration structures. Cut-outs test the
   texture's alpha for each candidate hit; blended layers (dirt, grass edges) are drawn over the
   solid hit, nearest last. Sky surfaces are left out, so a ray that leaves the map sees the sky.
@@ -62,6 +69,6 @@ map export (not run by the automated builds).
 ## Not in the spike
 - Models: props, trees, vehicles, players and weapons. Their baked shadows show in the lightmap
   view with nothing standing there.
-- Bounced light (a constant stands in for it), reflections, glass, water, fog, cloud textures.
+- Reflections, glass, water, fog, cloud textures.
 - Mipmaps and denoising.
 - The lamps' brightness and colour at night are a guess from the entity values, not retail light.
