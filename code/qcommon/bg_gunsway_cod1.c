@@ -74,3 +74,26 @@ void BG_GunSway( const gunSway_t *sway, const weaponDef_t *def, float adsFrac, i
 		*up = sway->shift[1];
 	}
 }
+
+void BG_GunShotAngles( const gunSway_t *sway, const weaponDef_t *def, float adsFrac, int time,
+		const vec3_t view, const vec3_t gunKick, vec3_t angles ) {
+	vec3_t	off;
+	float	right, up;
+
+	VectorCopy( view, angles );
+	if ( adsFrac <= 0 || !def->aimDownSight ) {
+		return;
+	}
+	BG_GunSway( sway, def, adsFrac, time, off, &right, &up );
+	VectorAdd( angles, off, angles );
+	VectorAdd( angles, gunKick, angles );
+}
+
+void BG_GunScreenOfs( const vec3_t view, const vec3_t gun, float fovX, float width,
+		float *x, float *y ) {
+	float scale = width * 0.5f / tan( DEG2RAD( fovX * 0.5f ) );
+
+	// yaw turns left, pitch down
+	*x = -scale * tan( DEG2RAD( AngleSubtract( gun[YAW], view[YAW] ) ) );
+	*y = scale * tan( DEG2RAD( AngleSubtract( gun[PITCH], view[PITCH] ) ) );
+}
