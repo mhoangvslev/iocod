@@ -14,6 +14,7 @@ misc/load_test.py can play a match on a headless server.
   testclient <n> aim <other>       keep facing another client
   testclient <n> goto <other>      stand next to another client
   testclient <n> walk <x> <y>      let the AI module walk it there
+  testclient <n> give <weapon>     give the weapon and take it in hand
   testclient <n> status
   testclient <n> remove
 ===========================================================================
@@ -268,6 +269,11 @@ void Svcmd_TestClient_f( void ) {
 		}
 	} else if ( !Q_stricmp( verb, "walk" ) ) {
 		G_TestClientWalk( n );
+	} else if ( !Q_stricmp( verb, "give" ) ) {
+		trap_Argv( 3, arg, sizeof( arg ) );
+		if ( !G_Scr_GiveWeaponInHand( &g_entities[n], arg ) ) {
+			G_Printf( "testclient: cannot give '%s'\n", arg );
+		}
 	} else if ( !Q_stricmp( verb, "status" ) ) {
 		G_TestClientStatus( n );
 	} else if ( !Q_stricmp( verb, "remove" ) ) {
