@@ -25,7 +25,7 @@ Not decided yet.
 - An agent is any number below `MAX_GENTITIES`, so soldiers that are not clients can use it.
 - The header holds no game internals and no exception may cross it, so the code behind it can become C++.
 
-Two goals exist: walk to a point and face a point. Both are carried out directly, in a straight line, with no pathfinding, sight or combat. `testclient <n> walk <x> <y>` drives a server-side player through it. Goal types for targets, cover or scripted actions, and what the agent sees of the world, are added with the behaviour that needs them.
+Two goals exist: walk to a point and face a point. Both are carried out directly, in a straight line, with no pathfinding, sight or combat, so a walk that runs into something stays busy until the goal is dropped. `testclient <n> walk <x> <y>` drives a server-side player through it. Goal types for targets, cover or scripted actions, and what the agent sees of the world, are added with the behaviour that needs them.
 
 ## Retail soldier behaviour
 SP behaviour is written in the stock `animscripts`. Two ways, not decided:
