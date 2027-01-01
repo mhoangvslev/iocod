@@ -2,7 +2,7 @@
 
 The stock games name every sound by an **alias**. Scripts, weapon files and effects ask for `weap_kar98k_fire`, and alias files say which files that is and how to play them.
 
-iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`) and plays them for your own weapon. The console command `soundalias <name>` lists the rows of a loaded alias and `playalias <name>` plays one.
+iocod loads the aliases of a map (`code/qcommon/bg_soundalias.c`, `code/client/cl_soundalias.c`) and plays them for your own weapon and for scripts. The console command `soundalias <name>` lists the rows of a loaded alias and `playalias <name>` plays one.
 
 The retail behaviour below was read from the multiplayer executable of United Offensive (disassembly, not run), and the counts from the stock alias files.
 
@@ -58,9 +58,21 @@ Each play picks one row among those in range of the listener, weighted by `proba
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
 - Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md).
 
+## Script sounds
+
+| Builtin | Sent as | Heard by |
+|---|---|---|
+| `ent playSound(alias)` | server command `snd "alias" entity x y z` | everyone, from where the entity was |
+| `player playLocalSound(alias)` | server command `snd "alias"` to that client | that player |
+| `ambientPlay(alias)`, `ambientStop()` | configstring `CS_MUSIC` | everyone, late joiners too; looped in place of music |
+
+The client engine handles both (`code/client/cl_soundalias.c`); cgame does not see them. The alias is picked on each client, so two players may hear different variants. Retail sends an entity event with an alias index instead.
+
 ## Known gaps
 
-- Only your own weapon makes sound. Script calls, footsteps, other players, ambience and music come next.
+- Footsteps and other players' weapons are silent.
+- `playLoopSound` and `stopLoopSound` do nothing. The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
+- MP3 aliases are skipped until there is a decoder.
 - Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, loops of machine guns, `pickupSound`, melee.
 - OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.

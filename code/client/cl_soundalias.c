@@ -86,6 +86,41 @@ void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 		sfx, &shape );
 }
 
+// snd "<alias>" [entity x y z]
+void CL_SoundCommand( void ) {
+	vec3_t	origin;
+	int		entnum;
+
+	if ( Cmd_Argc() < 6 ) {
+		CL_PlaySoundAlias( Cmd_Argv( 1 ), NULL, 0 );
+		return;
+	}
+	entnum = atoi( Cmd_Argv( 2 ) );
+	if ( entnum < 0 || entnum >= MAX_GENTITIES ) {
+		return;
+	}
+	VectorSet( origin, atof( Cmd_Argv( 3 ) ), atof( Cmd_Argv( 4 ) ), atof( Cmd_Argv( 5 ) ) );
+	// what the player's own body plays is not placed in the world
+	CL_PlaySoundAlias( Cmd_Argv( 1 ), entnum == cl.snap.ps.clientNum ? NULL : origin, entnum );
+}
+
+// ambientPlay's alias, streamed and looped in place of music
+void CL_StartAmbient( void ) {
+	const soundAlias_t	*a;
+	const char			*name;
+	char				path[MAX_QPATH];
+
+	name = cl.gameState.stringData + cl.gameState.stringOffsets[CS_AMBIENT];
+	a = name[0] ? SA_Pick( name, -1, Roll ) : NULL;
+	// no MP3 decoder yet
+	if ( !a || !Q_stricmp( COM_GetExtension( a->file ), "mp3" ) ) {
+		S_StopBackgroundTrack();
+		return;
+	}
+	Com_sprintf( path, sizeof( path ), "sound/%s", a->file );
+	S_StartBackgroundTrack( path, path );
+}
+
 // "playalias <name>" plays one
 void CL_PlayAlias_f( void ) {
 	if ( Cmd_Argc() != 2 ) {

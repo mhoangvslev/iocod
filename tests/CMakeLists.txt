@@ -53,6 +53,8 @@ iocod_test(ai ${SOURCE_DIR}/game/g_ai.c)
 
 iocod_test(soundalias ${SOURCE_DIR}/qcommon/bg_soundalias.c)
 
+iocod_test(sound_command ${SOURCE_DIR}/game/g_sound.c)
+
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
 

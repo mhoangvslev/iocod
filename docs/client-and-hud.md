@@ -82,7 +82,7 @@ Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_locali
 - Not like retail yet: script numbers show as `30.000000`, and strings printed by the server are not localised.
 
 ## Sound
-Your own weapon plays its [sound aliases](sound.md). Script sounds are still no-ops.
+Your own weapon plays its [sound aliases](sound.md). So do [script sounds](sound.md#script-sounds).
 
 ## UO needs
 
