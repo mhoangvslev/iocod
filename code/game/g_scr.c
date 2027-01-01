@@ -34,6 +34,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_weaponslot.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_scr_level.h"
@@ -1947,14 +1948,9 @@ static int GScr_Meth_IsOnGround( gsc_Context *ctx )
    ========================================================================= */
 static int G_WeaponSlotForName( const char *slotName )
 {
-    if ( !Q_stricmp( slotName, "primary" ) )       return 0;
-    if ( !Q_stricmp( slotName, "primaryb" ) )      return 1;
-    if ( !Q_stricmp( slotName, "pistol" ) )        return 2;
-    if ( !Q_stricmp( slotName, "grenade" ) )       return 3;
-    if ( !Q_stricmp( slotName, "smokegrenade" ) )  return 4;
-    if ( !Q_stricmp( slotName, "satchel" ) )       return 5;
-    if ( !Q_stricmp( slotName, "binocular" ) )     return 6;
-    return 0; /* default to primary */
+    int slot = G_WeaponSlotNumber( slotName );
+
+    return slot < 0 ? 0 : slot; /* default to primary */
 }
 
 /* Scripts hand out "one clip plus spare" as a clip count; a clip holds only so much */

@@ -46,6 +46,11 @@ A body stays until eight newer ones have taken every place in the queue (`g_corp
 
 Known gaps: firing, reloading, weapon switching, melee and pain are not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 
+## Default config and key bindings
+- At startup the engine runs `default_mp.cfg` when the game data has one, else `default.cfg` (`qcommon/default_cfg.c`). In the stock data `default.cfg` holds the single player binds: F5/F9 saves, and no chat, vote or smoke, satchel and binocular keys. The retail multiplayer game runs `default_mp.cfg`, `language.cfg` (not in the stock packs), its saved `config_mp.cfg` (`uoconfig_mp.cfg` in UO), then `autoexec_mp.cfg`, as read from `CoDUOMP.exe`.
+- The saved config runs after it, so settings and bindings a player already has are kept. An existing install therefore keeps the old binds until `exec_defaults` is entered in the console or the menu's reset to defaults is used, which run the same file.
+- Not implemented, so their default keys do nothing: `+sprint`, `weapalt`, `mp_QuickMessage` (V), `mp_quickmap` (G).
+
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.
 
