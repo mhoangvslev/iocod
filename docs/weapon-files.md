@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 184 parsed, 125 used.
+Totals: 293 attributes, 191 parsed, 132 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -34,9 +34,9 @@ Totals: 293 attributes, 184 parsed, 125 used.
 | `adsFireAnim` | yes | yes | not located |
 | `adsLastShotAnim` | yes |  | not located |
 | `adsRechamberAnim` | yes |  | not located |
-| `lmgDeployedAnim` |  |  | not located |
-| `lmgDeployAnim` |  |  | not located |
-| `lmgBreakdownAnim` |  |  | not located |
+| `lmgDeployedAnim` | yes | yes | not located |
+| `lmgDeployAnim` | yes | yes | not located |
+| `lmgBreakdownAnim` | yes | yes | not located |
 | `adsDeployedAnim` |  |  | not located |
 | `adsDeployAnim` |  |  | not located |
 | `adsBreakdownAnim` |  |  | not located |
@@ -55,8 +55,8 @@ Totals: 293 attributes, 184 parsed, 125 used.
 | `projectileSound` |  |  | shared, game, client |
 | `pullbackSound` |  |  | weapon state, shared, game, client |
 | `fireSound` |  |  | shared, game, client |
-| `loopFireSound` |  |  | shared, game, client |
-| `stopFireSound` |  |  | shared, game, client |
+| `loopFireSound` | yes | yes | shared, game, client |
+| `stopFireSound` | yes | yes | shared, game, client |
 | `fireEchoSound` |  |  | shared, game, client |
 | `lastShotSound` |  |  | shared, game, client |
 | `rechamberSound` |  |  | shared, game, client |
@@ -67,8 +67,8 @@ Totals: 293 attributes, 184 parsed, 125 used.
 | `raiseSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
 | `altSwitchSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
 | `putawaySound` |  |  | aim, shared, game, client |
-| `deploySound` |  |  | weapon state, reload, aim, shared, game, client |
-| `breakdownSound` |  |  | weapon state, reload, aim, shared, game, client |
+| `deploySound` | yes | yes | weapon state, reload, aim, shared, game, client |
+| `breakdownSound` | yes | yes | weapon state, reload, aim, shared, game, client |
 | `noteTrackSoundA` |  |  | weapon state, shared, game, client |
 | `noteTrackSoundB` |  |  | weapon state, aim, sprint, shared, game, client |
 | `noteTrackSoundC` |  |  | weapon state, shared, game, client |

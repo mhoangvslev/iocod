@@ -231,8 +231,15 @@ typedef enum {
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
-	STAT_AIM_SPREAD					// hip fire spread, 0..255 from the stance minimum to the maximum
+	STAT_AIM_SPREAD,				// hip fire spread, 0..255 from the stance minimum to the maximum
+	STAT_DEPLOY,					// a light machine gun's state, DEPLOY_* bits
+	STAT_DEPLOY_YAW					// the way a deployed one points, as ANGLE2SHORT
 } statIndex_t;
+
+#define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
+#define DEPLOY_ON		2	// set by pmove: it is set down
+#define DEPLOY_STAND	4	// on a mount that keeps the player standing
+#define DEPLOY_CROUCH	8	// on a mount that keeps the player crouched; neither: prone
 
 
 // player_state->persistant[] indexes

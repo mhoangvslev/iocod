@@ -416,6 +416,9 @@ typedef struct {
 
 } shaderStage_t;
 
+// tr_implicit.c
+void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex );
+
 struct shaderCommands_s;
 
 typedef enum {

@@ -30,6 +30,9 @@ typedef struct {
 	char adsRechamberAnim[MAX_QPATH];
 	char adsUpAnim[MAX_QPATH];
 	char adsDownAnim[MAX_QPATH];
+	char lmgDeployAnim[MAX_QPATH];	/* a machine gun being set down */
+	char lmgDeployedAnim[MAX_QPATH];
+	char lmgBreakdownAnim[MAX_QPATH];	/* and picked up again */
 } weaponAnims_t;
 
 typedef struct {
@@ -225,6 +228,12 @@ typedef struct {
     char  reloadEmptySound[MAX_QPATH];
     char  raiseSound[MAX_QPATH];
     char  putawaySound[MAX_QPATH];
+	char  projExplosionEffect[MAX_QPATH];
+	char  projExplosionType[16];
+    char  loopFireSound[MAX_QPATH];   /* while a machine gun fires */
+    char  stopFireSound[MAX_QPATH];   /* when it stops */
+    char  deploySound[MAX_QPATH];
+    char  breakdownSound[MAX_QPATH];
 } weaponDef_t;
 
 /*
@@ -309,6 +318,14 @@ int BG_GrenadeStep( const weaponDef_t *def, grenade_t *grenade, int msec,
 qboolean BG_WeaponSpent( const weaponDef_t *def, int clipAmmo, int reserveAmmo );
 qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	qboolean triggerHeld, qboolean canFire );
+/* After BG_WeaponStep: *firing says whether loopFireSound plays, and the return
+ * value that it has just stopped, which is when stopFireSound plays */
+/* May the weapon fire or reload? A light machine gun only once it is set down
+ * and the sights (adsFrac) are all but up */
+qboolean BG_WeaponReady( const weaponDef_t *def, qboolean deployed, float adsFrac );
+qboolean BG_WeaponDeploys( const weaponDef_t *def );
+qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean shot,
+	int weaponTime );
 
 /*
  * CoD2-compatible player anim type list loader.

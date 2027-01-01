@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#include "g_fx.h"
 
 #define	MISSILE_PRESTEP_TIME	50
 
@@ -78,6 +79,18 @@ void G_ExplodeMissile( gentity_t *ent ) {
 
 	ent->s.eType = ET_GENERAL;
 	G_AddEvent( ent, EV_MISSILE_MISS, DirToByte( dir ) );
+#ifdef STANDALONE
+	{
+		// the surface under it, if it is lying on one
+		trace_t		ground;
+		vec3_t		below;
+
+		VectorCopy( ent->r.currentOrigin, below );
+		below[2] -= 16;
+		trap_Trace( &ground, ent->r.currentOrigin, NULL, NULL, below, ent->s.number, MASK_SHOT );
+		G_FxExplode( ent, dir, ground.fraction < 1.0f ? ground.surfaceFlags : 0 );
+	}
+#endif
 
 	ent->freeAfterEvent = qtrue;
 
@@ -433,6 +446,11 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 	SnapVectorTowards( trace->endpos, ent->s.pos.trBase );	// save net bandwidth
 
 	G_SetOrigin( ent, trace->endpos );
+#ifdef STANDALONE
+	// 7 is flesh
+	G_FxExplode( ent, trace->plane.normal,
+		other->takedamage && other->client ? 7 << 20 : trace->surfaceFlags );
+#endif
 
 	// splash damage (doesn't apply to person directly hit)
 	if ( ent->splashDamage ) {
