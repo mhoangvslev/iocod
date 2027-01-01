@@ -95,6 +95,7 @@ typedef struct {
 	/* Gameplay stats */
 	int   damage;
 	int   meleeDamage;
+	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
 	float rechamberTime;
 	float meleeTime;
@@ -120,6 +121,8 @@ typedef struct {
 	float adsBobFactor;
 	float adsViewBobMult;
 	float adsSpread;
+	float adsSpreadDucked;
+	float adsSpreadProne;
 	float adsIdleAmount;
 	char  adsOverlayShader[MAX_QPATH];
 	char  adsOverlayReticle[32];
@@ -129,6 +132,12 @@ typedef struct {
 	float hipSpreadDuckedMin;
 	float hipSpreadProneMin;
 	float hipSpreadMax;
+	float hipSpreadDecayRate;	// of the whole min..max range, a second
+	float hipSpreadFireAdd;
+	float hipSpreadTurnAdd;
+	float hipSpreadMoveAdd;
+	float hipSpreadDuckedDecay;	// multiply the decay rate
+	float hipSpreadProneDecay;
 	float hipIdleAmount;
 	float moveSpeedScale;
 
@@ -138,6 +147,42 @@ typedef struct {
 	float reticleCenterSize;
 	float reticleSideSize;
 	float reticleMinOfs;
+
+	/* Recoil: degrees and degrees a second (bg_kick_cod1.c) */
+	float hipViewKickPitchMin;
+	float hipViewKickPitchMax;
+	float hipViewKickYawMin;
+	float hipViewKickYawMax;
+	float hipViewKickCenterSpeed;
+	float hipGunKickPitchMin;
+	float hipGunKickPitchMax;
+	float hipGunKickYawMin;
+	float hipGunKickYawMax;
+	float hipGunKickAccel;
+	float hipGunKickSpeedMax;
+	float hipGunKickSpeedDecay;
+	float hipGunKickStaticDecay;
+	float adsViewKickPitchMin;
+	float adsViewKickPitchMax;
+	float adsViewKickYawMin;
+	float adsViewKickYawMax;
+	float adsViewKickCenterSpeed;
+	float adsGunKickPitchMin;
+	float adsGunKickPitchMax;
+	float adsGunKickYawMin;
+	float adsGunKickYawMax;
+	float adsGunKickAccel;
+	float adsGunKickSpeedMax;
+	float adsGunKickSpeedDecay;
+	float adsGunKickStaticDecay;
+	float gunMaxPitch;
+	float gunMaxYaw;
+	int   aimDownSight;
+
+	int   segmentedReload;    /* rounds go in one group at a time (bg_reload_cod1.c) */
+	int   reloadAmmoAdd;      /* rounds in a group, 0: a whole magazine */
+	int   reloadStartAdd;     /* rounds that go in while getting ready */
+	int   noPartialReload;    /* only with room for a whole group */
 
 	/* Ammo */
 	int   maxAmmo;
@@ -168,6 +213,35 @@ typedef struct {
  */
 qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out );
 float BG_WeaponMoveOfsScale( float adsFrac );
+
+typedef struct {
+	int			time;		/* msec the weapon is still busy */
+	int			delay;		/* msec until the blow lands */
+	qboolean	held;		/* the button, last step */
+} melee_t;
+
+#define MELEE_EV_START	1
+#define MELEE_EV_HIT	2
+
+int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean button );
+
+/* What other players are told of one command's weapon handling */
+typedef enum {
+	WEAPON_ACT_NONE,
+	WEAPON_ACT_FIRE,
+	WEAPON_ACT_RELOAD_START,
+	WEAPON_ACT_RELOAD_END,
+	WEAPON_ACT_MELEE,
+	WEAPON_ACT_SWITCH
+} weaponAct_t;
+
+weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
+	int reload, qboolean shot );
+float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
+float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
+int BG_WeaponFireMsec( const weaponDef_t *def );
+qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
+	qboolean triggerHeld, qboolean canFire );
 
 /*
  * CoD2-compatible player anim type list loader.

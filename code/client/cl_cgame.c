@@ -840,7 +840,10 @@ CL_CGameRendering
 */
 void CL_CGameRendering( stereoFrame_t stereo ) {
 #ifdef STANDALONE
-	CL_WeaponSetViewFov();	// before cgame computes the field of view
+	// once a frame: runs the weapon, then hands cgame the field of view
+	if ( stereo != STEREO_RIGHT ) {
+		CL_WeaponSetViewFov();
+	}
 #endif
 	VM_Call( cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying );
 	VM_Debug( 0 );

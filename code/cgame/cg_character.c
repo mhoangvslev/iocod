@@ -29,6 +29,7 @@ typedef struct {
 	char				text[MAX_INFO_STRING];	// CS_CHARACTERS as last read
 	cgModels_t			live;
 	playerAnimTrack_t	track;
+	int					action, actionTime;	// from this frame's events
 } cgPlayer_t;
 
 static cgPlayer_t			players[MAX_CLIENTS];
@@ -234,6 +235,22 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	}
 }
 
+// An event about what another player does with their weapon.  Events are read
+// before the entities are drawn, so the action is kept for the drawing.
+void CG_PlayerWeaponAction( const centity_t *cent, int action ) {
+	const entityState_t	*es = &cent->currentState;
+	cgPlayer_t			*p;
+
+	// your own shots are the client's business
+	if ( es->number >= MAX_CLIENTS || es->number == cg.snap->ps.clientNum
+		|| ( es->eFlags & EF_DEAD ) ) {
+		return;
+	}
+	p = CG_CharacterForClient( es->clientNum );
+	p->action = action;
+	p->actionTime = cg.time;
+}
+
 void CG_DrawCharacter( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
 	// your own body is drawn by the client; only watch how you move, for your death
@@ -274,6 +291,10 @@ void CG_DrawCharacter( centity_t *cent ) {
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
 	if ( own ) {
 		return;
+	}
+	if ( p->action && p->actionTime == cg.time ) {
+		BG_PlayerAnimAction( &animScript, &p->track, p->action, cg.time );
+		p->action = PAA_NONE;
 	}
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
 	CG_AddCharacter( cent, &p->live, pose.legs, pose.legsStart, pose.legsLoop,

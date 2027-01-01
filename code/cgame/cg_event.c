@@ -23,6 +23,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../game/bg_playeranim.h"
+#endif
 
 // for the voice chats
 #ifdef MISSIONPACK
@@ -832,10 +835,36 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_CHANGE_WEAPON:
 		DEBUGNAME("EV_CHANGE_WEAPON");
-		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
+#ifdef STANDALONE
+		CG_PlayerWeaponAction( cent, PAA_SWITCH );
+#endif
+		if ( es->weapon != WP_NONE ) {
+			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.selectSound );
+		}
+		break;
+	case EV_RELOAD_START:
+		DEBUGNAME("EV_RELOAD_START");
+#ifdef STANDALONE
+		CG_PlayerWeaponAction( cent, PAA_RELOAD_START );
+#endif
+		break;
+	case EV_RELOAD_END:
+		DEBUGNAME("EV_RELOAD_END");
+#ifdef STANDALONE
+		CG_PlayerWeaponAction( cent, PAA_RELOAD_END );
+#endif
+		break;
+	case EV_MELEE:
+		DEBUGNAME("EV_MELEE");
+#ifdef STANDALONE
+		CG_PlayerWeaponAction( cent, PAA_MELEE );
+#endif
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
+#ifdef STANDALONE
+		CG_PlayerWeaponAction( cent, PAA_FIRE );
+#endif
 		CG_FireWeapon( cent );
 		break;
 

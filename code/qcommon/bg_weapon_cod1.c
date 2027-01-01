@@ -262,6 +262,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* Damage / timing */
     else if ( !Q_stricmp( key, "damage"              ) ) WFINT( damage             );
     else if ( !Q_stricmp( key, "meleeDamage"         ) ) WFINT( meleeDamage        );
+    else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
     else if ( !Q_stricmp( key, "rechamberTime"       ) ) WFFLT( rechamberTime      );
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
@@ -287,6 +288,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "adsBobFactor"        ) ) WFFLT( adsBobFactor       );
     else if ( !Q_stricmp( key, "adsViewBobMult"      ) ) WFFLT( adsViewBobMult     );
     else if ( !Q_stricmp( key, "adsSpread"           ) ) WFFLT( adsSpread          );
+    else if ( !Q_stricmp( key, "adsSpreadDucked"     ) ) WFFLT( adsSpreadDucked    );
+    else if ( !Q_stricmp( key, "adsSpreadProne"      ) ) WFFLT( adsSpreadProne     );
     else if ( !Q_stricmp( key, "adsIdleAmount"       ) ) WFFLT( adsIdleAmount      );
     else if ( !Q_stricmp( key, "adsOverlayShader"    ) ) WFSTR( adsOverlayShader   );
     else if ( !Q_stricmp( key, "adsOverlayReticle"   ) ) WFSTR( adsOverlayReticle  );
@@ -296,8 +299,50 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "hipSpreadDuckedMin"  ) ) WFFLT( hipSpreadDuckedMin );
     else if ( !Q_stricmp( key, "hipSpreadProneMin"   ) ) WFFLT( hipSpreadProneMin  );
     else if ( !Q_stricmp( key, "hipSpreadMax"        ) ) WFFLT( hipSpreadMax       );
+    else if ( !Q_stricmp( key, "hipSpreadDecayRate"  ) ) WFFLT( hipSpreadDecayRate );
+    else if ( !Q_stricmp( key, "hipSpreadFireAdd"    ) ) WFFLT( hipSpreadFireAdd   );
+    else if ( !Q_stricmp( key, "hipSpreadTurnAdd"    ) ) WFFLT( hipSpreadTurnAdd   );
+    else if ( !Q_stricmp( key, "hipSpreadMoveAdd"    ) ) WFFLT( hipSpreadMoveAdd   );
+    else if ( !Q_stricmp( key, "hipSpreadDuckedDecay") ) WFFLT( hipSpreadDuckedDecay );
+    else if ( !Q_stricmp( key, "hipSpreadProneDecay" ) ) WFFLT( hipSpreadProneDecay );
     else if ( !Q_stricmp( key, "hipIdleAmount"       ) ) WFFLT( hipIdleAmount      );
     else if ( !Q_stricmp( key, "moveSpeedScale"      ) ) WFFLT( moveSpeedScale     );
+
+    /* Recoil */
+    else if ( !Q_stricmp( key, "hipViewKickPitchMin"      ) ) WFFLT( hipViewKickPitchMin      );
+    else if ( !Q_stricmp( key, "hipViewKickPitchMax"      ) ) WFFLT( hipViewKickPitchMax      );
+    else if ( !Q_stricmp( key, "hipViewKickYawMin"        ) ) WFFLT( hipViewKickYawMin        );
+    else if ( !Q_stricmp( key, "hipViewKickYawMax"        ) ) WFFLT( hipViewKickYawMax        );
+    else if ( !Q_stricmp( key, "hipViewKickCenterSpeed"   ) ) WFFLT( hipViewKickCenterSpeed   );
+    else if ( !Q_stricmp( key, "hipGunKickPitchMin"       ) ) WFFLT( hipGunKickPitchMin       );
+    else if ( !Q_stricmp( key, "hipGunKickPitchMax"       ) ) WFFLT( hipGunKickPitchMax       );
+    else if ( !Q_stricmp( key, "hipGunKickYawMin"         ) ) WFFLT( hipGunKickYawMin         );
+    else if ( !Q_stricmp( key, "hipGunKickYawMax"         ) ) WFFLT( hipGunKickYawMax         );
+    else if ( !Q_stricmp( key, "hipGunKickAccel"          ) ) WFFLT( hipGunKickAccel          );
+    else if ( !Q_stricmp( key, "hipGunKickSpeedMax"       ) ) WFFLT( hipGunKickSpeedMax       );
+    else if ( !Q_stricmp( key, "hipGunKickSpeedDecay"     ) ) WFFLT( hipGunKickSpeedDecay     );
+    else if ( !Q_stricmp( key, "hipGunKickStaticDecay"    ) ) WFFLT( hipGunKickStaticDecay    );
+    else if ( !Q_stricmp( key, "adsViewKickPitchMin"      ) ) WFFLT( adsViewKickPitchMin      );
+    else if ( !Q_stricmp( key, "adsViewKickPitchMax"      ) ) WFFLT( adsViewKickPitchMax      );
+    else if ( !Q_stricmp( key, "adsViewKickYawMin"        ) ) WFFLT( adsViewKickYawMin        );
+    else if ( !Q_stricmp( key, "adsViewKickYawMax"        ) ) WFFLT( adsViewKickYawMax        );
+    else if ( !Q_stricmp( key, "adsViewKickCenterSpeed"   ) ) WFFLT( adsViewKickCenterSpeed   );
+    else if ( !Q_stricmp( key, "adsGunKickPitchMin"       ) ) WFFLT( adsGunKickPitchMin       );
+    else if ( !Q_stricmp( key, "adsGunKickPitchMax"       ) ) WFFLT( adsGunKickPitchMax       );
+    else if ( !Q_stricmp( key, "adsGunKickYawMin"         ) ) WFFLT( adsGunKickYawMin         );
+    else if ( !Q_stricmp( key, "adsGunKickYawMax"         ) ) WFFLT( adsGunKickYawMax         );
+    else if ( !Q_stricmp( key, "adsGunKickAccel"          ) ) WFFLT( adsGunKickAccel          );
+    else if ( !Q_stricmp( key, "adsGunKickSpeedMax"       ) ) WFFLT( adsGunKickSpeedMax       );
+    else if ( !Q_stricmp( key, "adsGunKickSpeedDecay"     ) ) WFFLT( adsGunKickSpeedDecay     );
+    else if ( !Q_stricmp( key, "adsGunKickStaticDecay"    ) ) WFFLT( adsGunKickStaticDecay    );
+    else if ( !Q_stricmp( key, "gunMaxPitch"              ) ) WFFLT( gunMaxPitch              );
+    else if ( !Q_stricmp( key, "gunMaxYaw"                ) ) WFFLT( gunMaxYaw                );
+    else if ( !Q_stricmp( key, "aimDownSight"             ) ) WFINT( aimDownSight             );
+
+    else if ( !Q_stricmp( key, "segmentedReload"     ) ) WFINT( segmentedReload    );
+    else if ( !Q_stricmp( key, "reloadAmmoAdd"       ) ) WFINT( reloadAmmoAdd      );
+    else if ( !Q_stricmp( key, "reloadStartAdd"      ) ) WFINT( reloadStartAdd     );
+    else if ( !Q_stricmp( key, "noPartialReload"     ) ) WFINT( noPartialReload    );
 
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
@@ -396,4 +441,109 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out )
 float BG_WeaponMoveOfsScale( float adsFrac )
 {
     return Com_Clamp( 0.0f, 1.0f, 1.0f - 2.0f * adsFrac );
+}
+
+// msec from one shot to the next; a bolt action also has to rechamber
+int BG_WeaponFireMsec( const weaponDef_t *def ) {
+	float seconds = def->fireTime > def->rechamberTime ? def->fireTime : def->rechamberTime;
+
+	return seconds > 0 ? (int)( seconds * 1000.0f + 0.5f ) : 100;
+}
+
+/*
+ * One user command's worth of weapon time, for the server and the client.
+ * Returns qtrue when a shot leaves the weapon. As in United Offensive's
+ * PM_Weapon, a semi-automatic whose trigger is still held when its time runs
+ * out stays at 1 msec, so it cannot fire until the trigger has been let go.
+ */
+qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
+	qboolean triggerHeld, qboolean canFire ) {
+	if ( *weaponTime > 0 ) {
+		*weaponTime -= msec;
+		if ( *weaponTime <= 0 ) {
+			*weaponTime = ( def->semiAuto && triggerHeld ) ? 1 : 0;
+		}
+	}
+	if ( *weaponTime > 0 || !triggerHeld || !canFire ) {
+		return qfalse;
+	}
+	*weaponTime = BG_WeaponFireMsec( def );
+	return qtrue;
+}
+
+// how far up the sights are: 0 at the hip, 1 aiming
+float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising ) {
+	float seconds = raising ? def->adsTransInTime : def->adsTransOutTime;
+	float rate = seconds > 0.001f ? 1.0f / seconds : 8.0f;
+
+	adsFrac += ( raising ? rate : -rate ) * msec * 0.001f;
+	return Com_Clamp( 0.0f, 1.0f, adsFrac );
+}
+
+/*
+ * The field of view of the world and the weapon. As United Offensive's cgame
+ * does it, the zoom covers the last adsZoomInFrac of the way up, and is gone
+ * again over the first adsZoomOutFrac of the way down.
+ */
+float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising ) {
+	float part = raising ? def->adsZoomInFrac : def->adsZoomOutFrac;
+	float t;
+
+	if ( def->adsZoomFov <= 1.0f || adsFrac <= 0.0f ) {
+		return baseFov;
+	}
+	if ( adsFrac >= 1.0f ) {
+		return def->adsZoomFov;
+	}
+	t = adsFrac - ( 1.0f - part );
+	if ( t <= 0.0f || part <= 0.0f ) {
+		return baseFov;
+	}
+	return baseFov - ( baseFov - def->adsZoomFov ) * ( t / part );
+}
+
+/* One user command's worth of the melee attack, as PM_Weapon does it */
+int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean button ) {
+	qboolean	pressed = button && !melee->held;
+	int			events = 0;
+
+	melee->held = button;
+	if ( melee->time > 0 ) {
+		melee->time = melee->time > msec ? melee->time - msec : 0;
+		if ( melee->delay > 0 ) {
+			melee->delay -= msec;
+			if ( melee->delay <= 0 ) {
+				melee->delay = 0;
+				events |= MELEE_EV_HIT;
+			}
+		}
+		return events;
+	}
+	if ( !pressed || def->meleeDamage <= 0 ) {
+		return 0;
+	}
+	melee->time = (int)( def->meleeTime * 1000.0f + 0.5f );
+	melee->delay = (int)( def->meleeDelay * 1000.0f + 0.5f );
+	return MELEE_EV_START | ( melee->delay ? 0 : MELEE_EV_HIT );
+}
+
+/* oldReload and reload are reload_t states before and after, 0 when not reloading */
+weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
+		int reload, qboolean shot ) {
+	if ( switched ) {
+		return WEAPON_ACT_SWITCH;
+	}
+	if ( meleeEvents & MELEE_EV_START ) {
+		return WEAPON_ACT_MELEE;
+	}
+	if ( shot ) {
+		return WEAPON_ACT_FIRE;
+	}
+	if ( !oldReload && reload ) {
+		return WEAPON_ACT_RELOAD_START;
+	}
+	if ( oldReload && !reload ) {
+		return WEAPON_ACT_RELOAD_END;
+	}
+	return WEAPON_ACT_NONE;
 }

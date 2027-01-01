@@ -46,7 +46,7 @@ A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`)
 - Melee takes the block's lines in turn.
 - `dropweapon` is a single pose, held for 500 ms (`PA_POSE_TIME`). `raiseweapon` is empty in the stock script.
 
-The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. Nothing calls `BG_PlayerAnimAction` yet: the events that say when to are not in this code.
+The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`); cgame skips its own player's.
 
 ### Death
 
@@ -75,7 +75,7 @@ Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and
 
 ## Scoreboard
 
-The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. Missing: rank icons and grouping by team (the server only knows playing or spectating).
+The scoreboard is drawn as the stock game draws it (`cg_codscoreboard.c`), over the weapon and with the HUD still up; the game sends deaths ahead of the scores and the gametype's name as `g_scriptGametype`. In team gametypes both teams show, the higher team score first (a tie keeps the order, Americans at the start), each banner with its score and average ping. Names, colours and banners are the ones the scripts set (`g_TeamName_*`, `g_TeamColor_*`, `g_ScoresBanner_*`), sent as `sbteams`; each player's `statusicon` (rank, dead, connecting) is sent as `sbicons`. A script's `sessionteam` also updates the player's configstring.
 
 ## Menus (`code/ui`)
 Standalone builds use `code/ui` with `ui_mp/menus.txt`, localization (`ui_localize.c`, English only) and script menus. Several menu keywords are ignored.

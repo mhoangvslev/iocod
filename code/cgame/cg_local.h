@@ -1503,6 +1503,7 @@ qboolean CG_DrawOldScoreboard( void );
 
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
+void CG_PlayerWeaponAction( const centity_t *cent, int action );
 qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
@@ -1514,6 +1515,7 @@ void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tag
 qboolean CG_DrawCodScoreboard( void );
 qboolean CG_CodScoreboardShowing( void );
 void CG_LoadScoreboardStrings( void );
+void CG_ParseScoreTeams( void );
 void CG_DrawTourneyScoreboard( void );
 
 //

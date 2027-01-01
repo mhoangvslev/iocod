@@ -37,7 +37,148 @@ static void FadesMoveOffsetsWhileAiming(void) {
 	CHECK(BG_WeaponMoveOfsScale(1.0f) == 0.0f);
 }
 
+static void ReadsSemiAuto(void) {
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\weaponClass\\rifle\\semiAuto\\1");
+	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
+	CHECK(weapon.semiAuto == 1);
+}
+
+// shots fired in `frames` frames of `msec` with the trigger held all along
+static int HeldShots(int semiAuto, float fireTime, int msec, int frames) {
+	int i, shots = 0, weaponTime = 0;
+
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.semiAuto = semiAuto;
+	weapon.fireTime = fireTime;
+	for (i = 0; i < frames; i++) {
+		shots += BG_WeaponStep(&weapon, &weaponTime, msec, qtrue, qtrue);
+	}
+	return shots;
+}
+
+// the fire time counts down by the command's msec, not by server frames
+static void FiresAnAutomaticAtItsFireTime(void) {
+	CHECK(HeldShots(0, 0.07f, 10, 70) == 10);
+	CHECK(HeldShots(0, 0.11f, 10, 110) == 10);
+}
+
+static void FiresASemiAutomaticOncePerPull(void) {
+	int weaponTime = 0;
+
+	CHECK(HeldShots(1, 0.135f, 10, 200) == 1);
+
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 10, qfalse, qtrue));
+	CHECK(BG_WeaponStep(&weapon, &weaponTime, 10, qtrue, qtrue));
+	// pulled again before the fire time is over and held: still nothing
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 50, qfalse, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 50, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 100, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 100, qtrue, qtrue));
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 10, qfalse, qtrue));
+	CHECK(BG_WeaponStep(&weapon, &weaponTime, 10, qtrue, qtrue));
+}
+
+static void WaitsWhenTheWeaponCannotFire(void) {
+	int weaponTime = 0;
+
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.fireTime = 0.1f;
+	CHECK(!BG_WeaponStep(&weapon, &weaponTime, 10, qtrue, qfalse));
+	CHECK(weaponTime == 0);
+}
+
+static void HoldsABoltActionForItsRechamberTime(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.fireTime = 0.33f;
+	weapon.rechamberTime = 1.0f;
+	CHECK(BG_WeaponFireMsec(&weapon) == 1000);
+}
+
+// as United Offensive's cgame does it: only the last part of raising the sights
+// zooms, and lowering them has a part of its own
+static void ZoomsWithTheSights(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.adsZoomFov = 40;
+	weapon.adsZoomInFrac = 0.5f;
+	weapon.adsZoomOutFrac = 0.25f;
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.0f, qtrue) == 80);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.5f, qtrue) == 80);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.75f, qtrue) == 60);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 1.0f, qtrue) == 40);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.875f, qfalse) == 60);
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 0.75f, qfalse) == 80);
+	weapon.adsZoomFov = 0;
+	CHECK(BG_WeaponZoomFov(&weapon, 80, 1.0f, qtrue) == 80);
+}
+
+static void RaisesAndLowersTheSightsInTheirOwnTimes(void) {
+	memset(&weapon, 0, sizeof(weapon));
+	weapon.adsTransInTime = 0.2f;
+	weapon.adsTransOutTime = 0.4f;
+	CHECK(BG_WeaponAdsStep(&weapon, 0.0f, 50, qtrue) == 0.25f);
+	CHECK(BG_WeaponAdsStep(&weapon, 0.9f, 50, qtrue) == 1.0f);
+	CHECK(BG_WeaponAdsStep(&weapon, 1.0f, 100, qfalse) == 0.75f);
+	CHECK(BG_WeaponAdsStep(&weapon, 0.1f, 100, qfalse) == 0.0f);
+}
+
+// as United Offensive's PM_Weapon does it: once per press, the blow lands after
+// meleeDelay and the weapon is busy for meleeTime
+static void MeleesOncePerPressAfterTheDelay(void) {
+	melee_t melee;
+	int i, events = 0;
+
+	memset(&weapon, 0, sizeof(weapon));
+	memset(&melee, 0, sizeof(melee));
+	weapon.meleeDamage = 150;
+	weapon.meleeTime = 0.8f;
+	weapon.meleeDelay = 0.2f;
+	CHECK(BG_MeleeStep(&weapon, &melee, 10, qtrue) == MELEE_EV_START);
+	for (i = 0; i < 19; i++) {
+		events |= BG_MeleeStep(&weapon, &melee, 10, qtrue);
+	}
+	CHECK(!events);
+	CHECK(BG_MeleeStep(&weapon, &melee, 10, qtrue) == MELEE_EV_HIT);
+	CHECK(!BG_MeleeStep(&weapon, &melee, 100, qfalse));
+	CHECK(!BG_MeleeStep(&weapon, &melee, 100, qtrue));	// still busy
+	for (i = 0; i < 8; i++) {
+		CHECK(!BG_MeleeStep(&weapon, &melee, 100, qtrue));	// still held
+	}
+	CHECK(melee.time == 0);
+	CHECK(!BG_MeleeStep(&weapon, &melee, 10, qfalse));
+	CHECK(BG_MeleeStep(&weapon, &melee, 10, qtrue) == MELEE_EV_START);
+}
+
+static void CannotMeleeWithoutMeleeDamage(void) {
+	melee_t melee;
+
+	memset(&weapon, 0, sizeof(weapon));
+	memset(&melee, 0, sizeof(melee));
+	CHECK(!BG_MeleeStep(&weapon, &melee, 10, qtrue));
+}
+
+// other players learn of one thing per command, the one they can see best
+static void PicksWhatOtherPlayersSee(void) {
+	CHECK(BG_WeaponAction(qfalse, 0, 0, 0, qfalse) == WEAPON_ACT_NONE);
+	CHECK(BG_WeaponAction(qfalse, 0, 0, 0, qtrue) == WEAPON_ACT_FIRE);
+	CHECK(BG_WeaponAction(qfalse, 0, 0, 3, qfalse) == WEAPON_ACT_RELOAD_START);
+	CHECK(BG_WeaponAction(qfalse, 0, 3, 4, qfalse) == WEAPON_ACT_NONE);
+	CHECK(BG_WeaponAction(qfalse, 0, 3, 0, qfalse) == WEAPON_ACT_RELOAD_END);
+	CHECK(BG_WeaponAction(qfalse, MELEE_EV_START, 3, 0, qfalse) == WEAPON_ACT_MELEE);
+	CHECK(BG_WeaponAction(qfalse, MELEE_EV_HIT, 0, 0, qfalse) == WEAPON_ACT_NONE);
+	CHECK(BG_WeaponAction(qtrue, 0, 3, 0, qfalse) == WEAPON_ACT_SWITCH);
+}
+
 int main(void) {
+	PicksWhatOtherPlayersSee();
+	MeleesOncePerPressAfterTheDelay();
+	CannotMeleeWithoutMeleeDamage();
+	ZoomsWithTheSights();
+	RaisesAndLowersTheSightsInTheirOwnTimes();
+	ReadsSemiAuto();
+	FiresAnAutomaticAtItsFireTime();
+	FiresASemiAutomaticOncePerPull();
+	WaitsWhenTheWeaponCannotFire();
+	HoldsABoltActionForItsRechamberTime();
 	FadesMoveOffsetsWhileAiming();
 	ReadsFields();
 	RejectsAMissingFile();

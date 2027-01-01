@@ -22,6 +22,7 @@ The weapon name is derived from the classname by stripping the leading
 #include "g_local.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_spread_cod1.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
 #define WEAPON_RESPAWN_TIME   20
@@ -274,15 +275,14 @@ void G_DropWeaponsOnDeath( gentity_t *ent )
 /* ===========================================================================
    G_MeleeDamage -- server-side melee trace from player position
    ===========================================================================
-   Called from ClientThink_real when BUTTON_MELEE is pressed.
+   Called from G_WeaponThink when the blow lands.
    Traces a short box forward from the player's eye, applies damage to the
    first entity hit.
    =========================================================================== */
 
 #define MELEE_RANGE     64.0f
-#define MELEE_DAMAGE   150
 
-void G_MeleeDamage( gentity_t *attacker )
+static void G_MeleeDamage( gentity_t *attacker, int damage )
 {
     vec3_t    forward, right, up;
     vec3_t    muzzle, end;
@@ -307,9 +307,9 @@ void G_MeleeDamage( gentity_t *attacker )
     traceEnt = &g_entities[ tr.entityNum ];
     if ( !traceEnt->takedamage ) return;
 
-    /* CoD1 melee damage: base + rand()%5 (ref: line 54942) */
+    /* the weapon file's meleeDamage + rand()%5 */
     G_Damage( traceEnt, attacker, attacker, forward, tr.endpos,
-              MELEE_DAMAGE + ( rand() % 5 ), 0, MOD_MELEE );
+              damage + ( rand() % 5 ), 0, MOD_MELEE );
 }
 
 /* ===========================================================================
@@ -396,11 +396,58 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
               damage, DAMAGE_NO_HITLOC, mod );
 }
 
-void G_FireWeapon( gentity_t *attacker )
+/* The def of the weapon in hand, parsed once per change of weapon. */
+static qboolean G_CurrentWeaponDef( gclient_t *client, weaponDef_t *wd )
+{
+    int         slot = client->currentWeaponSlot;
+    const char *name;
+
+    if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return qfalse;
+    name = client->weaponSlots[slot].name;
+    if ( !name[0] ) return qfalse;
+
+    if ( Q_stricmp( client->cachedWeaponName, name ) != 0 ) {
+        if ( !BG_ParseWeaponDef( name, &client->cachedWeaponDef ) ) return qfalse;
+        Q_strncpyz( client->cachedWeaponName, name, sizeof(client->cachedWeaponName) );
+    }
+    Com_Memcpy( wd, &client->cachedWeaponDef, sizeof(*wd) );
+    return qtrue;
+}
+
+/* Spread grows with moving, turning and jumping and recovers at rest.
+ * Called once per usercmd, after the move. */
+void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  wd;
+    aimSpread_t  in;
+    int          i;
+
+    memset( &in, 0, sizeof(in) );
+    for ( i = PITCH ; i <= YAW ; i++ ) {
+        in.turnDelta += fabs( AngleSubtract( SHORT2ANGLE( cmd->angles[i] ),
+                                             SHORT2ANGLE( client->aimAngles[i] ) ) );
+        client->aimAngles[i] = cmd->angles[i];
+    }
+
+    if ( !G_CurrentWeaponDef( client, &wd ) ) {
+        client->aimSpreadScale = 0;
+    } else {
+        in.frametime = msec * 0.001f;
+        in.moving = cmd->forwardmove || cmd->rightmove;
+        in.airborne = client->ps.groundEntityNum == ENTITYNUM_NONE;
+        in.prone = ( client->ps.pm_flags & PMF_PRONE ) != 0;
+        in.ducked = ( client->ps.pm_flags & PMF_DUCKED ) != 0;
+        in.ads = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
+        client->aimSpreadScale = BG_AimSpreadStep( &wd, client->aimSpreadScale, &in );
+    }
+    client->ps.stats[STAT_AIM_SPREAD] = (int)( client->aimSpreadScale + 0.5f );
+}
+
+static void G_FireWeapon( gentity_t *attacker )
 {
     gclient_t   *client;
     int          slot;
-    const char  *weapName;
     weaponDef_t  wd;
     vec3_t       forward, right, up;
     vec3_t       muzzle;
@@ -419,42 +466,7 @@ void G_FireWeapon( gentity_t *attacker )
     /* No ammo: click */
     if ( client->weaponSlots[slot].clipAmmo <= 0 ) return;
 
-    weapName = client->weaponSlots[slot].name;
-
-    /* Use cached weapon def if available, otherwise parse and cache */
-    if ( Q_stricmp( client->cachedWeaponName, weapName ) == 0 ) {
-        Com_Memcpy( &wd, &client->cachedWeaponDef, sizeof(wd) );
-    } else {
-        if ( !BG_ParseWeaponDef( weapName, &wd ) ) return;
-        Q_strncpyz( client->cachedWeaponName, weapName,
-                    sizeof(client->cachedWeaponName) );
-        Com_Memcpy( &client->cachedWeaponDef, &wd, sizeof(wd) );
-    }
-
-    /* Semi-auto weapons (rifle, pistol): require fresh button press each shot.
-     * Full-auto (smg, mg): can hold trigger.
-     * Reference: GAME_MP_.c PM_Weapon checks weaponClass for fire mode. */
-    if ( !Q_stricmp( wd.weaponClass, "rifle" ) ||
-         !Q_stricmp( wd.weaponClass, "pistol" ) ||
-         !Q_stricmp( wd.weaponClass, "sniper" ) ) {
-        /* Semi-auto: require button press edge (latched) */
-        if ( !( client->latched_buttons & BUTTON_ATTACK ) )
-            return;
-        client->latched_buttons &= ~BUTTON_ATTACK;
-    }
-
-    /* Rate limit */
-    if ( level.time < client->nextFireTime ) return;
-    client->nextFireTime = level.time + (int)( wd.fireTime * 1000.0f );
-    if ( client->nextFireTime <= level.time )
-        client->nextFireTime = level.time + 100; /* safety minimum */
-
-    /* Rechamber: bolt-action rifles have extra delay between shots */
-    if ( wd.rechamberTime > 0.001f ) {
-        int rechamberMs = (int)( wd.rechamberTime * 1000.0f );
-        if ( rechamberMs > client->nextFireTime - level.time )
-            client->nextFireTime = level.time + rechamberMs;
-    }
+    if ( !G_CurrentWeaponDef( client, &wd ) ) return;
 
     /* Consume ammo server-side and sync to client.
      * Throttle sync: only send on empty, low ammo, or every 5th round
@@ -480,42 +492,15 @@ void G_FireWeapon( gentity_t *attacker )
     AngleVectors( client->ps.viewangles, forward, right, up );
     CalcMuzzlePointCod1( attacker, forward, muzzle );
 
-    /* Determine spread — ADS or hip fire, stance-dependent.
-     * Reference: GAME_MP_.c FireWeapon uses BG_GetMinSpreadForWeapon
-     * with pm->ps->aimSpreadScale to interpolate between min and max.
-     *
-     * Dynamic spread: interpolate between min and max based on player
-     * movement speed (CoD1 PM_AdjustAimSpreadScale). Moving = max spread,
-     * still = min spread. */
+    /* The shot goes into the cone as it stands, then kicks it wider. */
     {
-        float minSpread, maxSpread, speedFrac;
-        vec3_t hVel;
+        qboolean ads = ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) != 0;
 
-        if ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) {
-            spread = wd.adsSpread;
-        } else {
-            /* Base min spread per stance */
-            if ( client->ps.pm_flags & PMF_PRONE ) {
-                minSpread = wd.hipSpreadProneMin;
-            } else if ( client->ps.pm_flags & PMF_DUCKED ) {
-                minSpread = wd.hipSpreadDuckedMin;
-            } else {
-                minSpread = wd.hipSpreadStandMin;
-            }
-            if ( minSpread <= 0.0f ) minSpread = wd.hipSpreadStandMin;
-
-            maxSpread = wd.hipSpreadMax;
-            if ( maxSpread <= minSpread ) maxSpread = minSpread + 2.0f;
-
-            /* Movement speed factor: 0.0 = still, 1.0 = full run */
-            VectorCopy( client->ps.velocity, hVel );
-            hVel[2] = 0;
-            speedFrac = VectorLength( hVel ) / 190.0f; /* ~190 ups = full run */
-            if ( speedFrac > 1.0f ) speedFrac = 1.0f;
-
-            spread = minSpread + ( maxSpread - minSpread ) * speedFrac;
-        }
-        if ( spread < 0.0f ) spread = 0.0f;
+        spread = BG_AimSpread( &wd, client->aimSpreadScale,
+                               ( client->ps.pm_flags & PMF_PRONE ) != 0,
+                               ( client->ps.pm_flags & PMF_DUCKED ) != 0, ads );
+        client->aimSpreadScale = BG_AimSpreadFire( &wd, client->aimSpreadScale, ads );
+        client->ps.stats[STAT_AIM_SPREAD] = (int)( client->aimSpreadScale + 0.5f );
     }
 
     /* Fire based on weapon type (CoD1: bullet / grenade / rocket) */
@@ -608,6 +593,77 @@ void G_FireWeapon( gentity_t *attacker )
     } else {
         /* Bullet (default): hitscan with hit location */
         G_FireBullet( attacker, muzzle, forward, right, up, spread, damage, bulletMod );
+    }
+}
+
+/* Tell other players; the player's own client runs the weapon itself */
+static void G_WeaponEvent( gentity_t *ent, weaponAct_t act )
+{
+    static const int event[] = {
+        EV_NONE, EV_FIRE_WEAPON, EV_RELOAD_START, EV_RELOAD_END, EV_MELEE,
+        EV_CHANGE_WEAPON
+    };
+
+    if ( act != WEAPON_ACT_NONE ) {
+        G_AddEvent( ent, event[act], 0 );
+    }
+}
+
+/* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
+void G_WeaponThink( gentity_t *ent, int msec )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  wd;
+    qboolean     normal, held, loaded, pulled, button, switched, shot;
+    int          events, melee, oldReload, *clip, *reserve;
+
+    if ( !G_CurrentWeaponDef( client, &wd ) ) {
+        client->weaponTime = 0;
+        memset( &client->reload, 0, sizeof( client->reload ) );
+        return;
+    }
+    normal = client->ps.pm_type == PM_NORMAL;
+    switched = normal && client->reloadSlot >= 0 &&
+        client->reloadSlot != client->currentWeaponSlot;
+    oldReload = client->reload.state;
+    /* switching weapons drops the reload and the melee, and takes the raise time */
+    if ( !normal || client->reloadSlot != client->currentWeaponSlot ) {
+        memset( &client->reload, 0, sizeof( client->reload ) );
+        client->melee.time = client->melee.delay = 0;
+        client->weaponTime = (int)( wd.raiseTime * 1000.0f + 0.5f );
+        client->reloadSlot = client->currentWeaponSlot;
+    }
+    clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
+    reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
+
+    button = ( client->buttons & BUTTON_MELEE ) && normal;
+    melee = BG_MeleeStep( &wd, &client->melee, msec, button );
+    if ( melee & MELEE_EV_START ) {
+        memset( &client->reload, 0, sizeof( client->reload ) );
+    }
+    if ( melee & MELEE_EV_HIT ) {
+        G_MeleeDamage( ent, wd.meleeDamage );
+    }
+
+    held = ( client->buttons & BUTTON_ATTACK ) && normal;
+    loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time;
+    shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
+    if ( shot ) {
+        G_FireWeapon( ent );
+    }
+
+    if ( normal && !client->melee.time ) {
+        pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
+        events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
+            ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
+        if ( events & RELOAD_EV_DONE ) {
+            trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
+        }
+    }
+
+    if ( normal ) {
+        G_WeaponEvent( ent, BG_WeaponAction( switched, melee, oldReload,
+            client->reload.state, shot ) );
     }
 }
 

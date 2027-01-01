@@ -227,7 +227,8 @@ typedef enum {
 	STAT_ARMOR,				
 	STAT_DEAD_YAW,					// look this direction when dead (FIXME: get rid of?)
 	STAT_CLIENTS_READY,				// bit mask of clients wishing to exit the intermission (FIXME: configstring?)
-	STAT_MAX_HEALTH					// health / armor limit, changeable by handicap
+	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
+	STAT_AIM_SPREAD					// hip fire spread, 0..255 from the stance minimum to the maximum
 } statIndex_t;
 
 
@@ -473,6 +474,11 @@ typedef enum {
 	EV_TAUNT_GUARDBASE,
 	EV_TAUNT_PATROL,
 	EV_STEP_VIEW,			// eventParm is the height stepped, plus 128
+
+	// weapon actions of other players; EV_FIRE_WEAPON and EV_CHANGE_WEAPON too
+	EV_RELOAD_START,
+	EV_RELOAD_END,
+	EV_MELEE,
 
 } entity_event_t;
 

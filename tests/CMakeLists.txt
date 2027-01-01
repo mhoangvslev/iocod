@@ -33,6 +33,12 @@ target_compile_definitions(test_hitloc PRIVATE QAGAME)
 iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
+iocod_test(weapon_kick ${SOURCE_DIR}/qcommon/bg_kick_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_weapon_kick PRIVATE QAGAME)
+
+iocod_test(reload ${SOURCE_DIR}/qcommon/bg_reload_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+target_compile_definitions(test_reload PRIVATE QAGAME)
+
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
@@ -46,6 +52,8 @@ iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
 iocod_test(scr_message ${SOURCE_DIR}/cgame/cg_scrmsg.c)
 
 iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
+
+iocod_test(spread ${SOURCE_DIR}/qcommon/bg_spread_cod1.c)
 
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 

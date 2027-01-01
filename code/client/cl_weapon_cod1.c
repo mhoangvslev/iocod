@@ -24,6 +24,9 @@ Cvars:
 */
 #include "client.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_kick_cod1.h"
+#include "../qcommon/bg_reload_cod1.h"
+#include "../qcommon/bg_spread_cod1.h"
 
 
 /* ===========================================================================
@@ -55,7 +58,9 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_ADS_DOWN     9
 #define WA_LAST_SHOT    10
 #define WA_EMPTY_IDLE   11
-#define WA_COUNT        12
+#define WA_RELOAD_START 12
+#define WA_RELOAD_END   13
+#define WA_COUNT        14
 
 /* ===========================================================================
    Weapon state struct
@@ -79,19 +84,24 @@ typedef struct {
     int         reserveAmmo;    /* total reserve ammo                   */
 
     /* Reload state */
-    qboolean    reloadAmmoAdded; /* qtrue after ammo is added mid-reload  */
+    reload_t    reload;
+    qboolean    attackHeld;      /* the trigger, last frame */
 
     /* Fire timing */
-    int         nextFireTime;   /* cls.realtime when we can fire next    */
-    int         nextMeleeTime;  /* cls.realtime when we can melee next   */
+    int         weaponTime;     /* msec until the weapon can fire again  */
+    melee_t     melee;
 
     /* ADS */
     qboolean    adsActive;      /* currently aiming down sights          */
     float       adsFrac;        /* 0.0=hip, 1.0=full ADS                 */
+    qboolean    adsRaising;     /* sights on their way up, or up         */
     qhandle_t   adsOverlay;     /* registered overlay shader handle      */
 } clWeapon_t;
 
 static clWeapon_t cl_weapon;
+
+/* Recoil; kept apart from cl_weapon so a switch does not jerk the aim */
+static weaponKick_t s_kick;
 
 /* Hands the script chose with setViewmodel() (the uniform's sleeves).
  * Empty: the weapon file's handModel, which has bare arms. */
@@ -105,7 +115,6 @@ static int   s_pendingReserveAmmo = -1;
 /* Track player state to detect spawns */
 static int  s_prevPmType  = -1;
 static int  s_spawnSerial =  0;
-static int  s_lastThinkTime = 0;   /* for dt computation */
 
 /* ===========================================================================
    Helpers
@@ -198,6 +207,8 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_FIRE]         = LoadAnim( d->anims.fireAnim        );
     cl_weapon.anims[WA_RELOAD]       = LoadAnim( d->anims.reloadAnim      );
     cl_weapon.anims[WA_RELOAD_EMPTY] = LoadAnim( d->anims.reloadEmptyAnim );
+    cl_weapon.anims[WA_RELOAD_START] = LoadAnim( d->anims.reloadStartAnim );
+    cl_weapon.anims[WA_RELOAD_END]   = LoadAnim( d->anims.reloadEndAnim   );
     cl_weapon.anims[WA_RAISE]        = LoadAnim( d->anims.raiseAnim       );
     cl_weapon.anims[WA_DROP]         = LoadAnim( d->anims.dropAnim        );
     cl_weapon.anims[WA_MELEE]        = LoadAnim( d->anims.meleeAnim       );
@@ -292,26 +303,27 @@ static float ElapsedSec( void )
     return (float)( cls.realtime - cl_weapon.animStartTime ) / 1000.0f;
 }
 
-/* Start a reload.  Picks empty or normal reload anim automatically. */
-static void StartReload( void )
+/* The animations of the reload steps BG_ReloadStep reports */
+static void ReloadAnim( int events )
 {
-    qboolean empty = ( cl_weapon.clipAmmo == 0 );
-    int      anim  = empty ? WA_RELOAD_EMPTY : WA_RELOAD;
-    /* fall back to the other if only one anim exists */
-    if ( !cl_weapon.anims[anim] && cl_weapon.anims[anim ^ 1] )
-        anim = anim ^ 1;
-    if ( !cl_weapon.anims[anim] ) return;
-    cl_weapon.reloadAmmoAdded = qfalse;
-    SetAnim( anim );
-}
+    int anim = -1;
 
-/* Start melee */
-static void StartMelee( void )
-{
-    if ( !cl_weapon.anims[WA_MELEE] ) return;
-    cl_weapon.nextMeleeTime = cls.realtime +
-        (int)( cl_weapon.def.meleeTime * 1000.0f );
-    SetAnim( WA_MELEE );
+    if ( events & RELOAD_EV_START ) {
+        anim = WA_RELOAD_START;
+    }
+    if ( events & RELOAD_EV_LOOP ) {
+        anim = ( !cl_weapon.clipAmmo && !cl_weapon.def.segmentedReload &&
+                 cl_weapon.anims[WA_RELOAD_EMPTY] ) ? WA_RELOAD_EMPTY : WA_RELOAD;
+    }
+    if ( events & RELOAD_EV_END ) {
+        anim = WA_RELOAD_END;
+    }
+    if ( anim >= 0 && cl_weapon.anims[anim] ) {
+        SetAnim( anim );
+    }
+    if ( events & RELOAD_EV_DONE ) {
+        SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
+    }
 }
 
 /* Fire one round */
@@ -322,8 +334,6 @@ static void FireRound( qboolean inAds )
     if ( cl_weapon.clipAmmo <= 0 ) return;
 
     cl_weapon.clipAmmo--;
-    cl_weapon.nextFireTime = cls.realtime +
-        (int)( cl_weapon.def.fireTime * 1000.0f );
 
     if ( cl_weapon.clipAmmo == 0 ) {
         /* Last shot in the clip */
@@ -339,10 +349,20 @@ static void FireRound( qboolean inAds )
         fireAnim = WA_IDLE;
 
     SetAnim( fireAnim );
+
+    {
+        float rnd[4];
+        int   i;
+
+        for ( i = 0; i < 4; i++ ) {
+            rnd[i] = (float)( rand() / ( (double)RAND_MAX + 1.0 ) );
+        }
+        BG_WeaponKickFire( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, rnd );
+    }
 }
 
 /* ===========================================================================
-   CL_WeaponThink  -- called every frame from CL_DrawViewModel
+   CL_WeaponThink  -- called every frame from CL_WeaponSetViewFov
    =========================================================================== */
 
 static void CL_WeaponThink( void )
@@ -351,9 +371,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
-    float      elapsed;
-    float      addTime;
-    int        needed, transferred;
+    qboolean   canFire, shot;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -373,6 +391,9 @@ static void CL_WeaponThink( void )
     }
     s_prevPmType = curPmType;
 
+    if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
+        Com_Memset( &s_kick, 0, sizeof(s_kick) );
+    }
     if ( !cl_weapon.active ) return;
 
     /* ---- Read current input state ---- */
@@ -383,41 +404,47 @@ static void CL_WeaponThink( void )
     /* CoD1 ADS: either +ads button OR "toggle cl_run" (BUTTON_WALKING) */
     wantAds    = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ? qtrue : qfalse;
 
-    /* ---- ADS fraction interpolation ---- */
-    {
-        float dt;
-        float inRate, outRate;
-        if ( s_lastThinkTime > 0 )
-            dt = (float)( cls.realtime - s_lastThinkTime ) / 1000.0f;
-        else
-            dt = 0.016f;
-        s_lastThinkTime = cls.realtime;
+    /* ---- Sights: reloading and meleeing lower them ---- */
+    cl_weapon.adsRaising = wantAds && cl_weapon.reload.state == RELOAD_NONE &&
+        !cl_weapon.melee.time;
+    cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
+                                          cls.realFrametime, cl_weapon.adsRaising );
 
-        inRate  = ( cl_weapon.def.adsTransInTime  > 0.001f )
-                  ? ( 1.0f / cl_weapon.def.adsTransInTime  ) : 8.0f;
-        outRate = ( cl_weapon.def.adsTransOutTime > 0.001f )
-                  ? ( 1.0f / cl_weapon.def.adsTransOutTime ) : 8.0f;
-        if ( wantAds )
-            cl_weapon.adsFrac += dt * inRate;
-        else
-            cl_weapon.adsFrac -= dt * outRate;
-        if ( cl_weapon.adsFrac < 0.0f ) cl_weapon.adsFrac = 0.0f;
-        if ( cl_weapon.adsFrac > 1.0f ) cl_weapon.adsFrac = 1.0f;
-    }
-
-    /* ---- ADS active flag ---
-     * adsActive just gates firing/reload/melee while in ADS.
-     * The animation is driven purely by adsFrac in CL_DrawViewModel —
-     * no WA_ADS_UP / WA_ADS_DOWN states needed in the state machine.
-     */
+    /* adsActive just gates the ADS fire animation and the overlay.
+     * The gun is posed by adsFrac in CL_DrawViewModel, so no
+     * WA_ADS_UP / WA_ADS_DOWN states are needed in the state machine. */
     cl_weapon.adsActive = ( cl_weapon.adsFrac > 0.0f ) ? qtrue : qfalse;
 
-    /* Force adsFrac to zero while firing/reloading/meleeing */
-    if ( cl_weapon.currentAnim == WA_FIRE || cl_weapon.currentAnim == WA_RELOAD ||
-         cl_weapon.currentAnim == WA_RELOAD_EMPTY || cl_weapon.currentAnim == WA_MELEE ) {
-        cl_weapon.adsFrac   = 0.0f;
-        cl_weapon.adsActive = qfalse;
+    BG_WeaponKickStep( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, cls.realFrametime );
+
+    /* ---- Melee, timed as on the server; it cuts a reload short ---- */
+    if ( cl_weapon.currentAnim != WA_RAISE && cl_weapon.currentAnim != WA_DROP ) {
+        if ( BG_MeleeStep( &cl_weapon.def, &cl_weapon.melee, cls.realFrametime, wantMelee )
+             & MELEE_EV_START ) {
+            Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
+            if ( cl_weapon.anims[WA_MELEE] )
+                SetAnim( WA_MELEE );
+        }
     }
+
+    /* ---- The trigger, timed as on the server ---- */
+    canFire = cl_weapon.clipAmmo > 0 && cl_weapon.reload.state == RELOAD_NONE &&
+        !cl_weapon.melee.time &&
+        ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
+          cl_weapon.currentAnim == WA_ADS_FIRE );
+    shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
+                          wantFire, canFire );
+
+    /* ---- Reloading, run as on the server ---- */
+    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ) {
+        Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
+    } else {
+        ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
+            &cl_weapon.clipAmmo, &cl_weapon.reserveAmmo, cls.realFrametime, wantReload,
+            wantFire && !cl_weapon.attackHeld,
+            cl_weapon.weaponTime == 0 && cl_weapon.currentAnim != WA_RAISE ) );
+    }
+    cl_weapon.attackHeld = wantFire;
 
     /* ---- Per-state logic ---- */
     switch ( cl_weapon.currentAnim )
@@ -446,80 +473,34 @@ static void CL_WeaponThink( void )
 
     case WA_IDLE:
     case WA_EMPTY_IDLE:
-        /* --- Priority: melee > fire > reload --- */
-        if ( wantMelee && cls.realtime >= cl_weapon.nextMeleeTime ) {
-            StartMelee();
-        } else if ( wantFire && cls.realtime >= cl_weapon.nextFireTime
-                    && cl_weapon.clipAmmo > 0 ) {
+        if ( shot ) {
             FireRound( cl_weapon.adsActive );
-        } else if ( wantReload
-                    && cl_weapon.clipAmmo < cl_weapon.def.clipSize
-                    && cl_weapon.reserveAmmo > 0 ) {
-            StartReload();
         }
         break;
 
     case WA_FIRE:
     case WA_ADS_FIRE:
-        elapsed = ElapsedSec();
-        if ( elapsed >= AnimDuration( cl_weapon.currentAnim ) ) {
-            /* Auto-fire: keep firing if button held and ammo available */
-            if ( wantFire && cl_weapon.clipAmmo > 0
-                 && cls.realtime >= cl_weapon.nextFireTime ) {
-                FireRound( cl_weapon.adsActive );
-            } else {
-                SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
-            }
+        /* the next shot cuts the fire animation short */
+        if ( shot ) {
+            FireRound( cl_weapon.adsActive );
+        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
 
     case WA_LAST_SHOT:
         if ( ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
-            /* Auto-reload if reserve available */
-            if ( cl_weapon.reserveAmmo > 0 )
-                StartReload();
         }
         break;
 
     case WA_RELOAD:
     case WA_RELOAD_EMPTY:
-        elapsed  = ElapsedSec();
-        /* Determine when ammo is actually added during the reload cycle */
-        addTime  = ( cl_weapon.currentAnim == WA_RELOAD_EMPTY )
-                   ? cl_weapon.def.reloadEmptyTime
-                   : cl_weapon.def.reloadAddTime;
-        /* Fall back to total reload time if no addTime defined */
-        if ( addTime <= 0.001f ) {
-            addTime = ( cl_weapon.currentAnim == WA_RELOAD_EMPTY )
-                      ? cl_weapon.def.reloadEmptyTime
-                      : cl_weapon.def.reloadTime;
-        }
-
-        if ( !cl_weapon.reloadAmmoAdded && elapsed >= addTime ) {
-            needed      = cl_weapon.def.clipSize - cl_weapon.clipAmmo;
-            transferred = ( cl_weapon.reserveAmmo < needed )
-                          ? cl_weapon.reserveAmmo : needed;
-            cl_weapon.clipAmmo    += transferred;
-            cl_weapon.reserveAmmo -= transferred;
-            cl_weapon.reloadAmmoAdded = qtrue;
-
-            /* Notify server of reload ammo transfer so server-side
-             * weapon slots stay in sync (server is authoritative for firing) */
-            CL_AddReliableCommand(
-                va( "rld %d %d", cl_weapon.clipAmmo, cl_weapon.reserveAmmo ),
-                qfalse );
-        }
-
-        {
-            float totalTime = ( cl_weapon.currentAnim == WA_RELOAD_EMPTY )
-                              ? cl_weapon.def.reloadEmptyTime
-                              : cl_weapon.def.reloadTime;
-            if ( totalTime <= 0.001f ) totalTime = 2.0f;
-            if ( elapsed >= totalTime ) {
-                SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
-            }
-        }
+    case WA_RELOAD_START:
+    case WA_RELOAD_END:
+        /* BG_ReloadStep ends these */
+        if ( cl_weapon.reload.state == RELOAD_NONE )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
 
     case WA_MELEE:
@@ -549,9 +530,7 @@ static void CL_WeaponThink( void )
  */
 static qhandle_t CL_WeaponPoseAnim( float *frame )
 {
-    usercmd_t *cmd = &cl.cmds[ cl.cmdNumber & (CMD_BACKUP - 1) ];
-    qboolean   entering = ( cl_weapon.adsFrac > 0.0f &&
-                            ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ) ? qtrue : qfalse;
+    qboolean   entering = cl_weapon.adsRaising && cl_weapon.adsFrac > 0.0f;
     qhandle_t  h = cl_weapon.anims[ entering ? WA_ADS_UP : WA_ADS_DOWN ];
     int        nf = ( h && re.XAnimNumFrames ) ? re.XAnimNumFrames( h ) : 1;
 
@@ -587,45 +566,59 @@ float CL_WeaponCurrentAnimFrame( void )
    CL_DrawWeaponHud  -- hip fire reticle, and the ammo counts for the HUD menu
    =========================================================================== */
 
-/* One reticle piece, position and size in 640x480 units around the screen centre. */
+/* One reticle piece. x and y are its centre from the middle of the screen, and all
+ * sizes are real pixels: the stock game does not grow the pieces with the resolution. */
 static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t shader )
 {
-    float sx = cls.glconfig.vidWidth  / 640.0f;
-    float sy = cls.glconfig.vidHeight / 480.0f;
-
-    re.DrawRotatePic2( ( 320.0f + x - size * 0.5f ) * sx, ( 240.0f + y - size * 0.5f ) * sy,
-                       size * sx, size * sy, 0, 0, 1, 1, angle, shader );
+    re.DrawRotatePic2( cls.glconfig.vidWidth * 0.5f + x - size * 0.5f,
+                       cls.glconfig.vidHeight * 0.5f + y - size * 0.5f,
+                       size, size, 0, 0, 1, 1, angle, shader );
 }
 
 static void DrawReticle( void )
 {
     const weaponDef_t *d = &cl_weapon.def;
-    float spread, fov, ofs, side;
+    float scale, spread, fov, fovY, ofs, ofsY, side;
+    vec4_t color = { 1, 1, 1, 1 };
 
     if ( cl_weapon.adsFrac > 0.0f ) return;
 
-    spread = ( cl.snap.ps.pm_flags & PMF_PRONE )  ? d->hipSpreadProneMin :
-             ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? d->hipSpreadDuckedMin :
-                                                    d->hipSpreadStandMin;
+    scale = cl.snap.ps.stats[STAT_AIM_SPREAD];
+    spread = BG_AimSpread( d, scale, ( cl.snap.ps.pm_flags & PMF_PRONE ) != 0,
+                           ( cl.snap.ps.pm_flags & PMF_DUCKED ) != 0, qfalse );
+
     fov = Cvar_VariableValue( "cg_fov" );
     if ( fov <= 1.0f || fov >= 180.0f ) fov = 80.0f;
+    fovY = 2.0f * RAD2DEG( atan( tan( DEG2RAD( fov * 0.5f ) )
+                                 * cls.glconfig.vidHeight / cls.glconfig.vidWidth ) );
 
-    /* where a shot at the edge of the spread cone lands on screen */
-    ofs = 320.0f * tan( DEG2RAD( spread ) ) / tan( DEG2RAD( fov * 0.5f ) );
+    /* the stock game's gap: linear in the angle, across and down. reticleMinOfs is in
+     * the same 640x480 units. */
+    ofs = spread * 640.0f / fov;
     if ( ofs < d->reticleMinOfs ) ofs = d->reticleMinOfs;
+    ofs *= cls.glconfig.vidWidth / 640.0f;
+    ofsY = spread * 480.0f / fovY;
+    if ( ofsY < d->reticleMinOfs ) ofsY = d->reticleMinOfs;
+    ofsY *= cls.glconfig.vidHeight / 480.0f;
 
-    re.SetColor( NULL );
+    /* it fades as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
+    color[3] = 1.0f - scale / 255.0f;
+    if ( color[3] < 0.7f ) color[3] = 0.7f;
+
+    re.SetColor( color );
     if ( d->reticleSide[0] ) {
         qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
         side = d->reticleSideSize;
-        DrawReticlePic( 0, ofs + side * 0.5f, side, 0, shader );
-        DrawReticlePic( -ofs - side * 0.5f, 0, side, 90, shader );
-        DrawReticlePic( 0, -ofs - side * 0.5f, side, 180, shader );
-        DrawReticlePic( ofs + side * 0.5f, 0, side, 270, shader );
+        /* the visible end of the picture points at the centre */
+        DrawReticlePic( 0, ofsY + side * 0.5f, side, 180, shader );
+        DrawReticlePic( -ofs - side * 0.5f, 0, side, 270, shader );
+        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 0, shader );
+        DrawReticlePic( ofs + side * 0.5f, 0, side, 90, shader );
     }
     if ( d->reticleCenter[0] ) {
         DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
     }
+    re.SetColor( NULL );
 }
 
 void CL_DrawWeaponHud( void )
@@ -659,15 +652,32 @@ static void AddViewmodelEnt( qhandle_t hModel,
 
 /* Sights zoom the world as well as the weapon; cgame draws the world, so it
  * gets the field of view through cg_adsFov (0: not aiming). */
+/* The view kick of recent shots, added to the aim in each user command: it moves
+ * the view and the shots together, and springs back. */
+void CL_WeaponAddKick( vec3_t angles )
+{
+    VectorAdd( angles, s_kick.viewAngles, angles );
+}
+
+static float CL_WeaponBaseFov( void )
+{
+    float fov = Cvar_VariableValue( "cg_fov" );
+
+    return fov > 1.0f ? fov : 80.0f;
+}
+
+/* Called before cgame draws the world, so the world, the zoom and the gun of a
+ * frame all come from the same step of the sights. */
 void CL_WeaponSetViewFov( void )
 {
     float fov = 0.0f;
 
+    CL_WeaponThink();
+
     if ( cl_weapon.active && cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL &&
          cl_weapon.adsFrac > 0.0f && cl_weapon.def.adsZoomFov > 1.0f ) {
-        float base = Cvar_VariableValue( "cg_fov" );
-        if ( base <= 1.0f ) base = 80.0f;
-        fov = base + ( cl_weapon.def.adsZoomFov - base ) * cl_weapon.adsFrac;
+        fov = BG_WeaponZoomFov( &cl_weapon.def, CL_WeaponBaseFov(),
+                                cl_weapon.adsFrac, cl_weapon.adsRaising );
     }
     if ( fov != Cvar_VariableValue( "cg_adsFov" ) ) {
         Cvar_SetValue( "cg_adsFov", fov );
@@ -733,16 +743,13 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     refdef_t    refdef;
     vec3_t      viewAngles, gunAngles;
     vec3_t      axis[3];
-    float       gunFov, adsFov;
+    float       gunFov;
     float       animFrame;
     qhandle_t   curAnim;
     vec3_t      cameraOrigin, modelOrigin;
     vec3_t      entityAxis[3];
     qboolean    prone, ducked;
     float       ofsF, ofsR, ofsU;
-
-    /* Per-frame weapon logic */
-    CL_WeaponThink();
 
     if ( !cl_drawGun || !cl_drawGun->integer )   return;
     if ( !cl_weapon.active )                      return;
@@ -824,6 +831,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     /* --- Idle sway of the view, then the weapon's own swing --- */
     CL_WeaponSway( viewAngles );
     VectorCopy( viewAngles, gunAngles );
+    VectorAdd( gunAngles, s_kick.gunAngles, gunAngles );
     CL_WeaponWalkSwing( gunAngles );
 
     AnglesToAxis( gunAngles, entityAxis );
@@ -872,11 +880,9 @@ void CL_DrawViewModel( stereoFrame_t stereo )
                     cl_weapon.clipAmmo, cl_weapon.reserveAmmo,
                     cl_weapon.adsFrac );
 
-    /* --- ADS FOV interpolation --- */
-    gunFov = ( cl_viewmodelFov && cl_viewmodelFov->value > 1.0f ) ? cl_viewmodelFov->value : Cvar_VariableValue( "cg_fov" );
-    if ( gunFov <= 1.0f ) gunFov = 80.0f;
-    adsFov = ( cl_weapon.def.adsZoomFov > 1.0f ) ? cl_weapon.def.adsZoomFov : gunFov * 0.6f;
-    gunFov = gunFov + ( adsFov - gunFov ) * cl_weapon.adsFrac;
+    /* --- The gun zooms with the world --- */
+    gunFov = ( cl_viewmodelFov && cl_viewmodelFov->value > 1.0f ) ? cl_viewmodelFov->value : CL_WeaponBaseFov();
+    gunFov = BG_WeaponZoomFov( &cl_weapon.def, gunFov, cl_weapon.adsFrac, cl_weapon.adsRaising );
 
     /* --- Build refdef --- */
     Com_Memset( &refdef, 0, sizeof(refdef) );
@@ -988,8 +994,8 @@ void CL_WeaponCod1_Init( void )
     s_pendingClipAmmo     = -1;
     s_pendingReserveAmmo  = -1;
     s_prevPmType    = -1;
+    Com_Memset( &s_kick, 0, sizeof(s_kick) );
     s_spawnSerial   =  0;
-    s_lastThinkTime =  0;
 }
 
 void CL_WeaponCod1_Shutdown( void )
@@ -1002,7 +1008,7 @@ void CL_WeaponCod1_Shutdown( void )
     s_pendingClipAmmo     = -1;
     s_pendingReserveAmmo  = -1;
     s_prevPmType  = -1;
-    s_lastThinkTime = 0;
+    Com_Memset( &s_kick, 0, sizeof(s_kick) );
 }
 
 /* ===========================================================================

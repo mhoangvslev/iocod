@@ -1,5 +1,7 @@
 # Parity scoreboard
 
+This page is about the score script. The in-game scoreboard is in [client-and-hud.md](client-and-hud.md).
+
 One command that shows how far iocod is from retail United Offensive multiplayer.
 
 ```
