@@ -12,7 +12,7 @@ cmake --build build -- -k 0
 You need your own copy of the game; never commit its files. UO is selected with `+set fs_game uo`.
 
 ## Unit tests
-`tests/` builds on its own and needs no game data. CI runs it in the Linux, Windows MSVC and macOS jobs.
+`tests/` builds on its own and needs no game data. CI runs it in the Linux, Windows MSVC and macOS jobs. The macOS job runs only on pushes to `main` and on tags, because macOS runners can leave a job queued for 20 minutes or more.
 
 ```
 cmake -S tests -B build-tests

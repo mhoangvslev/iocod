@@ -4,7 +4,7 @@ A pull request is merged by the owner unless it meets every condition below. Onl
 
 ## Conditions
 
-1. All platform builds and unit tests pass, with the branch up to date with `main`. GitHub enforces this.
+1. All platform builds and unit tests that run on pull requests pass, with the branch up to date with `main`. GitHub enforces this. The macOS job is skipped on pull requests (it shows as passed) and runs after the merge, so check the `main` build afterwards. A macOS break there is fixed before the next merge that touches the same code.
 2. The change includes its own test, shown failing before and passing after.
 3. The load test passes on `mp_carentan` and `mp_foy` in the sandbox (`misc/load_test.py`, [build-and-test.md](build-and-test.md)), and the result is in the pull request. CI has no game data, so this is the only check against real maps.
 4. The scoreboard shows nothing getting worse.

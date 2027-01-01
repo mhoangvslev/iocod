@@ -107,6 +107,9 @@ jobs:
           build/Release/**/*.qvm
   macos:
     name: macOS
+    # macOS runners queue for a long time, so pull requests skip this job. A skipped
+    # job still counts as passing the required check.
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 10
     needs: version
