@@ -433,6 +433,23 @@ static void G_Scr_SetClientSessionTeam( gentity_t *ent, const char *sessionTeam 
         ent->client->sess.sessionTeam = TEAM_FREE;
         ent->client->sess.spectatorState = SPECTATOR_NOT;
     }
+
+    /* clients learn the team from the player's configstring */
+    {
+        int  clientNum = ent->client - level.clients;
+        char info[ MAX_INFO_STRING ];
+
+        /* the string starts without the backslash Info_SetValueForKey expects */
+        info[0] = '\\';
+        trap_GetConfigstring( CS_PLAYERS + clientNum, info + 1, sizeof( info ) - 1 );
+        if ( info[1] == '\\' ) {
+            memmove( info, info + 1, strlen( info + 1 ) + 1 );
+        }
+        if ( info[1] && atoi( Info_ValueForKey( info, "t" ) ) != ent->client->sess.sessionTeam ) {
+            Info_SetValueForKey( info, "t", va( "%i", ent->client->sess.sessionTeam ) );
+            trap_SetConfigstring( CS_PLAYERS + clientNum, info );
+        }
+    }
 }
 
 static gentity_t *G_Scr_GetEntityFromArg( gsc_Context *ctx, int arg )
@@ -1403,6 +1420,29 @@ static int GScr_Field_SetAngles( gsc_Context *ctx )
 
     G_Scr_SetSelfFieldVec3( ctx, "angles", angles );
     return 0;
+}
+
+/* A string field a script set on a player, such as statusicon; "" when unset. */
+void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize )
+{
+    int top;
+
+    out[0] = '\0';
+    if ( !g_scrCtx ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, &g_entities[ clientNum ] );
+    if ( gsc_top( g_scrCtx ) > top && gsc_type( g_scrCtx, -1 ) == GSC_TYPE_OBJECT ) {
+        gsc_object_get_field( g_scrCtx, gsc_top( g_scrCtx ) - 1, field );
+        if ( gsc_type( g_scrCtx, -1 ) == GSC_TYPE_STRING ||
+             gsc_type( g_scrCtx, -1 ) == GSC_TYPE_INTERNED_STRING ) {
+            Q_strncpyz( out, gsc_to_string( g_scrCtx, -1 ), outSize );
+        }
+    }
+    if ( gsc_top( g_scrCtx ) > top ) {
+        gsc_pop( g_scrCtx, gsc_top( g_scrCtx ) - top );
+    }
 }
 
 static int GScr_Field_GetScore( gsc_Context *ctx )

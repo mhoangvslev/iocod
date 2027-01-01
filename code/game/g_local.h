@@ -619,6 +619,7 @@ void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
 void G_MeleeDamage( gentity_t *attacker );
 void G_FireWeapon( gentity_t *attacker );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
+void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
 void G_DropCurrentWeapon( gentity_t *ent );
 void G_DropWeaponsOnDeath( gentity_t *ent );
 #endif
