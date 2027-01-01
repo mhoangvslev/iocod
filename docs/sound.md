@@ -66,7 +66,7 @@ Each play picks one row among those in range of the listener, weighted by `proba
 
 cgame turns the footstep and fall events into `step_run_<surface>` and `land_<surface>`, from what the player stands on. Bits 20 to 24 of a material's surface flags are the surface type, read from the retail executable's table:
 
-`bark brick carpet cloth concrete dirt flesh foliage glass grass gravel ice metal mud paper plaster rock sand snow water wood asphalt` are 1 to 22. The alias files spell the last one `asphault`. Surfaces with no type use `dirt`, which is a guess; terrain collision patches have no type yet.
+`bark brick carpet cloth concrete dirt flesh foliage glass grass gravel ice metal mud paper plaster rock sand snow water wood asphalt` are 1 to 22. The alias files spell the last one `asphault`. Surfaces with no type use `dirt`, which is a guess. Terrain and curved collision patches take the type from the material their header names.
 
 The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
 
