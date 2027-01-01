@@ -59,8 +59,9 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 ## Explosions
 
 - Stock grenade and rocket weapon files leave `projExplosionEffect` empty. The effect comes from `fx/iw_impacts.csv`: lines of `type,surface,effect`, no header, `#` lines are comments (often quoted), a blank effect plays nothing. UO adds `fx/gmi_impacts.csv` with the same columns for mortars, smoke grenades and its own bullet types.
-- The row is `<projExplosionType>_explode` (that mapping is inferred from the names) for the surface hit, or `default` when there is none. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
+- The row is `<projExplosionType>_explode` for the surface hit, or `default` when there is none. Two types are named differently: `smoke` plays `smoke_grenade_explode` (so UO's smoke grenade, whose rows are only in `gmi_impacts.csv`) and `molotov` plays `molotov_explode_normal`. The pairing follows the order of the two name lists in the retail modules. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
 - A weapon file that does name a `projExplosionEffect` uses it instead.
+- The smoke grenade's effect is `grenadesmoke_generic.efx`: embers, a `Sound` primitive 2.2 s in (not played yet, so the hiss is missing) and six `FxRunner`s whose particles keep the cloud up for about 30 s. It has not been compared with retail.
 - The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
 - Gaps: camera shake is not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
 - Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.

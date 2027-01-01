@@ -410,6 +410,17 @@ static void NamesItsExplosionEffect(void) {
 	CHECK(!strcmp(def.projExplosionType, "grenade"));
 }
 
+// what a thrown grenade looks like in flight, and its own blast sound
+static void NamesItsProjectile(void) {
+	weaponDef_t def;
+
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\projectileModel\\xmodel/test_nade"
+		"\\projExplosionSound\\test_explode");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.projectileModel, "xmodel/test_nade"));
+	CHECK(!strcmp(def.projExplosionSound, "test_explode"));
+}
+
 // the MG34 has no single shot sound: a loop while it fires, then another
 static void ReadsTheMachineGunSounds(void) {
 	Stub_SetFile("weapons/mp/test_mp",
@@ -452,6 +463,7 @@ int main(void) {
 	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
 	NamesItsExplosionEffect();
+	NamesItsProjectile();
 	ThrowsAndExplodesAsTheWeaponFileSays();
 	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();

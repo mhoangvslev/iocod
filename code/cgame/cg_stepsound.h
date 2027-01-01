@@ -13,6 +13,6 @@ void CG_GroundProbe( const vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t end )
 
 // "grenade_explode_default" or "rocket_explode_default" for the weapon of a
 // missile event, qfalse for other weapons
-qboolean CG_BlastAlias( char *out, int size, int weapon );
+qboolean CG_BlastAlias( char *out, int size, int weapon, int ownSound );
 
 #endif
