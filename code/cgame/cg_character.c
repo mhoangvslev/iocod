@@ -98,11 +98,9 @@ qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act ) {
 		return qtrue;
 	}
 	p = CG_CharacterForClient( es->number );
-	if ( !p->live.character.weapon[0] ) {
-		return qfalse;
-	}
+	// without a weapon there is nothing to play, but a reload sound may need stopping
 	trap_S_PlayWeapon( p->live.character.weapon, act, cent->lerpOrigin, es->number );
-	return qtrue;
+	return p->live.character.weapon[0] != 0;
 }
 
 static void CG_ReadMovement( const centity_t *cent, const cgModels_t *m, playerAnimState_t *state ) {

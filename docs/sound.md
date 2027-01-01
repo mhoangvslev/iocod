@@ -58,6 +58,10 @@ Each play picks one row among those in range of the listener, weighted by `proba
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
 - Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md). A machine gun has no `fireSound`: its `loopFireSound` plays from the first shot until it is ready again with no next one, and then `stopFireSound` (the cool-down) plays once (`BG_LoopFireStep`). Other players' machine guns are still silent, and this has not been compared with the stock game by ear.
 - Another player's shot, reload and raise play `fireSound`, `reloadSound` and `raiseSound` at their position, from the weapon file of the weapon in their hand. cgame passes the weapon's name and the action to the client, which reads the file.
+- A bolt-action weapon (`boltAction` 1) plays `rechamberSound` `fireTime` after a shot, hip or aimed, as the bolt is worked. Your own does not after the last round; another player's does, since the event does not carry the clip.
+
+### Where this differs from the stock game
+On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee or death. The stock game lets it play to its end. A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
 ## MP3
 

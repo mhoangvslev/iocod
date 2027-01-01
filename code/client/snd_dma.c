@@ -688,6 +688,23 @@ static void S_Base_StartShapedSound( vec3_t origin, int entityNum, int entchanne
 	ch->distMax = shape->distMax;
 }
 
+static void S_Base_StopShapedSound( int entityNum, int sfxHandle, qboolean local ) {
+	channel_t	*ch = s_channels;
+	int			i;
+
+	if ( !s_soundStarted || sfxHandle <= 0 || sfxHandle >= s_numSfx ) {
+		return;
+	}
+	if ( local ) {
+		entityNum = listener_number;
+	}
+	for ( i = 0 ; i < MAX_CHANNELS ; i++, ch++ ) {
+		if ( ch->thesfx == &s_knownSfx[sfxHandle] && ch->entnum == entityNum ) {
+			S_ChannelFree( ch );
+		}
+	}
+}
+
 /*
 ==================
 S_StartLocalSound
@@ -1631,6 +1648,7 @@ qboolean S_Base_Init( soundInterface_t *si ) {
 	si->Shutdown = S_Base_Shutdown;
 	si->StartSound = S_Base_StartSound;
 	si->StartShapedSound = S_Base_StartShapedSound;
+	si->StopShapedSound = S_Base_StopShapedSound;
 	si->StartLocalSound = S_Base_StartLocalSound;
 	si->StartBackgroundTrack = S_Base_StartBackgroundTrack;
 	si->StopBackgroundTrack = S_Base_StopBackgroundTrack;
