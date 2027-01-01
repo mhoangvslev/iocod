@@ -391,6 +391,29 @@ void R_UpdateXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
     R_SkinAndTagModel( idx, workBones, numBones );
 }
 
+/* ===========================================================================
+   R_UpdatePlayerPose
+   The same for a player animation (pb_*), whose translations are offsets from
+   the bind pose.
+   =========================================================================== */
+
+void R_UpdatePlayerPose( qhandle_t modelHandle, qhandle_t animHandle, float frame )
+{
+    int      idx = (int)modelHandle;
+    int      numBones;
+    xmBone_t workBones[XMODEL_MAX_BONES];
+
+    if ( idx < 0 || idx >= BIND_TABLE_SIZE ) return;
+    if ( !s_bindPose[idx] || s_bindCount[idx] <= 0 ) return;
+
+    numBones = s_bindCount[idx];
+
+    XModel_OffsetPose( s_bindPose[idx], numBones, R_EvalXAnimBones, animHandle, frame, workBones );
+    XModel_ComputeWorldBones( workBones, numBones );
+    R_CachePoseForModel( idx, workBones, numBones );
+    R_SkinAndTagModel( idx, workBones, numBones );
+}
+
 void R_UpdateXModelPoseBlend( qhandle_t modelHandle,
                               qhandle_t legsAnimHandle, float legsFrame,
                               qhandle_t torsoAnimHandle, float torsoFrame,

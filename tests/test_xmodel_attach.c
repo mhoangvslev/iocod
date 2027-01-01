@@ -17,6 +17,11 @@ static qboolean At( const xmBone_t *b, float x, float y, float z ) {
 		&& fabs( b->wTrans[2] - z ) < 0.01f;
 }
 
+// a stand animation: the pelvis bent down 2, nothing else moved
+static void Stand( qhandle_t anim, float frame, xmBone_t *bones, int numBones ) {
+	VectorSet( bones[0].lTrans, -1, 2, -2 );
+}
+
 int main( void ) {
 	xmBone_t	body[3], head[3], gun[2];
 	const float	half = (float)sqrt( 0.5 );
@@ -53,6 +58,15 @@ int main( void ) {
 	// a tag the body does not have leaves the model where it was made
 	XModel_AttachBones( body, 3, gun, 2, "tag_missing" );
 	CHECK( At( &gun[1], 20, 0, 0 ) );
+
+	// an animation's translations are offsets from the bind pose, or the body sinks
+	// to the waist: the pelvis of a standing player is 37 above the feet
+	Bone( &body[0], "bip01 pelvis", -1, -3, 0, 37 );
+	Bone( &body[1], "bip01 spine", 0, 0, 0, 1 );
+	XModel_OffsetPose( body, 2, Stand, 1, 0.0f, head );
+	CHECK( head[0].lTrans[0] == -4 && head[0].lTrans[1] == 2 && head[0].lTrans[2] == 35 );
+	// a bone the animation does not move keeps its bind translation
+	CHECK( head[1].lTrans[2] == 1 );
 
 	return TEST_RESULT();
 }

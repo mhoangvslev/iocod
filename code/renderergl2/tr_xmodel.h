@@ -354,3 +354,7 @@ int  R_XAnimFramerate( qhandle_t animHandle );
 // tr_xmodel_attach.c: place a model's bones on a posed parent skeleton
 void XModel_AttachBones( const xmBone_t *parent, int numParent,
                          xmBone_t *child, int numChild, const char *tag );
+// tr_xmodel_attach.c: a player animation applied to a bind pose (local transforms)
+void XModel_OffsetPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        int anim, float frame, xmBone_t *out );
