@@ -202,7 +202,6 @@ static void Walk( const char *path, int time, int depth, fxLoad_t load, fxSpawn_
 		if ( depth >= 4 || !list->count ) {
 			continue;
 		}
-		// load may replace the effect that is being walked: take what is needed first
 		delay = prim->delay.set ? (int)prim->delay.min : 0;
 		count = FX_SpawnCount( prim, rnd );
 		for ( j = 0; j < count && j < 8; j++ ) {
