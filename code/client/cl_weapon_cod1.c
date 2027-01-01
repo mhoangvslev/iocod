@@ -1203,6 +1203,11 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
         memset( &cache[i].def, 0, sizeof( cache[i].def ) );
         BG_ParseWeaponDef( weapon, &cache[i].def );
     }
+    /* a shot is only heard of now and then: allow for the snapshot it rides in */
+    if ( act == WEAPON_ACT_FIRE && cache[i].def.loopFireSound[0] ) {
+        CL_LoopFireShot( entnum, cache[i].def.loopFireSound, cache[i].def.stopFireSound,
+            origin, cls.realtime + BG_WeaponFireMsec( &cache[i].def ) + 150 );
+    }
     alias = BG_WeaponActionSound( &cache[i].def, act );
     if ( !alias[0] ) {
         return;
