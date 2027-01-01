@@ -466,6 +466,11 @@ typedef enum {
 	EV_TAUNT_PATROL,
 	EV_STEP_VIEW,			// eventParm is the height stepped, plus 128
 
+	// weapon actions of other players; EV_FIRE_WEAPON and EV_CHANGE_WEAPON too
+	EV_RELOAD_START,
+	EV_RELOAD_END,
+	EV_MELEE,
+
 } entity_event_t;
 
 
