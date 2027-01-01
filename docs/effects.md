@@ -63,3 +63,5 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - A weapon file that does name a `projExplosionEffect` uses it instead.
 - The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
 - Gaps: decals (no scorch mark) and camera shake are not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
+- Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
+- Which surface was hit on terrain and curves depends on the collision loader giving patches their surface flags; without it every ground blast is the generic one.
