@@ -1299,6 +1299,52 @@ void RB_SurfaceVaoMdvMesh(srfVaoMdvMesh_t * surface)
 	glState.vertexAnimation = qfalse;
 }
 
+/*
+=============
+RB_SurfaceStaticModel
+
+Props share their model's vertexes and are placed here, so that a map with
+thousands of them does not need a copy of the geometry for each.
+=============
+*/
+static void RB_SurfaceStaticModel( srfStaticModel_t *srf ) {
+	const mdvSurface_t	*mesh = srf->mesh;
+	int					i, j, firstVert, firstIndex;
+
+	RB_CheckVao( tess.vao );
+	RB_CHECKOVERFLOW( mesh->numVerts, mesh->numIndexes );
+
+	firstVert = tess.numVertexes;
+	firstIndex = tess.numIndexes;
+
+	for ( i = 0; i < mesh->numIndexes; i++ ) {
+		tess.indexes[firstIndex + i] = firstVert + mesh->indexes[i];
+	}
+
+	for ( i = 0; i < mesh->numVerts; i++ ) {
+		const mdvVertex_t	*v = &mesh->verts[i];
+		float				*xyz = tess.xyz[firstVert + i];
+		vec3_t				local, normal;
+
+		R_VaoUnpackNormal( local, (int16_t *)v->normal );
+		for ( j = 0; j < 3; j++ ) {
+			xyz[j] = srf->origin[j] + srf->axis[0][j] * v->xyz[0]
+				+ srf->axis[1][j] * v->xyz[1] + srf->axis[2][j] * v->xyz[2];
+			normal[j] = srf->axis[0][j] * local[0] + srf->axis[1][j] * local[1]
+				+ srf->axis[2][j] * local[2];
+		}
+		VectorNormalize( normal );
+		R_VaoPackNormal( tess.normal[firstVert + i], normal );
+		Com_Memset( tess.tangent[firstVert + i], 0, sizeof( tess.tangent[0] ) );
+
+		tess.texCoords[firstVert + i][0] = mesh->st[i].st[0];
+		tess.texCoords[firstVert + i][1] = mesh->st[i].st[1];
+	}
+
+	tess.numVertexes += mesh->numVerts;
+	tess.numIndexes += mesh->numIndexes;
+}
+
 static void RB_SurfaceSkip( void *surf ) {
 }
 
@@ -1317,4 +1363,5 @@ void (*rb_surfaceTable[SF_NUM_SURFACE_TYPES])( void *) = {
 	(void(*)(void*))RB_SurfaceEntity,		// SF_ENTITY
 	(void(*)(void*))RB_SurfaceVaoMdvMesh,   // SF_VAO_MDVMESH
 	(void(*)(void*))RB_IQMSurfaceAnimVao,   // SF_VAO_IQM
+	(void(*)(void*))RB_SurfaceStaticModel,	// SF_STATICMODEL
 };
