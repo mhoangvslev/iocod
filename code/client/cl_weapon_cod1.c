@@ -117,6 +117,7 @@ static clWeapon_t cl_weapon;
 /* Recoil; kept apart from cl_weapon so a switch does not jerk the aim */
 static weaponKick_t s_kick;
 static gunSway_t    s_sway;
+static gunPose_t    s_pose;
 
 /* Hands the script chose with setViewmodel() (the uniform's sleeves).
  * Empty: the weapon file's handModel, which has bare arms. */
@@ -502,6 +503,7 @@ static void CL_WeaponThink( void )
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
         Com_Memset( &s_sway, 0, sizeof(s_sway) );
+        Com_Memset( &s_pose, 0, sizeof(s_pose) );
         cl_weapon.loopFiring = qfalse;
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
         return;
@@ -924,11 +926,13 @@ static void DrawScope( const vec3_t view )
 {
     float   w = (float)cls.glconfig.vidWidth, h = (float)cls.glconfig.vidHeight;
     float   x, y;
-    vec3_t  gun;
+    vec3_t  gun, pos, ang;
     vec4_t  black = { 0, 0, 0, 1 };
 
+    BG_GunPose( &s_pose, cl_weapon.adsFrac, pos, ang );
+    VectorAdd( ang, s_kick.gunAngles, ang );
     BG_GunShotAngles( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
-                      view, s_kick.gunAngles, gun );
+                      view, ang, gun );
     BG_GunScreenOfs( view, gun,
                      BG_WeaponZoomFov( &cl_weapon.def, CL_WeaponBaseFov(),
                                        cl_weapon.adsFrac, cl_weapon.adsRaising ),
@@ -951,6 +955,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     refdef_t    refdef;
     vec3_t      viewAngles, gunAngles, swayAngles;
     float       swayRight, swayUp;
+    vec3_t      posePos, poseAng;
     vec3_t      axis[3];
     float       gunFov;
     float       animFrame;
@@ -979,6 +984,17 @@ void CL_DrawViewModel( stereoFrame_t stereo )
                     viewAngles, cls.realFrametime );
     BG_GunSway( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
                 swayAngles, &swayRight, &swayUp );
+    {
+        int stance = ( cl.snap.ps.pm_flags & PMF_SPRINTING ? GUN_SPRINTING : 0 ) |
+                     ( prone ? GUN_PRONE : 0 ) | ( ducked ? GUN_DUCKED : 0 );
+
+        BG_GunPoseStep( &s_pose, &cl_weapon.def, stance,
+                        sqrt( Square( cl.snap.ps.velocity[0] ) + Square( cl.snap.ps.velocity[1] ) ),
+                        cl.snap.ps.speed / ( cl_weapon.def.moveSpeedScale > 0
+                                             ? cl_weapon.def.moveSpeedScale : 1.0f ),
+                        cl_weapon.reload.state == RELOAD_LOOP ||
+                        cl_weapon.reload.state == RELOAD_LOOP_LAST, cls.realFrametime );
+    }
 
     /* --- ADS overlay --- */
     if ( cl_weapon.adsActive && cl_weapon.adsFrac > 0.5f && cl_weapon.adsOverlay ) {
@@ -999,39 +1015,11 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     VectorCopy( cl.snap.ps.origin, cameraOrigin );
     cameraOrigin[2] += cl.snap.ps.viewheight;
 
-    {
-        const weaponDef_t *d = &cl_weapon.def;
-        static float moveFrac;          /* eases between resting and moving */
-        float speed = sqrt( cl.snap.ps.velocity[0] * cl.snap.ps.velocity[0] +
-                            cl.snap.ps.velocity[1] * cl.snap.ps.velocity[1] );
-        float minSpeed = prone ? d->proneMoveMinSpeed : ducked ? d->duckedMoveMinSpeed : d->standMoveMinSpeed;
-        float target = speed > minSpeed + 1.0f ? 1.0f : 0.0f;
-        float step = cls.realFrametime * 0.006f;
-
-        moveFrac += Com_Clamp( -step, step, target - moveFrac );
-
-        if ( prone ) {
-            ofsF = d->proneOfsF;
-            ofsR = d->proneOfsR;
-            ofsU = d->proneOfsU;
-        } else if ( ducked ) {
-            ofsF = d->duckedOfsF + d->duckedMoveF * moveFrac;
-            ofsR = d->duckedOfsR + d->duckedMoveR * moveFrac;
-            ofsU = d->duckedOfsU + d->duckedMoveU * moveFrac;
-        } else {
-            ofsF = d->standMoveF * moveFrac;
-            ofsR = d->standMoveR * moveFrac;
-            ofsU = d->standMoveU * moveFrac;
-        }
-    }
-
-    {
-        float keep = BG_WeaponMoveOfsScale( cl_weapon.adsFrac );
-
-        ofsF *= keep;
-        ofsR *= keep;
-        ofsU *= keep;
-    }
+    /* the pose's second axis is to the left */
+    BG_GunPose( &s_pose, cl_weapon.adsFrac, posePos, poseAng );
+    ofsF = posePos[0];
+    ofsR = -posePos[1];
+    ofsU = posePos[2];
 
     ofsR += swayRight;
     ofsU += swayUp;
@@ -1047,6 +1035,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
 
     /* --- the gun against the view: sway, recoil, then the walk swing --- */
     VectorAdd( viewAngles, swayAngles, gunAngles );
+    VectorAdd( gunAngles, poseAng, gunAngles );
     VectorAdd( gunAngles, s_kick.gunAngles, gunAngles );
     CL_WeaponWalkSwing( gunAngles );
 

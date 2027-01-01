@@ -2,12 +2,12 @@
 
 Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapons/mp`), and what iocod does with it. The list and its order come from the field table in the stock game module (293 rows, each a name, an offset and a type), so it includes a few that no stock file sets.
 
-- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
+- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
 - **Stock readers**: found by searching the stock game and client modules for the field's offset. Treat it as a lead for where to look, not as proof: a common offset can match unrelated code. `weapon state`, `reload`, `aim` and `sprint` are the shared movement code, by address range; `game` and `client` are the rest of each module. The first fields have offsets too small to search for this way.
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 206 parsed, 174 used.
+Totals: 293 attributes, 213 parsed, 200 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -82,47 +82,47 @@ Totals: 293 attributes, 206 parsed, 174 used.
 | `reticleCenterSize` | yes | yes | aim, shared, game, client |
 | `reticleSideSize` | yes | yes | aim, shared, game, client |
 | `reticleMinOfs` | yes | yes | reload, game, client |
-| `sprintMoveF` |  |  | shared, game, client |
-| `sprintMoveR` |  |  | shared, game, client |
-| `sprintMoveU` |  |  | shared, game, client |
-| `sprintRotP` |  |  | weapon state, game, client |
-| `sprintRotY` |  |  | weapon state, shared, game, client |
-| `sprintRotR` |  |  | weapon state, game, client |
+| `sprintMoveF` | yes | yes | shared, game, client |
+| `sprintMoveR` | yes | yes | shared, game, client |
+| `sprintMoveU` | yes | yes | shared, game, client |
+| `sprintRotP` | yes | yes | weapon state, game, client |
+| `sprintRotY` | yes | yes | weapon state, shared, game, client |
+| `sprintRotR` | yes | yes | weapon state, game, client |
 | `standMoveF` | yes | yes | game, client |
 | `standMoveR` | yes | yes | game, client |
 | `standMoveU` | yes | yes | game, client |
-| `standRotP` | yes |  | weapon state, game, client |
-| `standRotY` | yes |  | weapon state, shared, game, client |
-| `standRotR` | yes |  | weapon state, game, client |
+| `standRotP` | yes | yes | weapon state, game, client |
+| `standRotY` | yes | yes | weapon state, shared, game, client |
+| `standRotR` | yes | yes | weapon state, game, client |
 | `duckedOfsF` | yes | yes | game, client |
 | `duckedOfsR` | yes | yes | game, client |
 | `duckedOfsU` | yes | yes | game, client |
 | `duckedMoveF` | yes | yes | game, client |
 | `duckedMoveR` | yes | yes | game, client |
 | `duckedMoveU` | yes | yes | game, client |
-| `duckedRotP` | yes |  | weapon state, game, client |
-| `duckedRotY` | yes |  | weapon state, game, client |
-| `duckedRotR` | yes |  | weapon state, game, client |
+| `duckedRotP` | yes | yes | weapon state, game, client |
+| `duckedRotY` | yes | yes | weapon state, game, client |
+| `duckedRotR` | yes | yes | weapon state, game, client |
 | `proneOfsF` | yes | yes | game, client |
 | `proneOfsR` | yes | yes | game, client |
 | `proneOfsU` | yes | yes | game, client |
-| `proneMoveF` | yes |  | client |
-| `proneMoveR` | yes |  | shared, game, client |
-| `proneMoveU` | yes |  | game, client |
-| `proneRotP` | yes |  | weapon state, game, client |
-| `proneRotY` | yes |  | weapon state, game, client |
-| `proneRotR` | yes |  | weapon state, game, client |
-| `posMoveRate` | yes |  | game, client |
-| `posProneMoveRate` | yes |  | game, client |
-| `sprintMoveMinSpeed` |  |  | game, client |
+| `proneMoveF` | yes | yes | client |
+| `proneMoveR` | yes | yes | shared, game, client |
+| `proneMoveU` | yes | yes | game, client |
+| `proneRotP` | yes | yes | weapon state, game, client |
+| `proneRotY` | yes | yes | weapon state, game, client |
+| `proneRotR` | yes | yes | weapon state, game, client |
+| `posMoveRate` | yes | yes | game, client |
+| `posProneMoveRate` | yes | yes | game, client |
+| `sprintMoveMinSpeed` | yes | yes | game, client |
 | `standMoveMinSpeed` | yes | yes | game, client |
 | `duckedMoveMinSpeed` | yes | yes | game, client |
 | `proneMoveMinSpeed` | yes | yes | game, client |
-| `posRotRate` | yes |  | weapon state, game, client |
-| `posProneRotRate` | yes |  | weapon state, game, client |
-| `standRotMinSpeed` | yes |  | weapon state, game, client |
-| `duckedRotMinSpeed` | yes |  | weapon state, game, client |
-| `proneRotMinSpeed` | yes |  | weapon state, game, client |
+| `posRotRate` | yes | yes | weapon state, game, client |
+| `posProneRotRate` | yes | yes | weapon state, game, client |
+| `standRotMinSpeed` | yes | yes | weapon state, game, client |
+| `duckedRotMinSpeed` | yes | yes | weapon state, game, client |
+| `proneRotMinSpeed` | yes | yes | weapon state, game, client |
 | `radiantName` | yes |  | game |
 | `worldModel` | yes | yes | game, client |
 | `pickupModel` |  |  | game, client |
@@ -315,7 +315,6 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 |---|---|
 | `viewFlashEffect`, `worldFlashEffect` | Muzzle flash in the view and in the world. |
 | `altWeapon`, `altRaiseTime`, `altDropTime`, `altSwitchSound`, `modeName`, `modeIcon` | The fire mode key switches to `altWeapon` (BAR, FG42), timed by the `alt*Time` values. |
-| `proneMove*`, `proneRot*`, `sprintMove*`, `*MinSpeed`, `pos*Rate` | The held gun moves and turns when prone or sprinting. Sprint: offset × clamp((speed − `sprintMoveMinSpeed`) / (top speed − it), 0, 1). The offset eases to its target by rate × difference each second (`posProne*` when prone). No MP file sets the stand, crouch or sprint rotations. |
 | `shellEjectEffect` | Played at `tag_brass` on each shot. |
 | `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |

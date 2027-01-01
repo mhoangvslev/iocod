@@ -362,6 +362,7 @@ struct gclient_s {
 	weaponDef_t	cachedWeaponDef;
 	float		adsFrac;		// how far up the sights are, 0 to 1
 	gunSway_t	gunSway;
+	gunPose_t	gunPose;
 	weaponKick_t	gunKick;		// only the gun's part counts here
 	vec3_t		shotAngles;		// where this command's shot goes
 	float		aimSpreadScale;	// hip fire spread, 0..255
