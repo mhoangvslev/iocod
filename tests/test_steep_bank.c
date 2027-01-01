@@ -235,7 +235,56 @@ static void ACornerOfSteepBanksKeepsThePlayerOnTheGround(void) {
 	}
 }
 
+// The floor of floorBrush, but no way to move along it
+static void HeldTrace(trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs,
+		const vec3_t end, int passEntityNum, int contentMask) {
+	if (start[0] != end[0] || start[1] != end[1]) {
+		memset(tr, 0, sizeof(*tr));
+		tr->startsolid = tr->allsolid = qtrue;
+		VectorCopy(start, tr->endpos);
+		return;
+	}
+	Trace(tr, start, mins, maxs, end, passEntityNum, contentMask);
+}
+
+// Footsteps follow how far the player got, not the speed a blocked move left over
+static void APlayerWhoGetsNowhereMakesNoFootsteps(void) {
+	pmove_t pm;
+	int frame, steps = 0;
+
+	Box(floorBrush, -4096, 4096, -64, 0);
+	Box(bank, 8192, 8193, -64, 0);
+	Box(secondBank, 8192, 8193, -64, 0);
+	memset(&ps, 0, sizeof(ps));
+	VectorSet(ps.origin, 0, 0, 0.125f);
+	ps.speed = 190;
+	ps.gravity = 800;
+	ps.stats[STAT_HEALTH] = ps.stats[STAT_MAX_HEALTH] = 100;
+	ps.groundEntityNum = ENTITYNUM_WORLD;
+	memset(&pm, 0, sizeof(pm));
+	pm.ps = &ps;
+	pm.trace = HeldTrace;
+	pm.pointcontents = PointContents;
+	pm.tracemask = MASK_PLAYERSOLID;
+	for (frame = 1; frame <= 300; frame++) {
+		int seq = ps.eventSequence;
+
+		pm.cmd.serverTime = frame * 64;	// the server moves in steps this long
+		pm.cmd.forwardmove = 127;
+		Pmove(&pm);
+		for (; seq < ps.eventSequence; seq++) {
+			int event = ps.events[seq & (MAX_PS_EVENTS - 1)];
+
+			if (event >= EV_FOOTSTEP && event <= EV_FOOTSTEP_METAL)
+				steps++;
+		}
+	}
+	CHECK(ps.origin[0] == 0);
+	CHECK(steps == 0);
+}
+
 int main(void) {
+	APlayerWhoGetsNowhereMakesNoFootsteps();
 	ACornerOfSteepBanksKeepsThePlayerOnTheGround();
 	ASteepBankStopsThePlayerDead();
 	ASlantedPushStaysAtTheFoot();

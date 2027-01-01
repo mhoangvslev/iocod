@@ -2901,15 +2901,10 @@ void PmoveSingle (pmove_t *pmove) {
 	// torso animation
 	PM_TorsoAnimation();
 
-	// footstep events / legs animations
-	PM_Footsteps();
-
-	// entering / leaving water splashes
-	PM_WaterEvents();
-
 #ifdef STANDALONE
 	// CoD1: clamp velocity when it exceeds 2x the actual displacement velocity
-	// This prevents retaining impossibly high velocity after hitting walls/obstacles
+	// This prevents retaining impossibly high velocity after hitting walls/obstacles,
+	// and comes before the footsteps so that a blocked player makes none
 	{
 		vec3_t	displacement;
 		float	vel_sq, disp_vel_sq;
@@ -2925,6 +2920,12 @@ void PmoveSingle (pmove_t *pmove) {
 		}
 	}
 #endif
+
+	// footstep events / legs animations
+	PM_Footsteps();
+
+	// entering / leaving water splashes
+	PM_WaterEvents();
 
 	// snap some parts of playerstate to save network bandwidth
 	trap_SnapVector( pm->ps->velocity );
