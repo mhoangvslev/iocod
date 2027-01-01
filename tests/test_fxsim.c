@@ -116,6 +116,15 @@ static void TestShaderChoice(void) {
 	CHECK(p.item == 2);
 }
 
+static const char *knownShader;
+static char registered[64];
+
+// as the renderer does: 0 for a name it has neither a script nor an image for
+static int Register(const char *name) {
+	Q_strncpyz(registered, name, sizeof(registered));
+	return !strcmp(name, knownShader);
+}
+
 static void TestNames(void) {
 	char out[64];
 
@@ -127,13 +136,16 @@ static void TestNames(void) {
 	FX_EffectPath("fx/fire/a.efx.efx", out, sizeof(out));
 	CHECK(!strcmp(out, "fx/fire/a.efx"));
 
-	FX_ShaderName("smoke/puff", EFX_PARTICLE, EFXF_USEALPHA, out, sizeof(out));
-	CHECK(!strcmp(out, "$b/gfx/efx_assets/smoke/puff"));
-	FX_ShaderName("gfx/effects/spark", EFX_PARTICLE, 0, out, sizeof(out));
-	CHECK(!strcmp(out, "$a/gfx/effects/spark"));
-	// a decal names a shader of fxshaders/, not an image
-	FX_ShaderName("impact/scorch_wood_a", EFX_DECAL, 0, out, sizeof(out));
-	CHECK(!strcmp(out, "impact/scorch_wood_a"));
+	// the effect's name is a shader script's name, whatever image that draws
+	knownShader = "debree/debree_gib_brick_a";
+	CHECK(FX_RegisterShader(knownShader, 0, Register) == 1);
+	CHECK(!strcmp(registered, "debree/debree_gib_brick_a"));
+
+	// without a script, the image is drawn: blended by its alpha, or added
+	knownShader = "$b/gfx/efx_assets/smoke/puff";
+	CHECK(FX_RegisterShader("smoke/puff", EFXF_USEALPHA, Register) == 1);
+	knownShader = "$a/gfx/effects/spark";
+	CHECK(FX_RegisterShader("gfx/effects/spark", 0, Register) == 1);
 }
 
 // evenDistribution: the delays of one play are spread over the range, not picked at random

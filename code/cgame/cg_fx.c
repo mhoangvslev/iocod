@@ -33,9 +33,12 @@ void CG_InitFx( void ) {
 	nextParticle = 0;
 }
 
+static int CG_RegisterFxShader( const char *name ) {
+	return trap_R_RegisterShader( name );
+}
+
 static void CG_LoadFx( fxFile_t *file ) {
 	static char		text[32768];
-	char			shaderName[MAX_QPATH];
 	fileHandle_t	f;
 	int				i, j, length;
 	efxList_t		*list;
@@ -58,10 +61,8 @@ static void CG_LoadFx( fxFile_t *file ) {
 	for ( i = 0; i < file->effect.numPrims; i++ ) {
 		list = &file->effect.prims[i].lists[EFXL_SHADERS];
 		for ( j = list->first; j < list->first + list->count; j++ ) {
-			FX_ShaderName( file->effect.items[j], file->effect.prims[i].type,
-				file->effect.prims[i].flags,
-				shaderName, sizeof( shaderName ) );
-			file->shaders[j] = trap_R_RegisterShader( shaderName );
+			file->shaders[j] = FX_RegisterShader( file->effect.items[j],
+				file->effect.prims[i].flags, CG_RegisterFxShader );
 		}
 	}
 }

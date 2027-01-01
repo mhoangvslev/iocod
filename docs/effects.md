@@ -36,7 +36,7 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 2. `playfx(handle, origin [, forward])` raises the event `EV_PLAY_FX`, with the handle and the direction (up if none). The position is rounded to whole units.
 3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files.
 
-A shader name is an image, relative to `gfx/efx_assets/` unless it starts with `gfx/`. No stock shader script defines any of them. The client registers them as `$b/<image>` (blended by alpha, for `useAlpha`) or `$a/<image>` (added), a form the renderer turns into an unlit sprite. That retail adds the ones without `useAlpha` is a reading of the flag, not a measurement.
+A shader name is the name of a shader script in `fxshaders/*.shader`, which may draw an image of another name (`debree/debree_gib_brick_a` draws the concrete chunk). Every name in the stock impact and grenade effects has one (153 names over 37 effects). For a name without a script the client takes the image, relative to `gfx/efx_assets/` unless it starts with `gfx/`, as `$b/<image>` (blended by alpha, for `useAlpha`) or `$a/<image>` (added).
 
 At most 1024 particles live at once; a new one then replaces the oldest.
 
@@ -73,4 +73,4 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 
 ## Marks
 
-A `Decal` primitive leaves a mark on the surface the effect was played on, facing the effect's direction: bullet holes come from the bullet impact effects, scorch marks from the explosion effects. Its `size` is the mark's radius, its `life` how long it stays (20 to 30 seconds in the stock effects), and `rotation` and `alpha` apply once. Its shader list names shader scripts of `fxshaders/impact.shader`, not images. They use `polygonOffset2`, which iocod treats as `polygonOffset`; their `perlight` stage (dynamic lights) is skipped, and `cullRange` is not applied. The mark list holds 256 polygons, after which the oldest go; how many marks retail keeps has not been measured.
+A `Decal` primitive leaves a mark on the surface the effect was played on, facing the effect's direction: bullet holes come from the bullet impact effects, scorch marks from the explosion effects. Its `size` is the mark's radius, its `life` how long it stays (20 to 30 seconds in the stock effects), and `rotation` and `alpha` apply once. The stock scripts for them (`fxshaders/impact.shader`) use `polygonOffset2`, which iocod treats as `polygonOffset`; their `perlight` stage (dynamic lights) is skipped, and `cullRange` is not applied. The mark list holds 256 polygons, after which the oldest go; how many marks retail keeps has not been measured.

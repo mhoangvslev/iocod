@@ -152,13 +152,17 @@ void FX_EffectPath( const char *name, char *out, int outSize ) {
 	}
 }
 
-void FX_ShaderName( const char *name, efxType_t type, int primFlags, char *out, int outSize ) {
-	if ( type == EFX_DECAL ) {
-		Q_strncpyz( out, name, outSize );
-		return;
+int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( const char *name ) ) {
+	char	image[MAX_QPATH];
+	int		shader;
+
+	shader = registerShader( name );
+	if ( shader ) {
+		return shader;
 	}
-	Com_sprintf( out, outSize, "%s%s%s", primFlags & EFXF_USEALPHA ? "$b/" : "$a/",
+	Com_sprintf( image, sizeof( image ), "%s%s%s", primFlags & EFXF_USEALPHA ? "$b/" : "$a/",
 		Q_stricmpn( name, "gfx/", 4 ) ? "gfx/efx_assets/" : "", name );
+	return registerShader( image );
 }
 
 void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, int index, int count ) {
