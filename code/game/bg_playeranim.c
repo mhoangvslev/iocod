@@ -476,6 +476,17 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 	}
 }
 
+int BG_PlayerAnimEventAction( int event ) {
+	switch ( event ) {
+	case EV_FIRE_WEAPON:	return PAA_FIRE;
+	case EV_RELOAD_START:	return PAA_RELOAD_START;
+	case EV_RELOAD_END:		return PAA_RELOAD_END;
+	case EV_MELEE:			return PAA_MELEE;
+	case EV_CHANGE_WEAPON:	return PAA_SWITCH;
+	default:				return PAA_NONE;
+	}
+}
+
 void BG_PlayerAnimAction( const playerAnimScript_t *script, playerAnimTrack_t *track,
 		int action, int time ) {
 	int list, variant = 0;

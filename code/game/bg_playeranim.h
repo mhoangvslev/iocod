@@ -148,6 +148,9 @@ typedef struct {
 void		BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *track,
 				const playerAnimInput_t *in, int time );
 
+// the PAA_* an entity event stands for, PAA_NONE for any other
+int			BG_PlayerAnimEventAction( int event );
+
 // A weapon action of a tracked player, over whatever they were doing with it
 // before.  Call after BG_PlayerAnimTrack for the same time.
 void		BG_PlayerAnimAction( const playerAnimScript_t *script, playerAnimTrack_t *track,

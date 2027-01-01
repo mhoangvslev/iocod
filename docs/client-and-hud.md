@@ -36,7 +36,7 @@ cgame picks the movement type from the entity:
 - **Direction and speed** come from the velocity against the view yaw. Under 10 units a second is idle. A player aiming walks, otherwise runs; prone only crawls. The script never strafes a player moving backwards. The angles that split forward, back and strafe are iocod's choice, not measured.
 - **Jump and land**: leaving the ground going up plays `jump` (`jumpbk` when backing up), held on its last frame until the ground, then `land` for the script's `duration`. A fall longer than 0.3 s lands too.
 
-The server is to pose the same skeleton for hit detection, so none of this depends on the renderer or cgame: parsing, selection, the jump, landing and death rules (`BG_PlayerAnimTrack`, `BG_PlayerAnimPose`, `BG_PlayerAnimDeath`) are in `bg_playeranim.c`, the bone math in `qcommon/xpose.c`, and the game module builds both. Reading the model and animation files is still in the renderer.
+The server poses the same skeleton for hit detection (`docs/weapons-and-damage.md`), so none of this depends on the renderer or cgame: parsing, selection, the jump, landing and death rules (`BG_PlayerAnimTrack`, `BG_PlayerAnimPose`, `BG_PlayerAnimDeath`) are in `bg_playeranim.c`, the bone math in `qcommon/xpose.c`, and the game module builds both. The model and animation files are read in `qcommon`.
 
 A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`) keys `bip01 spine` and everything below it in the skeleton, so that subtree takes the torso pose (`XModel_MergeTorso`).
 
@@ -48,7 +48,7 @@ A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`)
 - Melee takes the block's lines in turn.
 - `dropweapon` is a single pose, held for 500 ms (`PA_POSE_TIME`). `raiseweapon` is empty in the stock script.
 
-The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. Nothing calls `BG_PlayerAnimAction` yet: the events that say when to are not in this code.
+The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's, and the server's hit detection.
 
 ### Death
 

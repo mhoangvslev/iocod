@@ -369,6 +369,18 @@ static void TestActions( void ) {
 	CHECK( !strcmp( pose.torso, "stand" ) );
 }
 
+// the events which say what a player does with their weapon, read alike by the
+// client which draws them and the server which poses them
+static void TestEventActions( void ) {
+	CHECK( BG_PlayerAnimEventAction( EV_FIRE_WEAPON ) == PAA_FIRE );
+	CHECK( BG_PlayerAnimEventAction( EV_RELOAD_START ) == PAA_RELOAD_START );
+	CHECK( BG_PlayerAnimEventAction( EV_RELOAD_END ) == PAA_RELOAD_END );
+	CHECK( BG_PlayerAnimEventAction( EV_MELEE ) == PAA_MELEE );
+	CHECK( BG_PlayerAnimEventAction( EV_CHANGE_WEAPON ) == PAA_SWITCH );
+	CHECK( BG_PlayerAnimEventAction( EV_JUMP ) == PAA_NONE );
+	CHECK( BG_PlayerAnimEventAction( EV_NONE ) == PAA_NONE );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -465,6 +477,7 @@ int main( void ) {
 
 	TestTrack();
 	TestActions();
+	TestEventActions();
 	TestFrames();
 
 	return TEST_RESULT();
