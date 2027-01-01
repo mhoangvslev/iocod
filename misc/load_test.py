@@ -242,7 +242,7 @@ def vehicle_script(game):
              f"testclient 0 menu {PLAYER_TEAM_MENU} {team}", "wait 10",
              f"testclient 0 menu {menu} {weapon}", "wait 30",
              "testclient 0 look 0 0", "testclient 0 move 127 0 0",
-             "wait 1800", "quit"]
+             "wait 6000", "quit"]
     return "\n".join(lines) + "\n"
 
 
