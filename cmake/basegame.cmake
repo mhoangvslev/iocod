@@ -29,10 +29,19 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_predict.c
     ${SOURCE_DIR}/cgame/cg_scoreboard.c
     ${SOURCE_DIR}/cgame/cg_servercmds.c
+    ${SOURCE_DIR}/cgame/cg_scrcvar.c
+    ${SOURCE_DIR}/cgame/cg_scoredeaths.c
     ${SOURCE_DIR}/cgame/cg_snapshot.c
     ${SOURCE_DIR}/cgame/cg_view.c
     ${SOURCE_DIR}/cgame/cg_weapons.c
 )
+
+if(BUILD_STANDALONE)
+    list(APPEND CGAME_SOURCES
+        ${SOURCE_DIR}/cgame/cg_codscoreboard.c
+        ${SOURCE_DIR}/cgame/cg_scrmsg.c
+        ${SOURCE_DIR}/ui/ui_localize.c)
+endif()
 
 set(CGAME_BINARY_SOURCES ${SOURCE_DIR}/cgame/cg_syscalls.c)
 set(CGAME_QVM_SOURCES ${SOURCE_DIR}/cgame/cg_syscalls.asm)
@@ -51,6 +60,8 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/bg_slidemove.c
     ${SOURCE_DIR}/game/bg_lib.c
     ${SOURCE_DIR}/game/g_active.c
+    ${SOURCE_DIR}/game/g_respawn.c
+    ${SOURCE_DIR}/game/g_spawnpoint.c
     ${SOURCE_DIR}/game/g_arenas.c
     ${SOURCE_DIR}/game/g_bot.c
     ${SOURCE_DIR}/game/g_client.c

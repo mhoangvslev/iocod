@@ -9,7 +9,12 @@ By default it loads one Call of Duty map and one United Offensive map.
 
 With --players, two server-side test clients also play a dm match on each map (default uo:mp_foy):
 they pick teams and weapons, spawn, one shoots the other, the victim respawns, a second kill
-reaches the score limit, and both join again after the map restarts.
+reaches the score limit, and both join again after the map restarts. On United Offensive maps the
+first shots are fired during a ceasefire, and must do no damage.
+
+With --triggers, a test map script (in a pk3 made for the run) moves a test client into triggers:
+on mp_carentan (re) a trigger_multiple and a trigger_use, where it presses use, and on mp_hurtgen
+a minefield. Each must raise the "trigger" notify with the player.
 """
 
 import argparse
@@ -19,6 +24,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 DEFAULT_MAPS = ["main:mp_carentan", "uo:mp_foy"]
@@ -35,7 +41,7 @@ PLAYERS = [("allies", "weapon_american", "m1carbine_mp"),
            ("axis", "weapon_german", "kar98k_mp")]
 
 
-def player_script():
+def player_script(game):
     """Console commands for --players. "wait 1" is one server frame (50 ms)."""
     def join(n):
         team, menu, weapon = PLAYERS[n]
@@ -47,9 +53,14 @@ def player_script():
     def status(phase):
         return [f"echo LOADTEST {phase}", "testclient 0 status", "testclient 1 status", "wait 5"]
 
-    def kill():
+    def kill(shots=8):
         shot = ["testclient 0 buttons attack", "wait 6", "testclient 0 buttons", "wait 12"]
-        return ["testclient 0 goto 1", "testclient 0 aim 1", "wait 20"] + shot * 8
+        return ["testclient 0 goto 1", "testclient 0 aim 1", "wait 20"] + shot * shots
+
+    # the stock dm damage callback drops all shots during a ceasefire
+    # (few shots: the clip also has to last for the two kills that follow)
+    ceasefire = (["set scr_ceasefire 1", "wait 60"] + kill(3) + status("ceasefire")
+                 + ["set scr_ceasefire 0", "wait 60"])
 
     lines = ["set scr_dm_scorelimit 2"]
     # no rocket launchers lying around: a teleported client picks them up and blows itself up
@@ -58,7 +69,8 @@ def player_script():
     lines += ["wait 20", "map_restart 0", "wait 100"]
     for n in range(2):
         lines += ["testclient add", "wait 20"] + join(n)
-    lines += status("spawned") + kill() + status("killed")
+    # only United Offensive's dm has a ceasefire
+    lines += status("spawned") + (ceasefire if game == "uo" else []) + kill() + status("killed")
     # the killcam, then the use button to respawn
     lines += ["wait 100", "testclient 1 buttons use", "wait 10", "testclient 1 buttons", "wait 100"]
     lines += status("respawned") + kill()
@@ -67,7 +79,100 @@ def player_script():
     return "\n".join(lines + ["quit"]) + "\n"
 
 
-def check_players(output):
+# --triggers replaces the map's script with this; drive() differs per map.
+TRIGGER_MAP_SCRIPT = """
+main()
+{
+	level thread watch("trigger_multiple");
+	level thread watch("trigger_use");
+	level thread drive();
+}
+
+watch(class)
+{
+	triggers = getentarray(class, "classname");
+	for(i = 0; i < triggers.size; i++)
+		triggers[i] thread report(class);
+}
+
+report(class)
+{
+	for(;;)
+	{
+		self waittill("trigger", other);
+		if(isPlayer(other))
+			println("TRIGGERTEST " + class + " " + other.name);
+	}
+}
+
+// the first player, once spawned
+waitplayer()
+{
+	for(;;)
+	{
+		players = getentarray("player", "classname");
+		if(players.size && players[0].sessionstate == "playing")
+			return players[0];
+		wait 0.05;
+	}
+}
+
+drive()
+{
+	player = waitplayer();
+%s}
+"""
+
+# map: (gametype, its weapon menu response, triggers that must notify, drive() body)
+TRIGGER_MAPS = {
+    # a retrieval goal to stand in, then the code book to use
+    "mp_carentan": ("re", ("trigger_multiple", "trigger_use"), """
+	touch = getentarray("trigger_multiple", "classname");
+	for(i = 0; i < 40; i++)
+	{
+		player setorigin(touch[0].origin);
+		wait 0.05;
+	}
+
+	// standing 40 units short of it, for a player looking along +x and down
+	use = getentarray("trigger_use", "classname");
+	for(;;)
+	{
+		player setorigin(use[0].origin - (40, 0, -2));
+		wait 0.05;
+	}
+"""),
+    # a minefield with spawnflags 7, which has no origin to ask for; the player is held
+    # in the air there, so that it never lands
+    "mp_hurtgen": ("dm", ("trigger_multiple",), """
+	for(;;)
+	{
+		player setorigin((6436, 1356, 1000));
+		wait 0.05;
+	}
+"""),
+}
+
+
+def trigger_script(gametype):
+    """Console commands for --triggers."""
+    lines = ["wait 40", "testclient add", "wait 20",
+             f"testclient 0 menu serverinfo_{gametype} close", "wait 10",
+             f"testclient 0 menu {PLAYER_TEAM_MENU} allies", "wait 10",
+             "testclient 0 menu weapon_american m1carbine_mp", "wait 10",
+             "testclient 0 look 55 0", "wait 60"]
+    lines += ["testclient 0 buttons use", "wait 5", "testclient 0 buttons", "wait 5"] * 20
+    return "\n".join(lines + ["testclient 0 status", "quit"]) + "\n"
+
+
+def check_triggers(mapname, output):
+    """Return what went wrong in a --triggers run."""
+    return [f"no trigger notify from a {name}"
+            for name in TRIGGER_MAPS[mapname][1]
+            if f"TRIGGERTEST {name} testclient0" not in output]
+
+
+def check_players(game, output):
     """Return what went wrong in a --players run."""
     phases = {}
     parts = re.split(r"LOADTEST (\w+) *$", output, flags=re.M)
@@ -81,6 +186,13 @@ def check_players(output):
                          rf"weapon {weapon} ", phases.get(phase, ""))
 
     problems = []
+    # a client can lose health to a fall as it spawns, so compare with what it had then
+    def health(phase):
+        status = re.search(r"testclient 1: team \d+ pm_type 0 health (\d+) ", phases.get(phase, ""))
+        return status and int(status.group(1))
+
+    if game == "uo" and (health("ceasefire") is None or health("ceasefire") != health("spawned")):
+        problems.append("shots hurt during a ceasefire: the damage callback was not obeyed")
     for phase in ("spawned", "respawned", "rejoined"):
         problems += [f"test client {n} not alive with a weapon when {phase}"
                      for n in range(2) if not armed(phase, n)]
@@ -117,6 +229,7 @@ def load(args, game, mapname):
                 if module.suffix in (".dll", ".so", ".dylib"):
                     shutil.copy(module, Path(home) / folder)
 
+        gametype = TRIGGER_MAPS[mapname][0] if args.triggers else args.gametype
         command = [
             str(server),
             "+set", "dedicated", "1",
@@ -125,13 +238,19 @@ def load(args, game, mapname):
             "+set", "fs_basepath", Path(args.data).resolve().as_posix(),
             "+set", "fs_homepath", Path(home).as_posix(),
             "+set", "vm_game", "0",
-            "+set", "g_gametype", args.gametype,
+            "+set", "g_gametype", gametype,
         ]
         if game != "main":
             command += ["+set", "fs_game", game]
         command += ["+map", mapname]
-        if args.players:
-            (Path(home) / game / "loadtest_players.cfg").write_text(player_script(), encoding="ascii")
+        if args.triggers:
+            with zipfile.ZipFile(Path(home) / game / "zz_triggertest.pk3", "w") as pk3:
+                pk3.writestr(f"maps/mp/{mapname}.gsc",
+                             TRIGGER_MAP_SCRIPT % TRIGGER_MAPS[mapname][2].lstrip("\n"))
+            (Path(home) / game / "loadtest_triggers.cfg").write_text(trigger_script(gametype), encoding="ascii")
+            command += ["+exec", "loadtest_triggers.cfg"]
+        elif args.players:
+            (Path(home) / game / "loadtest_players.cfg").write_text(player_script(game), encoding="ascii")
             command += ["+exec", "loadtest_players.cfg"]
         else:
             command += ["+wait", str(args.wait), "+quit"]
@@ -160,7 +279,9 @@ def load(args, game, mapname):
     elif frames < args.min_frames:
         problems.append(f"only {frames} server frames, wanted {args.min_frames}")
     if args.players:
-        problems += check_players(output)
+        problems += check_players(game, output)
+    if args.triggers:
+        problems += check_triggers(mapname, output)
     return problems, output
 
 
@@ -180,10 +301,13 @@ def main():
     parser.add_argument("--timeout", type=int, default=180, help="seconds per map")
     parser.add_argument("--logs", help="folder to keep each map's output in")
     parser.add_argument("--players", action="store_true", help="play a dm match with two test clients")
+    parser.add_argument("--triggers", action="store_true", help="check the trigger notify on mp_carentan and mp_hurtgen")
     parser.add_argument("maps", nargs="*", help="game:map, e.g. uo:mp_foy")
     args = parser.parse_args()
     if args.players and args.gametype != "dm":
         parser.error("--players only knows the dm menus")
+    if args.triggers:
+        args.maps = [f"main:{name}" for name in TRIGGER_MAPS]
     if not args.maps:
         args.maps = ["uo:mp_foy"] if args.players else DEFAULT_MAPS
 

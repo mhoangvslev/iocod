@@ -22,6 +22,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#include "g_scr.h"
+#include "g_respawn.h"
 
 
 /*
@@ -1079,6 +1081,8 @@ void ClientThink_real( gentity_t *ent ) {
 
 			if ( !check->inuse || !check->use ) continue;
 			if ( check == ent ) continue;
+			// walked into, not used
+			if ( check->touch == Touch_Multi ) continue;
 
 			VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
 			dist = VectorLength( delta );
@@ -1105,11 +1109,9 @@ void ClientThink_real( gentity_t *ent ) {
 	// check for respawning
 	if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 #ifdef STANDALONE
-		/* CoD1: respawn is script-driven via self.spawn() in gametype GSC.
-		   Only use g_forcerespawn as a fallback safety net when no script runs. */
-		if ( g_forcerespawn.integer > 0 &&
-		     level.time > client->respawnTime &&
-		     ( level.time - client->respawnTime ) > g_forcerespawn.integer * 1000 ) {
+		/* CoD1: respawn is script-driven via self.spawn() in gametype GSC. */
+		if ( G_ForceRespawnDue( G_Scr_IsActive(), g_forcerespawn.integer,
+				level.time, client->respawnTime ) ) {
 			ClientRespawn( ent );
 		}
 #else

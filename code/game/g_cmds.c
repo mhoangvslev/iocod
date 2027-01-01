@@ -90,6 +90,26 @@ void DeathmatchScoreboardMessage( gentity_t *ent ) {
 		stringlength += j;
 	}
 
+#ifdef STANDALONE
+	// retail's scoreboard also lists deaths
+	{
+		char	deaths[1000];
+		int		length = 0;
+
+		deaths[0] = 0;
+		for ( j = 0 ; j < i ; j++ ) {
+			Com_sprintf( entry, sizeof(entry), " %i %i", level.sortedClients[j],
+				level.clients[level.sortedClients[j]].ps.persistant[PERS_KILLED] );
+			if ( length + strlen(entry) >= sizeof(deaths) ) {
+				break;
+			}
+			strcpy( deaths + length, entry );
+			length += strlen(entry);
+		}
+		trap_SendServerCommand( ent-g_entities, va("sbdeaths%s", deaths) );
+	}
+#endif
+
 	trap_SendServerCommand( ent-g_entities, va("scores %i %i %i%s", i, 
 		level.teamScores[TEAM_RED], level.teamScores[TEAM_BLUE],
 		string ) );

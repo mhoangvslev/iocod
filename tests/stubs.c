@@ -1,6 +1,7 @@
 // Stand-ins for the engine functions the code under test calls
 #include <stdarg.h>
 #include <stdlib.h>
+#include <math.h>
 #include "q_shared.h"
 #include "qcommon.h"
 #include "test.h"
@@ -58,4 +59,16 @@ void trap_FS_Read(void *buffer, int len, fileHandle_t f) {
 
 void trap_FS_FCloseFile(fileHandle_t f) {
 	(void)f;
+}
+
+void trap_SnapVector(float *v) {
+	v[0] = (float)rint(v[0]);
+	v[1] = (float)rint(v[1]);
+	v[2] = (float)rint(v[2]);
+}
+
+void trap_Cvar_VariableStringBuffer(const char *name, char *buffer, int size) {
+	(void)name;
+	if (size)
+		buffer[0] = 0;
 }

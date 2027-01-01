@@ -264,6 +264,9 @@ Draw the normal in-game scoreboard
 =================
 */
 qboolean CG_DrawOldScoreboard( void ) {
+#ifdef STANDALONE
+	return CG_CodScoreboardShowing();
+#endif
 	int		x, y, w, i, n1, n2;
 	float	fade;
 	float	*fadeColor;

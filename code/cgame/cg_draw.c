@@ -1511,9 +1511,18 @@ static void CG_DrawIPrintLn( void ) {
 
 		/* Just draw simple text, no background */
 		for (i = cgs.iprintlnPos - 1; i >= cgs.iprintlnLastPos; i--) {
+#ifdef STANDALONE
+			// the game's proportional font, above the compass
+			int y = 350 - (cgs.iprintlnPos - 1 - i) * 12;
+
+			CG_Text_Paint( 6, y, 0.2f, colorWhite, cgs.iprintlnMsgs[i % chatHeight], 0, 0,
+				ITEM_TEXTSTYLE_SHADOWED );
+#else
 			int y = 420 - (cgs.iprintlnPos - i) * TINYCHAR_HEIGHT;
+
 			CG_DrawStringExt( 4, y, cgs.iprintlnMsgs[i % chatHeight], colorWhite,
 				qfalse, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+#endif
 		}
 	}
 }
@@ -2673,6 +2682,12 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 
 		CG_DrawCrosshairNames();
 	} else {
+#ifdef STANDALONE
+		// stock keeps the HUD up under the scoreboard
+		if ( cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg_drawStatus.integer ) {
+			Menu_PaintAll();
+		}
+#endif
 		// don't draw any status if dead or the scoreboard is being explicitly shown
 		if ( !cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
 
@@ -2802,7 +2817,13 @@ void CG_Draw2DOnly( stereoFrame_t stereoView ) {
 	// CG_DrawActive showed the tournament scoreboard instead of the view
 	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
 		( cg.snap->ps.pm_flags & PMF_SCOREBOARD ) ) {
+#ifdef STANDALONE
+		CG_DrawCodScoreboard();
+#endif
 		return;
 	}
 	CG_Draw2D( stereoView );
+#ifdef STANDALONE
+	CG_DrawCodScoreboard();
+#endif
 }

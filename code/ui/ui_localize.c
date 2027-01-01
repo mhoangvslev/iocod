@@ -5,7 +5,16 @@ and resolves @REFERENCE strings used in menu definitions.
 ===========================================================================
 */
 
+#ifdef CGAME
+#include "../cgame/cg_local.h"
+#define trap_Print trap_Print
+#else
+#ifdef CGAME
+#include "../cgame/cg_local.h"
+#else
 #include "ui_local.h"
+#endif
+#endif
 
 /* Open-addressing hash table (linear probing).
    Strings are stored in a shared pool to keep per-entry overhead small. */
@@ -173,6 +182,32 @@ static void ParseStrBuf(const char *buf, int len, const char *prefix) {
 #define LOC_FILE_BUF (256 * 1024)
 static char loc_filebuf[LOC_FILE_BUF];
 
+/* Loads one file of localizedstrings/english, such as "cgame.str" */
+void Localize_LoadFile(const char *name) {
+	fileHandle_t f;
+	char path[MAX_QPATH];
+	char prefix[MAX_QPATH];
+	int  flen;
+
+	Com_sprintf(path, sizeof(path), "localizedstrings/english/%s", name);
+	flen = trap_FS_FOpenFile(path, &f, FS_READ);
+	if (!f) {
+		return;
+	}
+	if (flen >= LOC_FILE_BUF) {
+		trap_Print(va(S_COLOR_YELLOW "Localize_LoadFile: %s too large (%i bytes)\n", path, flen));
+		trap_FS_FCloseFile(f);
+		return;
+	}
+	trap_FS_Read(loc_filebuf, flen, f);
+	loc_filebuf[flen] = '\0';
+	trap_FS_FCloseFile(f);
+
+	COM_StripExtension(name, prefix, sizeof(prefix));
+	ParseStrBuf(loc_filebuf, flen, prefix);
+}
+
+#ifndef CGAME	/* cgame cannot list files: it loads the ones it needs by name */
 void Localize_Init(void) {
 	char filelist[4096];
 	int  count, i;
@@ -189,31 +224,12 @@ void Localize_Init(void) {
 
 	fp = filelist;
 	for (i = 0; i < count; i++, fp += strlen(fp) + 1) {
-		fileHandle_t f;
-		char path[MAX_QPATH];
-		int  flen;
-
-		Com_sprintf(path, sizeof(path), "localizedstrings/english/%s", fp);
-		flen = trap_FS_FOpenFile(path, &f, FS_READ);
-		if (!f) continue;
-		if (flen >= LOC_FILE_BUF) {
-			trap_Print(va(S_COLOR_YELLOW "Localize_Init: %s too large (%i bytes)\n", path, flen));
-			trap_FS_FCloseFile(f);
-			continue;
-		}
-		trap_FS_Read(loc_filebuf, flen, f);
-		loc_filebuf[flen] = '\0';
-		trap_FS_FCloseFile(f);
-		{
-			char prefix[MAX_QPATH];
-
-			COM_StripExtension(fp, prefix, sizeof(prefix));
-			ParseStrBuf(loc_filebuf, flen, prefix);
-		}
+		Localize_LoadFile(fp);
 	}
 
 	trap_Print(va("Localize_Init: loaded %i strings from %i files\n", loc_count, count));
 }
+#endif
 
 /* ------------------------------------------------------------------ */
 

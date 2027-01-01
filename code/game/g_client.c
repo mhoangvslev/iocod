@@ -59,6 +59,8 @@ void SP_info_player_start(gentity_t *ent) {
 /* CoD1 MP spawn points - all treated as info_player_deathmatch */
 void SP_cod_mp_spawn( gentity_t *ent ) {
 	ent->classname = "info_player_deathmatch";
+	// scripts link it when they use it; it must not take a snapshot slot
+	ent->r.svFlags |= SVF_NOCLIENT;
 	SP_info_player_deathmatch( ent );
 }
 

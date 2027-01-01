@@ -1140,8 +1140,9 @@ static unsigned int RB_CalcShaderVertexAttribs( shaderCommands_t *input )
 /*
 Map fog from the scripts. Only the world view is fogged. Added light fades to
 black and filters fade to white, so fogged surfaces are not brightened twice.
+Linear fog leaves the sky alone: CoD's sky pictures have their own haze.
 */
-static void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits )
+void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits )
 {
 	static int modified = -1;
 	static vec4_t fog, color;
@@ -1162,7 +1163,8 @@ static void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits )
 	VectorCopy4( fog, stageFog );
 	VectorCopy4( color, stageColor );
 
-	if ( backEnd.projection2D || ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) ) {
+	if ( backEnd.projection2D || ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL )
+			|| ( tess.shader->isSky && fog[0] < 1.5f ) ) {
 		stageFog[0] = 0;
 	} else if ( src == GLS_SRCBLEND_DST_COLOR || dst == GLS_DSTBLEND_SRC_COLOR ) {
 		VectorSet4( stageColor, 1, 1, 1, 1 );

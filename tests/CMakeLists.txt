@@ -33,11 +33,32 @@ target_compile_definitions(test_hitloc PRIVATE QAGAME)
 iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
+iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
+
+iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
+target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
+
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
+iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
+
+iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
+
+iocod_test(scr_message ${SOURCE_DIR}/cgame/cg_scrmsg.c)
+
 iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
+
+iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
+set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c)
+iocod_test(stairs ${PMOVE_SOURCES})
+target_compile_definitions(test_stairs PRIVATE QAGAME)
+
+iocod_test(view_bob ${PMOVE_SOURCES})
+target_compile_definitions(test_view_bob PRIVATE QAGAME)
+
+# The script VM builds on its own, without the engine sources the others need
 set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
 iocod_test(script_number ${GSC_DIR}/visitor.c ${GSC_DIR}/compiler.c ${GSC_DIR}/traverse.c
     ${GSC_DIR}/parse.c ${GSC_DIR}/vm.c ${GSC_DIR}/precedence.c ${GSC_DIR}/library.c ${GSC_DIR}/main.c)
@@ -62,3 +83,9 @@ add_test(NAME gsc_notify COMMAND test_gsc_notify)
 set(RTSPIKE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../misc/rtspike)
 iocod_test(rt_sun ${RTSPIKE_DIR}/rt_sun.c)
 target_include_directories(test_rt_sun PRIVATE ${RTSPIKE_DIR})
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME testmap COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_testmap.py)
+    add_test(NAME scoreboard COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_scoreboard.py)
+endif()
