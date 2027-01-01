@@ -28,7 +28,7 @@ A new test is a `tests/test_<name>.c` and an `iocod_test(<name> <sources>)` line
 python misc/load_test.py --data <game data folder>
 ```
 
-Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, script error or too few frames. It does not cover a client or a player.
+Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, script error or too few frames. It does not cover a client. With `--players`, two server-side test clients also play a `dm` match (spawn, kill, respawn, score limit, map restart).
 
 ## Scoreboard
 `misc/scoreboard.py` loads every map and gametype pair and counts missing builtins; see [scoreboard.md](scoreboard.md).
@@ -45,4 +45,4 @@ Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS a
 ## UO needs
 
 - The load test covers one UO map, `mp_foy`, and by default only its default gametype. Loading every stock map is still to do.
-- No test puts a player in the game.
+- No test runs a client in the game.

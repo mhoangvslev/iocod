@@ -29,19 +29,24 @@ Almost no code branches on the game. The differences found are data (`radiant/gm
 
 ## Most serious faults found
 
-The first three were checked in the source; the rest come from a single reading. None was reproduced at run time.
+These come from a single reading of the source and were not reproduced at run time.
 
-1. Melee, sights and lean buttons are bits 16 and up, but only 16 bits of `buttons` are sent ([networking.md](networking.md)).
-2. The new movement fields in `playerState_t` are not sent ([networking.md](networking.md)).
-3. `cloneplayer` uses the body queue, which a standalone build never creates ([scripting.md](scripting.md)).
-4. Script sounds are no-ops and no sound alias loader was found ([client-and-hud.md](client-and-hud.md)).
-5. `finishPlayerDamage` does nothing, so scripts cannot change damage ([scripting.md](scripting.md)).
-6. Collision surfaces may be indexed out of bounds ([maps-and-collision.md](maps-and-collision.md)).
+1. Script sounds are no-ops and no sound alias loader was found ([client-and-hud.md](client-and-hud.md)).
+2. `finishPlayerDamage` does nothing, so scripts cannot change damage ([scripting.md](scripting.md)).
+3. Collision surfaces may be indexed out of bounds ([maps-and-collision.md](maps-and-collision.md)).
 
 ## UO needs
 
 Each document describes the CoD1 baseline, itself incomplete, and ends with what UO still needs. UO state comes from [UO_PORT.md](../UO_PORT.md) and session tests; "unknown" and "unchecked" mean nobody has looked.
 
+## Decisions
+
+Made by the maintainer.
+
+- **Retail is the reference (2027-01-01).** Behaviour and numbers come from the maintainer's own retail copy of the game. Code and values are not taken from opencod1.
+- **Jolt physics (2026-12-31):** players, vehicles and projectiles will use it; see [movement.md](movement.md#decisions).
+- **Retail network compatibility** is not a goal ([networking.md](networking.md)).
+
 ## Keeping this current
 
-A change to a subsystem updates its document in the same pull request. When a subsystem has decisions to record, its document gains **Decisions** (with source and date) and **Open questions** sections and becomes its design authority.
+A change to a subsystem updates its document in the same pull request, and a pull request with nothing to document says so in one line. Write down what the code alone does not show: how retail behaves and how that was measured, file formats, design choices and known gaps. The repository is public, so no game data, retail tool files or local paths. When a subsystem has decisions to record, its document gains **Decisions** (with source and date) and **Open questions** sections and becomes its design authority.

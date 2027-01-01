@@ -26,8 +26,6 @@ it prints the server commands each test client receives.
 Known gaps:
 
 - Only `dm` on `mp_foy` has been played. Other gametypes and maps are load-tested only.
-- A thread looping on `waittill` can miss a second `notify` of the same event raised in the same
-  server frame.
 - `ctf`, `dom` and `bas` are not recognised as gametype names and run `dm` instead.
 - No killcam: `archivetime` reads 0 and no history is replayed.
 - The engine applies damage before the script's damage callback, so `finishPlayerDamage` does
@@ -61,7 +59,7 @@ Known gaps:
 ## Builtins
 
 The 66 stock UO `maps/mp` scripts call 164 engine builtins; iocod registers 54 of them and lacks 110
-(text match against `codgsc/data/mp.json` of CoD-Remastered, so approximate).
+(a text match against a list of builtin names, so approximate).
 Most used of the missing: destroy, openMenu, setClientCvar, setShader, getEntityNumber, getGuid,
 delete, playLocalSound, setText, finishPlayerDamage, useButtonPressed.
 
