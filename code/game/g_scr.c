@@ -36,6 +36,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_local.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
+#include "g_scr_level.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../thirdparty/gsc/include/gsc.h"
@@ -1776,9 +1777,8 @@ static int GScr_Meth_SetModel( gsc_Context *ctx )
     ent->model = G_Scr_CopyString( model );
     if ( model[0] == '*' ) {
         trap_SetBrushModel( ent, model );
-    } else if ( !ent->client ) {
-        /* the clients draw what the entity state names; players have their own */
-        ent->s.modelindex = G_ModelIndex( ent->model );
+    } else {
+        G_Scr_SetModelState( &ent->s, ent->client != NULL, ent->model );
     }
     trap_LinkEntity( ent );
     return 0;
@@ -4911,37 +4911,9 @@ void G_Scr_Init( void )
         }
     }
 
-    /*
-     Execution order:
-       1. Map main(): sets game["allies"], game["axis"], loads FX etc.
-       2. Gametype main(): registers level.callbackStartGameType etc. and
-          deletes the entities of other gametypes.  The map goes first because
-          it copies some of those: mp_foy puts the wrecked base assault
-          bunkers into every other gametype.
-       3. CodeCallback_StartGameType(): calls level.callbackStartGameType()
-    */
-    if ( mapOk ) {
-        status = gsc_call( g_scrCtx, mapScript, "main", 0 );
-        if ( status != GSC_OK && status != GSC_NOT_FOUND ) {
-            G_Printf( "GSC: error in %s::main (status %d)\n",
-                      mapScript, status );
-        }
-        gsc_update( g_scrCtx, 0.0f );
-    }
-
-    if ( gametypeOk ) {
-        status = gsc_call( g_scrCtx, gametypeScript, "main", 0 );
-        if ( status != GSC_OK && status != GSC_NOT_FOUND ) {
-            G_Printf( "GSC: error in %s::main (status %d)\n",
-                      gametypeScript, status );
-        }
-        /*
-         * Do a single startup tick.
-         * Gametype scripts spawn persistent threads (score/time updates, etc.);
-         * draining until !YIELD here deadlocks map init.
-         */
-        gsc_update( g_scrCtx, 0.0f );
-    }
+    /* Map main(), then gametype main(), then CodeCallback_StartGameType(),
+       which calls level.callbackStartGameType() */
+    G_Scr_RunLevelMains( g_scrCtx, mapScript, mapOk, gametypeScript, gametypeOk );
 
     if ( g_scrCallbackFile[0] ) {
         G_Scr_ExecCallback( "CodeCallback_StartGameType" );
