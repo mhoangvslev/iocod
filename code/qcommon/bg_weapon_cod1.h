@@ -120,6 +120,8 @@ typedef struct {
 	float adsBobFactor;
 	float adsViewBobMult;
 	float adsSpread;
+	float adsSpreadDucked;
+	float adsSpreadProne;
 	float adsIdleAmount;
 	char  adsOverlayShader[MAX_QPATH];
 	char  adsOverlayReticle[32];
@@ -129,6 +131,12 @@ typedef struct {
 	float hipSpreadDuckedMin;
 	float hipSpreadProneMin;
 	float hipSpreadMax;
+	float hipSpreadDecayRate;	// of the whole min..max range, a second
+	float hipSpreadFireAdd;
+	float hipSpreadTurnAdd;
+	float hipSpreadMoveAdd;
+	float hipSpreadDuckedDecay;	// multiply the decay rate
+	float hipSpreadProneDecay;
 	float hipIdleAmount;
 	float moveSpeedScale;
 

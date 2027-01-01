@@ -1043,6 +1043,8 @@ void ClientThink_real( gentity_t *ent ) {
 	client->latched_buttons |= client->buttons & ~client->oldbuttons;
 
 #ifdef STANDALONE
+	G_UpdateAimSpread( ent, ucmd, msec );
+
 	// CoD1 weapon fire: server-side bullet/projectile when attack held
 	if ( (client->buttons & BUTTON_ATTACK) &&
 	     client->ps.pm_type == PM_NORMAL ) {

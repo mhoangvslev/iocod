@@ -341,6 +341,8 @@ struct gclient_s {
 	// Cached weapon def to avoid re-parsing every shot
 	char		cachedWeaponName[64];
 	weaponDef_t	cachedWeaponDef;
+	float		aimSpreadScale;	// hip fire spread, 0..255
+	int			aimAngles[2];	// pitch and yaw of the last usercmd
 #endif
 
 	char		*areabits;
@@ -608,6 +610,7 @@ void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
 void G_MeleeDamage( gentity_t *attacker );
 void G_FireWeapon( gentity_t *attacker );
+void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_DropCurrentWeapon( gentity_t *ent );
 void G_DropWeaponsOnDeath( gentity_t *ent );
 #endif

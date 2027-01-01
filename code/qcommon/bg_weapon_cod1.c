@@ -287,6 +287,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "adsBobFactor"        ) ) WFFLT( adsBobFactor       );
     else if ( !Q_stricmp( key, "adsViewBobMult"      ) ) WFFLT( adsViewBobMult     );
     else if ( !Q_stricmp( key, "adsSpread"           ) ) WFFLT( adsSpread          );
+    else if ( !Q_stricmp( key, "adsSpreadDucked"     ) ) WFFLT( adsSpreadDucked    );
+    else if ( !Q_stricmp( key, "adsSpreadProne"      ) ) WFFLT( adsSpreadProne     );
     else if ( !Q_stricmp( key, "adsIdleAmount"       ) ) WFFLT( adsIdleAmount      );
     else if ( !Q_stricmp( key, "adsOverlayShader"    ) ) WFSTR( adsOverlayShader   );
     else if ( !Q_stricmp( key, "adsOverlayReticle"   ) ) WFSTR( adsOverlayReticle  );
@@ -296,6 +298,12 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "hipSpreadDuckedMin"  ) ) WFFLT( hipSpreadDuckedMin );
     else if ( !Q_stricmp( key, "hipSpreadProneMin"   ) ) WFFLT( hipSpreadProneMin  );
     else if ( !Q_stricmp( key, "hipSpreadMax"        ) ) WFFLT( hipSpreadMax       );
+    else if ( !Q_stricmp( key, "hipSpreadDecayRate"  ) ) WFFLT( hipSpreadDecayRate );
+    else if ( !Q_stricmp( key, "hipSpreadFireAdd"    ) ) WFFLT( hipSpreadFireAdd   );
+    else if ( !Q_stricmp( key, "hipSpreadTurnAdd"    ) ) WFFLT( hipSpreadTurnAdd   );
+    else if ( !Q_stricmp( key, "hipSpreadMoveAdd"    ) ) WFFLT( hipSpreadMoveAdd   );
+    else if ( !Q_stricmp( key, "hipSpreadDuckedDecay") ) WFFLT( hipSpreadDuckedDecay );
+    else if ( !Q_stricmp( key, "hipSpreadProneDecay" ) ) WFFLT( hipSpreadProneDecay );
     else if ( !Q_stricmp( key, "hipIdleAmount"       ) ) WFFLT( hipIdleAmount      );
     else if ( !Q_stricmp( key, "moveSpeedScale"      ) ) WFFLT( moveSpeedScale     );
 
