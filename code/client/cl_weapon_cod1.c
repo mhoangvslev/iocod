@@ -802,13 +802,15 @@ void CL_DrawWeaponHud( void )
    =========================================================================== */
 
 static void AddViewmodelEnt( qhandle_t hModel,
-                              const vec3_t origin, vec3_t axis[3] )
+                              const vec3_t origin, vec3_t axis[3], const vec3_t eye )
 {
     refEntity_t ent;
     Com_Memset( &ent, 0, sizeof(ent) );
     ent.reType   = RT_MODEL;
     ent.hModel   = hModel;
-    ent.renderfx = RF_DEPTHHACK;
+    /* a pass without the world; stock lights the hands and gun as one, at the eye */
+    ent.renderfx = RF_DEPTHHACK | RF_LIGHTING_ORIGIN | RF_MAP_LIGHT;
+    VectorCopy( eye, ent.lightingOrigin );
     VectorCopy( origin, ent.origin    );
     VectorCopy( origin, ent.oldorigin );
     AxisCopy( axis, ent.axis );
@@ -1057,12 +1059,12 @@ void CL_DrawViewModel( stereoFrame_t stereo )
 
     re.ClearScene();
     if ( cl_weapon.handModel )
-        AddViewmodelEnt( cl_weapon.handModel, modelOrigin, entityAxis );
+        AddViewmodelEnt( cl_weapon.handModel, modelOrigin, entityAxis, cameraOrigin );
     /* the last grenade has left the hand, whatever the animation still does */
     if ( cl_weapon.gunModel &&
          !( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) &&
             BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) )
-        AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis );
+        AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis, cameraOrigin );
 
     re.RenderScene( &refdef );
 }

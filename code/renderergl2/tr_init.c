@@ -74,6 +74,7 @@ cvar_t	*r_inGameVideo;
 cvar_t	*r_fastsky;
 cvar_t	*r_drawSun;
 cvar_t	*r_sunEffects;
+cvar_t	*r_modelLighting;
 cvar_t	*r_dynamiclight;
 cvar_t	*r_dlightBacks;
 
@@ -1381,6 +1382,7 @@ void R_Register( void )
 	r_inGameVideo = ri.Cvar_Get( "r_inGameVideo", "1", CVAR_ARCHIVE );
 	r_drawSun = ri.Cvar_Get( "r_drawSun", "0", CVAR_ARCHIVE );
 	r_sunEffects = ri.Cvar_Get( "r_sunEffects", "1", CVAR_ARCHIVE );
+	r_modelLighting = ri.Cvar_Get( "r_modelLighting", "1", CVAR_ARCHIVE );
 	r_dynamiclight = ri.Cvar_Get( "r_dynamiclight", "1", CVAR_ARCHIVE );
 	r_dlightBacks = ri.Cvar_Get( "r_dlightBacks", "1", CVAR_ARCHIVE );
 	r_finish = ri.Cvar_Get ("r_finish", "0", CVAR_ARCHIVE);

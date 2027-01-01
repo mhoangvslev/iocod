@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "tr_extratypes.h"
 #include "tr_extramath.h"
 #include "../renderercommon/tr_sunfile.h"
+#include "../renderercommon/tr_modellight.h"
 #include "tr_fbo.h"
 #include "tr_postprocess.h"
 #include "../renderercommon/iqm.h"
@@ -1213,6 +1214,8 @@ typedef struct {
 	byte		*lightGridData;
 	uint16_t	*lightGrid16;
 
+	mlWorld_t	*modelLight;	// CoD maps, else NULL
+
 
 	int			numClusters;
 	int			clusterBytes;
@@ -1307,6 +1310,7 @@ typedef struct srfStaticModel_s
 	mdvSurface_t   *mesh;
 	vec3_t          origin;
 	vec3_t          axis[3];		// rotation and scale
+	byte            (*colors)[4];	// its lighting, or NULL
 } srfStaticModel_t;
 
 
@@ -2162,6 +2166,14 @@ void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, float color[4], 
 void RB_InstantQuad( vec4_t quadVerts[4] );
 
 extern cvar_t	*r_sunEffects;
+extern cvar_t	*r_modelLighting;
+
+// tr_model_light.c; s_worldData is the map being loaded
+extern world_t	s_worldData;
+void R_SetModelLightWorld( mlWorld_t *light );
+void R_LightEntityVertexes( int firstVert, int numVerts );
+void R_LightStaticModel( srfStaticModel_t *srf, const vec3_t center );
+void R_ColorStaticModel( const srfStaticModel_t *srf, int firstVert );
 void R_LoadSunFx( void );
 void R_ShutdownSunFx( void );
 void RB_SunFx( void );
