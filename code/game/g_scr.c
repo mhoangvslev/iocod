@@ -5035,8 +5035,12 @@ static void G_Scr_PublishCharacters( void )
             for ( j = 0; j < state->count; j++ ) {
                 G_Scr_AddCharacterPart( &ch, state->slot[ j ].model, state->slot[ j ].tag );
             }
-            if ( weapon[ 0 ] && BG_ParseWeaponDef( weapon, &wd ) && wd.worldModel[ 0 ] ) {
-                G_Scr_AddCharacterPart( &ch, wd.worldModel, "tag_weapon_right" );
+            if ( weapon[ 0 ] && BG_ParseWeaponDef( weapon, &wd ) ) {
+                Q_strncpyz( ch.weapon, weapon, sizeof( ch.weapon ) );
+                Q_strncpyz( ch.weaponClass, wd.weaponClass, sizeof( ch.weaponClass ) );
+                if ( wd.worldModel[ 0 ] ) {
+                    G_Scr_AddCharacterPart( &ch, wd.worldModel, "tag_weapon_right" );
+                }
             }
         }
         BG_CharacterEncode( &ch, text, sizeof( text ) );

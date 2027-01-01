@@ -434,6 +434,13 @@ void CopyToBodyQue( gentity_t *ent ) {
 
 	body->s = ent->s;
 	body->s.eFlags = EF_DEAD;		// clear EF_TALK, etc
+#ifdef STANDALONE
+	// the scripts clone from Callback_PlayerKilled, before this frame's player
+	// state has reached the entity: take the death animation and stance from it
+	body->s.legsAnim = ent->client->ps.legsAnim;
+	body->s.torsoAnim = ent->client->ps.torsoAnim;
+	body->s.eFlags |= ent->client->ps.eFlags & ( EF_CROUCHING | EF_PRONE | EF_ADS );
+#endif
 #ifdef MISSIONPACK
 	if ( ent->s.eFlags & EF_KAMIKAZE ) {
 		body->s.eFlags |= EF_KAMIKAZE;

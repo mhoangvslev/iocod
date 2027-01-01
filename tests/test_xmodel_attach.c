@@ -1,7 +1,7 @@
 // Heads, gear and weapons take their place on an animated body
 #include <math.h>
 #include "q_shared.h"
-#include "tr_xmodel.h"
+#include "xpose.h"
 #include "test.h"
 
 static void Bone( xmBone_t *b, const char *name, int parent, float x, float y, float z ) {
@@ -67,6 +67,20 @@ int main( void ) {
 	CHECK( head[0].lTrans[0] == -4 && head[0].lTrans[1] == 2 && head[0].lTrans[2] == 35 );
 	// a bone the animation does not move keeps its bind translation
 	CHECK( head[1].lTrans[2] == 1 );
+
+	// a torso animation over other legs: the spine and all that hangs from it
+	Bone( &body[0], "bip01 pelvis", -1, 0, 0, 10 );
+	Bone( &body[1], "Bip01 Spine", 0, 0, 0, 5 );
+	Bone( &body[2], "bip01 neck", 1, 0, 0, 6 );
+	Bone( &head[0], "bip01 pelvis", -1, 0, 0, 20 );
+	Bone( &head[1], "bip01 spine", 0, 0, 0, 7 );
+	Bone( &head[2], "bip01 neck", 1, 0, 0, 8 );
+	head[2].lRot[0] = half;
+	head[2].lRot[3] = half;
+	XModel_MergeTorso( body, head, 3, "bip01 spine" );
+	CHECK( body[0].lTrans[2] == 10 );
+	CHECK( body[1].lTrans[2] == 7 );
+	CHECK( body[2].lTrans[2] == 8 && body[2].lRot[3] == half );
 
 	return TEST_RESULT();
 }

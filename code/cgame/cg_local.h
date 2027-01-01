@@ -1506,7 +1506,8 @@ void CG_DrawCharacter( centity_t *cent );
 qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame );
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
+		qhandle_t torsoAnim, float torsoFrame );
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 
 // cg_codscoreboard.c

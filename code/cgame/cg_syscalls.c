@@ -468,8 +468,10 @@ int trap_R_XAnimFramerate( qhandle_t anim ) {
 	return syscall( CG_R_XANIMFRAMERATE, anim );
 }
 
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame ) {
-	syscall( CG_R_UPDATEXMODELPOSE, model, anim, PASSFLOAT( frame ) );
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
+		qhandle_t torsoAnim, float torsoFrame ) {
+	syscall( CG_R_UPDATEXMODELPOSE, model, legsAnim, PASSFLOAT( legsFrame ), torsoAnim,
+		PASSFLOAT( torsoFrame ) );
 }
 
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName ) {

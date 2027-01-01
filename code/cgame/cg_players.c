@@ -2285,10 +2285,8 @@ void CG_Player( centity_t *cent ) {
 	ci = &cgs.clientinfo[ clientNum ];
 
 #ifdef STANDALONE
-	// other players are CoD models; your own body is drawn by the client
-	if ( cent->currentState.number != cg.snap->ps.clientNum ) {
-		CG_DrawCharacter( cent );
-	}
+	// players are CoD models; your own body is drawn by the client
+	CG_DrawCharacter( cent );
 	return;
 #endif
 

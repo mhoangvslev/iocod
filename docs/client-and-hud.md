@@ -11,20 +11,38 @@
 
 ## Other players
 
-The server runs the stock character scripts, so it knows what each player is made of: `setModel` for the body, `attach` for head, helmet and gear, and the weapon file's `worldModel` for the current weapon slot. It publishes this per client in the `CS_CHARACTERS` configstring (`bg_character.c`): one word per model, `<CS_MODELS index>[:<tag>]`, the body first.
+The server runs the stock character scripts, so it knows what each player is made of: `setModel` for the body, `attach` for head, helmet and gear, and the weapon file's `worldModel` for the current weapon slot. It publishes this per client in the `CS_CHARACTERS` configstring (`bg_character.c`): one word per model, `<CS_MODELS index>[:<tag>]`, the body first, then `@<weapon>:<weaponClass>`.
 
 The stock character scripts add webbing, pouches and canisters only when `g_useGear` is set (`character\_utility::useOptionalModels`). It defaults to 1: the stock game's third-person view shows that gear on a default listen server.
 
-cgame (`cg_character.c`) poses the body with a stock animation and skins every other model on that pose (`tr_xmodel_attach.c`):
+cgame (`cg_character.c`) poses the body with stock animations and skins every other model on that pose (`xpose.c`):
 
 - **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
 - **Named tag** (the weapon, `tag_weapon_right`): the root bone goes to that bone of the body.
 
 The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`). The local third-person path still takes them as positions.
 
-A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`).
+A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`), and each dead body another (`?<64 + entity number>`).
 
-Known gaps: standing idle (`pb_stand_alert`) whatever the player does, dead players are not drawn, no corpses, no shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` and `mp_foy` with a test client; compared with the stock game's third-person view of the same soldier: same stance, helmet and weapon hold.
+### Which animation
+
+`mp/playeranim.script` (the United Offensive one replaces the Call of Duty one) names the animation for each way of moving and for events. `bg_playeranim.c` parses it: `DEFINES` sets, `STATE COMBAT` with a list per movement type, and `EVENTS`. The first block whose conditions all hold wins; conditions are separated by commas, values joined by `AND` are alternatives, and several command lines in a block are a choice. There is no `playeranimtypes` file and the weapon files have no key for it: the conditions are the weapon's name and `weaponClass`, `weapon_position` (hip or ads), `strafing`, `movetype`, and `mounted`, `vehicle` and `firing`, which never match yet.
+
+cgame picks the movement type from the entity:
+
+- **Stance** comes from `eFlags`. This changes what the protocol means: three bits that no CoD1 player used are `EF_CROUCHING` (was `EF_TICKING`, `0x2`), `EF_PRONE` (was `EF_KAMIKAZE`, `0x200`) and `EF_ADS` (was `EF_MOVER_STOP`, `0x400`; set while aiming or walking). The wire format is unchanged, and the server sets them (`BG_PlayerStanceFlags`).
+- **Direction and speed** come from the velocity against the view yaw. Under 10 units a second is idle. A player aiming walks, otherwise runs; prone only crawls. The script never strafes a player moving backwards. The angles that split forward, back and strafe are iocod's choice, not measured.
+- **Jump and land**: leaving the ground going up plays `jump` (`jumpbk` when backing up), held on its last frame until the ground, then `land` for the script's `duration`. A fall longer than 0.3 s lands too.
+
+The server is to pose the same skeleton for hit detection, so none of this depends on the renderer or cgame: parsing, selection, the jump, landing and death rules (`BG_PlayerAnimTrack`, `BG_PlayerAnimPose`, `BG_PlayerAnimDeath`) are in `bg_playeranim.c`, the bone math in `qcommon/xpose.c`, and the game module builds both. Reading the model and animation files is still in the renderer.
+
+A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`) keys `bip01 spine` and everything below it in the skeleton, so that subtree takes the torso pose (`XModel_MergeTorso`).
+
+### Death
+
+The server sets one of three death animation numbers before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries it and the stance. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death). A body whose death was not seen is drawn lying, on the last frame.
+
+Known gaps: firing, reloading, weapon switching, melee and pain are not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.

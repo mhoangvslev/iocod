@@ -7,26 +7,13 @@ Included by tr_model_xmodel.c and tr_model_xanim.c.
 */
 #pragma once
 #include <math.h>
+#include "../qcommon/xpose.h"
 
 /* ===========================================================================
    Constants
    =========================================================================== */
 
-#define XMODEL_MAX_BONES    256
 #define COD1_XMODEL_VERSION 0x0E
-
-/* ===========================================================================
-   Bone type (bind pose or evaluated animation pose)
-   =========================================================================== */
-
-typedef struct {
-    int    parent;      /* -1 = root */
-    char   name[64];    /* bone name */
-    vec3_t lTrans;      /* local translation */
-    vec4_t lRot;        /* local rotation [w,x,y,z] (Hamilton) */
-    vec3_t wTrans;      /* world translation (computed) */
-    vec4_t wRot;        /* world rotation (computed) */
-} xmBone_t;
 
 /* ===========================================================================
    Per-bone collision bounds (XBoneInfo from CoD)
@@ -179,28 +166,6 @@ static inline void xmR_quat( xmR_t *r, vec4_t q )
    Quaternion math  (Hamilton: q = [w, x, y, z])
    =========================================================================== */
 
-/* out = a * b */
-static inline void Quat_Mul( const vec4_t a, const vec4_t b, vec4_t out )
-{
-    out[0] = a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3];
-    out[1] = a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2];
-    out[2] = a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1];
-    out[3] = a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0];
-}
-
-/* out = rotate v by unit quaternion q */
-static inline void Quat_RotVec( const vec4_t q, const vec3_t v, vec3_t out )
-{
-    float qw = q[0], qx = q[1], qy = q[2], qz = q[3];
-    float vx = v[0], vy = v[1], vz = v[2];
-    float tx = 2.0f * ( qy*vz - qz*vy );
-    float ty = 2.0f * ( qz*vx - qx*vz );
-    float tz = 2.0f * ( qx*vy - qy*vx );
-    out[0] = vx + qw*tx + qy*tz - qz*ty;
-    out[1] = vy + qw*ty + qz*tx - qx*tz;
-    out[2] = vz + qw*tz + qx*ty - qy*tx;
-}
-
 /* Spherical linear interpolation between two unit quaternions, t in [0,1] */
 static inline void Quat_Slerp( const vec4_t a, const vec4_t b, float t, vec4_t out )
 {
@@ -288,10 +253,6 @@ typedef struct {
    Shared function declarations (defined in tr_model_xanim.c)
    =========================================================================== */
 
-/* Re-compute world transforms for all bones from their local transforms.
- * Traverses the parent chain; parent indices must be < i for correct results. */
-void XModel_ComputeWorldBones( xmBone_t *bones, int numBones );
-
 /* Store a copy of the bind-pose bones for a loaded xmodel.
  * Called by R_RegisterXModel after xmodelparts is parsed. */
 void R_StoreXModelBindPose( qhandle_t modelHandle,
@@ -350,11 +311,3 @@ int  R_XAnimNumFrames( qhandle_t animHandle );
 int  R_XAnimFramerate( qhandle_t animHandle );
 
 #endif /* TR_LOCAL_H */
-
-// tr_xmodel_attach.c: place a model's bones on a posed parent skeleton
-void XModel_AttachBones( const xmBone_t *parent, int numParent,
-                         xmBone_t *child, int numChild, const char *tag );
-// tr_xmodel_attach.c: a player animation applied to a bind pose (local transforms)
-void XModel_OffsetPose( const xmBone_t *bind, int numBones,
-                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
-                        int anim, float frame, xmBone_t *out );
