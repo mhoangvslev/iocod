@@ -1893,12 +1893,11 @@ void CG_AssetCache( void ) {
 #ifdef STANDALONE
 // the stance item's figures, and the white ones the stamina gauge cuts from
 static void CG_RegisterStanceShaders( void ) {
-	static const char *names[CG_NUM_STANCES] = { "Stand", "Crouch", "Prone", "Sprint" };
 	int i;
 
 	for ( i = 0; i < CG_NUM_STANCES; i++ ) {
-		cgs.cod1Stance[i] = trap_R_RegisterShaderNoMip( va( "gfx/hud/hudStance%s", names[i] ) );
-		cgs.cod1Fatigue[i] = trap_R_RegisterShaderNoMip( va( "gfx/hud/hudFatigue%s", names[i] ) );
+		cgs.cod1Stance[i] = trap_R_RegisterShaderNoMip( CG_StanceShader( i, qfalse ) );
+		cgs.cod1Fatigue[i] = trap_R_RegisterShaderNoMip( CG_StanceShader( i, qtrue ) );
 	}
 	// Call of Duty without United Offensive names them like this, and cannot sprint
 	if ( !cgs.cod1Stance[CG_STANCE_STAND] ) {

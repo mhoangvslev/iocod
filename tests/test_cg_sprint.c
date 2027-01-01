@@ -11,6 +11,13 @@ static void TheStanceShowsTheSprint(void) {
 	CHECK(CG_Stance(PMF_SPRINTING) == CG_STANCE_SPRINT);
 }
 
+// the names the stock hud shaders have, without a folder
+static void TheFiguresAreTheStockShaders(void) {
+	CHECK(!strcmp(CG_StanceShader(CG_STANCE_STAND, qfalse), "hudStanceStand"));
+	CHECK(!strcmp(CG_StanceShader(CG_STANCE_SPRINT, qfalse), "hudStanceSprint"));
+	CHECK(!strcmp(CG_StanceShader(CG_STANCE_PRONE, qtrue), "hudFatigueProne"));
+}
+
 static void TheGaugeDrainsFromTheTop(void) {
 	float y = 400, h = 40, t1 = -1;
 
@@ -51,6 +58,7 @@ static void OnlyASprintWinds(void) {
 
 int main(void) {
 	TheStanceShowsTheSprint();
+	TheFiguresAreTheStockShaders();
 	TheGaugeDrainsFromTheTop();
 	BreathingStartsBelowHalfAndLastsUntilRested();
 	OnlyASprintWinds();

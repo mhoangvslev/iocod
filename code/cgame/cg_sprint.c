@@ -16,6 +16,12 @@ cgStance_t CG_Stance( int pmFlags ) {
 	return ( pmFlags & PMF_DUCKED ) ? CG_STANCE_CROUCH : CG_STANCE_STAND;
 }
 
+const char *CG_StanceShader( cgStance_t stance, qboolean fatigue ) {
+	static const char *names[CG_NUM_STANCES] = { "Stand", "Crouch", "Prone", "Sprint" };
+
+	return va( "hud%s%s", fatigue ? "Fatigue" : "Stance", names[stance] );
+}
+
 void CG_FatigueGauge( float sprintFatigue, float *y, float *h, float *t1 ) {
 	float left = 1.0f - Com_Clamp( 0.0f, 1.0f, sprintFatigue );
 

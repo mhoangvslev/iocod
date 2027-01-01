@@ -15,6 +15,9 @@ typedef enum {
 
 cgStance_t CG_Stance( int pmFlags );
 
+// The shader of a figure, or of the white one the stamina gauge cuts from
+const char *CG_StanceShader( cgStance_t stance, qboolean fatigue );
+
 // Cuts the fatigue figure down to what is left of the sprint, from the bottom up:
 // moves y, shortens h and gives the top texture coordinate
 void CG_FatigueGauge( float sprintFatigue, float *y, float *h, float *t1 );

@@ -40,7 +40,7 @@ Choices made where nothing was measured: diagonal speeds combine the backwards a
 
 From stock `ui_mp/hud.menu`, the sound aliases and `uo_cgame_mp_x86.dll`, read and not run. The HUD has no separate stamina bar: the stance item (`CG_PLAYER_STANCE`) is both.
 
-- The figure is `gfx/hud/hudStance<Stand|Crouch|Prone|Sprint>`, the running man while sprinting.
+- The figure is the shader `hudStance<Stand|Crouch|Prone|Sprint>` (no folder; `scripts/gmi_hud.shader`), the running man while sprinting.
 - Over it the white `hudFatigue<...>` of the same pose shows the stamina left, cut off from the top down.
 - A sprinting step plays `step_sprint_<surface>` and `gear_rattle_sprint` together. The stride is longer, so steps come about as often as running (retail about every 382 ms, inferred).
 - Spending more than half while sprinting leaves the player winded until fully rested: `fatigue_breath` every 1.7 s. This is worked out in cgame (`cg_sprint.c`), so the protocol does not carry it.
