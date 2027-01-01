@@ -1,6 +1,6 @@
 # Effects
 
-Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). Script effects are drawn (see below); muzzle flashes and impacts are not.
+Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). Script effects are drawn (see below); impacts and your own muzzle flash too (see below).
 
 ## File format
 
@@ -69,11 +69,15 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 ## Bullet impacts
 
 - A bullet plays `bullet_<weaponClass>_normal` from the impact tables where it hits (`G_FxBulletImpact`, `tests/test_script_fx.c`), through the same event as `playfx`. Multiplayer weapon files have no key that names the type: the mapping from class is inferred from the names, and `turret` is taken as `hmg` without evidence.
-- Not done: the `_reflect` rows (empty for most surfaces), and muzzle flashes and shell ejection, which belong on the `tag_flash` and `tag_brass` bones.
+- Not done: the `_reflect` rows (empty for most surfaces), other players' muzzle flashes, and shell ejection, which belongs on the `tag_brass` bone.
 
 ## Marks
 
 A `Decal` primitive leaves a mark on the surface the effect was played on, facing the effect's direction: bullet holes come from the bullet impact effects, scorch marks from the explosion effects. Its `size` is the mark's radius, its `life` how long it stays (20 to 30 seconds in the stock effects), and `rotation` and `alpha` apply once. The stock scripts for them (`fxshaders/impact.shader`) use `polygonOffset2`, which iocod treats as `polygonOffset`; their `perlight` stage (dynamic lights) is skipped, and `cullRange` is not applied. The mark list holds 256 polygons, after which the oldest go; how many marks retail keeps has not been measured.
 
 Marks need the renderer to find the surfaces under them. In a CoD map every surface is a triangle soup and every leaf of the tree lists every surface, so the renderer checks each surface's bounds against the mark and marks triangles whatever `r_marksOnTriangleMeshes` says (`tests/test_marks.c`).
+
+## Muzzle flash
+
+Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn; lights and child effects are not, so a shot does not light the room. Not yet drawn: `worldFlashEffect` (other players' weapons), a flash on vehicle and mounted guns, and `shellEjectEffect`, which uses 3D models.
 

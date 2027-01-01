@@ -171,3 +171,13 @@ void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, in
 	}
 	particle->born = time + (int)( prim->delay.min + ( prim->delay.max - prim->delay.min ) * index / count );
 }
+
+void FX_Place( fxState_t *state, const vec3_t origin, vec3_t axis[3] ) {
+	vec3_t	local;
+
+	VectorCopy( state->origin, local );
+	ToWorld( local, axis, state->origin );
+	VectorAdd( state->origin, origin, state->origin );
+	VectorCopy( state->velocity, local );
+	ToWorld( local, axis, state->velocity );
+}

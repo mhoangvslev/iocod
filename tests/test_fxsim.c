@@ -167,7 +167,19 @@ static void TestEvenDistribution(void) {
 	CHECK(p.born == 595);
 }
 
+// an effect kept on a bone (a muzzle flash on the gun) is moved to where the bone is now
+static void TestPlace(void) {
+	vec3_t at = { 10, 20, 30 };
+	vec3_t turned[3] = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };	// facing +y
+	fxState_t state = { { 4, 1, 2 }, { 5, 0, 0 } };
+
+	FX_Place(&state, at, turned);
+	CHECK(state.origin[0] == 9 && state.origin[1] == 24 && state.origin[2] == 32);
+	CHECK(state.velocity[0] == 0 && state.velocity[1] == 5 && state.velocity[2] == 0);
+}
+
 int main(void) {
+	TestPlace();
 	TestEvenDistribution();
 	TestNames();
 	TestCountAndLife();

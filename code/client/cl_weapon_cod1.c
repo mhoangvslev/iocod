@@ -23,6 +23,7 @@ Cvars:
 ===========================================================================
 */
 #include "client.h"
+#include "cl_flash.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
@@ -412,6 +413,7 @@ static void FireRound( qboolean inAds )
         CL_BoltSoundQueue( cl.snap.ps.clientNum, cl_weapon.def.rechamberSound, NULL,
             cls.realtime + BG_WeaponBoltDelayMsec( &cl_weapon.def ) );
     }
+    CL_FlashFire( cl_weapon.def.viewFlashEffect, cl.serverTime );
 
     {
         float rnd[4];
@@ -1086,6 +1088,20 @@ void CL_DrawViewModel( stereoFrame_t stereo )
          !( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) &&
             BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) )
         AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis );
+
+    {
+        orientation_t tag;
+        vec3_t        flashOrigin, flashAxis[3];
+
+        if ( cl_weapon.gunModel && re.LerpTag( &tag, cl_weapon.gunModel, 0, 0, 0.0f, "tag_flash" ) ) {
+            VectorCopy( modelOrigin, flashOrigin );
+            VectorMA( flashOrigin, tag.origin[0], entityAxis[0], flashOrigin );
+            VectorMA( flashOrigin, tag.origin[1], entityAxis[1], flashOrigin );
+            VectorMA( flashOrigin, tag.origin[2], entityAxis[2], flashOrigin );
+            MatrixMultiply( tag.axis, entityAxis, flashAxis );
+            CL_FlashAdd( flashOrigin, flashAxis, refdef.viewaxis, cl.serverTime );
+        }
+    }
 
     re.RenderScene( &refdef );
 }

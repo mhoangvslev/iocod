@@ -44,3 +44,6 @@ void FX_EffectPath( const char *name, char *out, int outSize );
 // The shader of a name in a shader list: the script of that name, as the stock effects have
 // it, else the image of that name, "$b/" blended by its alpha or "$a/" added
 int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( const char *name ) );
+
+// Takes a state reckoned in the frame of a bone, effect direction x, to the world
+void FX_Place( fxState_t *state, const vec3_t origin, vec3_t axis[3] );
