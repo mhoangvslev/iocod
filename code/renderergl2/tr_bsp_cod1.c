@@ -20,6 +20,8 @@ extern byte     *fileBase;
 void R_ColorShiftLightingBytes( byte in[4], byte out[4] );
 void R_SetParent( mnode_t *node, mnode_t *parent );
 void R_LoadEntities( lump_t *l );
+#define MAX_SPAWN_VARS 64
+qboolean R_ParseSpawnVars( char *spawnVarChars, int maxSpawnVarChars, int *numSpawnVars, char *spawnVars[MAX_SPAWN_VARS][2] );
 
 /* -------------------------------------------------------------------------
    Helpers
@@ -386,6 +388,135 @@ static void R_LoadEntitiesCod1( const byte *base ) {
 }
 
 /* -------------------------------------------------------------------------
+   Static models
+
+   misc_model props are only in the entity string. The server does not send
+   them, so place them in the world here.
+   ------------------------------------------------------------------------- */
+
+/*
+ * One pass over the entities. With out == NULL it only counts the surfaces.
+ */
+static int R_AddCod1StaticModels( msurface_t *out, int *numProps, int *numMissing ) {
+	char	chars[4096];
+	char	*vars[MAX_SPAWN_VARS][2];
+	int		numVars, numSurfs = 0;
+
+	*numProps = *numMissing = 0;
+	s_worldData.entityParsePoint = s_worldData.entityString;
+
+	while ( R_ParseSpawnVars( chars, sizeof( chars ), &numVars, vars ) ) {
+		const char	*classname = "", *name = "", *targetname = "";
+		vec3_t		origin = { 0 }, angles = { 0 }, scale = { 1, 1, 1 }, scaleVec = { 0 };
+		vec3_t		axis[3];
+		model_t		*model;
+		mdvModel_t	*mdv;
+		int			i, j;
+
+		for ( i = 0; i < numVars; i++ ) {
+			const char *key = vars[i][0], *value = vars[i][1];
+
+			if ( !Q_stricmp( key, "classname" ) ) {
+				classname = value;
+			} else if ( !Q_stricmp( key, "model" ) ) {
+				name = value;
+			} else if ( !Q_stricmp( key, "targetname" ) ) {
+				targetname = value;
+			} else if ( !Q_stricmp( key, "origin" ) ) {
+				sscanf( value, "%f %f %f", &origin[0], &origin[1], &origin[2] );
+			} else if ( !Q_stricmp( key, "angles" ) ) {
+				sscanf( value, "%f %f %f", &angles[PITCH], &angles[YAW], &angles[ROLL] );
+			} else if ( !Q_stricmp( key, "angle" ) ) {
+				angles[YAW] = atof( value );
+			} else if ( !Q_stricmp( key, "modelscale" ) ) {
+				VectorSet( scale, atof( value ), atof( value ), atof( value ) );
+			} else if ( !Q_stricmp( key, "modelscale_vec" ) ) {
+				sscanf( value, "%f %f %f", &scaleVec[0], &scaleVec[1], &scaleVec[2] );
+			}
+		}
+
+		// the same rule as SP_static_model: named props are server entities
+		if ( ( Q_stricmp( classname, "misc_model" ) && Q_stricmp( classname, "misc_gamemodel" ) )
+			|| targetname[0] || !name[0] ) {
+			continue;
+		}
+		if ( scaleVec[0] && scaleVec[1] && scaleVec[2] ) {
+			VectorCopy( scaleVec, scale );
+		}
+
+		model = R_GetModelByHandle( RE_RegisterModel( name ) );
+		mdv = model->type == MOD_MESH ? model->mdv[0] : NULL;
+		if ( !mdv ) {
+			(*numMissing)++;
+			continue;
+		}
+		(*numProps)++;
+
+		AnglesToAxis( angles, axis );
+		for ( i = 0; i < 3; i++ ) {
+			VectorScale( axis[i], scale[i], axis[i] );
+		}
+
+		for ( i = 0; i < mdv->numSurfaces; i++, numSurfs++ ) {
+			mdvSurface_t		*mesh = &mdv->surfaces[i];
+			msurface_t			*surf;
+			srfStaticModel_t	*prop;
+
+			if ( !out ) {
+				continue;
+			}
+			surf = &out[numSurfs];
+			prop = ri.Hunk_Alloc( sizeof( *prop ), h_low );
+			prop->surfaceType = SF_STATICMODEL;
+			prop->mesh = mesh;
+			VectorCopy( origin, prop->origin );
+			AxisCopy( axis, prop->axis );
+
+			surf->data = (surfaceType_t *)prop;
+			surf->shader = tr.shaders[ mesh->shaderIndexes[0] ];
+			surf->cullinfo.type = CULLINFO_BOX;
+			ClearBounds( surf->cullinfo.bounds[0], surf->cullinfo.bounds[1] );
+			for ( j = 0; j < mesh->numVerts; j++ ) {
+				const float	*v = mesh->verts[j].xyz;
+				vec3_t		point;
+
+				VectorMA( origin, v[0], axis[0], point );
+				VectorMA( point, v[1], axis[1], point );
+				VectorMA( point, v[2], axis[2], point );
+				AddPointToBounds( point, surf->cullinfo.bounds[0], surf->cullinfo.bounds[1] );
+			}
+		}
+	}
+
+	s_worldData.entityParsePoint = s_worldData.entityString;
+	return numSurfs;
+}
+
+static void R_LoadCod1StaticModels( void ) {
+	msurface_t	*surfaces;
+	int			numProps, numMissing, count, total;
+
+	count = R_AddCod1StaticModels( NULL, &numProps, &numMissing );
+	if ( count ) {
+		total = s_worldData.numsurfaces + count;
+
+		// the new surfaces go after the BSP's, which keep their indices
+		surfaces = ri.Hunk_Alloc( total * sizeof( *surfaces ), h_low );
+		Com_Memcpy( surfaces, s_worldData.surfaces, s_worldData.numsurfaces * sizeof( *surfaces ) );
+		R_AddCod1StaticModels( surfaces + s_worldData.numsurfaces, &numProps, &numMissing );
+
+		s_worldData.surfaces            = surfaces;
+		s_worldData.numsurfaces         = total;
+		s_worldData.surfacesViewCount   = ri.Hunk_Alloc( total * sizeof( *s_worldData.surfacesViewCount ), h_low );
+		s_worldData.surfacesDlightBits  = ri.Hunk_Alloc( total * sizeof( *s_worldData.surfacesDlightBits ), h_low );
+		s_worldData.surfacesPshadowBits = ri.Hunk_Alloc( total * sizeof( *s_worldData.surfacesPshadowBits ), h_low );
+	}
+
+	ri.Printf( PRINT_ALL, "...placed %d static models (%d surfaces, %d models missing)\n",
+		numProps, count, numMissing );
+}
+
+/* -------------------------------------------------------------------------
    Submodels – GL2 bmodel_t uses int firstSurface/numSurfaces indices
    ------------------------------------------------------------------------- */
 static void R_LoadSubmodelsCod1( const byte *base ) {
@@ -628,6 +759,7 @@ void R_LoadCod1WorldMap( const byte *base ) {
 	R_LoadSubmodelsCod1  ( base );
 	R_LoadVisibilityCod1 ( base );
 	R_LoadEntitiesCod1   ( base );
+	R_LoadCod1StaticModels();
 
 	ri.Printf( PRINT_ALL, "CoD1 map loaded: %d trianglesoups, %d cullgroups, %d cells\n",
 		s_worldData.numsurfaces, s_worldData.numCod1CullGroups, s_worldData.numCod1Cells );

@@ -3,6 +3,7 @@ Ray tracing spike: draws one exported CoD map with Vulkan ray queries and a time
 Not part of the game. See docs/ray-tracing-spike.md.
 
     rtspike <scene.rts> [--hour H] [--pos x y z] [--angles pitch yaw] [--baked] [--no-bounce] [--no-bumps]
+            [--no-gloss] [--no-occlusion] [--no-parallax]
             [--size W H] [--shot out.ppm] [--samples N]
 */
 #include <math.h>
@@ -26,6 +27,9 @@ Not part of the game. See docs/ray-tracing-spike.md.
 #define HFOV 80.0f
 #define FLAG_BOUNCE 1
 #define FLAG_BUMPS 2
+#define FLAG_SPECULAR 4
+#define FLAG_OCCLUSION 8
+#define FLAG_PARALLAX 16
 #define WINDOW_SAMPLES 4		// per displayed frame, against grain
 
 static void Die(const char *what) {
@@ -968,6 +972,12 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const scene_t *s, cons
 				view.flags ^= FLAG_BOUNCE;
 			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_n)
 				view.flags ^= FLAG_BUMPS;
+			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_g)
+				view.flags ^= FLAG_SPECULAR;
+			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_o)
+				view.flags ^= FLAG_OCCLUSION;
+			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_p)
+				view.flags ^= FLAG_PARALLAX;
 			if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
 				sliding = e.button.y > windowH - 44;
 			if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT)
@@ -1038,12 +1048,14 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const scene_t *s, cons
 
 		frames++;
 		if (now - titled >= 500) {
-			char title[128];
+			char title[192];
 
-			snprintf(title, sizeof(title), "rtspike | %02d:%02d | %s | bounce %s | bumps %s | %.0f fps",
+			snprintf(title, sizeof(title), "rtspike | %02d:%02d | %s | bounce %s | bumps %s | gloss %s | occlusion %s | parallax %s | %.0f fps",
 				(int)view.hour % 24, (int)(fmodf(view.hour, 1) * 60),
 				view.baked ? "baked lightmaps" : "ray traced",
-				view.flags & FLAG_BOUNCE ? "on" : "off", view.flags & FLAG_BUMPS ? "on" : "off", frames * 1000.0f / (now - titled));
+				view.flags & FLAG_BOUNCE ? "on" : "off", view.flags & FLAG_BUMPS ? "on" : "off",
+				view.flags & FLAG_SPECULAR ? "on" : "off", view.flags & FLAG_OCCLUSION ? "on" : "off",
+				view.flags & FLAG_PARALLAX ? "on" : "off", frames * 1000.0f / (now - titled));
 			SDL_SetWindowTitle(window, title);
 			printf("%s  pos %.0f %.0f %.0f angles %.0f %.0f\n", title, view.pos[0], view.pos[1],
 				view.pos[2], view.pitch, view.yaw);
@@ -1066,7 +1078,7 @@ int main(int argc, char **argv) {
 	image_t accum, picture;
 	int a, havePos = 0, haveAngles = 0, haveHour = 0;
 
-	view.flags = FLAG_BOUNCE | FLAG_BUMPS;
+	view.flags = FLAG_BOUNCE | FLAG_BUMPS | FLAG_SPECULAR | FLAG_OCCLUSION | FLAG_PARALLAX;
 	setvbuf(stdout, NULL, _IONBF, 0);
 	SDL_SetMainReady();
 	for (a = 1; a < argc; a++) {
@@ -1094,6 +1106,12 @@ int main(int argc, char **argv) {
 			view.flags &= ~FLAG_BOUNCE;
 		} else if (!strcmp(argv[a], "--no-bumps")) {
 			view.flags &= ~FLAG_BUMPS;
+		} else if (!strcmp(argv[a], "--no-gloss")) {
+			view.flags &= ~FLAG_SPECULAR;
+		} else if (!strcmp(argv[a], "--no-occlusion")) {
+			view.flags &= ~FLAG_OCCLUSION;
+		} else if (!strcmp(argv[a], "--no-parallax")) {
+			view.flags &= ~FLAG_PARALLAX;
 		} else {
 			path = argv[a];
 		}

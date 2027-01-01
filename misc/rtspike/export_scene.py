@@ -128,11 +128,11 @@ def write_bmp(width, height, rgba):
 
 
 def read_bmp(data):
-    """(width, height, RGBA) of a 24 or 32 bit BMP with the usual BGR order."""
-    offset = struct.unpack_from('<I', data, 10)[0]
+    """(width, height, RGBA) of a 24 or 32 bit BMP with the usual BGR order, or of an 8 bit one."""
+    offset, header = struct.unpack_from('<2I', data, 10)
     width, height, _, bits = struct.unpack_from('<iiHH', data, 18)
-    if data[:2] != b'BM' or bits not in (24, 32):
-        raise ValueError('not a 24 or 32 bit BMP')
+    if data[:2] != b'BM' or bits not in (8, 24, 32):
+        raise ValueError('not an 8, 24 or 32 bit BMP')
     size = bits // 8
     padded = (width * size + 3) & ~3
     rgba = bytearray(b'\xff') * (width * abs(height) * 4)
@@ -140,16 +140,26 @@ def read_bmp(data):
         start = offset + (abs(height) - 1 - y if height > 0 else y) * padded
         row = data[start:start + width * size]
         for channel in range(3):
-            rgba[y * width * 4 + channel:(y + 1) * width * 4:4] = row[2 - channel::size]
+            if bits == 8:  # an index into the palette that follows the header
+                table = data[14 + header + 2 - channel:offset:4].ljust(256, b'\0')
+                values = row.translate(table)
+            else:
+                values = row[2 - channel::size]
+            rgba[y * width * 4 + channel:(y + 1) * width * 4:4] = values
     return width, abs(height), bytes(rgba)
 
 
-def add_normal_maps(scene, laigter):
-    """Append a normal map for every texture in use; a material's flags name it from bit 8 up.
+MAPS = 'nsop'  # normal, specular, occlusion, parallax (height)
 
-    laigter(inputs, outputs) turns each picture in one folder into <name>_n in the other."""
+
+def add_material_maps(scene, laigter):
+    """Append Laigter's four maps for every texture in use, one after the other in MAPS order;
+    a material's flags name the first from bit 8 up.
+
+    laigter(inputs, outputs) turns each picture in one folder into <name>_n, _s, _o and _p in
+    the other."""
     used = sorted({m['texture'] for m in scene['materials'] if m['texture']})
-    normal_of = {}
+    first_of = {}
     with tempfile.TemporaryDirectory() as folder:
         inputs, outputs = os.path.join(folder, 'in'), os.path.join(folder, 'out')
         os.mkdir(inputs)
@@ -165,21 +175,22 @@ def add_normal_maps(scene, laigter):
                 out.write(data)
         laigter(inputs, outputs)
         for index in used:
-            jpeg = scene['textures'][index]['format'] == JPEG
-            path = os.path.join(outputs, f"t{index}_n.{'jpg' if jpeg else 'bmp'}")
-            if not os.path.exists(path):
+            extension = 'jpg' if scene['textures'][index]['format'] == JPEG else 'bmp'
+            paths = [os.path.join(outputs, f't{index}_{kind}.{extension}') for kind in MAPS]
+            if not all(map(os.path.exists, paths)):
                 continue
-            with open(path, 'rb') as source:
-                data = source.read()
-            if jpeg:
-                normal = {'width': 0, 'height': 0, 'format': JPEG, 'data': data}
-            else:
-                width, height, rgba = read_bmp(data)
-                normal = {'width': width, 'height': height, 'format': RGBA8, 'data': rgba}
-            normal_of[index] = len(scene['textures'])
-            scene['textures'].append(normal)
+            first_of[index] = len(scene['textures'])
+            for path in paths:
+                with open(path, 'rb') as source:
+                    data = source.read()
+                if extension == 'jpg':
+                    made = {'width': 0, 'height': 0, 'format': JPEG, 'data': data}
+                else:
+                    width, height, rgba = read_bmp(data)
+                    made = {'width': width, 'height': height, 'format': RGBA8, 'data': rgba}
+                scene['textures'].append(made)
     for material in scene['materials']:
-        material['flags'] |= normal_of.get(material['texture'], 0) << 8
+        material['flags'] |= first_of.get(material['texture'], 0) << 8
 
 
 def run_laigter(program):
@@ -189,7 +200,7 @@ def run_laigter(program):
         environment = dict(os.environ)
         if os.name != 'nt':
             environment.setdefault('QT_QPA_PLATFORM', 'offscreen')  # no window needed
-        subprocess.run([os.path.abspath(program), '--no-gui', '-d', inputs, '-n', '-r', preset,
+        subprocess.run([os.path.abspath(program), '--no-gui', '-d', inputs, '-n', '-c', '-o', '-p', '-r', preset,
                         '-l', outputs, '--flatten'], check=True, env=environment,
                        stdout=subprocess.DEVNULL)
 
@@ -325,13 +336,13 @@ def main():
     parser.add_argument('--data', required=True, help='game folder holding main/ and uo/')
     parser.add_argument('map')
     parser.add_argument('output')
-    parser.add_argument('--laigter', help='the laigter program, to add normal maps')
+    parser.add_argument('--laigter', help='the laigter program, to add material maps')
     args = parser.parse_args()
     folders = [os.path.join(args.data, f) for f in ('main', 'uo')]
     read, names = open_game([f for f in folders if os.path.isdir(f)])
     scene = build_scene(read, names, args.map)
     if args.laigter:
-        add_normal_maps(scene, run_laigter(args.laigter))
+        add_material_maps(scene, run_laigter(args.laigter))
     with open(args.output, 'wb') as out:
         out.write(pack_scene(scene))
     print(f"{args.map}: {len(scene['opaque'])} opaque and {len(scene['blend'])} blended "

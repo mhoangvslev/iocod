@@ -2,3 +2,7 @@
 EnhanceHeight 	180
 Tile 	1
 BumpHeight 	0
+ParallaxType	1
+OcclusionDistanceMode 	0
+OcclusionThresh 	255
+OcclusionContrast 	500

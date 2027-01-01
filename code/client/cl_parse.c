@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cl_parse.c  -- parse a message received from the server
 
 #include "client.h"
+#include "cl_systeminfo.h"
 
 char *svc_strings[256] = {
 	"svc_bad",
@@ -396,6 +397,14 @@ void CL_SystemInfoChanged( void ) {
 			break;
 		}
 		
+		if(!CL_SystemInfoCvarAllowed(key))
+		{
+			// a listen server also sends the client's own systeminfo cvars back
+			if(strcmp(Cvar_VariableString(key), value))
+				Com_Printf(S_COLOR_YELLOW "WARNING: server is not allowed to set %s=%s\n", key, value);
+			continue;
+		}
+
 		// ehw!
 		if (!Q_stricmp(key, "fs_game"))
 		{

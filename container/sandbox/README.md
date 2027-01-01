@@ -2,8 +2,7 @@
 
 Run iocod, or the stock game, in a container: it has its own display, mouse,
 keyboard and (silent) sound, so a test never takes over your desktop. Needs
-Docker (Docker Desktop on Windows) and Python 3. The idea comes from
-CoD-Remastered's `codsandbox`.
+Docker (Docker Desktop on Windows) and Python 3.
 
 ```sh
 python sandbox.py up one --data D:/Games/CoD --map mp_foy   # builds, then starts

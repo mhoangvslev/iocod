@@ -665,6 +665,20 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	}
 
+	case EV_STEP_VIEW:		// smooth out stairs, up and down
+		DEBUGNAME("EV_STEP_VIEW");
+		if ( clientNum != cg.predictedPlayerState.clientNum ) {
+			break;
+		}
+		// if we are interpolating, we don't need to smooth steps
+		if ( cg.demoPlayback || (cg.snap->ps.pm_flags & PMF_FOLLOW) ||
+			cg_nopredict.integer || cg_synchronousClients.integer ) {
+			break;
+		}
+		cg.stepChange = BG_StepViewAdd( cg.stepChange, cg.time - cg.stepTime, es->eventParm - 128 );
+		cg.stepTime = cg.time;
+		break;
+
 	case EV_JUMP_PAD:
 		DEBUGNAME("EV_JUMP_PAD");
 //		CG_Printf( "EV_JUMP_PAD w/effect #%i\n", es->eventParm );

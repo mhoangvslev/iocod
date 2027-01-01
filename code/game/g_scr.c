@@ -34,6 +34,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -1674,8 +1675,11 @@ static int GScr_Meth_PlaceSpawnpoint( gsc_Context *ctx )
         return 0;
     }
 
-    VectorCopy( ent->s.origin, ent->s.pos.trBase );
-    VectorCopy( ent->s.origin, ent->r.currentOrigin );
+    if ( !G_PlaceSpawnpoint( ent->s.origin, ent->s.number, MASK_PLAYERSOLID,
+                             &ent->s.groundEntityNum ) ) {
+        G_Printf( "WARNING: spawn point at %s is in solid\n", vtos( ent->s.origin ) );
+    }
+    G_SetOrigin( ent, ent->s.origin );
     trap_LinkEntity( ent );
     return 0;
 }
@@ -2608,13 +2612,62 @@ static int GScr_Meth_DropItem( gsc_Context *ctx )
 }
 
 /*
- * CoD callback scripts call finishPlayerDamage(), but ioq3 already applies
- * damage before G_Scr_PlayerDamage is fired. Keep this as a no-op so damage
- * does not get applied twice.
+ * The scripts' iDFLAGS_* values (_callbacksetup.gsc) differ from ours above
+ * the first three bits: 0x08 is team protection, 0x10 all protection, and
+ * there is nothing for DAMAGE_NO_HITLOC.
+ */
+#define SCR_DAMAGE_NO_PROTECTION        0x10
+#define SCR_DAMAGE_SHARED               ( DAMAGE_RADIUS | DAMAGE_NO_ARMOR | DAMAGE_NO_KNOCKBACK )
+
+static int G_Scr_ToScriptDamageFlags( int dflags )
+{
+    int out = dflags & SCR_DAMAGE_SHARED;
+
+    if ( dflags & DAMAGE_NO_PROTECTION )      out |= SCR_DAMAGE_NO_PROTECTION;
+    return out;
+}
+
+static int g_scrDamageFinished;    /* counts finishPlayerDamage calls */
+
+/*
+ * self finishPlayerDamage(eInflictor, eAttacker, iDamage, iDFlags,
+ *                         sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc)
+ * The damage callback calls this to apply what it was told about, or a
+ * changed amount.  Not calling it blocks the damage.
  */
 static int GScr_Meth_FinishPlayerDamage( gsc_Context *ctx )
 {
-    (void)ctx;
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    gentity_t *inflictor, *attacker;
+    int damage, i, mod = MOD_UNKNOWN;
+    vec3_t dir = { 0, 0, 0 };
+
+    g_scrDamageFinished++;
+    if ( !ent || !ent->client || gsc_numargs( ctx ) < 5 ) {
+        return 0;
+    }
+
+    inflictor = G_Scr_GetEntityFromArg( ctx, 0 );
+    attacker = G_Scr_GetEntityFromArg( ctx, 1 );
+    damage = G_Scr_GetIntArg( ctx, 2, 0 );
+    if ( damage <= 0 ) {
+        return 0;
+    }
+    if ( gsc_get_type( ctx, 4 ) == GSC_TYPE_STRING ) {
+        const char *name = gsc_get_string( ctx, 4 );
+        for ( i = 0; i < MOD_NUM; i++ ) {
+            if ( !Q_stricmp( name, modNames[i] ) ) {
+                mod = i;
+                break;
+            }
+        }
+    }
+    if ( gsc_numargs( ctx ) > 7 && gsc_get_type( ctx, 7 ) == GSC_TYPE_VECTOR ) {
+        gsc_get_vec3( ctx, 7, dir );
+    }
+
+    G_ApplyDamage( ent, inflictor, attacker,
+                   VectorLengthSquared( dir ) > 0 ? dir : NULL, damage, mod );
     return 0;
 }
 
@@ -3251,7 +3304,8 @@ static int GScr_Fn_Print( gsc_Context *ctx )
     return 0;
 }
 
-/* Helper: build message from GSC args */
+/* Helper: build message from GSC args.  They are sent apart (\x15) so that the
+   client can translate them; a player is sent as their name. */
 static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize )
 {
     int  i, n = gsc_numargs( ctx );
@@ -3259,8 +3313,19 @@ static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize )
     int  offset = 0;
 
     buffer[ 0 ] = '\0';
-    for ( i = 0; i < n && offset < bufferSize - 1; i++ ) {
-        const char *arg = G_Scr_StringifyArg( ctx, i, buf, sizeof( buf ) );
+    for ( i = 0; i < n && offset < bufferSize - 2; i++ ) {
+        const gentity_t *ent = gsc_get_type( ctx, i ) == GSC_TYPE_OBJECT ?
+            G_Scr_GetEntityFromArg( ctx, i ) : NULL;
+        const char *arg;
+
+        if ( ent >= g_entities && ent < g_entities + MAX_CLIENTS && ent->client ) {
+            arg = ent->client->pers.netname;
+        } else {
+            arg = G_Scr_StringifyArg( ctx, i, buf, sizeof( buf ) );
+        }
+        if ( i ) {
+            buffer[ offset++ ] = '\x15';
+        }
         Q_strncpyz( buffer + offset, arg, bufferSize - offset );
         offset += strlen( buffer + offset );
     }
@@ -4710,6 +4775,9 @@ void G_Scr_Init( void )
     }
 
     G_Scr_GetGametypeString( gametype, sizeof( gametype ) );
+    // g_gametype holds Q3's numbers, clients need the script's name
+    trap_Cvar_Register( NULL, "g_scriptGametype", "", CVAR_SERVERINFO | CVAR_ROM );
+    trap_Cvar_Set( "g_scriptGametype", gametype );
 
     /*
      Script namespaces (no .gsc extension — the read_file callback adds it).
@@ -5043,6 +5111,25 @@ static void G_Scr_NotifyPlayer( int clientNum, const char *eventName, int numArg
     gsc_pop( g_scrCtx, 1 );
 }
 
+void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
+{
+    int clientNum, entNum, top;
+
+    /* an entity that no script has asked for has nothing waiting on it */
+    if ( !g_scrActive || !g_scrCtx ||
+         !G_Scr_GetEntityNum( trigger, &entNum ) || !g_scrEntityObjAlive[ entNum ] ||
+         !G_Scr_GetClientNumForEntity( player, &clientNum ) ||
+         g_scrPlayerRefs[ clientNum ] == GSC_NOREF ) {
+        return;
+    }
+
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, trigger );
+    gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
+    gsc_notify( g_scrCtx, top, "trigger", 1 );
+    gsc_pop( g_scrCtx, 1 );
+}
+
 void G_Scr_PlayerConnect( int clientNum )
 {
     if ( !g_scrActive || !g_scrCtx ) {
@@ -5327,7 +5414,7 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
  *                                sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc)
  * 9 args
  */
-void G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacker,
+qboolean G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacker,
                          int damage, int dflags, int mod, const char *weapon,
                          vec3_t point, vec3_t dir, int hitLoc )
 {
@@ -5336,10 +5423,10 @@ void G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacke
     float vdir[3] = { 0, 0, 0 };
 
     if ( !g_scrActive || !g_scrCtx ) {
-        return;
+        return qfalse;
     }
     if ( !g_scrCallbackFile[0] ) {
-        return;
+        return qfalse;
     }
 
     attackerNum = ( attacker && attacker->client )
@@ -5364,7 +5451,7 @@ void G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacke
     /* iDamage */
     gsc_add_int( g_scrCtx, damage );
     /* iDFlags */
-    gsc_add_int( g_scrCtx, dflags );
+    gsc_add_int( g_scrCtx, G_Scr_ToScriptDamageFlags( dflags ) );
     /* sMeansOfDeath */
     if ( mod >= 0 && mod < MOD_NUM ) {
         gsc_add_string( g_scrCtx, modNames[mod] );
@@ -5383,13 +5470,21 @@ void G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacke
     gsc_add_string( g_scrCtx, G_GetHitLocationString( hitLoc ) );
 
     {
-        int status = gsc_call( g_scrCtx, g_scrCallbackFile,
-                               "CodeCallback_PlayerDamage", 9 );
-        if ( status != GSC_OK && status != GSC_NOT_FOUND ) {
+        /* run it now, as the caller expects the damage to be done */
+        int finished = g_scrDamageFinished;
+        int status = gsc_call_now( g_scrCtx, g_scrCallbackFile,
+                                   "CodeCallback_PlayerDamage", 9 );
+        if ( status == GSC_NOT_FOUND ) {
+            return qfalse;
+        }
+        if ( status != GSC_OK ) {
             G_Printf( "GSC: error in CodeCallback_PlayerDamage (status %d)\n",
                       status );
+            /* a broken script must not make players invulnerable */
+            return g_scrDamageFinished != finished;
         }
     }
+    return qtrue;
 }
 
 #endif /* STANDALONE */

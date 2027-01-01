@@ -675,44 +675,39 @@ void CL_WeaponSetViewFov( void )
 }
 
 /*
- * CL_WeaponBobSway -- add movement bob and idle sway to the viewmodel.
+ * The swing of the weapon while walking, which turns it against the view.
+ * cgame works it out from the walk cycle; sights reduce it by adsBobFactor.
+ */
+static void CL_WeaponWalkSwing( vec3_t gunAngles )
+{
+    vec3_t  swing;
+    float   scale = 1.0f - ( 1.0f - cl_weapon.def.adsBobFactor ) * cl_weapon.adsFrac;
+
+    if ( sscanf( Cvar_VariableString( "cg_gunBob" ), "%f %f %f",
+                 &swing[PITCH], &swing[YAW], &swing[ROLL] ) == 3 ) {
+        VectorMA( gunAngles, scale, swing, gunAngles );
+    }
+}
+
+/*
+ * CL_WeaponSway -- add idle sway to the viewmodel.
  *
  * Reference: GAME_MP_.c BG_CalculateWeaponPosition_Sway / BG_CalculateWeaponAngles
  *
- * Bob: sinusoidal position offset driven by player speed (footstep cycle).
  * Sway: slow sine-based idle drift scaled by weapon def sway parameters.
- * Both scale down when ADS is active (adsBobFactor).
+ * It scales down when ADS is active (adsBobFactor).
  */
-static void CL_WeaponBobSway( vec3_t origin, vec3_t viewAngles, vec3_t axis[3] )
+static void CL_WeaponSway( vec3_t viewAngles )
 {
-    float   speed, bobCycle, bobScale;
     float   swayScale, swayT;
     float   adsMult;
-    vec3_t  vel;
 
     if ( !cl.snap.valid ) return;
-
-    /* Player velocity magnitude (horizontal only) */
-    VectorCopy( cl.snap.ps.velocity, vel );
-    vel[2] = 0;
-    speed = VectorLength( vel );
 
     /* ADS reduces bob/sway */
     adsMult = 1.0f - cl_weapon.adsFrac * 0.8f;
     if ( cl_weapon.def.adsBobFactor > 0.001f )
         adsMult *= cl_weapon.def.adsBobFactor + ( 1.0f - cl_weapon.def.adsBobFactor ) * ( 1.0f - cl_weapon.adsFrac );
-
-    /* --- Movement bob --- */
-    if ( speed > 10.0f && cl.snap.ps.groundEntityNum != ENTITYNUM_NONE ) {
-        bobCycle = (float)cls.realtime * 0.006f; /* footstep frequency */
-        bobScale = speed * 0.0004f * adsMult;
-        if ( bobScale > 0.012f ) bobScale = 0.012f;
-
-        /* lateral bob */
-        VectorMA( origin, (float)sin( bobCycle ) * bobScale, axis[1], origin );
-        /* vertical bob (2x frequency) */
-        VectorMA( origin, (float)sin( bobCycle * 2.0f ) * bobScale * 0.6f, axis[2], origin );
-    }
 
     /* --- Idle sway --- */
     {
@@ -736,7 +731,7 @@ static void CL_WeaponBobSway( vec3_t origin, vec3_t viewAngles, vec3_t axis[3] )
 void CL_DrawViewModel( stereoFrame_t stereo )
 {
     refdef_t    refdef;
-    vec3_t      viewAngles;
+    vec3_t      viewAngles, gunAngles;
     vec3_t      axis[3];
     float       gunFov, adsFov;
     float       animFrame;
@@ -826,10 +821,12 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     VectorMA( modelOrigin, -ofsR, axis[1], modelOrigin );
     VectorMA( modelOrigin,  ofsU, axis[2], modelOrigin );
 
-    /* --- Weapon bob & sway --- */
-    CL_WeaponBobSway( modelOrigin, viewAngles, axis );
+    /* --- Idle sway of the view, then the weapon's own swing --- */
+    CL_WeaponSway( viewAngles );
+    VectorCopy( viewAngles, gunAngles );
+    CL_WeaponWalkSwing( gunAngles );
 
-    AnglesToAxis( viewAngles, entityAxis );
+    AnglesToAxis( gunAngles, entityAxis );
 
     /* --- DObj pose evaluation (must happen before tag_ads query) --- */
     if ( re.UpdateDObjPose && ( cl_weapon.handModel || cl_weapon.gunModel ) ) {

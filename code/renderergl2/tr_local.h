@@ -877,6 +877,7 @@ typedef enum {
 	SF_ENTITY,				// beams, rails, lightning, etc that can be determined by entity
 	SF_VAO_MDVMESH,
 	SF_VAO_IQM,
+	SF_STATICMODEL,			// one surface of a model placed by the map
 
 	SF_NUM_SURFACE_TYPES,
 	SF_MAX = 0x7fffffff			// ensures that sizeof( surfaceType_t ) == sizeof( int )
@@ -1294,6 +1295,14 @@ typedef struct mdvModel_s
 
 	int             numSkins;
 } mdvModel_t;
+
+typedef struct srfStaticModel_s
+{
+	surfaceType_t   surfaceType;	// SF_STATICMODEL
+	mdvSurface_t   *mesh;
+	vec3_t          origin;
+	vec3_t          axis[3];		// rotation and scale
+} srfStaticModel_t;
 
 
 //======================================================================
@@ -2124,6 +2133,7 @@ void RB_CheckOverflow( int verts, int indexes );
 void R_DrawElements( int numIndexes, int firstIndex );
 void RB_StageIteratorGeneric( void );
 void RB_StageIteratorSky( void );
+void RB_SetSceneFog( shaderProgram_t *sp, unsigned stateBits );
 void RB_StageIteratorVertexLitTexture( void );
 void RB_StageIteratorLightmappedMultitexture( void );
 

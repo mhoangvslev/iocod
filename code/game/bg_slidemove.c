@@ -251,6 +251,39 @@ PM_StepSlideMove
 */
 #ifdef STANDALONE
 /*
+What retail UO 1.51 does after a move on the ground that went up or down a
+stair: tells the camera how far, slows the player, and hurries the walk cycle.
+"slid" is where a plain slide would have ended.
+*/
+static void PM_StepView( const vec3_t start, const vec3_t slid, float stepSize ) {
+	float	dz, scale;
+	int		delta, old;
+
+	if ( pm->ps->groundEntityNum == ENTITYNUM_NONE || pm->ps->pm_type != PM_NORMAL ) {
+		return;
+	}
+	dz = pm->ps->origin[2] - slid[2];
+	delta = (int)floor( dz + 0.5f );
+	if ( fabs( dz ) <= 0.5f || !delta ) {
+		return;
+	}
+	delta = (int)Com_Clamp( -16, 24, delta );
+	BG_AddPredictableEventToPlayerstate( EV_STEP_VIEW, delta + 128, pm->ps );
+
+	scale = 1.0f - fabs( pm->ps->origin[2] - start[2] ) / stepSize;
+	VectorScale( pm->ps->velocity, 0.2f + 0.8f * Com_Clamp( 0, 1, scale ), pm->ps->velocity );
+
+	if ( abs( delta ) > 3 && !( pm->ps->pm_flags & ( PMF_DUCKED | PMF_PRONE ) )
+		&& !( pm->cmd.buttons & BUTTON_WALKING ) ) {
+		int half = abs( delta ) / 2;
+
+		old = pm->ps->bobCycle;
+		pm->ps->bobCycle = (int)( ( half < 4 ? half : 4 ) * 1.25f + 7 + old ) & 255;
+		PM_CheckFootstep( old, qtrue );
+	}
+}
+
+/*
 CoD1-style PM_StepSlideMove: allows step-up during jumps by tracking the
 expected jump peak (ps->jumpOriginZ).  When stepping up mid-jump the step
 height is clamped so the player never rises above the peak, and the upward
@@ -437,22 +470,7 @@ jumpfix:
 		}
 	}
 
-	// step event
-	{
-		float delta = pm->ps->origin[2] - start_o[2];
-		if ( delta > 2 ) {
-			if ( delta < 7 )
-				PM_AddEvent( EV_STEP_4 );
-			else if ( delta < 11 )
-				PM_AddEvent( EV_STEP_8 );
-			else if ( delta < 15 )
-				PM_AddEvent( EV_STEP_12 );
-			else
-				PM_AddEvent( EV_STEP_16 );
-		}
-		if ( pm->debugLevel && delta > 0 )
-			Com_Printf( "%i:jump step %2i\n", c_pmove, (int)delta );
-	}
+	PM_StepView( start_o, slide_o, stepSize );
 	return;
 
 downstep:
@@ -472,6 +490,8 @@ downstep:
 				pm->ps->velocity, OVERCLIP );
 		}
 	}
+
+	PM_StepView( start_o, slide_o, stepSize );
 }
 
 #else /* !STANDALONE — original Q3 PM_StepSlideMove */

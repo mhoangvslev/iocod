@@ -185,6 +185,26 @@ ASTNode *nud_self(Parser *parser, Token *t)
 	return (ASTNode *)n;
 }
 
+/* \n, \t, \" and \\ in a string literal. Other backslashes stay as written. */
+static void unescape(char *s)
+{
+	char *out = s;
+
+	for(; *s; s++)
+	{
+		if(*s == '\\' && s[1] && strchr("nt\"\\", s[1]))
+		{
+			s++;
+			*out++ = *s == 'n' ? '\n' : *s == 't' ? '\t' : *s;
+		}
+		else
+		{
+			*out++ = *s;
+		}
+	}
+	*out = 0;
+}
+
 ASTNode *nud_literal(Parser *parser, Token *t)
 {
 	switch(t->type)
@@ -260,6 +280,7 @@ ASTNode *nud_literal(Parser *parser, Token *t)
 			NODE(Literal, n);
 			n->type = AST_LITERAL_TYPE_STRING;
 			lexer_token_read_string(parser->lexer, t, parser->string, parser->max_string_length);
+			unescape(parser->string);
 			n->value.string = strdup(parser->string);
 			return (ASTNode*)n;
 		}

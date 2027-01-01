@@ -520,6 +520,10 @@ const char *BuildShaderStateConfig( void );
 // g_combat.c
 //
 qboolean CanDamage (gentity_t *targ, vec3_t origin);
+void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace );
+#ifdef STANDALONE
+void G_ApplyDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, int take, int mod );
+#endif
 void G_Damage (gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod);
 qboolean G_RadiusDamage (vec3_t origin, gentity_t *inflictor, gentity_t *attacker, float damage, float minDamage, float radius, gentity_t *ignore, int mod);
 int G_InvulnerabilityEffect( gentity_t *targ, vec3_t dir, vec3_t point, vec3_t impactpoint, vec3_t bouncedir );

@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_main.c -- initialization and primary entry point for cgame
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "cg_scrmsg.h"
+#endif
 
 #if defined(MISSIONPACK) || defined(STANDALONE)
 #include "../ui/ui_shared.h"
@@ -99,6 +102,12 @@ vmCvar_t	cg_runroll;
 vmCvar_t	cg_bobup;
 vmCvar_t	cg_bobpitch;
 vmCvar_t	cg_bobroll;
+#ifdef STANDALONE
+vmCvar_t	cg_bobAmplitudeStanding;
+vmCvar_t	cg_bobAmplitudeDucked;
+vmCvar_t	cg_bobAmplitudeProne;
+vmCvar_t	cg_bobMax;
+#endif
 vmCvar_t	cg_swingSpeed;
 vmCvar_t	cg_shadows;
 vmCvar_t	cg_gibs;
@@ -253,6 +262,12 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_bobup , "cg_bobup", "0.005", CVAR_CHEAT },
 	{ &cg_bobpitch, "cg_bobpitch", "0.002", CVAR_ARCHIVE },
 	{ &cg_bobroll, "cg_bobroll", "0.002", CVAR_ARCHIVE },
+#ifdef STANDALONE
+	{ &cg_bobAmplitudeStanding, "cg_bobAmplitudeStanding", "0.007", CVAR_CHEAT },
+	{ &cg_bobAmplitudeDucked, "cg_bobAmplitudeDucked", "0.0075", CVAR_CHEAT },
+	{ &cg_bobAmplitudeProne, "cg_bobAmplitudeProne", "0.03", CVAR_CHEAT },
+	{ &cg_bobMax, "cg_bobMax", "8", CVAR_CHEAT },
+#endif
 	{ &cg_swingSpeed, "cg_swingSpeed", "0.3", CVAR_CHEAT },
 	{ &cg_animSpeed, "cg_animspeed", "1", CVAR_CHEAT },
 	{ &cg_debugAnim, "cg_debuganim", "0", CVAR_CHEAT },
@@ -1898,6 +1913,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 	// Load CoD1 font for HUD text
 	Com_Memset( &cgs.hudFont, 0, sizeof( cgs.hudFont ) );
 	trap_R_RegisterFont( "fonts/fontImage", 16, &cgs.hudFont );
+	CG_LoadScriptMessages();
 	{
 		char game[MAX_QPATH];
 		trap_Cvar_VariableStringBuffer( "fs_game", game, sizeof( game ) );
@@ -1964,6 +1980,9 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum ) {
 #if defined(MISSIONPACK) || defined(STANDALONE)
 	CG_AssetCache();
 	CG_LoadHudMenu();      // load new hud stuff
+#ifdef STANDALONE
+	CG_LoadScoreboardStrings();
+#endif
 #endif
 
 	cg.loading = qfalse;	// future players will be deferred
