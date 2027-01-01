@@ -62,7 +62,7 @@ Each play picks one row among those in range of the listener, weighted by `proba
 - A bolt-action weapon (`boltAction` 1) plays `rechamberSound` `fireTime` after a shot, hip or aimed, as the bolt is worked. Your own does not after the last round; another player's does, since the event does not carry the clip.
 
 ### Where this differs from the stock game
-On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end. A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
+On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end (for a machine gun whose sights are released it also cancels the reload; read from the retail game code, its sound left running is inferred, not heard). A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
 ## MP3
 
