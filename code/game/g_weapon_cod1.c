@@ -717,11 +717,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
     gclient_t   *client = ent->client;
     weaponDef_t  wd, old;
     qboolean     normal, held, loaded, pulled, button, switched, shot, toggled;
+    qboolean     deploys, deployed, ready;
     int          events, melee, oldReload, *clip, *reserve;
 
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
         client->weaponTime = 0;
         memset( &client->reload, 0, sizeof( client->reload ) );
+        client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
         return;
     }
     normal = client->ps.pm_type == PM_NORMAL;
@@ -735,13 +737,20 @@ void G_WeaponThink( gentity_t *ent, int msec )
         client->weaponTime = BG_WeaponSwitchMsec(
             switched && G_SlotWeaponDef( client, client->reloadSlot, &old ) ? &old : NULL, &wd );
         client->reloadSlot = client->currentWeaponSlot;
+        client->weaponRaising = qtrue;
+        client->deployFrac = 0;
         client->discardWeapon = qfalse;
         memset( &client->grenade, 0, sizeof( client->grenade ) );
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
 
-    button = ( client->buttons & BUTTON_MELEE ) && normal;
+    deploys = BG_WeaponDeploys( &wd );
+    deployed = deploys && ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON );
+    client->deployFrac = BG_WeaponAdsStep( &wd, client->deployFrac, msec, deployed );
+    ready = BG_WeaponReady( &wd, deployed, client->deployFrac );
+
+    button = ( client->buttons & BUTTON_MELEE ) && normal && !deployed;
     melee = BG_MeleeStep( &wd, &client->melee, msec, button );
     if ( melee & MELEE_EV_START ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
@@ -752,7 +761,8 @@ void G_WeaponThink( gentity_t *ent, int msec )
     }
 
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
-    loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time;
+    loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time
+        && ready;
     if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
         /* thrown when the trigger is let go, not when it is pulled */
         BG_WeaponStep( &wd, &client->weaponTime, msec, qfalse, qfalse );
@@ -767,6 +777,15 @@ void G_WeaponThink( gentity_t *ent, int msec )
     } else {
         shot = BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded );
     }
+    if ( client->weaponTime == 0 ) {
+        client->weaponRaising = qfalse;
+    }
+    /* for the next command's pmove: may this be set down? */
+    if ( normal && deploys && !client->weaponRaising && !client->melee.time ) {
+        client->ps.stats[STAT_DEPLOY] |= DEPLOY_LMG;
+    } else {
+        client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
+    }
     if ( shot ) {
         G_FireWeapon( ent );
         client->discardWeapon = BG_WeaponSpent( &wd, *clip, *reserve );
@@ -778,10 +797,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
         return;
     }
 
-    if ( normal && !client->melee.time ) {
+    if ( deploys && !deployed ) {
+        memset( &client->reload, 0, sizeof( client->reload ) );
+    } else if ( normal && !client->melee.time ) {
         pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
         events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
-            ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
+            ( client->buttons & BUTTON_RELOAD ) != 0, pulled,
+            client->weaponTime == 0 && ready );
         if ( events & RELOAD_EV_DONE ) {
             trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
         }
