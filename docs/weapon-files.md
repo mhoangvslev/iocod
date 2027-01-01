@@ -1,0 +1,306 @@
+# Weapon files
+
+Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapons/mp`), and what iocod does with it. The list and its order come from the field table in the stock game module (293 rows, each a name, an offset and a type), so it includes a few that no stock file sets.
+
+- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches.
+- **Stock readers**: found by searching the stock game and client modules for the field's offset. Treat it as a lead for where to look, not as proof: a common offset can match unrelated code. `weapon state`, `reload`, `aim` and `sprint` are the shared movement code, by address range; `game` and `client` are the rest of each module. The first fields have offsets too small to search for this way.
+
+iocod also reads `playerAnimType`, which is not in that table.
+
+Totals: 293 attributes, 136 parsed, 72 used.
+
+| Attribute | Parsed | Used | Stock readers |
+|---|---|---|---|
+| `displayName` | yes |  | not located |
+| `AIOverlayDescription` |  |  | not located |
+| `modeName` | yes |  | not located |
+| `gunModel` | yes | yes | not located |
+| `handModel` | yes | yes | not located |
+| `idleAnim` | yes | yes | not located |
+| `emptyIdleAnim` | yes | yes | not located |
+| `fireAnim` | yes | yes | not located |
+| `holdFireAnim` |  |  | not located |
+| `lastShotAnim` | yes | yes | not located |
+| `rechamberAnim` | yes |  | not located |
+| `meleeAnim` | yes | yes | not located |
+| `reloadAnim` | yes | yes | not located |
+| `reloadEmptyAnim` | yes | yes | not located |
+| `reloadStartAnim` | yes |  | not located |
+| `reloadEndAnim` | yes |  | not located |
+| `raiseAnim` | yes | yes | not located |
+| `dropAnim` | yes | yes | not located |
+| `altRaiseAnim` | yes |  | not located |
+| `altDropAnim` | yes |  | not located |
+| `adsFireAnim` | yes | yes | not located |
+| `adsLastShotAnim` | yes |  | not located |
+| `adsRechamberAnim` | yes |  | not located |
+| `lmgDeployedAnim` |  |  | not located |
+| `lmgDeployAnim` |  |  | not located |
+| `lmgBreakdownAnim` |  |  | not located |
+| `adsDeployedAnim` |  |  | not located |
+| `adsDeployAnim` |  |  | not located |
+| `adsBreakdownAnim` |  |  | not located |
+| `adsUpAnim` | yes | yes | not located |
+| `adsDownAnim` | yes | yes | not located |
+| `script` |  |  | none found |
+| `weaponType` | yes | yes | not located |
+| `weaponClass` | yes | yes | weapon state, reload, aim, sprint, shared, game, client |
+| `weaponSlot` | yes | yes | weapon state, reload, aim, sprint, shared, game, client |
+| `slotStackable` |  |  | weapon state, reload, aim, sprint, shared, game, client |
+| `ammoType` |  |  | shared, game, client |
+| `viewFlashEffect` | yes |  | shared, game, client |
+| `worldFlashEffect` | yes |  | sprint, shared, game, client |
+| `pickupSound` |  |  | shared, game, client |
+| `ammoPickupSound` |  |  | shared, game, client |
+| `projectileSound` |  |  | shared, game, client |
+| `pullbackSound` |  |  | weapon state, shared, game, client |
+| `fireSound` |  |  | shared, game, client |
+| `loopFireSound` |  |  | shared, game, client |
+| `stopFireSound` |  |  | shared, game, client |
+| `fireEchoSound` |  |  | shared, game, client |
+| `lastShotSound` |  |  | shared, game, client |
+| `rechamberSound` |  |  | shared, game, client |
+| `reloadSound` |  |  | shared, game, client |
+| `reloadEmptySound` |  |  | weapon state, shared, game, client |
+| `reloadStartSound` |  |  | shared, game, client |
+| `reloadEndSound` |  |  | shared, game, client |
+| `raiseSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
+| `altSwitchSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
+| `putawaySound` |  |  | aim, shared, game, client |
+| `deploySound` |  |  | weapon state, reload, aim, shared, game, client |
+| `breakdownSound` |  |  | weapon state, reload, aim, shared, game, client |
+| `noteTrackSoundA` |  |  | weapon state, shared, game, client |
+| `noteTrackSoundB` |  |  | weapon state, aim, sprint, shared, game, client |
+| `noteTrackSoundC` |  |  | weapon state, shared, game, client |
+| `noteTrackSoundD` |  |  | weapon state, sprint, shared, game, client |
+| `projectileSoundBlend1` |  |  | weapon state, aim, sprint, shared, game, client |
+| `projectileSoundBlend2` |  |  | aim, shared, game, client |
+| `shellEjectEffect` |  |  | reload, aim, shared, game, client |
+| `lastShotEjectEffect` |  |  | aim, shared, game, client |
+| `reticleCenter` | yes | yes | aim, shared, game, client |
+| `reticleSide` | yes | yes | aim, shared, game, client |
+| `reticleCenterSize` | yes | yes | aim, shared, game, client |
+| `reticleSideSize` | yes | yes | aim, shared, game, client |
+| `reticleMinOfs` | yes | yes | reload, game, client |
+| `sprintMoveF` |  |  | shared, game, client |
+| `sprintMoveR` |  |  | shared, game, client |
+| `sprintMoveU` |  |  | shared, game, client |
+| `sprintRotP` |  |  | weapon state, game, client |
+| `sprintRotY` |  |  | weapon state, shared, game, client |
+| `sprintRotR` |  |  | weapon state, game, client |
+| `standMoveF` | yes | yes | game, client |
+| `standMoveR` | yes | yes | game, client |
+| `standMoveU` | yes | yes | game, client |
+| `standRotP` | yes |  | weapon state, game, client |
+| `standRotY` | yes |  | weapon state, shared, game, client |
+| `standRotR` | yes |  | weapon state, game, client |
+| `duckedOfsF` | yes | yes | game, client |
+| `duckedOfsR` | yes | yes | game, client |
+| `duckedOfsU` | yes | yes | game, client |
+| `duckedMoveF` | yes | yes | game, client |
+| `duckedMoveR` | yes | yes | game, client |
+| `duckedMoveU` | yes | yes | game, client |
+| `duckedRotP` | yes |  | weapon state, game, client |
+| `duckedRotY` | yes |  | weapon state, game, client |
+| `duckedRotR` | yes |  | weapon state, game, client |
+| `proneOfsF` | yes | yes | game, client |
+| `proneOfsR` | yes | yes | game, client |
+| `proneOfsU` | yes | yes | game, client |
+| `proneMoveF` | yes |  | client |
+| `proneMoveR` | yes |  | shared, game, client |
+| `proneMoveU` | yes |  | game, client |
+| `proneRotP` | yes |  | weapon state, game, client |
+| `proneRotY` | yes |  | weapon state, game, client |
+| `proneRotR` | yes |  | weapon state, game, client |
+| `posMoveRate` | yes |  | game, client |
+| `posProneMoveRate` | yes |  | game, client |
+| `sprintMoveMinSpeed` |  |  | game, client |
+| `standMoveMinSpeed` | yes | yes | game, client |
+| `duckedMoveMinSpeed` | yes | yes | game, client |
+| `proneMoveMinSpeed` | yes | yes | game, client |
+| `posRotRate` | yes |  | weapon state, game, client |
+| `posProneRotRate` | yes |  | weapon state, game, client |
+| `standRotMinSpeed` | yes |  | weapon state, game, client |
+| `duckedRotMinSpeed` | yes |  | weapon state, game, client |
+| `proneRotMinSpeed` | yes |  | weapon state, game, client |
+| `radiantName` | yes |  | game |
+| `worldModel` | yes | yes | game, client |
+| `pickupModel` |  |  | game, client |
+| `attachModel` |  |  | game, client |
+| `hudIcon` | yes |  | game, client |
+| `modeIcon` | yes |  | game, client |
+| `ammoIcon` | yes |  | game, client |
+| `startAmmo` | yes | yes | game, client |
+| `ammoName` | yes |  | game, client |
+| `clipName` | yes |  | game, client |
+| `maxAmmo` | yes | yes | game, client |
+| `clipSize` | yes | yes | game, client |
+| `sharedAmmoCapName` |  |  | game, client |
+| `sharedAmmoCap` |  |  | game, client |
+| `damage` | yes | yes | shared, game, client |
+| `meleeDamage` | yes | yes | weapon state, game, client |
+| `damageInnerRadius` |  |  | game, client |
+| `damageOuterRadius` |  |  | shared, game, client |
+| `minDamagePercent` |  |  | game, client |
+| `fireDelay` | yes |  | reload, game, client |
+| `meleeDelay` | yes |  | weapon state, game, client |
+| `fireTime` | yes | yes | weapon state, reload, game, client |
+| `rechamberTime` | yes | yes | reload, game, client |
+| `rechamberBoltTime` |  |  | reload, game, client |
+| `holdFireTime` |  |  | reload, game, client |
+| `meleeTime` | yes | yes | weapon state, game, client |
+| `reloadTime` | yes | yes | reload, game, client |
+| `reloadEmptyTime` | yes | yes | reload, game, client |
+| `reloadAddTime` | yes | yes | reload, game, client |
+| `reloadStartTime` | yes |  | reload, game, client |
+| `reloadStartAddTime` | yes |  | reload, game, client |
+| `reloadEndTime` | yes |  | reload, game, client |
+| `dropTime` | yes |  | reload, game, client |
+| `raiseTime` | yes |  | reload, game, client |
+| `altDropTime` | yes |  | reload, game, client |
+| `altRaiseTime` | yes |  | reload, game, client |
+| `fuseTime` |  |  | weapon state, reload, shared, game, client |
+| `moveSpeedScale` | yes |  | shared, game, client |
+| `idleCrouchFactor` | yes |  | weapon state, game, client |
+| `idleProneFactor` | yes |  | weapon state, game, client |
+| `gunMaxPitch` |  |  | weapon state, game, client |
+| `gunMaxYaw` |  |  | weapon state, game, client |
+| `swayMaxAngle` | yes | yes | weapon state, game, client |
+| `swayLerpSpeed` | yes | yes | weapon state, game, client |
+| `swayPitchScale` | yes | yes | weapon state, game, client |
+| `swayYawScale` | yes | yes | weapon state, game, client |
+| `swayHorizScale` | yes |  | weapon state, game, client |
+| `swayVertScale` | yes |  | weapon state, game, client |
+| `swayShellShockScale` |  |  | game, client |
+| `adsSwayMaxAngle` | yes |  | weapon state, game, client |
+| `adsSwayLerpSpeed` | yes |  | weapon state, game, client |
+| `adsSwayPitchScale` | yes |  | weapon state, game, client |
+| `adsSwayYawScale` | yes |  | weapon state, game, client |
+| `adsSwayHorizScale` | yes |  | weapon state, game, client |
+| `adsSwayVertScale` | yes |  | weapon state, game, client |
+| `rifleBullet` |  |  | game, client |
+| `twoHanded` |  |  | game |
+| `semiAuto` | yes | yes | reload, game, client |
+| `boltAction` |  |  | reload, game, client |
+| `aimDownSight` |  |  | weapon state, aim, shared, game, client |
+| `rechamberWhileAds` |  |  | aim, game, client |
+| `adsViewErrorMin` |  |  | game, client |
+| `adsViewErrorMax` |  |  | game, client |
+| `clipOnly` |  |  | reload, aim, shared, game, client |
+| `cookOffHold` |  |  | weapon state, reload, shared, game, client |
+| `cloth` |  |  | game, client |
+| `wideListIcon` |  |  | game, client |
+| `adsFire` |  |  | weapon state, reload, aim, game, client |
+| `doNotDrop` |  |  | game |
+| `killIcon` |  |  | game, client |
+| `wideKillIcon` |  |  | game, client |
+| `noPartialReload` |  |  | reload, game, client |
+| `segmentedReload` |  |  | reload, aim, game, client |
+| `reloadAmmoAdd` |  |  | reload, game, client |
+| `reloadStartAdd` |  |  | reload, game, client |
+| `altWeapon` |  |  | game |
+| `dropAmmoMin` | yes |  | game |
+| `dropAmmoMax` | yes |  | game |
+| `takedamage` |  |  | game, client |
+| `vehiclescale` |  |  | game |
+| `explosionRadius` |  |  | game |
+| `explosionInnerDamage` |  |  | weapon state, game, client |
+| `explosionOuterDamage` |  |  | shared, game, client |
+| `projectileSpeed` |  |  | shared, game, client |
+| `projectileSpeedUp` |  |  | game |
+| `projectileModel` |  |  | game, client |
+| `projExplosionType` |  |  | game, client |
+| `projExplosionEffect` |  |  | game, client |
+| `projExplosionSound` |  |  | game, client |
+| `projImpactExplode` |  |  | game, client |
+| `projTrailEffect` |  |  | shared, client |
+| `projectileDLight` |  |  | shared, client |
+| `projectileRed` |  |  | shared, game, client |
+| `projectileGreen` |  |  | shared, client |
+| `projectileBlue` |  |  | game |
+| `projectileRadius` |  |  | game |
+| `projectileCount` |  |  | game |
+| `projectileDelay` |  |  | game, client |
+| `projectileSpacingMin` |  |  | game, client |
+| `projectileSpacingMax` |  |  | shared, game, client |
+| `adsTransInTime` | yes | yes | reload, game, client |
+| `adsTransOutTime` | yes | yes | reload, game, client |
+| `adsIdleAmount` | yes |  | weapon state, game, client |
+| `adsZoomFov` | yes | yes | game, client |
+| `adsZoomInFrac` | yes |  | game, client |
+| `adsZoomOutFrac` | yes |  | game, client |
+| `adsOverlayShader` | yes | yes | game, client |
+| `adsOverlayReticle` | yes |  | weapon state, game, client |
+| `adsOverlayWidth` |  |  | game, client |
+| `adsOverlayHeight` |  |  | game, client |
+| `adsBobFactor` | yes | yes | weapon state, game, client |
+| `adsViewBobMult` | yes |  | weapon state, game, client |
+| `adsAimPitch` |  |  | weapon state, game, client |
+| `adsCrosshairInFrac` |  |  | game, client |
+| `adsCrosshairOutFrac` |  |  | game, client |
+| `adsSensitivity` |  |  | game, client |
+| `adsReloadTransTime` |  |  | aim, game, client |
+| `adsTransBlendTime` |  |  | client |
+| `adsGunKickPitchMin` |  |  | weapon state, game, client |
+| `adsGunKickPitchMax` |  |  | weapon state, game, client |
+| `adsGunKickYawMin` |  |  | weapon state, game, client |
+| `adsGunKickYawMax` |  |  | weapon state, shared, client |
+| `adsGunKickAccel` |  |  | weapon state, shared, client |
+| `adsGunKickSpeedMax` |  |  | weapon state, shared, client |
+| `adsGunKickSpeedDecay` |  |  | weapon state, shared, game, client |
+| `adsGunKickStaticDecay` |  |  | weapon state, game, client |
+| `adsViewKickPitchMin` |  |  | weapon state, shared, game, client |
+| `adsViewKickPitchMax` |  |  | weapon state, shared, game, client |
+| `adsViewKickYawMin` |  |  | weapon state, shared, client |
+| `adsViewKickYawMax` |  |  | weapon state, shared, game, client |
+| `adsViewKickCenterSpeed` |  |  | shared, game, client |
+| `adsSpread` | yes | yes | aim, game, client |
+| `adsSpreadDucked` | yes | yes | aim, shared, game, client |
+| `adsSpreadProne` | yes | yes | aim, shared, game, client |
+| `hipSpreadStandMin` | yes | yes | aim, game, client |
+| `hipSpreadDuckedMin` | yes | yes | aim, game, client |
+| `hipSpreadProneMin` | yes | yes | aim, client |
+| `hipSpreadMax` | yes | yes | game, client |
+| `hipSpreadDecayRate` | yes | yes | reload, game, client |
+| `hipSpreadFireAdd` | yes | yes | weapon state, game, client |
+| `hipSpreadTurnAdd` | yes | yes | reload, game, client |
+| `hipSpreadMoveAdd` | yes | yes | reload, game, client |
+| `hipSpreadDuckedDecay` | yes | yes | reload, game, client |
+| `hipSpreadProneDecay` | yes | yes | reload, game, client |
+| `hipReticleSidePos` |  |  | game, client |
+| `hipIdleAmount` | yes |  | weapon state, game, client |
+| `hipGunKickPitchMin` |  |  | weapon state, game, client |
+| `hipGunKickPitchMax` |  |  | weapon state, game, client |
+| `hipGunKickYawMin` |  |  | weapon state, game, client |
+| `hipGunKickYawMax` |  |  | weapon state, game, client |
+| `hipGunKickAccel` |  |  | weapon state, client |
+| `hipGunKickSpeedMax` |  |  | weapon state, game, client |
+| `hipGunKickSpeedDecay` |  |  | weapon state, game, client |
+| `hipGunKickStaticDecay` |  |  | weapon state, client |
+| `hipViewKickPitchMin` |  |  | weapon state, game, client |
+| `hipViewKickPitchMax` |  |  | weapon state, client |
+| `hipViewKickYawMin` |  |  | weapon state, client |
+| `hipViewKickYawMax` |  |  | weapon state, game, client |
+| `hipViewKickCenterSpeed` |  |  | client |
+| `leftArc` |  |  | game |
+| `rightArc` |  |  | game |
+| `topArc` |  |  | game |
+| `bottomArc` |  |  | game |
+| `accuracy` |  |  | none found |
+| `vertTurnSpeed` |  |  | game |
+| `horTurnSpeed` |  |  | game, client |
+| `convergenceTime` |  |  | none found |
+| `maxRange` |  |  | none found |
+| `animHorRotateInc` |  |  | game, client |
+| `playerPositionDist` |  |  | shared, client |
+| `stance` |  |  | shared, game, client |
+| `useHintString` |  |  | game |
+| `turret_fov` |  |  | game, client |
+| `minSpread` |  |  | aim, game, client |
+| `maxSpread` |  |  | game, client |
+| `horizViewJitter` |  |  | client |
+| `vertViewJitter` |  |  | shared, client |
+| `fireHeat` |  |  | game |
+| `cooldownRate` |  |  | game |
+| `aiEffectiveRange` |  |  | none found |
+| `aiMissRange` |  |  | shared, game, client |
