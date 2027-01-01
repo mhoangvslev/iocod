@@ -26,6 +26,7 @@ Cvars:
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
+#include "cl_reloadsound.h"
 #include "../qcommon/bg_spread_cod1.h"
 
 
@@ -254,6 +255,7 @@ void CL_GiveWeapon( const char *name )
     /* Start with raise animation if available */
     SetAnim( cl_weapon.anims[WA_RAISE] ? WA_RAISE : WA_IDLE );
     cl_weapon.active = qtrue;
+    CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
     CL_PlaySoundAlias( d->raiseSound, NULL, 0 );
 
     Com_Printf( "Weapon: %s  gun=%s hands=%s  clip=%d reserve=%d\n",
@@ -364,8 +366,9 @@ static void ReloadAnim( int events )
         anim = WA_RELOAD_START;
     }
     if ( events & RELOAD_EV_LOOP ) {
-        CL_PlaySoundAlias( !cl_weapon.clipAmmo && cl_weapon.def.reloadEmptySound[0]
-            ? cl_weapon.def.reloadEmptySound : cl_weapon.def.reloadSound, NULL, 0 );
+        CL_PlayReloadAlias( !cl_weapon.clipAmmo && cl_weapon.def.reloadEmptySound[0]
+            ? cl_weapon.def.reloadEmptySound : cl_weapon.def.reloadSound, NULL,
+            cl.snap.ps.clientNum );
         anim = ( !cl_weapon.clipAmmo && !cl_weapon.def.segmentedReload &&
                  cl_weapon.anims[WA_RELOAD_EMPTY] ) ? WA_RELOAD_EMPTY : WA_RELOAD;
     }
@@ -405,6 +408,10 @@ static void FireRound( qboolean inAds )
     SetAnim( fireAnim );
     CL_PlaySoundAlias( cl_weapon.clipAmmo == 0 && cl_weapon.def.lastShotSound[0]
         ? cl_weapon.def.lastShotSound : cl_weapon.def.fireSound, NULL, 0 );
+    if ( cl_weapon.clipAmmo > 0 && BG_WeaponBoltDelayMsec( &cl_weapon.def ) >= 0 ) {
+        CL_BoltSoundQueue( cl.snap.ps.clientNum, cl_weapon.def.rechamberSound, NULL,
+            cls.realtime + BG_WeaponBoltDelayMsec( &cl_weapon.def ) );
+    }
 
     {
         float rnd[4];
@@ -475,6 +482,7 @@ static void CL_WeaponThink( void )
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
         cl_weapon.loopFiring = qfalse;
+        CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
         return;
     }
 
@@ -555,6 +563,13 @@ static void CL_WeaponThink( void )
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
+    /* lowering the weapon or meleeing cuts the sound of a reload or of the
+     * bolt; either that runs its time is left to ring out */
+    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time )
+        CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
+    else if ( cl_weapon.reload.state == RELOAD_NONE &&
+              !( cl_weapon.def.boltAction && cl_weapon.weaponTime > 0 ) )
+        CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qtrue );
 
     /* a bolt action is worked once its fire time is over */
     if ( !shot && cl_weapon.anims[WA_RECHAMBER] &&
@@ -1203,6 +1218,10 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
     const char *alias;
     int i;
 
+    CL_ReloadSoundAct( entnum, act );
+    if ( !weapon[0] ) {
+        return;
+    }
     for ( i = 0; i < ARRAY_LEN( cache ) && Q_stricmp( cache[i].name, weapon ); i++ ) {
     }
     if ( i == ARRAY_LEN( cache ) ) {
@@ -1214,7 +1233,16 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
         BG_ParseWeaponDef( weapon, &cache[i].def );
     }
     alias = BG_WeaponActionSound( &cache[i].def, act );
-    if ( alias[0] ) {
+    if ( !alias[0] ) {
+        return;
+    }
+    if ( act == WEAPON_ACT_FIRE && BG_WeaponBoltDelayMsec( &cache[i].def ) >= 0 ) {
+        CL_BoltSoundQueue( entnum, cache[i].def.rechamberSound, origin,
+            cls.realtime + BG_WeaponBoltDelayMsec( &cache[i].def ) );
+    }
+    if ( act == WEAPON_ACT_RELOAD_START ) {
+        CL_PlayReloadAlias( alias, origin, entnum );
+    } else {
         CL_PlaySoundAlias( alias, origin, entnum );
     }
 }

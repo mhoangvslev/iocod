@@ -3101,6 +3101,10 @@ void CL_Frame ( int msec ) {
 	// update the screen
 	SCR_UpdateScreen();
 
+#ifdef STANDALONE
+	CL_BoltSoundFrame( cls.realtime );
+#endif
+
 	// update audio
 	S_Update();
 

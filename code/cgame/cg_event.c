@@ -923,9 +923,15 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_RELOAD_END:
 		DEBUGNAME("EV_RELOAD_END");
+#ifdef STANDALONE
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_RELOAD_END );
+#endif
 		break;
 	case EV_MELEE:
 		DEBUGNAME("EV_MELEE");
+#ifdef STANDALONE
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_MELEE );
+#endif
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
@@ -1306,6 +1312,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_DEATH2:
 	case EV_DEATH3:
 		DEBUGNAME("EV_DEATHx");
+#ifdef STANDALONE
+		CG_PlayOtherWeaponSound( cent, WEAPON_ACT_NONE );
+#endif
 
 		if (CG_WaterLevel(cent) == 3) {
 			trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*drown.wav"));
