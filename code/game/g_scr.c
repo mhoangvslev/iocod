@@ -38,6 +38,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_scr.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "bg_character.h"
 #include "../thirdparty/gsc/include/gsc.h"
 
 extern char *modNames[];
@@ -118,6 +119,8 @@ typedef struct {
 } G_ScrAttachState_t;
 
 static G_ScrAttachState_t g_scrAttachStates[ MAX_GENTITIES ];
+/* the names last published in CS_CHARACTERS, to spare the configstring lookups */
+static char g_scrCharacterKeys[ MAX_CLIENTS ][ MAX_STRING_CHARS ];
 static char               g_scrViewModels[ MAX_GENTITIES ][ MAX_QPATH ];
 
 #define G_SCR_MAX_FX 256
@@ -4752,6 +4755,7 @@ void G_Scr_Init( void )
     Com_Memset( g_scrEntityObjAlive, 0, sizeof( g_scrEntityObjAlive ) );
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
+    Com_Memset( g_scrCharacterKeys, 0, sizeof( g_scrCharacterKeys ) );
     Com_Memset( g_scrFxNames, 0, sizeof( g_scrFxNames ) );
     g_scrFxCount = 0;
     g_scrDeferredMenuCount = 0;
@@ -4971,6 +4975,76 @@ void G_Scr_Shutdown( void )
 }
 
 /* =========================================================================
+   Character publishing: other players' clients draw what the stock character
+   script put on each player, plus the weapon in their hand (CS_CHARACTERS)
+   ========================================================================= */
+
+static void G_Scr_AddCharacterPart( character_t *ch, const char *model, const char *tag )
+{
+    characterPart_t *part;
+    char             path[ MAX_QPATH ];
+
+    if ( ch->numParts >= CHARACTER_MAX_PARTS || Q_stricmpn( model, "xmodel/", 7 ) ) {
+        return;
+    }
+    Q_strncpyz( path, model, sizeof( path ) );
+    part = &ch->parts[ ch->numParts++ ];
+    part->model = G_ModelIndex( path );
+    Q_strncpyz( part->tag, tag, sizeof( part->tag ) );
+}
+
+static void G_Scr_PublishCharacters( void )
+{
+    int i, j;
+
+    for ( i = 0; i < level.maxclients; i++ ) {
+        gentity_t          *ent = &g_entities[ i ];
+        gclient_t          *cl = &level.clients[ i ];
+        G_ScrAttachState_t *state = &g_scrAttachStates[ i ];
+        const char         *body = "";
+        const char         *weapon = "";
+        char                key[ MAX_STRING_CHARS ];
+        char                text[ MAX_INFO_STRING ];
+        character_t         ch;
+        weaponDef_t         wd;
+
+        if ( cl->pers.connected == CON_CONNECTED && ent->model &&
+             !Q_stricmpn( ent->model, "xmodel/", 7 ) ) {
+            body = ent->model;
+            if ( cl->currentWeaponSlot >= 0 ) {
+                weapon = cl->weaponSlots[ cl->currentWeaponSlot ].name;
+            }
+        }
+
+        key[ 0 ] = '\0';
+        if ( body[ 0 ] ) {
+            Com_sprintf( key, sizeof( key ), "%s|%s", body, weapon );
+            for ( j = 0; j < state->count; j++ ) {
+                Q_strcat( key, sizeof( key ),
+                          va( "|%s:%s", state->slot[ j ].model, state->slot[ j ].tag ) );
+            }
+        }
+        if ( !strcmp( key, g_scrCharacterKeys[ i ] ) ) {
+            continue;
+        }
+        Q_strncpyz( g_scrCharacterKeys[ i ], key, sizeof( g_scrCharacterKeys[ i ] ) );
+
+        memset( &ch, 0, sizeof( ch ) );
+        if ( body[ 0 ] ) {
+            G_Scr_AddCharacterPart( &ch, body, "" );
+            for ( j = 0; j < state->count; j++ ) {
+                G_Scr_AddCharacterPart( &ch, state->slot[ j ].model, state->slot[ j ].tag );
+            }
+            if ( weapon[ 0 ] && BG_ParseWeaponDef( weapon, &wd ) && wd.worldModel[ 0 ] ) {
+                G_Scr_AddCharacterPart( &ch, wd.worldModel, "tag_weapon_right" );
+            }
+        }
+        BG_CharacterEncode( &ch, text, sizeof( text ) );
+        trap_SetConfigstring( CS_CHARACTERS + i, text );
+    }
+}
+
+/* =========================================================================
    G_Scr_Frame  —  called once per game frame from G_RunFrame
    ========================================================================= */
 void G_Scr_Frame( float dt )
@@ -4998,6 +5072,7 @@ void G_Scr_Frame( float dt )
 
     gsc_update( g_scrCtx, dt );
     G_Scr_Hud_UpdateTimers();
+    G_Scr_PublishCharacters();
 }
 
 qboolean G_Scr_IsActive( void )

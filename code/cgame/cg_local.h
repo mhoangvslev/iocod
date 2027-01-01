@@ -650,6 +650,9 @@ typedef struct {
 	char			testModelName[MAX_QPATH];
 	qboolean		testGun;
 
+#ifdef STANDALONE
+	qboolean	charactersLoaded[MAX_CLIENTS];	// cg_character.c
+#endif
 } cg_t;
 
 
@@ -1497,6 +1500,14 @@ void CG_DrawInformation( void );
 // cg_scoreboard.c
 //
 qboolean CG_DrawOldScoreboard( void );
+
+// cg_character.c
+void CG_DrawCharacter( centity_t *cent );
+qhandle_t trap_R_RegisterXAnim( const char *name );
+int trap_R_XAnimNumFrames( qhandle_t anim );
+int trap_R_XAnimFramerate( qhandle_t anim );
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame );
+void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 
 // cg_codscoreboard.c
 qboolean CG_DrawCodScoreboard( void );

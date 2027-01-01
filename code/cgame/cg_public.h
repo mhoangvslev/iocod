@@ -183,7 +183,14 @@ typedef enum {
 	CG_CEIL,
 	CG_TESTPRINTINT,
 	CG_TESTPRINTFLOAT,
-	CG_ACOS
+	CG_ACOS,
+
+	// standalone CoD models, appended so the numbers above stay
+	CG_R_REGISTERXANIM,
+	CG_R_XANIMNUMFRAMES,
+	CG_R_XANIMFRAMERATE,
+	CG_R_UPDATEXMODELPOSE,
+	CG_R_ATTACHXMODELPOSE
 } cgameImport_t;
 
 

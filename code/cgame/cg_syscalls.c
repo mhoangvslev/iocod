@@ -454,3 +454,25 @@ qboolean trap_GetEntityToken( char *buffer, int bufferSize ) {
 qboolean trap_R_inPVS( const vec3_t p1, const vec3_t p2 ) {
 	return syscall( CG_R_INPVS, p1, p2 );
 }
+
+#ifdef STANDALONE
+qhandle_t trap_R_RegisterXAnim( const char *name ) {
+	return syscall( CG_R_REGISTERXANIM, name );
+}
+
+int trap_R_XAnimNumFrames( qhandle_t anim ) {
+	return syscall( CG_R_XANIMNUMFRAMES, anim );
+}
+
+int trap_R_XAnimFramerate( qhandle_t anim ) {
+	return syscall( CG_R_XANIMFRAMERATE, anim );
+}
+
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame ) {
+	syscall( CG_R_UPDATEXMODELPOSE, model, anim, PASSFLOAT( frame ) );
+}
+
+void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName ) {
+	syscall( CG_R_ATTACHXMODELPOSE, model, parent, tagName );
+}
+#endif
