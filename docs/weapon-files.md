@@ -2,16 +2,16 @@
 
 Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapons/mp`), and what iocod does with it. The list and its order come from the field table in the stock game module (293 rows, each a name, an offset and a type), so it includes a few that no stock file sets.
 
-- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right.
+- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
 - **Stock readers**: found by searching the stock game and client modules for the field's offset. Treat it as a lead for where to look, not as proof: a common offset can match unrelated code. `weapon state`, `reload`, `aim` and `sprint` are the shared movement code, by address range; `game` and `client` are the rest of each module. The first fields have offsets too small to search for this way.
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 206 parsed, 173 used.
+Totals: 293 attributes, 206 parsed, 174 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
-| `displayName` | yes |  | not located |
+| `displayName` | yes | yes | not located |
 | `AIOverlayDescription` |  |  | not located |
 | `modeName` | yes |  | not located |
 | `gunModel` | yes | yes | not located |
