@@ -49,9 +49,27 @@ side = sin(c) * A                               along the view's right
 
 `cg_bobAmplitudeStanding` 0.007, `cg_bobAmplitudeDucked` 0.0075, `cg_bobAmplitudeProne` 0.03, `cg_bobMax` 8. At a standing run (190) that is 1.2 units down, 0.8 up and 1.33 to each side. The camera does not pitch or roll.
 
+## Weapon swing (cgame `0x300152F0`)
+
+Angles in degrees, added to the weapon only. `c` is the camera's `c` plus pi/4.
+
+```
+s     = speed * 0.16
+A     = min(s * amplitude, 10)
+pitch = -(0.2 * sin(4c + pi/2) + sin(2c)) * A * 0.75
+yaw   = -sin(c) * A
+roll  = min(0, sin(c - 0.15pi) * min(1.5 * s * amplitude, 10))
+all  *= 1 - (1 - adsBobFactor) * adsFrac
+```
+
+At a run this is about a fifth of a degree in pitch and yaw and a third in roll, only a few pixels.
+
+Retail also moves the weapon by its `standMove*`, `duckedMove*`, `proneMove*` and `sprintMove*` fields, ramped from their `MinSpeed` (cgame `0x30044CE0`). It is faded out in the first half of raising the sights.
+
 ## In iocod
 
 - `BG_StepViewAdd`, `BG_StepViewOffset`, `BG_AdvanceBobCycle` and `BG_ViewBob` in `code/game/bg_misc.c`; the step event is `EV_STEP_VIEW`, raised in `bg_slidemove.c`.
+- `BG_GunBob` computes the swing; the cgame hands it to the client in `cg_gunBob`, and `cl_weapon_cod1.c` turns the weapon by it.
 - Client and server must be built alike, because the event is new.
 - Tests: `tests/test_stairs.c`, `tests/test_view_bob.c`.
 
