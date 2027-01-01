@@ -20,7 +20,7 @@ Animation source:
 #include <math.h>
 #include <stdlib.h>
 #include "../qcommon/bg_weapon_cod1.h"
-#include "../thirdparty/gsc/include/gsc.h"
+#include "../thirdparty/libgsc/include/gsc.h"
 
 #define TP_MAX_ATTACHMENTS 32
 #define TP_TAGNAME_LEN     64

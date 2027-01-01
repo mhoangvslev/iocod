@@ -30,3 +30,7 @@
 	path = code/thirdparty/SDL2
 	url = https://github.com/libsdl-org/SDL.git
 	shallow = true
+[submodule "code/thirdparty/libgsc"]
+	path = code/thirdparty/libgsc
+	url = https://github.com/mhoangvslev/gsc.git
+	shallow = true
