@@ -36,6 +36,19 @@ static int RecordText( gsc_Context *ctx )
 	return 0;
 }
 
+// The game calling into script, as it does for the CodeCallback_* functions,
+// from inside a builtin (finishPlayerDamage leads to the killed callback)
+static int CallBack( gsc_Context *ctx )
+{
+	int i;
+
+	for ( i = 1; i <= 5; i++ ) {
+		gsc_add_int( ctx, i );
+	}
+	CHECK( gsc_call( ctx, "test", "callee", 5 ) == GSC_OK );
+	return 0;
+}
+
 // Runs main() for a few server frames and leaves what it recorded in seen
 static void Run( const char *script )
 {
@@ -62,6 +75,7 @@ static void Run( const char *script )
 	}
 	gsc_register_function( ctx, NULL, "record", Record );
 	gsc_register_function( ctx, NULL, "recordtext", RecordText );
+	gsc_register_function( ctx, NULL, "callback", CallBack );
 	gsc_add_tagged_object( ctx, "#level" );
 	gsc_set_global( ctx, "level" );
 	CHECK( gsc_compile( ctx, "test", 0 ) == GSC_OK );
@@ -94,6 +108,19 @@ int main( void )
 		 "  level notify(\"hit\", n + 1); } }\n" );
 	CHECK( numSeen == 16 );
 	CHECK( seen[15] == 16 );
+
+	// a callback that takes fewer arguments than the game passes gets the
+	// first ones, and its own variables stay untouched
+	Run( "main() { callback(); }\n"
+		 "callee(a, b, c) { record(a); record(b); record(c); x = 0; }\n" );
+	CHECK( numSeen == 3 );
+	CHECK( seen[0] == 1 && seen[1] == 2 && seen[2] == 3 );
+
+	// one that takes more still gets them in order
+	Run( "main() { callback(); }\n"
+		 "callee(a, b, c, d, e, f) { record(a); record(e); }\n" );
+	CHECK( numSeen == 2 );
+	CHECK( seen[0] == 1 && seen[1] == 5 );
 
 	// escapes in string literals, as the stock logPrint calls use them
 	Run( "main() { recordtext(\"K;a\\n\"); }\n" );
