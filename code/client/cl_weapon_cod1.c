@@ -458,7 +458,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
-    qboolean   canFire, shot;
+    qboolean   canFire, shot, interrupted;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -552,8 +552,9 @@ static void CL_WeaponThink( void )
     }
 
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ||
-         ( BG_WeaponDeploys( &cl_weapon.def ) && !cl_weapon.deployed ) ) {
+    interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
+        cl_weapon.melee.time > 0, cl_weapon.deployed );
+    if ( interrupted ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
@@ -563,9 +564,9 @@ static void CL_WeaponThink( void )
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
-    /* lowering the weapon or meleeing cuts the sound of a reload or of the
-     * bolt; either that runs its time is left to ring out */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time )
+    /* an interruption cuts the sound of a reload or of the bolt; either that
+     * runs its time is left to ring out */
+    if ( interrupted )
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
     else if ( cl_weapon.reload.state == RELOAD_NONE &&
               !( cl_weapon.def.boltAction && cl_weapon.weaponTime > 0 ) )

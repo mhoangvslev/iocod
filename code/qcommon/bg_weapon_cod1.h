@@ -286,6 +286,10 @@ typedef enum {
 
 weaponAct_t BG_WeaponAction( qboolean switched, int meleeEvents, int oldReload,
 	int reload, qboolean shot );
+// whether a reload cannot go on: the weapon is being lowered, a melee, or a
+// machine gun that is not set down
+qboolean BG_ReloadInterrupted( const weaponDef_t *def, qboolean dropping, qboolean melee,
+	qboolean deployed );
 // msec from a shot to the sound of its bolt being worked, -1 for no such sound
 int BG_WeaponBoltDelayMsec( const weaponDef_t *def );
 const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act );
