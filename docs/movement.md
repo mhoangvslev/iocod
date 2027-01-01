@@ -49,7 +49,15 @@ Only your own sprint sounds different: other players' entity states do not say t
 
 Not done: the weapon's side (lowering it with `sprintMove*`, no firing or reload, widest spread), the 1 s flash of the stance figure on crouching and going prone, `gear_rattle` when walking and running, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
 
+## Steep banks
+
+A slope with a normal below 0.7 (steeper than about 45 degrees) cannot be stood on. Walking into one stops the player at its foot: on the ground, `PM_SlideMove` treats it as a wall, and `PM_StepSlideMove` does not leave the player higher up on it after a step. A push at a slant slides along the foot. Resting against a bank, the trace straight down hits the bank and not the floor, which made the player land again and again with a footstep sound each time; `PM_GroundTrace` then looks for the floor just off the bank and settles there. The clamp that cuts velocity down to what the move really covered runs before the footsteps, so a blocked player makes none. Standalone build only, tested by `tests/test_steep_bank.c`.
+
+Retail UO 1.51 was run on `mp_foy` dm, pushing for 5 s into a snow bank at `setviewpos 4385 -2106 -20` with yaws 146, 131 and 161, sampling `viewpos` every 0.22 s. The eye stayed at height 30 to 32, with at most one footstep. Before this change iocod's eye went between 32 and 49 in the same place, with 12 to 23 footsteps and some short landings.
+
 ## Gaps
+
+- A low steep lip (8 units high, 60 degrees) is not stepped over when moves are 16 ms or shorter. Retail was not checked.
 - Prone limits pitch but not yaw.
 - Fall damage heights are hard-coded.
 - The weapon swings by angles against the view while walking. Not ported from retail: the speed ramp of the weapon's move offsets, the view kick of `adsViewBobMult` on the sights, and the landing dip. Retail CoD1 was not checked for stairs or bob.
