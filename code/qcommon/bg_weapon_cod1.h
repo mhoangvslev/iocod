@@ -272,6 +272,10 @@ qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo );
 qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out );
 // how far the hip reticle has gone, 0 to 1, as the sights move
 float BG_ReticleAdsFrac( const weaponDef_t *def, float adsFrac, qboolean raising );
+// the stock mouse scale on the sights: the zoomed field of view over cg_fov
+static ID_INLINE float BG_AdsSensitivity( float adsFov, float baseFov ) {
+	return adsFov > 1.0f && baseFov > 1.0f ? adsFov / baseFov : 1.0f;
+}
 float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );
