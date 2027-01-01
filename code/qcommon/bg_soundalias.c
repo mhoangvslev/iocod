@@ -398,3 +398,56 @@ const soundAlias_t *SA_Pick( const char *name, float distance, float (*roll)( vo
 	chosen->lastPlayed = newest + 1;
 	return chosen;
 }
+
+static void SA_LoadFile( const char *name, const char *map, const char *game, const saFiles_t *files ) {
+	char	path[MAX_QPATH];
+	char	*text;
+
+	Com_sprintf( path, sizeof( path ), "soundaliases/%s", name );
+	text = files->read( path );
+	if ( !text ) {
+		Com_Printf( S_COLOR_YELLOW "WARNING: no sound alias file %s\n", path );
+		return;
+	}
+	SA_AddFile( name, text, map, game );
+	files->release( text );
+}
+
+// soundloadspecs/mp/<map>.csv names the alias files a map uses, one a line
+void SA_LoadMap( const char *map, const char *game, const saFiles_t *files ) {
+	char	path[MAX_QPATH];
+	char	name[MAX_QPATH];
+	char	*spec, *p;
+	int		len;
+
+	SA_Clear();
+
+	Com_sprintf( path, sizeof( path ), "soundloadspecs/mp/%s.csv", map );
+	spec = files->read( path );
+	if ( !spec ) {
+		spec = files->read( "soundloadspecs/mp/default.csv" );
+	}
+	if ( spec ) {
+		for ( p = spec; *p; p += len ) {
+			len = strcspn( p, "\r\n" );
+			if ( len && *p != '#' && *p != '"' && len < sizeof( name ) ) {
+				Q_strncpyz( name, p, len + 1 );
+				name[strcspn( name, ", \t" )] = '\0';
+				SA_LoadFile( name, map, game, files );
+			}
+			len += strspn( p + len, "\r\n" );
+		}
+		files->release( spec );
+	} else {
+		// Call of Duty without United Offensive has no load specs: read every file
+		char	**names;
+		int		i, count;
+
+		names = files->list( "soundaliases", ".csv", &count );
+		for ( i = 0; i < count; i++ ) {
+			SA_LoadFile( names[i], map, game, files );
+		}
+		files->freeList( names );
+	}
+	SA_Finish();
+}

@@ -8,7 +8,7 @@ The retail behaviour below was read from the multiplayer executable of United Of
 
 ## Files
 
-- `soundloadspecs/mp/<map>.csv` lists the alias files the map uses, one name a line. `soundloadspecs/mp/default.csv` serves maps without one, which includes the CoD1 maps.
+- `soundloadspecs/mp/<map>.csv` lists the alias files the map uses, one name a line. `soundloadspecs/mp/default.csv` serves maps without one, which includes the CoD1 maps under United Offensive. Call of Duty without United Offensive ships no load specs, so iocod then reads every file in `soundaliases/`.
 - `soundaliases/<file>.csv` holds the aliases. Later pk3 files replace whole files of the same name.
 - The audio is below `sound/`: PCM WAV, and 1107 MP3 files for which there is no decoder yet.
 

@@ -46,6 +46,19 @@ qboolean SA_LoadspecMatches( const char *loadspec, const char *map, const char *
 // Add the rows of one alias file that belong to this map
 void SA_AddFile( const char *fileName, const char *text, const char *map, const char *game );
 
+// The file system as the engine has it, handed in so that tests can fake it
+typedef struct {
+	// NULL if there is no such file, else its text, to give back to release
+	char	*(*read)( const char *path );
+	void	(*release)( char *text );
+	// the names of the files of a directory with this ending
+	char	**(*list)( const char *dir, const char *ext, int *count );
+	void	(*freeList)( char **files );
+} saFiles_t;
+
+// Clear, add the alias files the map uses and finish
+void SA_LoadMap( const char *map, const char *game, const saFiles_t *files );
+
 // Call once after the last SA_AddFile, before looking anything up
 void SA_Finish( void );
 

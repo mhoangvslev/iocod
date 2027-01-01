@@ -145,6 +145,51 @@ static void AvoidsRepeats(void) {
 	}
 }
 
+// a fake game directory
+static const char *fakeSpec;
+
+static char *FakeRead(const char *path) {
+	const char *text = NULL;
+
+	if (!strcmp(path, "soundloadspecs/mp/mp_test.csv"))
+		text = fakeSpec;
+	else if (!strcmp(path, "soundaliases/a.csv"))
+		text = HEADER "first,1,a.wav,1,1,1,1,1,2,auto,,1,,,,,,\r\n";
+	else if (!strcmp(path, "soundaliases/b.csv"))
+		text = HEADER "second,1,b.wav,1,1,1,1,1,2,auto,,1,,,,,,\r\n";
+	return text ? strdup(text) : NULL;
+}
+
+static void FakeRelease(char *text) {
+	free(text);
+}
+
+static char **FakeList(const char *dir, const char *ext, int *count) {
+	static char a[] = "a.csv", b[] = "b.csv";
+	static char *names[] = { a, b };
+
+	*count = !strcmp(dir, "soundaliases") && !strcmp(ext, ".csv") ? 2 : 0;
+	return names;
+}
+
+static void FakeFreeList(char **files) {
+}
+
+static const saFiles_t fakeFiles = { FakeRead, FakeRelease, FakeList, FakeFreeList };
+
+static void LoadsTheFilesOfTheMap(void) {
+	fakeSpec = "# spec\r\nb.csv\r\n";
+	SA_LoadMap("mp_test", "uo", &fakeFiles);
+	CHECK(SA_Count() == 1 && SA_Find("second", NULL));
+}
+
+// Call of Duty without United Offensive ships no load specs
+static void LoadsEveryFileWithoutASpec(void) {
+	fakeSpec = NULL;
+	SA_LoadMap("mp_test", "main", &fakeFiles);
+	CHECK(SA_Count() == 2 && SA_Find("first", NULL) && SA_Find("second", NULL));
+}
+
 int main(void) {
 	ReadsColumnsByTheirHeader();
 	FillsRetailDefaults();
@@ -155,5 +200,7 @@ int main(void) {
 	PicksByDistance();
 	PicksByProbability();
 	AvoidsRepeats();
+	LoadsTheFilesOfTheMap();
+	LoadsEveryFileWithoutASpec();
 	return TEST_RESULT();
 }
