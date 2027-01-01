@@ -59,7 +59,7 @@ Known gaps:
 ## Builtins
 
 The 66 stock UO `maps/mp` scripts call 164 engine builtins; iocod registers 54 of them and lacks 110
-(text match against `codgsc/data/mp.json` of CoD-Remastered, so approximate).
+(a text match against a list of builtin names, so approximate).
 Most used of the missing: destroy, openMenu, setClientCvar, setShader, getEntityNumber, getGuid,
 delete, playLocalSound, setText, finishPlayerDamage, useButtonPressed.
 

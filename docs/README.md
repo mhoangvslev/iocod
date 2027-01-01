@@ -43,7 +43,6 @@ Each document describes the CoD1 baseline, itself incomplete, and ends with what
 Made by the maintainer.
 
 - **Retail is the reference (2027-01-01).** Behaviour and numbers come from the maintainer's own retail copy of the game. Code and values are not taken from opencod1.
-- **CoD-Remastered (2026-12-31)** is a source of ideas and information, not something to copy as it is.
 - **Jolt physics (2026-12-31):** players, vehicles and projectiles will use it; see [movement.md](movement.md#decisions).
 - **Retail network compatibility** is not a goal ([networking.md](networking.md)).
 
