@@ -63,6 +63,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Empty: precaches, effects, ambient and entity sounds, objective state, score updates, weapon enable and disable, team chat, among others.
 - Damage passes the weapon the attacker holds, not the one that did the damage (a grenade may name the rifle).
 - The killed callback runs on the next script frame, after the damage callback has finished, so the stock damage log also records the killing hit as a hit on a live player.
+- Deaths are counted by the gametype script (`self.deaths++` in its killed callback), not by the engine. A server with no gametype script counts none.
 - Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` ignores its preset.
 - A debug workaround for `game["menu_team"]` is still in the code.
 
