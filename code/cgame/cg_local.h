@@ -1010,6 +1010,7 @@ typedef struct {
 	char		text[128];
 	char		shader[MAX_QPATH];
 	qhandle_t	shaderHandle;
+	int			align;		/* see G_ScrHudElem_t */
 } cgScrHudElem_t;
 #endif
 
@@ -1112,6 +1113,7 @@ typedef struct {
 	qhandle_t	cod1StanceStand;	/* gfx/hud/stance_stand  */
 	qhandle_t	cod1StanceCrouch;	/* gfx/hud/stance_crouch */
 	qhandle_t	cod1StanceProne;	/* gfx/hud/stance_prone  */
+	qboolean	uoHud;				/* HUD menus use United Offensive's ownerdraw ids */
 	cgScrHudElem_t scrHudElems[MAX_SCR_HUD_ELEMS];
 #endif
 
