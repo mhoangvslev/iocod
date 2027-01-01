@@ -13,6 +13,7 @@ import os
 import re
 import struct
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -319,6 +320,16 @@ def pack_scene(scene):
     return b''.join(out)
 
 
+def game_folders(data):
+    """The game's main/ and uo/ folders, whatever case they are spelled in."""
+    present = {name.lower(): name for name in os.listdir(data)}
+    folders = [os.path.join(data, present[f]) for f in ('main', 'uo') if f in present]
+    folders = [f for f in folders if os.path.isdir(f)]
+    if not folders:
+        sys.exit(f'no main or uo folder in {data}')
+    return folders
+
+
 def open_game(folders):
     """Every file in the pk3s of these folders; a later pk3 wins, as in the engine."""
     files = {}
@@ -338,8 +349,7 @@ def main():
     parser.add_argument('output')
     parser.add_argument('--laigter', help='the laigter program, to add material maps')
     args = parser.parse_args()
-    folders = [os.path.join(args.data, f) for f in ('main', 'uo')]
-    read, names = open_game([f for f in folders if os.path.isdir(f)])
+    read, names = open_game(game_folders(args.data))
     scene = build_scene(read, names, args.map)
     if args.laigter:
         add_material_maps(scene, run_laigter(args.laigter))

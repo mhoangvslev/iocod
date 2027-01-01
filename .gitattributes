@@ -1,0 +1,4 @@
+# read on Linux even from a checkout made on Windows
+misc/rtspike/run.sh text eol=lf
+# applied byte for byte
+code/thirdparty/laigter-iocod.patch -text

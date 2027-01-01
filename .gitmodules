@@ -1,0 +1,3 @@
+[submodule "code/thirdparty/laigter"]
+	path = code/thirdparty/laigter
+	url = https://github.com/azagaya/laigter

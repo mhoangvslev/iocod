@@ -1,8 +1,11 @@
 # python misc/rtspike/test_export.py    (no game data: it builds its own tiny map)
 import os
+import zipfile
+import tempfile
 import struct
 import unittest
 
+import make_laigter as bl
 import export_scene as ex
 
 ENTITIES = b'''{
@@ -170,6 +173,36 @@ class Export(unittest.TestCase):
         scene, colour = self.add_maps('nso')
         self.assertEqual(len(scene['textures']), colour + 1)
         self.assertTrue(all(m['flags'] >> 8 == 0 for m in scene['materials']))
+
+    def test_game_folders_are_found_in_any_case(self):  # Linux tells Main from main
+        with tempfile.TemporaryDirectory() as data:
+            for folder, name in (('Main', 'a.cfg'), ('UO', 'b.cfg')):
+                os.mkdir(os.path.join(data, folder))
+                with zipfile.ZipFile(os.path.join(data, folder, 'pak0.PK3'), 'w') as pak:
+                    pak.writestr(name, folder)
+            read, names = ex.open_game(ex.game_folders(data))
+            self.assertEqual(names, {'a.cfg', 'b.cfg'})
+            self.assertEqual(read('b.cfg'), b'UO')
+
+    def test_a_folder_without_the_game_is_refused(self):
+        with tempfile.TemporaryDirectory() as data:
+            with self.assertRaises(SystemExit):
+                ex.game_folders(data)
+
+    def test_laigter_patch_applies_to_a_copy_checked_out_with_windows_line_ends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, copy = os.path.join(folder, 'source'), os.path.join(folder, 'copy')
+            os.mkdir(source)
+            with open(os.path.join(source, 'a.cpp'), 'wb') as out:
+                out.write(b'one\r\ntwo\r\nthree\r\n')
+            patch = os.path.join(folder, 'a.patch')
+            with open(patch, 'wb') as out:
+                out.write(b'--- a/a.cpp\n+++ b/a.cpp\n@@ -1,3 +1,3 @@\n one\n-two\n+2\n three\n')
+            bl.patched_copy(source, patch, copy)
+            with open(os.path.join(copy, 'a.cpp'), 'rb') as made:
+                self.assertEqual(made.read().split(), [b'one', b'2', b'three'])
+            with open(os.path.join(source, 'a.cpp'), 'rb') as kept:
+                self.assertIn(b'two', kept.read())
 
 
 if __name__ == '__main__':

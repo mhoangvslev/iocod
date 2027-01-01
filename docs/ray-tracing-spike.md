@@ -9,18 +9,30 @@ The goal is ray-traced lighting and a time of day that can change, on more than 
 tracing hardware are not served by this; the OpenGL renderer stays for them.
 
 ## Material maps: Laigter
-`code/thirdparty/laigter` is a vendored copy of [Laigter](https://github.com/azagaya/laigter)
-(GPL-3.0-or-later, see its `IOCOD.md`). The export runs it as a separate program; it is never linked
-into iocod. Building it needs Qt 6 and is not part of iocod's build or CI:
+`code/thirdparty/laigter` is [Laigter](https://github.com/azagaya/laigter) (GPL-3.0-or-later; CImg
+is CeCILL-C, miniz is MIT) as a git submodule, pinned to commit d651eed. The export runs it as a
+separate program. Never link it, or any part of it, into iocod: the combined program would then
+have to be GPL-3.0. Building it needs Qt 6 (base, OpenGL widgets and tools) and is not part of
+iocod's build or CI:
 
 ```
-qmake6 <repository>/code/thirdparty/laigter/laigter.pro    # in an empty build folder
-make                                                       # MSVC: nmake
+python misc/rtspike/make_laigter.py build/laigter   # prints where the program is
 ```
 
-On Windows, run those in a Visual Studio x64 command prompt, then `windeployqt release\laigter.exe`
-so it finds the Qt DLLs. Tried with MSVC 2022 and Qt 6.8.3 (`qtbase` and `qttools` only, about
-0.4 GB with the downloader). The build writes the ignored `.qm` files into the source folder.
+The submodule stays as upstream has it. The script copies it into the build folder and applies
+`code/thirdparty/laigter-iocod.patch` there:
+
+- `image_loader.cpp`: `QImage::mirrored` before Qt 6.9, which has no `flipped`.
+- `open_gl_widget.cpp`: no C compound literal, which MSVC rejects.
+- `laigter.pro`: the GCC flags and `-lgomp` for GCC and Clang only. MSVC builds without OpenMP, as
+  its default one lacks the `collapse` clause Laigter uses.
+
+To move to a newer Laigter, check out the commit in the submodule and rebuild; if the patch no
+longer applies, redo it.
+
+On Windows, run the script in a Visual Studio x64 command prompt with Qt's `bin` folder in the
+`PATH`; it runs `windeployqt` so the program finds the Qt DLLs. MSVC 2022 and Qt 6.8.3 work
+(`qtbase` and `qttools` only, about 0.4 GB with the downloader).
 
 Then add `--laigter <path to laigter>` to the export. `misc/rtspike/laigter.preset` holds the
 settings: tiling on, no bevel round the edges (the default bevel shows as a seam on every repeat)
@@ -43,13 +55,26 @@ Parallax is left off cut-outs and blended layers, and changes no geometry: edges
 flat. A textured map needs five textures instead of one, which takes `mp_carentan` to about 370 MB.
 
 ## Run it
-Python 3, CMake and a C compiler. The Vulkan headers come from the Vulkan SDK, or are downloaded.
+On Linux one command builds the viewer and Laigter, exports the map the first time and opens it.
+It says what to install if something is missing. It fetches the Laigter submodule itself.
 
 ```
-cmake -S misc/rtspike -B build-rtspike
+misc/rtspike/run.sh <game folder> [map] [viewer options]
+```
+
+The game folder is the one holding `main` and `uo`, in any case. Everything lands in
+`build/rtspike`; delete the `.rts` file there to export again. It needs a card and driver with
+Vulkan ray queries (`vulkaninfo | grep ray_query`). The viewer stops with a message without one.
+
+By hand, on Windows or Linux: Python 3, CMake and a C compiler, and SDL2 on Linux (Windows uses the
+copy in `code/thirdparty`). The Vulkan headers come from the Vulkan SDK, or are downloaded.
+
+```
+cmake -S misc/rtspike -B build-rtspike -DCMAKE_BUILD_TYPE=Release
 cmake --build build-rtspike --config Release
 python misc/rtspike/export_scene.py --data <game folder> mp_carentan carentan.rts
-build-rtspike/Release/rtspike carentan.rts
+# the program is build-rtspike/Release/rtspike on Windows, build-rtspike/rtspike on Linux
+build-rtspike/rtspike carentan.rts
 ```
 
 The scene file holds game data: keep it out of git.
