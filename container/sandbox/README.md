@@ -43,6 +43,21 @@ python sandbox.py down one
 - `--data` defaults to `IOCOD_DATA`, or `IOCOD_RETAIL` for the retail mode.
   A retail folder with mods installed is not a stock comparison: use a clean copy.
 
+## When you finish
+
+Tear down every sandbox you started as soon as you no longer need it, also after
+a failed test. A running one keeps using CPU, memory and, with `--gpu`, the GPU.
+
+```sh
+python sandbox.py list          # what exists
+python sandbox.py down one      # remove it and everything it wrote
+python sandbox.py clean         # delete builds that no sandbox is using
+```
+
+Take screenshots and logs first: `down` deletes them with the sandbox. Only take
+down your own sandboxes. Imported game data is shared, so leave it in place;
+`forget NAME` removes it when nobody uses it any more.
+
 ## Limits
 
 - Rendering is done on the CPU (Mesa), so frame rates say nothing about speed.
