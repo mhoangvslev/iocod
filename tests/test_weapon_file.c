@@ -42,7 +42,7 @@ static void FadesMoveOffsetsWhileAiming(void) {
 static void ReadsSoundAliases(void) {
 	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\fireSound\\weap_test_fire"
 		"\\lastShotSound\\weap_test_last\\reloadSound\\weap_test_reload"
-		"\\reloadEmptySound\\weap_test_empty\\raiseSound\\weap_raise"
+		"\\reloadEmptySound\\weap_test_empty\\raiseSound\\weap_raise\\rechamberSound\\weap_bolt"
 		"\\putawaySound\\weap_away");
 	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
 	CHECK(!strcmp(weapon.fireSound, "weap_test_fire"));
@@ -50,6 +50,7 @@ static void ReadsSoundAliases(void) {
 	CHECK(!strcmp(weapon.reloadSound, "weap_test_reload"));
 	CHECK(!strcmp(weapon.reloadEmptySound, "weap_test_empty"));
 	CHECK(!strcmp(weapon.raiseSound, "weap_raise"));
+	CHECK(!strcmp(weapon.rechamberSound, "weap_bolt"));
 	CHECK(!strcmp(weapon.putawaySound, "weap_away"));
 }
 

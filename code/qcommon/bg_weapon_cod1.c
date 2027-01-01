@@ -176,6 +176,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "lastShotSound"       ) ) WFSTR( lastShotSound      );
     else if ( !Q_stricmp( key, "reloadSound"         ) ) WFSTR( reloadSound        );
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
+    else if ( !Q_stricmp( key, "rechamberSound"      ) ) WFSTR( rechamberSound     );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
@@ -487,6 +488,10 @@ int BG_WeaponFireMsec( const weaponDef_t *def ) {
 		msec += BG_Msec( def->rechamberTime );
 	}
 	return msec > 0 ? msec : 100;
+}
+
+int BG_WeaponBoltDelayMsec( const weaponDef_t *def ) {
+	return def->boltAction && def->rechamberSound[0] ? BG_Msec( def->fireTime ) : -1;
 }
 
 qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
