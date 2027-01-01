@@ -402,10 +402,11 @@ static void CL_WeaponThink( void )
     }
     s_prevPmType = curPmType;
 
+    /* the dead and spectators have no weapon to work */
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
+        return;
     }
-    if ( !cl_weapon.active ) return;
 
     /* ---- Read current input state ---- */
     cmd = &cl.cmds[ (cl.cmdNumber - 1) & (CMD_BACKUP - 1) ];
