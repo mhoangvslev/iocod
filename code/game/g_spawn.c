@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#ifdef STANDALONE
+#include "g_spawnpoint.h"
+#endif
 #include "g_scr.h"
 
 qboolean	G_SpawnString( const char *key, const char *defaultString, char **out ) {
@@ -188,6 +191,14 @@ void SP_team_neutralobelisk( gentity_t *ent );
 void SP_item_botroam( gentity_t *ent ) { }
 
 #ifdef STANDALONE
+// parked, for want of vehicle physics
+void SP_script_vehicle( gentity_t *ent ) {
+	G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
+	SP_misc_model( ent );
+}
+#endif
+
+#ifdef STANDALONE
 void SP_cod_trigger_use( gentity_t *ent );
 void SP_cod_trigger_damage( gentity_t *ent );
 #endif
@@ -303,7 +314,11 @@ spawn_t	spawns[] = {
 	{"props_skyportal", SP_info_null},
 	{"info_vehicle_node", SP_path_corner},
 	{"info_vehicle_node_rotate", SP_path_corner},
+	#ifdef STANDALONE
+	{"script_vehicle", SP_script_vehicle},
+#else
 	{"script_vehicle", SP_misc_model},
+#endif
 	{"misc_gamemodel", SP_static_model},
 
 	// Additional CoD1 entities
