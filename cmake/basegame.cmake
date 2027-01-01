@@ -106,6 +106,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_reload_cod1.c
         ${SOURCE_DIR}/qcommon/bg_spread_cod1.c
         ${GAME_GSC_SOURCES}
     )

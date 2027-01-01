@@ -747,45 +747,6 @@ static void Cmd_DropWeapon_f( gentity_t *ent ) {
 	G_DropCurrentWeapon( ent );
 }
 
-/*
-=================
-Cmd_ReloadSync_f
-
-Client notifies server that a reload completed.
-Updates server-side weapon slot ammo to match client values.
-Validates against weapon def limits to prevent cheating.
-=================
-*/
-static void Cmd_ReloadSync_f( gentity_t *ent ) {
-	gclient_t *cl = ent->client;
-	char       arg1[MAX_TOKEN_CHARS], arg2[MAX_TOKEN_CHARS];
-	int        slot, newClip, newReserve, totalBefore, totalAfter;
-	weaponDef_t wd;
-
-	if ( !cl ) return;
-	slot = cl->currentWeaponSlot;
-	if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return;
-	if ( !cl->weaponSlots[slot].name[0] ) return;
-
-	trap_Argv( 1, arg1, sizeof(arg1) );
-	trap_Argv( 2, arg2, sizeof(arg2) );
-	newClip    = atoi( arg1 );
-	newReserve = atoi( arg2 );
-
-	/* Validate: total ammo should not increase (no ammo duplication) */
-	totalBefore = cl->weaponSlots[slot].clipAmmo + cl->weaponSlots[slot].reserveAmmo;
-	totalAfter  = newClip + newReserve;
-	if ( totalAfter > totalBefore ) return; /* reject: would create ammo */
-
-	/* Validate: clip can't exceed weapon def clipSize */
-	if ( BG_ParseWeaponDef( cl->weaponSlots[slot].name, &wd ) ) {
-		if ( newClip > wd.clipSize ) return; /* reject */
-	}
-	if ( newClip < 0 || newReserve < 0 ) return; /* reject negative */
-
-	cl->weaponSlots[slot].clipAmmo    = newClip;
-	cl->weaponSlots[slot].reserveAmmo = newReserve;
-}
 #endif
 
 /*
@@ -2223,8 +2184,6 @@ void ClientCommand( int clientNum ) {
 		Cmd_WeaponSlot_f (ent);
 	else if (Q_stricmp (cmd, "dropweapon") == 0)
 		Cmd_DropWeapon_f (ent);
-	else if (Q_stricmp (cmd, "rld") == 0)
-		Cmd_ReloadSync_f (ent);
 #endif
 	else if (Q_stricmp (cmd, "stats") == 0)
 		Cmd_Stats_f( ent );

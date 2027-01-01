@@ -25,6 +25,7 @@ Cvars:
 #include "client.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
+#include "../qcommon/bg_reload_cod1.h"
 #include "../qcommon/bg_spread_cod1.h"
 
 
@@ -57,7 +58,9 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_ADS_DOWN     9
 #define WA_LAST_SHOT    10
 #define WA_EMPTY_IDLE   11
-#define WA_COUNT        12
+#define WA_RELOAD_START 12
+#define WA_RELOAD_END   13
+#define WA_COUNT        14
 
 /* ===========================================================================
    Weapon state struct
@@ -81,7 +84,8 @@ typedef struct {
     int         reserveAmmo;    /* total reserve ammo                   */
 
     /* Reload state */
-    qboolean    reloadAmmoAdded; /* qtrue after ammo is added mid-reload  */
+    reload_t    reload;
+    qboolean    attackHeld;      /* the trigger, last frame */
 
     /* Fire timing */
     int         weaponTime;     /* msec until the weapon can fire again  */
@@ -203,6 +207,8 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_FIRE]         = LoadAnim( d->anims.fireAnim        );
     cl_weapon.anims[WA_RELOAD]       = LoadAnim( d->anims.reloadAnim      );
     cl_weapon.anims[WA_RELOAD_EMPTY] = LoadAnim( d->anims.reloadEmptyAnim );
+    cl_weapon.anims[WA_RELOAD_START] = LoadAnim( d->anims.reloadStartAnim );
+    cl_weapon.anims[WA_RELOAD_END]   = LoadAnim( d->anims.reloadEndAnim   );
     cl_weapon.anims[WA_RAISE]        = LoadAnim( d->anims.raiseAnim       );
     cl_weapon.anims[WA_DROP]         = LoadAnim( d->anims.dropAnim        );
     cl_weapon.anims[WA_MELEE]        = LoadAnim( d->anims.meleeAnim       );
@@ -297,17 +303,27 @@ static float ElapsedSec( void )
     return (float)( cls.realtime - cl_weapon.animStartTime ) / 1000.0f;
 }
 
-/* Start a reload.  Picks empty or normal reload anim automatically. */
-static void StartReload( void )
+/* The animations of the reload steps BG_ReloadStep reports */
+static void ReloadAnim( int events )
 {
-    qboolean empty = ( cl_weapon.clipAmmo == 0 );
-    int      anim  = empty ? WA_RELOAD_EMPTY : WA_RELOAD;
-    /* fall back to the other if only one anim exists */
-    if ( !cl_weapon.anims[anim] && cl_weapon.anims[anim ^ 1] )
-        anim = anim ^ 1;
-    if ( !cl_weapon.anims[anim] ) return;
-    cl_weapon.reloadAmmoAdded = qfalse;
-    SetAnim( anim );
+    int anim = -1;
+
+    if ( events & RELOAD_EV_START ) {
+        anim = WA_RELOAD_START;
+    }
+    if ( events & RELOAD_EV_LOOP ) {
+        anim = ( !cl_weapon.clipAmmo && !cl_weapon.def.segmentedReload &&
+                 cl_weapon.anims[WA_RELOAD_EMPTY] ) ? WA_RELOAD_EMPTY : WA_RELOAD;
+    }
+    if ( events & RELOAD_EV_END ) {
+        anim = WA_RELOAD_END;
+    }
+    if ( anim >= 0 && cl_weapon.anims[anim] ) {
+        SetAnim( anim );
+    }
+    if ( events & RELOAD_EV_DONE ) {
+        SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
+    }
 }
 
 /* Start melee */
@@ -365,9 +381,6 @@ static void CL_WeaponThink( void )
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
     qboolean   canFire, shot;
-    float      elapsed;
-    float      addTime;
-    int        needed, transferred;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -401,8 +414,8 @@ static void CL_WeaponThink( void )
     wantAds    = ( cmd->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) ? qtrue : qfalse;
 
     /* ---- Sights: reloading and meleeing lower them ---- */
-    cl_weapon.adsRaising = wantAds && cl_weapon.currentAnim != WA_RELOAD &&
-        cl_weapon.currentAnim != WA_RELOAD_EMPTY && cl_weapon.currentAnim != WA_MELEE;
+    cl_weapon.adsRaising = wantAds && cl_weapon.reload.state == RELOAD_NONE &&
+        cl_weapon.currentAnim != WA_MELEE;
     cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
                                           cls.realFrametime, cl_weapon.adsRaising );
 
@@ -414,12 +427,23 @@ static void CL_WeaponThink( void )
     BG_WeaponKickStep( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, cls.realFrametime );
 
     /* ---- The trigger, timed as on the server ---- */
-    canFire = cl_weapon.clipAmmo > 0 &&
+    canFire = cl_weapon.clipAmmo > 0 && cl_weapon.reload.state == RELOAD_NONE &&
         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
           cl_weapon.currentAnim == WA_ADS_FIRE ) &&
         !( IsIdleAnim( cl_weapon.currentAnim ) && wantMelee && cls.realtime >= cl_weapon.nextMeleeTime );
     shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
                           wantFire, canFire );
+
+    /* ---- Reloading, run as on the server ---- */
+    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.currentAnim == WA_MELEE ) {
+        Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
+    } else {
+        ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
+            &cl_weapon.clipAmmo, &cl_weapon.reserveAmmo, cls.realFrametime, wantReload,
+            wantFire && !cl_weapon.attackHeld,
+            cl_weapon.weaponTime == 0 && cl_weapon.currentAnim != WA_RAISE ) );
+    }
+    cl_weapon.attackHeld = wantFire;
 
     /* ---- Per-state logic ---- */
     switch ( cl_weapon.currentAnim )
@@ -453,10 +477,6 @@ static void CL_WeaponThink( void )
             StartMelee();
         } else if ( shot ) {
             FireRound( cl_weapon.adsActive );
-        } else if ( wantReload
-                    && cl_weapon.clipAmmo < cl_weapon.def.clipSize
-                    && cl_weapon.reserveAmmo > 0 ) {
-            StartReload();
         }
         break;
 
@@ -473,50 +493,16 @@ static void CL_WeaponThink( void )
     case WA_LAST_SHOT:
         if ( ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
-            /* Auto-reload if reserve available */
-            if ( cl_weapon.reserveAmmo > 0 )
-                StartReload();
         }
         break;
 
     case WA_RELOAD:
     case WA_RELOAD_EMPTY:
-        elapsed  = ElapsedSec();
-        /* Determine when ammo is actually added during the reload cycle */
-        addTime  = ( cl_weapon.currentAnim == WA_RELOAD_EMPTY )
-                   ? cl_weapon.def.reloadEmptyTime
-                   : cl_weapon.def.reloadAddTime;
-        /* Fall back to total reload time if no addTime defined */
-        if ( addTime <= 0.001f ) {
-            addTime = ( cl_weapon.currentAnim == WA_RELOAD_EMPTY )
-                      ? cl_weapon.def.reloadEmptyTime
-                      : cl_weapon.def.reloadTime;
-        }
-
-        if ( !cl_weapon.reloadAmmoAdded && elapsed >= addTime ) {
-            needed      = cl_weapon.def.clipSize - cl_weapon.clipAmmo;
-            transferred = ( cl_weapon.reserveAmmo < needed )
-                          ? cl_weapon.reserveAmmo : needed;
-            cl_weapon.clipAmmo    += transferred;
-            cl_weapon.reserveAmmo -= transferred;
-            cl_weapon.reloadAmmoAdded = qtrue;
-
-            /* Notify server of reload ammo transfer so server-side
-             * weapon slots stay in sync (server is authoritative for firing) */
-            CL_AddReliableCommand(
-                va( "rld %d %d", cl_weapon.clipAmmo, cl_weapon.reserveAmmo ),
-                qfalse );
-        }
-
-        {
-            float totalTime = ( cl_weapon.currentAnim == WA_RELOAD_EMPTY )
-                              ? cl_weapon.def.reloadEmptyTime
-                              : cl_weapon.def.reloadTime;
-            if ( totalTime <= 0.001f ) totalTime = 2.0f;
-            if ( elapsed >= totalTime ) {
-                SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
-            }
-        }
+    case WA_RELOAD_START:
+    case WA_RELOAD_END:
+        /* BG_ReloadStep ends these */
+        if ( cl_weapon.reload.state == RELOAD_NONE )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
 
     case WA_MELEE:

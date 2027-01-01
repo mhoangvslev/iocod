@@ -597,21 +597,40 @@ static void G_FireWeapon( gentity_t *attacker )
     }
 }
 
-/* The trigger and the weapon's timer.  Called once per usercmd. */
+/* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
 void G_WeaponThink( gentity_t *ent, int msec )
 {
     gclient_t   *client = ent->client;
     weaponDef_t  wd;
-    qboolean     held, loaded;
+    qboolean     normal, held, loaded, pulled;
+    int          events, *clip, *reserve;
 
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
         client->weaponTime = 0;
+        memset( &client->reload, 0, sizeof( client->reload ) );
         return;
     }
-    held = ( client->buttons & BUTTON_ATTACK ) && client->ps.pm_type == PM_NORMAL;
-    loaded = client->weaponSlots[client->currentWeaponSlot].clipAmmo > 0;
+    normal = client->ps.pm_type == PM_NORMAL;
+    /* switching weapons drops the reload */
+    if ( !normal || client->reloadSlot != client->currentWeaponSlot ) {
+        memset( &client->reload, 0, sizeof( client->reload ) );
+        client->reloadSlot = client->currentWeaponSlot;
+    }
+    clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
+    reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
+
+    held = ( client->buttons & BUTTON_ATTACK ) && normal;
+    loaded = *clip > 0 && client->reload.state == RELOAD_NONE;
     if ( BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded ) ) {
         G_FireWeapon( ent );
+    }
+
+    if ( !normal ) return;
+    pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
+    events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
+        ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
+    if ( events & RELOAD_EV_DONE ) {
+        trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
     }
 }
 
