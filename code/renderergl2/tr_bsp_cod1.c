@@ -389,6 +389,60 @@ static void R_LoadEntitiesCod1( const byte *base ) {
 }
 
 /* -------------------------------------------------------------------------
+   Model lighting: the map's lamps, which of them each leaf may be lit by, what
+   is visible from a grid of points, and the sun and sky in worldspawn
+   ------------------------------------------------------------------------- */
+static const byte *R_CopyCod1Lump( const byte *base, int idx, int size, int *count ) {
+	lump_t	l = R_GetCod1Lump( base, idx );
+	byte	*out;
+
+	*count = l.filelen / size;
+	out = ri.Hunk_Alloc( l.filelen + 1, h_low );
+	Com_Memcpy( out, base + l.fileofs, l.filelen );
+	return out;
+}
+
+static void R_LoadModelLightCod1( const byte *base ) {
+	mlWorld_t	*light = ri.Hunk_Alloc( sizeof( *light ), h_low );
+	mlKeys_t	keys;
+	char		chars[4096];
+	char		*vars[MAX_SPAWN_VARS][2];
+	int			numVars, i;
+
+	light->planes = R_CopyCod1Lump( base, COD1_LUMP_PLANES, 16, &light->numPlanes );
+	light->nodes = R_CopyCod1Lump( base, COD1_LUMP_BSPNODES, 36, &light->numNodes );
+	light->leafs = R_CopyCod1Lump( base, COD1_LUMP_BSPLEAFS, 36, &light->numLeafs );
+	light->lightIndices = R_CopyCod1Lump( base, COD1_LUMP_LIGHTINDICES, 2, &light->numLightIndices );
+	light->lights = R_CopyCod1Lump( base, COD1_LUMP_LIGHTS, ML_LIGHT_BYTES, &light->numLights );
+
+	// a map without lights leaves its models fullbright
+	if ( !light->numLights ) {
+		return;
+	}
+
+	// corners the map does not hold are traced and added as they are needed
+	light->cache = ri.Hunk_Alloc( ML_CACHE_BYTES, h_low );
+	if ( R_GetCod1Lump( base, COD1_LUMP_LIGHTCACHE ).filelen == ML_CACHE_BYTES ) {
+		Com_Memcpy( light->cache, base + R_GetCod1Lump( base, COD1_LUMP_LIGHTCACHE ).fileofs, ML_CACHE_BYTES );
+	}
+
+	ML_DefaultKeys( &keys );
+	s_worldData.entityParsePoint = s_worldData.entityString;
+	if ( R_ParseSpawnVars( chars, sizeof( chars ), &numVars, vars ) ) {
+		for ( i = 0; i < numVars; i++ ) {
+			ML_ParseKey( &keys, vars[i][0], vars[i][1] );
+		}
+	}
+	s_worldData.entityParsePoint = s_worldData.entityString;
+	ML_SetColors( light, &keys );
+
+	R_SetModelLightWorld( light );
+	s_worldData.modelLight = light;
+
+	ri.Printf( PRINT_ALL, "...%d map lights for models\n", light->numLights );
+}
+
+/* -------------------------------------------------------------------------
    Static models
 
    misc_model props are only in the entity string. The server does not send
@@ -485,6 +539,14 @@ static int R_AddCod1StaticModels( msurface_t *out, int *numProps, int *numMissin
 				VectorMA( point, v[1], axis[1], point );
 				VectorMA( point, v[2], axis[2], point );
 				AddPointToBounds( point, surf->cullinfo.bounds[0], surf->cullinfo.bounds[1] );
+			}
+
+			{
+				vec3_t	center;
+
+				VectorAdd( surf->cullinfo.bounds[0], surf->cullinfo.bounds[1], center );
+				VectorScale( center, 0.5f, center );
+				R_LightStaticModel( prop, center );
 			}
 		}
 	}
@@ -760,6 +822,7 @@ void R_LoadCod1WorldMap( const byte *base ) {
 	R_LoadSubmodelsCod1  ( base );
 	R_LoadVisibilityCod1 ( base );
 	R_LoadEntitiesCod1   ( base );
+	R_LoadModelLightCod1 ( base );
 	R_LoadCod1StaticModels();
 
 	ri.Printf( PRINT_ALL, "CoD1 map loaded: %d trianglesoups, %d cullgroups, %d cells\n",

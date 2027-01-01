@@ -881,6 +881,8 @@ static void RB_SurfaceMesh(mdvSurface_t *surface) {
 		// FIXME: fill in lightmapST for completeness?
 	}
 
+	R_LightEntityVertexes( Doug, numVerts );
+
 	tess.numVertexes += surface->numVerts;
 
 }
@@ -1340,6 +1342,8 @@ static void RB_SurfaceStaticModel( srfStaticModel_t *srf ) {
 		tess.texCoords[firstVert + i][0] = mesh->st[i].st[0];
 		tess.texCoords[firstVert + i][1] = mesh->st[i].st[1];
 	}
+
+	R_ColorStaticModel( srf, firstVert );
 
 	tess.numVertexes += mesh->numVerts;
 	tess.numIndexes += mesh->numIndexes;
