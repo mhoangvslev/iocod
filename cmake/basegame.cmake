@@ -39,6 +39,8 @@ set(CGAME_SOURCES
 if(BUILD_STANDALONE)
     list(APPEND CGAME_SOURCES
         ${SOURCE_DIR}/cgame/cg_codscoreboard.c
+        ${SOURCE_DIR}/cgame/cg_character.c
+        ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
         ${SOURCE_DIR}/ui/ui_localize.c)
 endif()
@@ -62,10 +64,14 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/g_active.c
     ${SOURCE_DIR}/game/g_respawn.c
     ${SOURCE_DIR}/game/g_damage_trigger.c
+    ${SOURCE_DIR}/game/g_scr_startup.c
+    ${SOURCE_DIR}/game/g_ai.c
     ${SOURCE_DIR}/game/g_spawnpoint.c
+    ${SOURCE_DIR}/game/g_weaponslot.c
     ${SOURCE_DIR}/game/g_arenas.c
     ${SOURCE_DIR}/game/g_bot.c
     ${SOURCE_DIR}/game/g_client.c
+    ${SOURCE_DIR}/game/g_corpse.c
     ${SOURCE_DIR}/game/g_cmds.c
     ${SOURCE_DIR}/game/g_combat.c
     ${SOURCE_DIR}/game/g_items.c
@@ -102,10 +108,16 @@ if(BUILD_STANDALONE)
 
     list(APPEND GAME_SOURCES
         ${SOURCE_DIR}/game/g_scr.c
+    ${SOURCE_DIR}/game/g_scr_level.c
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_hitloc.c
+        ${SOURCE_DIR}/game/g_hitbox.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+        ${SOURCE_DIR}/game/bg_playeranim.c
+        ${SOURCE_DIR}/qcommon/xpose.c
+        ${SOURCE_DIR}/qcommon/xmodel_file.c
+        ${SOURCE_DIR}/qcommon/xanim_file.c
         ${GAME_GSC_SOURCES}
     )
 
@@ -178,6 +190,7 @@ set(UI_QVM_SOURCES ${SOURCE_DIR}/ui/ui_syscalls.asm)
 set(GAME_MODULE_SHARED_SOURCES
     ${SOURCE_DIR}/qcommon/q_math.c
     ${SOURCE_DIR}/qcommon/q_shared.c
+    ${SOURCE_DIR}/game/bg_character.c
 )
 
 set(CGAME_SOURCES_BASEGAME ${CGAME_SOURCES} ${GAME_MODULE_SHARED_SOURCES})

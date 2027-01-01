@@ -43,6 +43,11 @@ const char		*G_GetHitLocationString( int index );
 int				G_GetHitLocationIndexFromString( const char *name );
 int				G_CalcHitLocFromPoint( vec3_t point, gentity_t *target );
 
+// The bone trace leaves what it found here, for the entity hit at that point.
+// G_TracedHitLoc is HITLOC_NONE for any other entity or point.
+void			G_SetTracedHitLoc( const gentity_t *target, const vec3_t point, int hitLoc );
+int				G_TracedHitLoc( const gentity_t *target, const vec3_t point );
+
 #else /* !STANDALONE */
 
 #define G_ParseHitLocDmgTable()        ((void)0)

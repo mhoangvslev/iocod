@@ -650,6 +650,9 @@ typedef struct {
 	char			testModelName[MAX_QPATH];
 	qboolean		testGun;
 
+#ifdef STANDALONE
+	qboolean	charactersLoaded[MAX_CLIENTS];	// cg_character.c
+#endif
 } cg_t;
 
 
@@ -1499,6 +1502,15 @@ void CG_DrawInformation( void );
 //
 qboolean CG_DrawOldScoreboard( void );
 
+// cg_character.c
+void CG_DrawCharacter( centity_t *cent );
+qhandle_t trap_R_RegisterXAnim( const char *name );
+int trap_R_XAnimNumFrames( qhandle_t anim );
+int trap_R_XAnimFramerate( qhandle_t anim );
+void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
+		qhandle_t torsoAnim, float torsoFrame );
+void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
+
 // cg_codscoreboard.c
 qboolean CG_DrawCodScoreboard( void );
 qboolean CG_CodScoreboardShowing( void );
@@ -1592,6 +1604,9 @@ clipHandle_t trap_CM_InlineModel( int index );		// 0 = world, 1+ = bmodels
 clipHandle_t trap_CM_TempBoxModel( const vec3_t mins, const vec3_t maxs );
 int			trap_CM_PointContents( const vec3_t p, clipHandle_t model );
 int			trap_CM_TransformedPointContents( const vec3_t p, clipHandle_t model, const vec3_t origin, const vec3_t angles );
+int		trap_CM_RegisterXModel( const char *name );
+void		trap_CM_XModelTrace( trace_t *results, int handle, const vec3_t origin, const vec3_t angles,
+					  const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int mask );
 void		trap_CM_BoxTrace( trace_t *results, const vec3_t start, const vec3_t end,
 					  const vec3_t mins, const vec3_t maxs,
 					  clipHandle_t model, int brushmask );

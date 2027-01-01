@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #include "g_scr.h"
 #include "g_respawn.h"
+#include "bg_playeranim.h"
 
 
 /*
@@ -985,6 +986,12 @@ void ClientThink_real( gentity_t *ent ) {
 		Pmove (&pm);
 #endif
 
+#ifdef STANDALONE
+	// the stance, for the animation other players see
+	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS ) )
+		| BG_PlayerStanceFlags( client->ps.pm_flags, client->buttons );
+#endif
+
 	// save results of pmove
 	if ( ent->client->ps.eventSequence != oldEventSequence ) {
 		ent->eventTime = level.time;
@@ -1110,7 +1117,7 @@ void ClientThink_real( gentity_t *ent ) {
 	if ( client->ps.stats[STAT_HEALTH] <= 0 ) {
 #ifdef STANDALONE
 		/* CoD1: respawn is script-driven via self.spawn() in gametype GSC. */
-		if ( G_ForceRespawnDue( G_Scr_IsActive(), g_forcerespawn.integer,
+		if ( G_ForceRespawnDue( G_Scr_HasGametype(), g_forcerespawn.integer,
 				level.time, client->respawnTime ) ) {
 			ClientRespawn( ent );
 		}

@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cl_cgame.c  -- client system interaction with client game
 
 #include "client.h"
+#include "../qcommon/cm_xmodel.h"
 
 #include "../botlib/botlib.h"
 
@@ -508,6 +509,11 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return CM_PointContents( VMA(1), args[2] );
 	case CG_CM_TRANSFORMEDPOINTCONTENTS:
 		return CM_TransformedPointContents( VMA(1), args[2], VMA(3), VMA(4) );
+	case CG_CM_REGISTERXMODEL:
+		return CM_RegisterXModel( VMA(1) );
+	case CG_CM_XMODELTRACE:
+		CM_XModelTrace( VMA(1), args[2], VMA(3), VMA(4), VMA(5), VMA(6), VMA(7), VMA(8), args[9] );
+		return 0;
 	case CG_CM_BOXTRACE:
 		CM_BoxTrace( VMA(1), VMA(2), VMA(3), VMA(4), VMA(5), args[6], args[7], /*int capsule*/ qfalse );
 		return 0;
@@ -603,6 +609,20 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_DRAWROTATEPIC2:
 		re.DrawRotatePic2( VMF(1), VMF(2), VMF(3), VMF(4), VMF(5), VMF(6), VMF(7), VMF(8), VMF(9), args[10] );
 		return 0;
+#ifdef STANDALONE
+	case CG_R_REGISTERXANIM:
+		return re.RegisterXAnim( VMA(1) );
+	case CG_R_XANIMNUMFRAMES:
+		return re.XAnimNumFrames( args[1] );
+	case CG_R_XANIMFRAMERATE:
+		return re.XAnimFramerate( args[1] );
+	case CG_R_UPDATEXMODELPOSE:
+		re.UpdatePlayerPose( args[1], args[2], VMF(3), args[4], VMF(5) );
+		return 0;
+	case CG_R_ATTACHXMODELPOSE:
+		re.AttachXModelPose( args[1], args[2], VMA(3) );
+		return 0;
+#endif
 	case CG_R_MODELBOUNDS:
 		re.ModelBounds( args[1], VMA(2), VMA(3) );
 		return 0;

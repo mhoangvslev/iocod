@@ -27,6 +27,22 @@ static void KeepsDefaultsOnABadHeader(void) {
 	CHECK(g_fHitLocDamageMult[HITLOC_HEAD] == 1.0f);
 }
 
+// what the bone trace found wins over the guess from the height of the hit
+static void PrefersTheTracedLocation(void) {
+	static gentity_t	target, other;
+	vec3_t				point = { 0, 0, 70 }, elsewhere = { 0, 0, 1 };
+
+	CHECK(G_TracedHitLoc(&target, point) == HITLOC_NONE);
+	G_SetTracedHitLoc(&target, point, HITLOC_LEFT_HAND);
+	CHECK(G_TracedHitLoc(&target, point) == HITLOC_LEFT_HAND);
+	CHECK(G_CalcHitLocFromPoint(point, &target) == HITLOC_LEFT_HAND);
+	// another player, or a blast somewhere else, knows nothing of it
+	CHECK(G_TracedHitLoc(&other, point) == HITLOC_NONE);
+	CHECK(G_CalcHitLocFromPoint(elsewhere, &target) == HITLOC_RIGHT_FOOT);
+	G_SetTracedHitLoc(NULL, point, HITLOC_NONE);
+	CHECK(G_CalcHitLocFromPoint(point, &target) == HITLOC_HEAD);
+}
+
 static void NamesAndIndexesAgree(void) {
 	int i;
 
@@ -42,6 +58,7 @@ int main(void) {
 	DefaultsWithoutAFile();
 	ReadsMultipliersFromTheTable();
 	KeepsDefaultsOnABadHeader();
+	PrefersTheTracedLocation();
 	NamesAndIndexesAgree();
 	return TEST_RESULT();
 }

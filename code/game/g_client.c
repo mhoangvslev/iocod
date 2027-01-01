@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#include "g_corpse.h"
 #include "g_scr.h"
 
 // g_client.c -- client functions that don't happen every frame
@@ -434,6 +435,13 @@ void CopyToBodyQue( gentity_t *ent ) {
 
 	body->s = ent->s;
 	body->s.eFlags = EF_DEAD;		// clear EF_TALK, etc
+#ifdef STANDALONE
+	// the scripts clone from Callback_PlayerKilled, before this frame's player
+	// state has reached the entity: take the death animation and stance from it
+	body->s.legsAnim = ent->client->ps.legsAnim;
+	body->s.torsoAnim = ent->client->ps.torsoAnim;
+	body->s.eFlags |= ent->client->ps.eFlags & ( EF_CROUCHING | EF_PRONE | EF_ADS );
+#endif
 #ifdef MISSIONPACK
 	if ( ent->s.eFlags & EF_KAMIKAZE ) {
 		body->s.eFlags |= EF_KAMIKAZE;
@@ -495,17 +503,14 @@ void CopyToBodyQue( gentity_t *ent ) {
 	body->r.contents = CONTENTS_CORPSE;
 	body->r.ownerNum = ent->s.number;
 
-	body->nextthink = level.time + 5000;
+	// a reused place in the queue may still have the think of the body before
+	body->nextthink = G_CorpseRemovalDelay() ? level.time + G_CorpseRemovalDelay() : 0;
 	body->think = BodySink;
 
 	body->die = body_die;
 
 	// don't take more damage if already gibbed
-	if ( ent->health <= GIB_HEALTH ) {
-		body->takedamage = qfalse;
-	} else {
-		body->takedamage = qtrue;
-	}
+	body->takedamage = G_CorpseTakesDamage( ent->health );
 
 
 	VectorCopy ( body->s.pos.trBase, body->r.currentOrigin );
@@ -1065,7 +1070,8 @@ void ClientBegin( int clientNum ) {
 
 	// Until the script spawns them, a scripted player is a spectator: its
 	// threads must not see one who has picked no team as alive.
-	if ( G_Scr_IsActive() ) {
+	// A level without a gametype keeps the player it just spawned.
+	if ( G_Scr_HasGametype() ) {
 		client->sess.sessionTeam = TEAM_SPECTATOR;
 		client->sess.spectatorState = SPECTATOR_FREE;
 		client->ps.pm_type = PM_SPECTATOR;

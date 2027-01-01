@@ -1079,7 +1079,7 @@ netField_t	playerStateFields[] =
 { PSF(events[0]), 8 },
 { PSF(legsAnim), 8 },
 { PSF(events[1]), 8 },
-{ PSF(pm_flags), 16 },
+{ PSF(pm_flags), 17 },
 { PSF(groundEntityNum), GENTITYNUM_BITS },
 { PSF(weaponstate), 4 },
 { PSF(eFlags), 16 },
@@ -1117,7 +1117,9 @@ netField_t	playerStateFields[] =
 { PSF(landTime), 32 },
 { PSF(landSlowdown), 0 },
 { PSF(shellshockTime), 32 },
-{ PSF(shellshockDuration), 32 }
+{ PSF(shellshockDuration), 32 },
+{ PSF(sprintFatigue), 0 },
+{ PSF(lastSprintTime), 32 }
 #endif
 };
 

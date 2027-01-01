@@ -36,13 +36,24 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 iocod_test(respawn ${SOURCE_DIR}/game/g_respawn.c)
 
 iocod_test(damage_trigger ${SOURCE_DIR}/game/g_damage_trigger.c)
+
+iocod_test(weapon_slot ${SOURCE_DIR}/game/g_weaponslot.c)
+
+iocod_test(scr_startup ${SOURCE_DIR}/game/g_scr_startup.c)
+iocod_test(ai ${SOURCE_DIR}/game/g_ai.c)
+
 iocod_test(spawnpoint ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_spawnpoint PRIVATE QAGAME)
 
 iocod_test(vehicle_drop ${SOURCE_DIR}/game/g_spawnpoint.c)
 target_compile_definitions(test_vehicle_drop PRIVATE QAGAME)
+iocod_test(corpse ${SOURCE_DIR}/game/g_corpse.c)
+
+iocod_test(default_cfg ${SOURCE_DIR}/qcommon/default_cfg.c)
 
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
+iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
+target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/gsc/include)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 
 iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
@@ -53,6 +64,7 @@ iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
 
 iocod_test(nextbundle ${SOURCE_DIR}/renderercommon/tr_nextbundle.c)
 iocod_test(sunfile ${SOURCE_DIR}/renderercommon/tr_sunfile.c)
+iocod_test(xmodelcoll ${SOURCE_DIR}/qcommon/cm_xmodelcoll.c)
 
 iocod_test(systeminfo ${SOURCE_DIR}/client/cl_systeminfo.c)
 
@@ -64,6 +76,9 @@ target_compile_definitions(test_stairs PRIVATE QAGAME)
 
 iocod_test(view_bob ${PMOVE_SOURCES})
 target_compile_definitions(test_view_bob PRIVATE QAGAME)
+
+iocod_test(sprint ${PMOVE_SOURCES})
+target_compile_definitions(test_sprint PRIVATE QAGAME)
 
 # The script VM builds on its own, without the engine sources the others need
 set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
@@ -91,4 +106,14 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME testmap COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_testmap.py)
     add_test(NAME scoreboard COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_scoreboard.py)
+    add_test(NAME renderer_sources COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_renderer_sources.py)
 endif()
+
+iocod_test(character ${SOURCE_DIR}/game/bg_character.c)
+
+iocod_test(playeranim ${SOURCE_DIR}/game/bg_playeranim.c)
+
+iocod_test(xmodel_attach ${SOURCE_DIR}/qcommon/xpose.c)
+iocod_test(xmodel_file ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xanim_file.c
+    ${SOURCE_DIR}/qcommon/xpose.c)
+iocod_test(hitbox ${SOURCE_DIR}/qcommon/xpose.c)

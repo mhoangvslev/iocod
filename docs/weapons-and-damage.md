@@ -4,18 +4,46 @@ Standalone builds only, unless noted.
 
 ## Weapons
 - Definitions: `code/qcommon/bg_weapon_cod1.c` reads `weapons/sp`, then `weapons/mp`; unknown keys are ignored.
-- Server fire: `code/game/g_weapon_cod1.c` (hitscan, grenade, rocket, melee). Slots, pickup and drop are there too.
+- Server fire: `code/game/g_weapon_cod1.c` (hitscan, grenade, rocket, melee). Slots, pickup and drop are there too. `weaponslot <name or number>` takes the seven names in `g_weaponslot.c` and ignores any other.
 - Quake 3 ammo, default weapons, grapple, plasma and BFG are removed.
 - Client weapon state is in [client-and-hud.md](client-and-hud.md). The server trusts reload timing within ammo limits.
 
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
-- Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`.
+- Hit locations (`g_hitloc.c`): 19 slots from `info/mp_lochit_dmgtable`. Bullets take theirs from the bone they hit ([below](#bullets-against-players)); the script gets it as `sHitLoc`.
 - Death: CoD means of death, weapon drop, no gibs, no engine scoring.
 - Use key: 128 units, facing dot 0.76.
 
+## Bullets against players
+
+### Retail
+Read from the Call of Duty 1 `game_mp` module and the multiplayer executable on 2027-01-01, by disassembly; not measured in a running game.
+
+- `Bullet_Fire` calls `trap_LocationalTrace` with a priority for each of the 19 hit locations. Bullets of weapons with `rifleBullet` use one map, all others another:
+
+  | | none | helmet, head, neck | torso upper / lower | upper arms, lower arms, hands | upper, lower legs, feet | gun |
+  |---|---|---|---|---|---|---|
+  | `rifleBullet` | 1 | 9 | 8 / 7 | 6, 6, 5 | 4, 4, 3 | 0 |
+  | other | 1 | 3 | 3 / 3 | 3 | 3 | 0 |
+
+- The engine tests the box of each bone of the posed models. The higher priority wins even if it is farther along; with equal priority the nearer wins. Priorities below 2 are never hit. A bone with no part of its own takes its parent's. A bullet that touches no box passes the player.
+- The boxes are in `xmodelparts`: after each bone's name come its mins and maxs (6 floats, in the bone's space), and after the last bone one byte per bone, the hit location. The multiplayer player bodies carry boxes on 19 bones or so, including the added `back_*`, `neck` and `head`.
+
+### iocod (`g_hitbox.c`)
+- The game module reads the same models (CS_CHARACTERS), `mp/playeranim.script` and animations as cgame, through `qcommon/xmodel_file.c`, `xanim_file.c` and `xpose.c`, and poses a player only when a bullet passes within 96 units.
+- The weapon in hand is left out. A player whose skeleton cannot be read keeps the box and the height guess.
+- `g_debugDamage 1` prints each bone hit.
+- Cost, measured with seven test clients firing submachine guns into one another on `mp_carentan` (container on a desktop PC, Release build): 156 µs a bullet on average, 327 µs at most, and 6 µs a frame to follow movement. The first use of each model and animation reads it from disk; that was not timed.
+
+Not done:
+- Clients draw a snapshot behind the server, and there is no lag compensation.
+- Weapon actions (fire, reload, melee, switch) are not posed on the server, so the arms can differ from what is drawn during them.
+- Rifle bullets stop at the first player; retail's penetration is not implemented.
+- Melee still uses the box and the height guess.
+- Nothing was compared shot for shot with the retail game.
+
 ## Gaps
-- Hit location is guessed from impact height for a standing player; no arms or hands, right leg only.
+- Hits that are not bullets (melee, and blasts) still guess the location from impact height, for a standing player.
 - Explosions appear to be scaled by a hit location taken from the blast height.
 - Melee damage is fixed at 150 to 154; the weapon's `meleeDamage` is unused.
 - Rocket and grenade speeds are hard-coded.
