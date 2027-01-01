@@ -85,6 +85,26 @@ static cgPlayer_t *CG_CharacterForClient( int clientNum ) {
 }
 
 // movement, strafing and aiming as the entity shows them
+// The sound of what another player does with the weapon in their hand.  Our own
+// weapon is run by the client, so its events are only marked as dealt with.
+qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act ) {
+	const entityState_t	*es = &cent->currentState;
+	const cgPlayer_t	*p;
+
+	if ( es->number >= MAX_CLIENTS ) {
+		return qfalse;
+	}
+	if ( es->number == cg.snap->ps.clientNum ) {
+		return qtrue;
+	}
+	p = CG_CharacterForClient( es->number );
+	if ( !p->live.character.weapon[0] ) {
+		return qfalse;
+	}
+	trap_S_PlayWeapon( p->live.character.weapon, act, cent->lerpOrigin, es->number );
+	return qtrue;
+}
+
 static void CG_ReadMovement( const centity_t *cent, const cgModels_t *m, playerAnimState_t *state ) {
 	const entityState_t	*es = &cent->currentState;
 	vec3_t				angles, forward, right;

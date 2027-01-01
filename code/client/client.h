@@ -654,6 +654,7 @@ void CL_SoundCommand( void );
 void CL_StartAmbient( void );
 // origin NULL: the listener's own sound
 void CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum );
+void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum );
 void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
 
 /* cl_weapon_cod1.c */

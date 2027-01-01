@@ -150,6 +150,8 @@ struct gentity_s {
 	qboolean	takedamage;
 
 	int			damage;
+	int			explosionFx;	// missiles: G_FxRegister handle, 0 for none
+	char		explosionType[16];	// missiles: grenade, rocket, ... for the impact table
 	int			splashDamage;	// quad will increase this without increasing radius
 	int			splashMinDamage;	// damage at the edge of splashRadius
 	int			splashRadius;
@@ -335,6 +337,8 @@ struct gclient_s {
 	int		weaponTime;		/* msec until the weapon can fire again */
 	reload_t	reload;
 	int		reloadSlot;		/* the weapon slot being reloaded */
+	qboolean	weaponRaising;		/* a new weapon is not up yet */
+	float		deployFrac;		/* how far a machine gun is set down, 0 to 1 */
 	grenade_t	grenade;		/* the one in hand, if the pin is out */
 	qboolean	discardWeapon;		/* the last shot of a clip-only weapon was made */
 	melee_t		melee;

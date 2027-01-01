@@ -89,3 +89,7 @@ Your own weapon plays its [sound aliases](sound.md). So do [script sounds](sound
 - **Seen on `mp_foy`:** localised strings print raw and HUD elements overlap.
 - **Missing:** vehicle, binocular and artillery views; UO sounds, as all sound.
 - **Unchecked:** UO's HUD and menu files.
+
+## Missing Quake 3 media
+
+The stock packs do not have Quake 3's `viewBloodBlend` or its mark shaders (`gfx/damage/*`). A shader that is not there is not drawn: drawn anyway it is a flat grey square, which for the damage blob 8 units from the eye covered everything but the gun and the HUD for half a second after any damage. No damage effect on screen is drawn in its place yet; the stock packs have `viewBloodBlend1` to `5`, and how retail uses them has not been looked at.
