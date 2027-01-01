@@ -2769,6 +2769,56 @@ static bool variable_eq(Variable *a, Variable *b)
 	return !memcmp(&a->u, &b->u, sizeof(a->u));
 }
 
+/* True if a pending notification is one the thread asked to end on. */
+static bool thread_ended(VM *vm, Thread *t)
+{
+	for(int j = 0; j < vm->event_count; j++)
+	{
+		VMEvent *ev = &vm->events[j];
+		if(!ev->active) continue;
+		for(size_t k = 0; k < t->endon_string_count; ++k)
+		{
+			if(ev->name == t->endon[k] && ev->object == t->endon_object[k] &&
+			   ev->seq >= t->endon_since[k])
+				return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * Hands a waiting thread the oldest notification it waits for that was sent
+ * before "before", and makes it runnable.  False if there is none.
+ */
+static bool thread_receive(VM *vm, Thread *t, unsigned before)
+{
+	for(int j = 0; j < vm->event_count; j++)
+	{
+		VMEvent *ev = &vm->events[j];
+		if(!ev->active) continue;
+		if(ev->name == t->waittill.name && ev->object == t->waittill.object &&
+		   ev->seq >= t->since && ev->seq < before)
+		{
+			int min = t->waittill.numargs;
+			if(ev->numargs < min)
+				min = ev->numargs;
+			for(int k = 0; k < min; k++)
+			{
+				Variable *dst = t->waittill.arguments[k].u.refval;
+				Variable *src = &ev->arguments[k];
+				dst->type = src->type;
+				memcpy(&dst->u, &src->u, sizeof(dst->u));
+			}
+			t->state = VM_THREAD_ACTIVE;
+			/* every waiting thread gets it, each only once */
+			t->since = ev->seq + 1;
+			t->keep_since = true;
+			return true;
+		}
+	}
+	return false;
+}
+
 void vm_notify_args(VM *vm, Object *object, const char *key, const Variable *args, size_t nargs)
 {
 	int name = vm_string_index(vm, key);
@@ -2817,6 +2867,46 @@ static void run_thread(VM *vm)
     }
 }
 
+/* Runs a runnable thread until it has to wait for something not yet sent. */
+static void run_turn(VM *vm, Thread *t)
+{
+	vm->thread = t;
+	if(t->started && !t->keep_since)
+		t->since = vm->event_seq;
+	t->started = true;
+	t->keep_since = false;
+	/* what it sends to itself while running waits for the next frame */
+	unsigned sent = vm->event_seq;
+	if(!setjmp(vm->thread_jmp))
+	{
+		vm->in_thread = true;
+		run_thread(vm);
+		/* a loop that waits again must also get the rest of what was sent */
+		while(t->state == VM_THREAD_WAITING_EVENT)
+		{
+			if(thread_ended(vm, t))
+			{
+				t->state = VM_THREAD_INACTIVE;
+			}
+			else if(thread_receive(vm, t, sent))
+			{
+				t->keep_since = false;
+				run_thread(vm);
+			}
+			else
+			{
+				break;
+			}
+		}
+	}
+	else
+	{
+		t->state = VM_THREAD_INACTIVE;
+	}
+	vm->in_thread = false;
+	vm->thread = &vm->temp_thread;
+}
+
 bool vm_run_threads(VM *vm, float dt)
 {
 	int N = thread_count(vm);
@@ -2830,20 +2920,8 @@ bool vm_run_threads(VM *vm, float dt)
 			sf = &t->frames[t->bp];
 		// printf("Processing thread %s::%s (%s)\n", sf ? sf->file : "?", sf ? sf->function : "?", vm_thread_state_names[t->state]);
 		// getchar();
-		for(int j = 0; j < vm->event_count && t->state != VM_THREAD_INACTIVE; j++)
-		{
-			VMEvent *ev = &vm->events[j];
-			if(!ev->active) continue;
-			for(size_t k = 0; k < t->endon_string_count; ++k)
-			{
-				if(ev->name == t->endon[k] && ev->object == t->endon_object[k] &&
-				   ev->seq >= t->endon_since[k])
-				{
-					t->state = VM_THREAD_INACTIVE;
-					break;
-				}
-			}
-		}
+		if(thread_ended(vm, t))
+			t->state = VM_THREAD_INACTIVE;
 		// if(t->state != VM_THREAD_INACTIVE)
 		// {
 		// 	add_thread(vm, t);
@@ -2882,51 +2960,15 @@ bool vm_run_threads(VM *vm, float dt)
 
 			case VM_THREAD_ACTIVE:
 			{
-				vm->thread = t;
-				if(t->started && !t->keep_since)
-					t->since = vm->event_seq;
-				t->started = true;
-				t->keep_since = false;
-				if(!setjmp(vm->thread_jmp))
-				{
-					vm->in_thread = true;
-					run_thread(vm);
-				}
-				else
-				{
-					t->state = VM_THREAD_INACTIVE;
-				}
-				vm->in_thread = false;
-				vm->thread = &vm->temp_thread;
+				run_turn(vm, t);
 			}
 			break;
 
 			case VM_THREAD_WAITING_EVENT:
 			{
-				for(int j = 0; j < vm->event_count; j++)
-				{
-					VMEvent *ev = &vm->events[j];
-					if(!ev->active) continue;
-					if(ev->name == t->waittill.name && ev->object == t->waittill.object &&
-					   ev->seq >= t->since)
-					{
-						int min = t->waittill.numargs;
-						if(ev->numargs < min)
-							min = ev->numargs;
-						for(int k = 0; k < min; k++)
-						{
-							Variable *dst = t->waittill.arguments[k].u.refval;
-							Variable *src = &ev->arguments[k];
-							dst->type = src->type;
-							memcpy(&dst->u, &src->u, sizeof(dst->u));
-						}
-						t->state = VM_THREAD_ACTIVE;
-						/* every waiting thread gets it, each only once */
-						t->since = ev->seq + 1;
-						t->keep_since = true;
-						break;
-					}
-				}
+				/* run it now: what else was sent is gone after this frame */
+				if(thread_receive(vm, t, vm->event_seq))
+					run_turn(vm, t);
 			}
 			break;
 		}

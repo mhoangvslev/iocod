@@ -39,3 +39,19 @@ set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
 iocod_test(script_number ${GSC_DIR}/visitor.c ${GSC_DIR}/compiler.c ${GSC_DIR}/traverse.c
     ${GSC_DIR}/parse.c ${GSC_DIR}/vm.c ${GSC_DIR}/precedence.c ${GSC_DIR}/library.c ${GSC_DIR}/main.c)
 target_include_directories(test_script_number PRIVATE ${GSC_DIR}/include)
+
+# The script VM builds on its own, without the engine sources the others need
+add_executable(test_gsc_notify test_gsc_notify.c
+    ${GSC_DIR}/compiler.c
+    ${GSC_DIR}/library.c
+    ${GSC_DIR}/main.c
+    ${GSC_DIR}/parse.c
+    ${GSC_DIR}/precedence.c
+    ${GSC_DIR}/traverse.c
+    ${GSC_DIR}/visitor.c
+    ${GSC_DIR}/vm.c)
+target_include_directories(test_gsc_notify PRIVATE ${GSC_DIR}/include)
+if(UNIX)
+    target_link_libraries(test_gsc_notify PRIVATE m)
+endif()
+add_test(NAME gsc_notify COMMAND test_gsc_notify)
