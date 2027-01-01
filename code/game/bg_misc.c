@@ -1432,7 +1432,8 @@ char *eventnames[] = {
 	"EV_TAUNT_GETFLAG",
 	"EV_TAUNT_GUARDBASE",
 	"EV_TAUNT_PATROL",
-	"EV_STEP_VIEW"
+	"EV_STEP_VIEW",
+	"EV_PLAY_FX"
 
 };
 
