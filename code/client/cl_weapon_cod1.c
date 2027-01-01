@@ -89,7 +89,7 @@ typedef struct {
 
     /* Fire timing */
     int         weaponTime;     /* msec until the weapon can fire again  */
-    int         nextMeleeTime;  /* cls.realtime when we can melee next   */
+    melee_t     melee;
 
     /* ADS */
     qboolean    adsActive;      /* currently aiming down sights          */
@@ -335,15 +335,6 @@ static void ReloadAnim( int events )
     }
 }
 
-/* Start melee */
-static void StartMelee( void )
-{
-    if ( !cl_weapon.anims[WA_MELEE] ) return;
-    cl_weapon.nextMeleeTime = cls.realtime +
-        (int)( cl_weapon.def.meleeTime * 1000.0f );
-    SetAnim( WA_MELEE );
-}
-
 /* Fire one round */
 static void FireRound( qboolean inAds )
 {
@@ -426,7 +417,7 @@ static void CL_WeaponThink( void )
 
     /* ---- Sights: reloading and meleeing lower them ---- */
     cl_weapon.adsRaising = wantAds && cl_weapon.reload.state == RELOAD_NONE &&
-        cl_weapon.currentAnim != WA_MELEE;
+        !cl_weapon.melee.time;
     cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
                                           cls.realFrametime, cl_weapon.adsRaising );
 
@@ -437,16 +428,26 @@ static void CL_WeaponThink( void )
 
     BG_WeaponKickStep( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, cls.realFrametime );
 
+    /* ---- Melee, timed as on the server; it cuts a reload short ---- */
+    if ( cl_weapon.currentAnim != WA_RAISE && cl_weapon.currentAnim != WA_DROP ) {
+        if ( BG_MeleeStep( &cl_weapon.def, &cl_weapon.melee, cls.realFrametime, wantMelee )
+             & MELEE_EV_START ) {
+            Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
+            if ( cl_weapon.anims[WA_MELEE] )
+                SetAnim( WA_MELEE );
+        }
+    }
+
     /* ---- The trigger, timed as on the server ---- */
     canFire = cl_weapon.clipAmmo > 0 && cl_weapon.reload.state == RELOAD_NONE &&
+        !cl_weapon.melee.time &&
         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
-          cl_weapon.currentAnim == WA_ADS_FIRE ) &&
-        !( IsIdleAnim( cl_weapon.currentAnim ) && wantMelee && cls.realtime >= cl_weapon.nextMeleeTime );
+          cl_weapon.currentAnim == WA_ADS_FIRE );
     shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
                           wantFire, canFire );
 
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.currentAnim == WA_MELEE ) {
+    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
@@ -483,10 +484,7 @@ static void CL_WeaponThink( void )
 
     case WA_IDLE:
     case WA_EMPTY_IDLE:
-        /* --- Priority: melee > fire > reload --- */
-        if ( wantMelee && cls.realtime >= cl_weapon.nextMeleeTime ) {
-            StartMelee();
-        } else if ( shot ) {
+        if ( shot ) {
             FireRound( cl_weapon.adsActive );
         }
         break;

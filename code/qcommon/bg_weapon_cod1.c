@@ -508,3 +508,28 @@ float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qb
 	}
 	return baseFov - ( baseFov - def->adsZoomFov ) * ( t / part );
 }
+
+/* One user command's worth of the melee attack, as PM_Weapon does it */
+int BG_MeleeStep( const weaponDef_t *def, melee_t *melee, int msec, qboolean button ) {
+	qboolean	pressed = button && !melee->held;
+	int			events = 0;
+
+	melee->held = button;
+	if ( melee->time > 0 ) {
+		melee->time = melee->time > msec ? melee->time - msec : 0;
+		if ( melee->delay > 0 ) {
+			melee->delay -= msec;
+			if ( melee->delay <= 0 ) {
+				melee->delay = 0;
+				events |= MELEE_EV_HIT;
+			}
+		}
+		return events;
+	}
+	if ( !pressed || def->meleeDamage <= 0 ) {
+		return 0;
+	}
+	melee->time = (int)( def->meleeTime * 1000.0f + 0.5f );
+	melee->delay = (int)( def->meleeDelay * 1000.0f + 0.5f );
+	return MELEE_EV_START | ( melee->delay ? 0 : MELEE_EV_HIT );
+}

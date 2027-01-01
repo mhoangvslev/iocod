@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 169 parsed, 104 used.
+Totals: 293 attributes, 169 parsed, 106 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -143,7 +143,7 @@ Totals: 293 attributes, 169 parsed, 104 used.
 | `damageOuterRadius` |  |  | shared, game, client |
 | `minDamagePercent` |  |  | game, client |
 | `fireDelay` | yes |  | reload, game, client |
-| `meleeDelay` | yes |  | weapon state, game, client |
+| `meleeDelay` | yes | yes | weapon state, game, client |
 | `fireTime` | yes | yes | weapon state, reload, game, client |
 | `rechamberTime` | yes | yes | reload, game, client |
 | `rechamberBoltTime` |  |  | reload, game, client |
@@ -156,7 +156,7 @@ Totals: 293 attributes, 169 parsed, 104 used.
 | `reloadStartAddTime` | yes | yes | reload, game, client |
 | `reloadEndTime` | yes | yes | reload, game, client |
 | `dropTime` | yes |  | reload, game, client |
-| `raiseTime` | yes |  | reload, game, client |
+| `raiseTime` | yes | yes | reload, game, client |
 | `altDropTime` | yes |  | reload, game, client |
 | `altRaiseTime` | yes |  | reload, game, client |
 | `fuseTime` |  |  | weapon state, reload, shared, game, client |

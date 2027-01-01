@@ -276,15 +276,14 @@ void G_DropWeaponsOnDeath( gentity_t *ent )
 /* ===========================================================================
    G_MeleeDamage -- server-side melee trace from player position
    ===========================================================================
-   Called from ClientThink_real when BUTTON_MELEE is pressed.
+   Called from G_WeaponThink when the blow lands.
    Traces a short box forward from the player's eye, applies damage to the
    first entity hit.
    =========================================================================== */
 
 #define MELEE_RANGE     64.0f
-#define MELEE_DAMAGE   150
 
-void G_MeleeDamage( gentity_t *attacker )
+static void G_MeleeDamage( gentity_t *attacker, int damage )
 {
     vec3_t    forward, right, up;
     vec3_t    muzzle, end;
@@ -309,9 +308,9 @@ void G_MeleeDamage( gentity_t *attacker )
     traceEnt = &g_entities[ tr.entityNum ];
     if ( !traceEnt->takedamage ) return;
 
-    /* CoD1 melee damage: base + rand()%5 (ref: line 54942) */
+    /* the weapon file's meleeDamage + rand()%5 */
     G_Damage( traceEnt, attacker, attacker, forward, tr.endpos,
-              MELEE_DAMAGE + ( rand() % 5 ), 0, MOD_MELEE );
+              damage + ( rand() % 5 ), 0, MOD_MELEE );
 }
 
 /* ===========================================================================
@@ -602,7 +601,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
 {
     gclient_t   *client = ent->client;
     weaponDef_t  wd;
-    qboolean     normal, held, loaded, pulled;
+    qboolean     normal, held, loaded, pulled, button;
     int          events, *clip, *reserve;
 
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
@@ -611,21 +610,32 @@ void G_WeaponThink( gentity_t *ent, int msec )
         return;
     }
     normal = client->ps.pm_type == PM_NORMAL;
-    /* switching weapons drops the reload */
+    /* switching weapons drops the reload and the melee, and takes the raise time */
     if ( !normal || client->reloadSlot != client->currentWeaponSlot ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
+        client->melee.time = client->melee.delay = 0;
+        client->weaponTime = (int)( wd.raiseTime * 1000.0f + 0.5f );
         client->reloadSlot = client->currentWeaponSlot;
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
 
+    button = ( client->buttons & BUTTON_MELEE ) && normal;
+    events = BG_MeleeStep( &wd, &client->melee, msec, button );
+    if ( events & MELEE_EV_START ) {
+        memset( &client->reload, 0, sizeof( client->reload ) );
+    }
+    if ( events & MELEE_EV_HIT ) {
+        G_MeleeDamage( ent, wd.meleeDamage );
+    }
+
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
-    loaded = *clip > 0 && client->reload.state == RELOAD_NONE;
+    loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time;
     if ( BG_WeaponStep( &wd, &client->weaponTime, msec, held, loaded ) ) {
         G_FireWeapon( ent );
     }
 
-    if ( !normal ) return;
+    if ( !normal || client->melee.time ) return;
     pulled = ( client->buttons & ~client->oldbuttons & BUTTON_ATTACK ) != 0;
     events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
         ( client->buttons & BUTTON_RELOAD ) != 0, pulled, client->weaponTime == 0 );
