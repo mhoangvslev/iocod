@@ -3240,6 +3240,16 @@ static shader_t *FinishShader( void ) {
 		shader.sort = SS_DECAL;
 	}
 
+	// model skins are lit per vertex whatever their script asks for, as in stock
+	if ( shader.lightmapIndex == LIGHTMAP_BY_VERTEX && !Q_stricmpn( shader.name, "skins/", 6 ) ) {
+		for ( stage = 0; stage < MAX_SHADER_STAGES && stages[stage].active; stage++ ) {
+			stages[stage].rgbGen = CGEN_EXACT_VERTEX;
+			if ( stages[stage].alphaGen == AGEN_IDENTITY ) {
+				stages[stage].alphaGen = AGEN_SKIP;
+			}
+		}
+	}
+
 	//
 	// set appropriate stage information
 	//

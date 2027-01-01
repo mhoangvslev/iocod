@@ -11,6 +11,7 @@ set(RENDERER_COMMON_SOURCES
     ${SOURCE_DIR}/renderercommon/tr_noise.c
     ${SOURCE_DIR}/renderercommon/tr_nextbundle.c
     ${SOURCE_DIR}/renderercommon/tr_sunfile.c
+    ${SOURCE_DIR}/renderercommon/tr_modellight.c
     ${SOURCE_DIR}/renderercommon/puff.c
 )
 
