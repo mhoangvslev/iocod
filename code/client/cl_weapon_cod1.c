@@ -1121,3 +1121,27 @@ int CL_WeaponCurrentPlayerAnimType( void )
     if ( !cl_weapon.active ) return -1;
     return cl_weapon.def.playerAnimType;
 }
+
+/* Another player's weapon, named by its weapon file */
+void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum )
+{
+    static struct { char name[MAX_QPATH]; weaponDef_t def; } cache[16];
+    static int next;
+    const char *alias;
+    int i;
+
+    for ( i = 0; i < ARRAY_LEN( cache ) && Q_stricmp( cache[i].name, weapon ); i++ ) {
+    }
+    if ( i == ARRAY_LEN( cache ) ) {
+        /* a file that fails to load stays silent, and is not read again */
+        i = next;
+        next = ( next + 1 ) % ARRAY_LEN( cache );
+        Q_strncpyz( cache[i].name, weapon, sizeof( cache[i].name ) );
+        memset( &cache[i].def, 0, sizeof( cache[i].def ) );
+        BG_ParseWeaponDef( weapon, &cache[i].def );
+    }
+    alias = BG_WeaponActionSound( &cache[i].def, act );
+    if ( alias[0] ) {
+        CL_PlaySoundAlias( alias, origin, entnum );
+    }
+}

@@ -54,7 +54,7 @@ Standalone builds only, unless noted.
 - After a switch the server holds fire for the old weapon's `dropTime` plus the new one's `raiseTime`. The client plays the drop and raise animations for those times.
 
 ## What other players are told
-The server raises one entity event on the player for each weapon action: `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END` (finished or cancelled), `EV_MELEE` (the swing begins) and `EV_CHANGE_WEAPON`. The event does not name the weapon. A player's own client gets them too, and should ignore them, since it runs the weapon itself. When two happen in one command, the order is switch, melee, shot, reload (`BG_WeaponAction`). Nothing plays a sound or animation for them yet.
+The server raises one entity event on the player for each weapon action: `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END` (finished or cancelled), `EV_MELEE` (the swing begins) and `EV_CHANGE_WEAPON`. The event does not name the weapon. A player's own client gets them too, and should ignore them, since it runs the weapon itself. When two happen in one command, the order is switch, melee, shot, reload (`BG_WeaponAction`). cgame plays the shot, reload and raise sounds from the weapon file of the weapon in that player's hand ([sound.md](sound.md)); the melee and the end of a reload are silent.
 
 ## Dead and spectating
 Neither the server nor the client runs the weapon unless the player is in the normal movement state.
