@@ -52,6 +52,8 @@ The durations that the script leaves out, and the 500 ms, are iocod's choice and
 
 The server sets one of three death animation numbers and the time of death (`entityState.time2`) before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries them and the stance. The animation runs from that time, so a body first seen later lies still. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death).
 
+A body stays until eight newer ones have taken every place in the queue (`g_corpse.c`). That is what the retail modules do, read from `cloneplayer` in both the Call of Duty and United Offensive `game_mp`: a queue of eight, the oldest reused, and one think 250 ms later that only clears a flag. No timer removes a body. Quake 3's sinking after five seconds and gibbing of bodies are off in the standalone build.
+
 Known gaps: pain is not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 
 ## HUD (`code/cgame`)
