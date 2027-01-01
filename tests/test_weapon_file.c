@@ -135,8 +135,45 @@ static void RaisesAndLowersTheSightsInTheirOwnTimes(void) {
 	CHECK(BG_WeaponAdsStep(&weapon, 0.1f, 100, qfalse) == 0.0f);
 }
 
+// as United Offensive's PM_Weapon does it: once per press, the blow lands after
+// meleeDelay and the weapon is busy for meleeTime
+static void MeleesOncePerPressAfterTheDelay(void) {
+	melee_t melee;
+	int i, events = 0;
+
+	memset(&weapon, 0, sizeof(weapon));
+	memset(&melee, 0, sizeof(melee));
+	weapon.meleeDamage = 150;
+	weapon.meleeTime = 0.8f;
+	weapon.meleeDelay = 0.2f;
+	CHECK(BG_MeleeStep(&weapon, &melee, 10, qtrue) == MELEE_EV_START);
+	for (i = 0; i < 19; i++) {
+		events |= BG_MeleeStep(&weapon, &melee, 10, qtrue);
+	}
+	CHECK(!events);
+	CHECK(BG_MeleeStep(&weapon, &melee, 10, qtrue) == MELEE_EV_HIT);
+	CHECK(!BG_MeleeStep(&weapon, &melee, 100, qfalse));
+	CHECK(!BG_MeleeStep(&weapon, &melee, 100, qtrue));	// still busy
+	for (i = 0; i < 8; i++) {
+		CHECK(!BG_MeleeStep(&weapon, &melee, 100, qtrue));	// still held
+	}
+	CHECK(melee.time == 0);
+	CHECK(!BG_MeleeStep(&weapon, &melee, 10, qfalse));
+	CHECK(BG_MeleeStep(&weapon, &melee, 10, qtrue) == MELEE_EV_START);
+}
+
+static void CannotMeleeWithoutMeleeDamage(void) {
+	melee_t melee;
+
+	memset(&weapon, 0, sizeof(weapon));
+	memset(&melee, 0, sizeof(melee));
+	CHECK(!BG_MeleeStep(&weapon, &melee, 10, qtrue));
+}
+
 int main(void) {
 	ReadsSoundAliases();
+	MeleesOncePerPressAfterTheDelay();
+	CannotMeleeWithoutMeleeDamage();
 	ZoomsWithTheSights();
 	RaisesAndLowersTheSightsInTheirOwnTimes();
 	ReadsSemiAuto();

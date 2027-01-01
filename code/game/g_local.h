@@ -331,10 +331,10 @@ struct gclient_s {
 
 #ifdef STANDALONE
 	// CoD1 weapon system
-	int		nextMeleeTime;		/* earliest level.time for next melee */
 	int		weaponTime;		/* msec until the weapon can fire again */
 	reload_t	reload;
 	int		reloadSlot;		/* the weapon slot being reloaded */
+	melee_t		melee;
 
 #define COD1_WEAPON_SLOT_NUM 7
 	// Server-side weapon slots (CoD1: primary, primaryb, pistol, grenade, smokegrenade)
@@ -619,7 +619,6 @@ void Weapon_HookThink (gentity_t *ent);
 //
 void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
-void G_MeleeDamage( gentity_t *attacker );
 void G_WeaponThink( gentity_t *ent, int msec );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );

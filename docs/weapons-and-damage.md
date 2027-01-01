@@ -42,7 +42,12 @@ Standalone builds only, unless noted.
 - `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
 - `noPartialReload` needs room for a whole group, or an empty weapon.
 - An empty weapon reloads by itself once its fire time is over.
-- Not done: `rechamberBoltTime`. The server does not know about raising, dropping or meleeing yet, so it can start a reload before the client does.
+- Not done: `rechamberBoltTime`. The server does not know about dropping a weapon yet, so it can start a reload before the client does.
+
+## Melee and switching
+- `BG_MeleeStep`, from the stock `PM_Weapon`: one attack per press; the blow lands after `meleeDelay`, the weapon is busy for `meleeTime`, and it cuts a reload short. Damage is the weapon's `meleeDamage` plus 0 to 4; a weapon without it cannot melee.
+- After a switch the server holds fire for `raiseTime`.
+- Not done: the server does not add the old weapon's `dropTime`; bolt cycling still takes the longer of `fireTime` and `rechamberTime`.
 
 ## Damage
 - No armour or knockback. For players the gametype script decides, friendly fire included, and applies the damage with `finishPlayerDamage` ([scripting.md](scripting.md#player-damage)). Other entities are damaged directly and keep the `g_friendlyFire` rule.
@@ -81,7 +86,6 @@ Not done:
 ## Gaps
 - Hits that are not bullets (melee, and blasts) still guess the location from impact height, for a standing player.
 - Explosions appear to be scaled by a hit location taken from the blast height.
-- Melee damage is fixed at 150 to 154; the weapon's `meleeDamage` is unused.
 - Rocket and grenade speeds are hard-coded.
 - `give <weapon>` fills no server slot.
 - `g_weapon.c` holds a second fire path that appears unused.

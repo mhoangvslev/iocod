@@ -1055,15 +1055,6 @@ void ClientThink_real( gentity_t *ent ) {
 	// CoD1 weapon fire: server-side bullet/projectile
 	G_WeaponThink( ent, msec );
 
-	// CoD1 melee: trigger on button-press edge when alive
-	if ( (client->latched_buttons & BUTTON_MELEE) &&
-	     client->ps.pm_type == PM_NORMAL &&
-	     level.time >= client->nextMeleeTime ) {
-		G_MeleeDamage( ent );
-		client->nextMeleeTime = level.time + 800;
-		client->latched_buttons &= ~BUTTON_MELEE;
-	}
-
 	/* CoD1 activate: +activate key triggers nearest usable entity.
 	 * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
 	 * Uses proximity box (128 units) + view angle check (dot >= 0.76),
