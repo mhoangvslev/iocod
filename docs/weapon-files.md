@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 136 parsed, 72 used.
+Totals: 293 attributes, 165 parsed, 95 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -163,8 +163,8 @@ Totals: 293 attributes, 136 parsed, 72 used.
 | `moveSpeedScale` | yes |  | shared, game, client |
 | `idleCrouchFactor` | yes |  | weapon state, game, client |
 | `idleProneFactor` | yes |  | weapon state, game, client |
-| `gunMaxPitch` |  |  | weapon state, game, client |
-| `gunMaxYaw` |  |  | weapon state, game, client |
+| `gunMaxPitch` | yes | yes | weapon state, game, client |
+| `gunMaxYaw` | yes | yes | weapon state, game, client |
 | `swayMaxAngle` | yes | yes | weapon state, game, client |
 | `swayLerpSpeed` | yes | yes | weapon state, game, client |
 | `swayPitchScale` | yes | yes | weapon state, game, client |
@@ -182,7 +182,7 @@ Totals: 293 attributes, 136 parsed, 72 used.
 | `twoHanded` |  |  | game |
 | `semiAuto` | yes | yes | reload, game, client |
 | `boltAction` |  |  | reload, game, client |
-| `aimDownSight` |  |  | weapon state, aim, shared, game, client |
+| `aimDownSight` | yes | yes | weapon state, aim, shared, game, client |
 | `rechamberWhileAds` |  |  | aim, game, client |
 | `adsViewErrorMin` |  |  | game, client |
 | `adsViewErrorMax` |  |  | game, client |
@@ -227,8 +227,8 @@ Totals: 293 attributes, 136 parsed, 72 used.
 | `adsTransOutTime` | yes | yes | reload, game, client |
 | `adsIdleAmount` | yes |  | weapon state, game, client |
 | `adsZoomFov` | yes | yes | game, client |
-| `adsZoomInFrac` | yes |  | game, client |
-| `adsZoomOutFrac` | yes |  | game, client |
+| `adsZoomInFrac` | yes | yes | game, client |
+| `adsZoomOutFrac` | yes | yes | game, client |
 | `adsOverlayShader` | yes | yes | game, client |
 | `adsOverlayReticle` | yes |  | weapon state, game, client |
 | `adsOverlayWidth` |  |  | game, client |
@@ -241,19 +241,19 @@ Totals: 293 attributes, 136 parsed, 72 used.
 | `adsSensitivity` |  |  | game, client |
 | `adsReloadTransTime` |  |  | aim, game, client |
 | `adsTransBlendTime` |  |  | client |
-| `adsGunKickPitchMin` |  |  | weapon state, game, client |
-| `adsGunKickPitchMax` |  |  | weapon state, game, client |
-| `adsGunKickYawMin` |  |  | weapon state, game, client |
-| `adsGunKickYawMax` |  |  | weapon state, shared, client |
-| `adsGunKickAccel` |  |  | weapon state, shared, client |
-| `adsGunKickSpeedMax` |  |  | weapon state, shared, client |
-| `adsGunKickSpeedDecay` |  |  | weapon state, shared, game, client |
-| `adsGunKickStaticDecay` |  |  | weapon state, game, client |
-| `adsViewKickPitchMin` |  |  | weapon state, shared, game, client |
-| `adsViewKickPitchMax` |  |  | weapon state, shared, game, client |
-| `adsViewKickYawMin` |  |  | weapon state, shared, client |
-| `adsViewKickYawMax` |  |  | weapon state, shared, game, client |
-| `adsViewKickCenterSpeed` |  |  | shared, game, client |
+| `adsGunKickPitchMin` | yes | yes | weapon state, game, client |
+| `adsGunKickPitchMax` | yes | yes | weapon state, game, client |
+| `adsGunKickYawMin` | yes | yes | weapon state, game, client |
+| `adsGunKickYawMax` | yes | yes | weapon state, shared, client |
+| `adsGunKickAccel` | yes |  | weapon state, shared, client |
+| `adsGunKickSpeedMax` | yes |  | weapon state, shared, client |
+| `adsGunKickSpeedDecay` | yes |  | weapon state, shared, game, client |
+| `adsGunKickStaticDecay` | yes |  | weapon state, game, client |
+| `adsViewKickPitchMin` | yes | yes | weapon state, shared, game, client |
+| `adsViewKickPitchMax` | yes | yes | weapon state, shared, game, client |
+| `adsViewKickYawMin` | yes | yes | weapon state, shared, client |
+| `adsViewKickYawMax` | yes | yes | weapon state, shared, game, client |
+| `adsViewKickCenterSpeed` | yes | yes | shared, game, client |
 | `adsSpread` | yes | yes | aim, game, client |
 | `adsSpreadDucked` | yes | yes | aim, shared, game, client |
 | `adsSpreadProne` | yes | yes | aim, shared, game, client |
@@ -269,19 +269,19 @@ Totals: 293 attributes, 136 parsed, 72 used.
 | `hipSpreadProneDecay` | yes | yes | reload, game, client |
 | `hipReticleSidePos` |  |  | game, client |
 | `hipIdleAmount` | yes |  | weapon state, game, client |
-| `hipGunKickPitchMin` |  |  | weapon state, game, client |
-| `hipGunKickPitchMax` |  |  | weapon state, game, client |
-| `hipGunKickYawMin` |  |  | weapon state, game, client |
-| `hipGunKickYawMax` |  |  | weapon state, game, client |
-| `hipGunKickAccel` |  |  | weapon state, client |
-| `hipGunKickSpeedMax` |  |  | weapon state, game, client |
-| `hipGunKickSpeedDecay` |  |  | weapon state, game, client |
-| `hipGunKickStaticDecay` |  |  | weapon state, client |
-| `hipViewKickPitchMin` |  |  | weapon state, game, client |
-| `hipViewKickPitchMax` |  |  | weapon state, client |
-| `hipViewKickYawMin` |  |  | weapon state, client |
-| `hipViewKickYawMax` |  |  | weapon state, game, client |
-| `hipViewKickCenterSpeed` |  |  | client |
+| `hipGunKickPitchMin` | yes | yes | weapon state, game, client |
+| `hipGunKickPitchMax` | yes | yes | weapon state, game, client |
+| `hipGunKickYawMin` | yes | yes | weapon state, game, client |
+| `hipGunKickYawMax` | yes | yes | weapon state, game, client |
+| `hipGunKickAccel` | yes |  | weapon state, client |
+| `hipGunKickSpeedMax` | yes |  | weapon state, game, client |
+| `hipGunKickSpeedDecay` | yes |  | weapon state, game, client |
+| `hipGunKickStaticDecay` | yes |  | weapon state, client |
+| `hipViewKickPitchMin` | yes | yes | weapon state, game, client |
+| `hipViewKickPitchMax` | yes | yes | weapon state, client |
+| `hipViewKickYawMin` | yes | yes | weapon state, client |
+| `hipViewKickYawMax` | yes | yes | weapon state, game, client |
+| `hipViewKickCenterSpeed` | yes | yes | client |
 | `leftArc` |  |  | game |
 | `rightArc` |  |  | game |
 | `topArc` |  |  | game |

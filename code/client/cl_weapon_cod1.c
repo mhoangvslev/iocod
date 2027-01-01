@@ -24,6 +24,7 @@ Cvars:
 */
 #include "client.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_kick_cod1.h"
 #include "../qcommon/bg_spread_cod1.h"
 
 
@@ -94,6 +95,9 @@ typedef struct {
 } clWeapon_t;
 
 static clWeapon_t cl_weapon;
+
+/* Recoil; kept apart from cl_weapon so a switch does not jerk the aim */
+static weaponKick_t s_kick;
 
 /* Hands the script chose with setViewmodel() (the uniform's sleeves).
  * Empty: the weapon file's handModel, which has bare arms. */
@@ -349,6 +353,16 @@ static void FireRound( qboolean inAds )
     SetAnim( fireAnim );
     CL_PlaySoundAlias( cl_weapon.clipAmmo == 0 && cl_weapon.def.lastShotSound[0]
         ? cl_weapon.def.lastShotSound : cl_weapon.def.fireSound, NULL, 0 );
+
+    {
+        float rnd[4];
+        int   i;
+
+        for ( i = 0; i < 4; i++ ) {
+            rnd[i] = (float)( rand() / ( (double)RAND_MAX + 1.0 ) );
+        }
+        BG_WeaponKickFire( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, rnd );
+    }
 }
 
 /* ===========================================================================
@@ -384,6 +398,9 @@ static void CL_WeaponThink( void )
     }
     s_prevPmType = curPmType;
 
+    if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
+        Com_Memset( &s_kick, 0, sizeof(s_kick) );
+    }
     if ( !cl_weapon.active ) return;
 
     /* ---- Read current input state ---- */
@@ -404,6 +421,8 @@ static void CL_WeaponThink( void )
      * The gun is posed by adsFrac in CL_DrawViewModel, so no
      * WA_ADS_UP / WA_ADS_DOWN states are needed in the state machine. */
     cl_weapon.adsActive = ( cl_weapon.adsFrac > 0.0f ) ? qtrue : qfalse;
+
+    BG_WeaponKickStep( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, cls.realFrametime );
 
     /* ---- The trigger, timed as on the server ---- */
     canFire = cl_weapon.clipAmmo > 0 &&
@@ -660,6 +679,13 @@ static void AddViewmodelEnt( qhandle_t hModel,
 
 /* Sights zoom the world as well as the weapon; cgame draws the world, so it
  * gets the field of view through cg_adsFov (0: not aiming). */
+/* The view kick of recent shots, added to the aim in each user command: it moves
+ * the view and the shots together, and springs back. */
+void CL_WeaponAddKick( vec3_t angles )
+{
+    VectorAdd( angles, s_kick.viewAngles, angles );
+}
+
 static float CL_WeaponBaseFov( void )
 {
     float fov = Cvar_VariableValue( "cg_fov" );
@@ -832,6 +858,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     /* --- Idle sway of the view, then the weapon's own swing --- */
     CL_WeaponSway( viewAngles );
     VectorCopy( viewAngles, gunAngles );
+    VectorAdd( gunAngles, s_kick.gunAngles, gunAngles );
     CL_WeaponWalkSwing( gunAngles );
 
     AnglesToAxis( gunAngles, entityAxis );
@@ -994,6 +1021,7 @@ void CL_WeaponCod1_Init( void )
     s_pendingClipAmmo     = -1;
     s_pendingReserveAmmo  = -1;
     s_prevPmType    = -1;
+    Com_Memset( &s_kick, 0, sizeof(s_kick) );
     s_spawnSerial   =  0;
 }
 
@@ -1007,6 +1035,7 @@ void CL_WeaponCod1_Shutdown( void )
     s_pendingClipAmmo     = -1;
     s_pendingReserveAmmo  = -1;
     s_prevPmType  = -1;
+    Com_Memset( &s_kick, 0, sizeof(s_kick) );
 }
 
 /* ===========================================================================
