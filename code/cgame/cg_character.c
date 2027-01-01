@@ -169,7 +169,10 @@ static int CG_AnimTime( const char *name ) {
 	qhandle_t	anim = trap_R_RegisterXAnim( name );
 	int			rate = trap_R_XAnimFramerate( anim );
 
-	return rate > 0 ? trap_R_XAnimNumFrames( anim ) * 1000 / rate : 0;
+	int			frames = trap_R_XAnimNumFrames( anim );
+
+	// a single frame is a pose, with no length of its own
+	return rate > 0 && frames > 1 ? frames * 1000 / rate : 0;
 }
 
 // an animation and its frame, since start; looping or held on the last frame
