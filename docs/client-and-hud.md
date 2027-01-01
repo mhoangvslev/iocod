@@ -4,6 +4,7 @@
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, crosshair, ammo.
 - **Third-person character** (`cl_character_cod1.c`): a local test path, drawn only with `cg_thirdPerson`. Other players have no CoD model.
 - Reload, melee, sights, lean and stance commands; CoD console font.
+- The compass turns with the map's `northyaw` key (server info `g_northYaw`).
 
 ## HUD (`code/cgame`)
 Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.

@@ -1828,7 +1828,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	      ax = x; ay = y; aw = w; ah = h;
 	      CG_AdjustFrom640( &ax, &ay, &aw, &ah );
 	      trap_R_DrawRotatePic2( ax, ay, aw, ah, 0, 0, 1, 1,
-	                              cg.snap->ps.viewangles[YAW], shader );
+	                              cg.snap->ps.viewangles[YAW] - cgs.northYaw, shader );
 	      trap_R_SetColor( NULL );
 	    }
     break;
