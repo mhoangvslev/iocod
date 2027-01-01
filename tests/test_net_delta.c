@@ -1,6 +1,7 @@
 // What the network delta encoding must carry from one side to the other
 #include "q_shared.h"
 #include "qcommon.h"
+#include "bg_public.h"
 #include "test.h"
 
 static byte data[MAX_MSGLEN];
@@ -10,7 +11,7 @@ static void AllButtonsArrive(void) {
 	msg_t msg;
 
 	to.serverTime = 50;
-	to.buttons = BUTTON_ATTACK | BUTTON_MELEE | BUTTON_ADS | BUTTON_LEAN_LEFT | BUTTON_LEAN_RIGHT;
+	to.buttons = BUTTON_ATTACK | BUTTON_MELEE | BUTTON_ADS | BUTTON_LEAN_LEFT | BUTTON_LEAN_RIGHT | BUTTON_SPRINT;
 
 	MSG_Init(&msg, data, sizeof(data));
 	MSG_Bitstream(&msg);
@@ -34,6 +35,9 @@ static void MovementStateArrives(void) {
 	to.landSlowdown = 0.5f;
 	to.shellshockTime = 100100;
 	to.shellshockDuration = 3000;
+	to.pm_flags = PMF_PRONE | PMF_SPRINTING;
+	to.sprintFatigue = 0.25f;
+	to.lastSprintTime = 100200;
 
 	MSG_Init(&msg, data, sizeof(data));
 	MSG_Bitstream(&msg);
@@ -49,6 +53,9 @@ static void MovementStateArrives(void) {
 	CHECK(got.landSlowdown == to.landSlowdown);
 	CHECK(got.shellshockTime == to.shellshockTime);
 	CHECK(got.shellshockDuration == to.shellshockDuration);
+	CHECK(got.pm_flags == to.pm_flags);
+	CHECK(got.sprintFatigue == to.sprintFatigue);
+	CHECK(got.lastSprintTime == to.lastSprintTime);
 }
 
 int main(void) {

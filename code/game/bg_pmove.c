@@ -354,6 +354,85 @@ static float PM_CmdScale( usercmd_t *cmd ) {
 }
 
 
+#ifdef STANDALONE
+// UO's sprint, as measured in the stock game: docs/movement.md
+#define SPRINT_SPEED_SCALE		1.6f
+#define SPRINT_BACK_SCALE		0.7f
+#define SPRINT_STRAFE_SCALE		0.8f
+#define SPRINT_DRAIN			(1.0f / 3.0f)	// fatigue per second
+#define SPRINT_RECOVERY			(1.0f / 7.0f)
+#define SPRINT_RECOVERY_DELAY	1000
+#define SPRINT_START_LIMIT		0.75f			// more than a quarter left to start
+
+/*
+================
+PM_Sprint
+
+Decides whether this frame sprints, and drains or recovers fatigue
+================
+*/
+static void PM_Sprint( void ) {
+	qboolean held = ( pm->cmd.buttons & BUTTON_SPRINT ) ? qtrue : qfalse;
+	qboolean sprinting = ( pm->ps->pm_flags & PMF_SPRINTING ) ? qtrue : qfalse;
+	qboolean allowed;
+
+	allowed = held && pm->ps->pm_type == PM_NORMAL
+		&& ( pm->cmd.forwardmove || pm->cmd.rightmove )
+		&& !( pm->ps->pm_flags & ( PMF_DUCKED | PMF_PRONE | PMF_ON_LADDER ) )
+		&& !( pm->cmd.buttons & ( BUTTON_ADS | BUTTON_WALKING ) )
+		&& pm->waterlevel <= 1;
+
+	if ( sprinting ) {
+		sprinting = allowed && pm->ps->sprintFatigue < 1.0f;
+	} else {
+		sprinting = allowed && pml.walking && pm->ps->sprintFatigue < SPRINT_START_LIMIT;
+	}
+
+	if ( sprinting ) {
+		pm->ps->pm_flags |= PMF_SPRINTING;
+		pm->ps->lastSprintTime = pm->cmd.serverTime;
+		pm->ps->sprintFatigue += SPRINT_DRAIN * pml.frametime;
+		if ( pm->ps->sprintFatigue > 1.0f ) {
+			pm->ps->sprintFatigue = 1.0f;
+		}
+		return;
+	}
+
+	pm->ps->pm_flags &= ~PMF_SPRINTING;
+	if ( !held && pm->cmd.serverTime - pm->ps->lastSprintTime >= SPRINT_RECOVERY_DELAY ) {
+		pm->ps->sprintFatigue -= SPRINT_RECOVERY * pml.frametime;
+		if ( pm->ps->sprintFatigue < 0.0f ) {
+			pm->ps->sprintFatigue = 0.0f;
+		}
+	}
+}
+
+/*
+================
+PM_SprintScale
+
+What sprinting multiplies the speed by: less going backwards or sideways
+================
+*/
+static float PM_SprintScale( void ) {
+	float forward, right, x, y, total;
+
+	// leaning keeps the slower speed, although fatigue still drains
+	if ( !( pm->ps->pm_flags & PMF_SPRINTING ) || pm->ps->leanf != 0.0f ) {
+		return 1.0f;
+	}
+	forward = pm->cmd.forwardmove;
+	right = pm->cmd.rightmove;
+	total = sqrt( forward * forward + right * right );
+	if ( total == 0.0f ) {
+		return 1.0f;
+	}
+	x = forward < 0 ? forward * SPRINT_BACK_SCALE : forward;
+	y = right * SPRINT_STRAFE_SCALE;
+	return SPRINT_SPEED_SCALE * sqrt( x * x + y * y ) / total;
+}
+#endif
+
 /*
 ================
 PM_SetMovementDir
@@ -960,6 +1039,9 @@ static void PM_WalkMove( void ) {
 	VectorCopy (wishvel, wishdir);
 	wishspeed = VectorNormalize(wishdir);
 	wishspeed *= scale;
+#ifdef STANDALONE
+	wishspeed *= PM_SprintScale();
+#endif
 
 	// clamp the speed lower if ducking or prone
 #ifdef STANDALONE
@@ -2726,6 +2808,8 @@ void PmoveSingle (pmove_t *pmove) {
 	// CoD1: landing slowdown — MUST be after PM_GroundTrace so
 	// groundEntityNum is current-frame when detecting landing
 	PM_LandingSlowdown();
+
+	PM_Sprint();
 #endif
 
 	if ( pm->ps->pm_type == PM_DEAD ) {
