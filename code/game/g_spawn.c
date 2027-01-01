@@ -164,6 +164,7 @@ void SP_path_corner (gentity_t *self);
 
 void SP_misc_teleporter_dest (gentity_t *self);
 void SP_misc_model(gentity_t *ent);
+void SP_static_model(gentity_t *ent);
 void SP_misc_portal_camera(gentity_t *ent);
 void SP_misc_portal_surface(gentity_t *ent);
 
@@ -245,7 +246,7 @@ spawn_t	spawns[] = {
 	{"path_corner", SP_path_corner},
 
 	{"misc_teleporter_dest", SP_misc_teleporter_dest},
-	{"misc_model", SP_misc_model},
+	{"misc_model", SP_static_model},
 	{"misc_portal_surface", SP_misc_portal_surface},
 	{"misc_portal_camera", SP_misc_portal_camera},
 
@@ -301,7 +302,7 @@ spawn_t	spawns[] = {
 	{"info_vehicle_node", SP_path_corner},
 	{"info_vehicle_node_rotate", SP_path_corner},
 	{"script_vehicle", SP_misc_model},
-	{"misc_gamemodel", SP_misc_model},
+	{"misc_gamemodel", SP_static_model},
 
 	// Additional CoD1 entities
 	{"misc_spawner", SP_info_null},
@@ -359,6 +360,13 @@ qboolean G_CallSpawn( gentity_t *ent ) {
 		 !Q_stricmpn( ent->classname, "node_", 5 ) ||
 		 !Q_stricmpn( ent->classname, "script_", 7 ) ||
 		 !Q_stricmpn( ent->classname, "mp_", 3 ) ) {
+		// UO spawn points carry a soldier model for the map editor.  They are
+		// only used by scripts: do not draw them or put them in snapshots.
+		if ( !Q_stricmpn( ent->classname, "mp_", 3 ) && strstr( ent->classname, "_spawn" ) ) {
+			SP_info_notnull( ent );
+			ent->r.svFlags |= SVF_NOCLIENT;
+			return qtrue;
+		}
 		/*
 		 * Keep unknown CoD entities alive so GSC can still find/use them by
 		 * classname/targetname. If they provide a model, render it.

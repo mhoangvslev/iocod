@@ -826,7 +826,8 @@ void R_AddCod1CellSurfaces( void ) {
 		surf = &tr.world->surfaces[i];
 
 		/* Check surface type */
-		if ( *surf->data != SF_TRIANGLES && *surf->data != SF_GRID && *surf->data != SF_FACE ) {
+		if ( *surf->data != SF_TRIANGLES && *surf->data != SF_GRID && *surf->data != SF_FACE
+			&& *surf->data != SF_STATICMODEL ) {
 			notTriangles++;
 			continue;
 		}
