@@ -85,6 +85,7 @@ main()
 {
 	level thread watch("trigger_multiple");
 	level thread watch("trigger_use");
+	level thread watch("trigger_damage");
 	level thread drive();
 }
 
@@ -100,8 +101,12 @@ report(class)
 	for(;;)
 	{
 		self waittill("trigger", other);
-		if(isPlayer(other))
-			println("TRIGGERTEST " + class + " " + other.name);
+		// a damage trigger may have been set off by no player
+		who = "world";
+		if(isDefined(other) && isPlayer(other))
+			who = other.name;
+		if(who != "world" || class == "trigger_damage")
+			println("TRIGGERTEST " + class + " " + who);
 	}
 }
 
@@ -119,7 +124,6 @@ waitplayer()
 
 drive()
 {
-	player = waitplayer();
 %s}
 """
 
@@ -127,6 +131,7 @@ drive()
 TRIGGER_MAPS = {
     # a retrieval goal to stand in, then the code book to use
     "mp_carentan": ("re", ("trigger_multiple", "trigger_use"), """
+	player = waitplayer();
 	touch = getentarray("trigger_multiple", "classname");
 	for(i = 0; i < 40; i++)
 	{
@@ -145,13 +150,31 @@ TRIGGER_MAPS = {
     # a minefield with spawnflags 7, which has no origin to ask for; the player is held
     # in the air there, so that it never lands
     "mp_hurtgen": ("dm", ("trigger_multiple",), """
+	player = waitplayer();
 	for(;;)
 	{
 		player setorigin((6436, 1356, 1000));
 		wait 0.05;
 	}
 """),
+    # the bell tower, which small arms leave alone and a scripted explosion brings down
+    "mp_foy": ("dm", ("trigger_damage", "freed_origin"), """
+	wait 2;
+	radiusDamage((495, -1508, 468), 10, 100, 100);
+
+	// the map's other threads read where it was after one of them deletes it
+	wait 2;
+	hits = getentarray("trigger_damage", "classname");
+	hit = hits[0];
+	was = hit.origin;
+	hit delete();
+	if(hit.origin == was)
+		println("TRIGGERTEST freed_origin world");
+"""),
 }
+
+# maps of --triggers that are not in the base game
+TRIGGER_GAMES = {"mp_foy": "uo"}
 
 
 def trigger_script(gametype):
@@ -169,7 +192,8 @@ def check_triggers(mapname, output):
     """Return what went wrong in a --triggers run."""
     return [f"no trigger notify from a {name}"
             for name in TRIGGER_MAPS[mapname][1]
-            if f"TRIGGERTEST {name} testclient0" not in output]
+            if f"TRIGGERTEST {name} testclient0" not in output
+            and not (name in ("trigger_damage", "freed_origin") and f"TRIGGERTEST {name} world" in output)]
 
 
 def check_players(game, output):
@@ -301,13 +325,13 @@ def main():
     parser.add_argument("--timeout", type=int, default=180, help="seconds per map")
     parser.add_argument("--logs", help="folder to keep each map's output in")
     parser.add_argument("--players", action="store_true", help="play a dm match with two test clients")
-    parser.add_argument("--triggers", action="store_true", help="check the trigger notify on mp_carentan and mp_hurtgen")
+    parser.add_argument("--triggers", action="store_true", help="check the trigger notify on mp_carentan, mp_hurtgen and uo mp_foy")
     parser.add_argument("maps", nargs="*", help="game:map, e.g. uo:mp_foy")
     args = parser.parse_args()
     if args.players and args.gametype != "dm":
         parser.error("--players only knows the dm menus")
     if args.triggers:
-        args.maps = [f"main:{name}" for name in TRIGGER_MAPS]
+        args.maps = [f"{TRIGGER_GAMES.get(name, 'main')}:{name}" for name in TRIGGER_MAPS]
     if not args.maps:
         args.maps = ["uo:mp_foy"] if args.players else DEFAULT_MAPS
 

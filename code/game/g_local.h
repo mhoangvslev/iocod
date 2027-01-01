@@ -155,6 +155,11 @@ struct gentity_s {
 	int			splashMethodOfDeath;
 
 	int			count;
+	// trigger_damage
+	int			accumulate;		// damage needed before it fires
+	int			threshold;		// weakest hit that counts
+	int			damageTaken;
+	qboolean	isDamageTrigger;
 
 	gentity_t	*chain;
 	gentity_t	*enemy;
@@ -522,6 +527,9 @@ const char *BuildShaderStateConfig( void );
 qboolean CanDamage (gentity_t *targ, vec3_t origin);
 void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace );
 #ifdef STANDALONE
+void G_DamageTrigger( gentity_t *self, gentity_t *attacker, int damage, int mod );
+void G_DamageTriggersAlong( const vec3_t start, const vec3_t end, gentity_t *attacker,
+							int damage, int mod );
 void G_ApplyDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, int take, int mod );
 #endif
 void G_Damage (gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod);
