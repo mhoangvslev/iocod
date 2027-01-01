@@ -14,6 +14,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [stairs-and-view-bob.md](stairs-and-view-bob.md) | retail stair smoothing, walk bob and weapon swing, and how they were found |
 | [spawning.md](spawning.md) | spawn points and `placeSpawnpoint` |
 | [weapons-and-damage.md](weapons-and-damage.md) | weapon files, firing, hit locations, death |
+| [weapon-files.md](weapon-files.md) | every weapon file attribute: parsed, used, read by the stock game |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [networking.md](networking.md) | protocol, message limits, what is not sent |
 | [build-and-test.md](build-and-test.md) | build options, game data, unit tests, load test |

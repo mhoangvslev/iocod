@@ -3,7 +3,7 @@
 Standalone builds only, unless noted.
 
 ## Weapons
-- Definitions: `code/qcommon/bg_weapon_cod1.c` reads `weapons/sp`, then `weapons/mp`; unknown keys are ignored.
+- Definitions: `code/qcommon/bg_weapon_cod1.c` reads `weapons/sp`, then `weapons/mp`; unknown keys are ignored. Each attribute is listed in [weapon-files.md](weapon-files.md).
 - Server fire: `code/game/g_weapon_cod1.c` (hitscan, grenade, rocket, melee). Slots, pickup and drop are there too.
 - Quake 3 ammo, default weapons, grapple, plasma and BFG are removed.
 - Client weapon state is in [client-and-hud.md](client-and-hud.md). The server trusts reload timing within ammo limits.
