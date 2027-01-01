@@ -102,6 +102,12 @@ vmCvar_t	cg_runroll;
 vmCvar_t	cg_bobup;
 vmCvar_t	cg_bobpitch;
 vmCvar_t	cg_bobroll;
+#ifdef STANDALONE
+vmCvar_t	cg_bobAmplitudeStanding;
+vmCvar_t	cg_bobAmplitudeDucked;
+vmCvar_t	cg_bobAmplitudeProne;
+vmCvar_t	cg_bobMax;
+#endif
 vmCvar_t	cg_swingSpeed;
 vmCvar_t	cg_shadows;
 vmCvar_t	cg_gibs;
@@ -256,6 +262,12 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_bobup , "cg_bobup", "0.005", CVAR_CHEAT },
 	{ &cg_bobpitch, "cg_bobpitch", "0.002", CVAR_ARCHIVE },
 	{ &cg_bobroll, "cg_bobroll", "0.002", CVAR_ARCHIVE },
+#ifdef STANDALONE
+	{ &cg_bobAmplitudeStanding, "cg_bobAmplitudeStanding", "0.007", CVAR_CHEAT },
+	{ &cg_bobAmplitudeDucked, "cg_bobAmplitudeDucked", "0.0075", CVAR_CHEAT },
+	{ &cg_bobAmplitudeProne, "cg_bobAmplitudeProne", "0.03", CVAR_CHEAT },
+	{ &cg_bobMax, "cg_bobMax", "8", CVAR_CHEAT },
+#endif
 	{ &cg_swingSpeed, "cg_swingSpeed", "0.3", CVAR_CHEAT },
 	{ &cg_animSpeed, "cg_animspeed", "1", CVAR_CHEAT },
 	{ &cg_debugAnim, "cg_debuganim", "0", CVAR_CHEAT },

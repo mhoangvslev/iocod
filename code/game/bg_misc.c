@@ -1685,3 +1685,67 @@ float BG_StepViewOffset( float step, int msec ) {
 	}
 	return -( STEP_VIEW_TIME - msec ) * step * 0.01f;
 }
+
+/*
+========================
+BG_AdvanceBobCycle
+
+Retail UO 1.51: the walk cycle runs at a rate set by the stance and direction,
+scaled by how fast the player moves compared with the speed they should have.
+Two footsteps and one swing of the view from side to side take 256.
+========================
+*/
+int BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove, int rightmove,
+		int pmFlags, qboolean walking, int msec ) {
+	float	dir = 1.0f, stance = 1.0f, rate, wanted;
+
+	if ( xyspeed < 1 ) {
+		return 0;
+	}
+	if ( xyspeed < 10 ) {
+		return bobCycle;
+	}
+
+	if ( forwardmove < 0 ) {
+		dir = rightmove ? 0.925f * ( 0.7f + 1.0f ) * 0.5f : 0.7f;
+	} else if ( rightmove ) {
+		dir = forwardmove ? 0.925f : 0.85f;
+	}
+
+	if ( pmFlags & PMF_PRONE ) {
+		stance = 0.15f;
+		rate = walking ? 0.24f : 0.25f;
+	} else if ( pmFlags & PMF_DUCKED ) {
+		stance = 0.65f;
+		rate = walking ? 0.315f : 0.34f;
+	} else if ( forwardmove < 0 ) {
+		rate = walking ? 0.325f : 0.36f;
+	} else {
+		rate = walking ? 0.305f : 0.335f;
+	}
+
+	wanted = speed * dir * stance * ( walking ? 0.4f : 1.0f );
+	if ( wanted <= 0 ) {
+		return bobCycle;
+	}
+	return (int)( bobCycle + xyspeed / wanted * rate * msec ) & 255;
+}
+
+/*
+========================
+BG_ViewBob
+
+Retail UO 1.51 moves the camera up, down and sideways as the player walks, and
+does not tilt it.
+========================
+*/
+void BG_ViewBob( int bobCycle, float xyspeed, float amplitude, float max, float *vert, float *side ) {
+	float	c = ( bobCycle & 255 ) / 255.0f * 2 * M_PI + 2 * M_PI;
+	float	a = xyspeed * amplitude;
+
+	if ( a > max ) {
+		a = max;
+	}
+	*vert = ( 0.2f * sin( 4 * c + M_PI / 2 ) + sin( 2 * c ) ) * a * 0.75f;
+	*side = sin( c ) * a;
+}

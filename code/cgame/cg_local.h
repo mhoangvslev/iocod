@@ -1135,6 +1135,12 @@ extern	vmCvar_t		cg_runroll;
 extern	vmCvar_t		cg_bobup;
 extern	vmCvar_t		cg_bobpitch;
 extern	vmCvar_t		cg_bobroll;
+#ifdef STANDALONE
+extern	vmCvar_t		cg_bobAmplitudeStanding;
+extern	vmCvar_t		cg_bobAmplitudeDucked;
+extern	vmCvar_t		cg_bobAmplitudeProne;
+extern	vmCvar_t		cg_bobMax;
+#endif
 extern	vmCvar_t		cg_swingSpeed;
 extern	vmCvar_t		cg_shadows;
 extern	vmCvar_t		cg_gibs;

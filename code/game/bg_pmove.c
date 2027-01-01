@@ -2080,8 +2080,15 @@ static void PM_Footsteps( void ) {
 
 	// if not trying to move
 	if ( !pm->cmd.forwardmove && !pm->cmd.rightmove ) {
+#ifdef STANDALONE
+		// the cycle runs on while the player slides to a stop
+		pm->ps->bobCycle = BG_AdvanceBobCycle( pm->ps->bobCycle, pm->xyspeed, pm->ps->speed,
+			0, 0, pm->ps->pm_flags, qfalse, pml.msec );
+#endif
 		if (  pm->xyspeed < 5 ) {
+#ifndef STANDALONE
 			pm->ps->bobCycle = 0;	// start at beginning of cycle again
+#endif
 			if ( pm->ps->pm_flags & PMF_DUCKED ) {
 				PM_ContinueLegsAnim( LEGS_IDLECR );
 			} else {
@@ -2136,7 +2143,13 @@ static void PM_Footsteps( void ) {
 
 	// check for footstep / splash sounds
 	old = pm->ps->bobCycle;
+#ifdef STANDALONE
+	pm->ps->bobCycle = BG_AdvanceBobCycle( old, pm->xyspeed, pm->ps->speed,
+		pm->cmd.forwardmove, pm->cmd.rightmove, pm->ps->pm_flags,
+		( pm->cmd.buttons & BUTTON_WALKING ) != 0, pml.msec );
+#else
 	pm->ps->bobCycle = (int)( old + bobmove * pml.msec ) & 255;
+#endif
 
 	PM_CheckFootstep( old, footstep );
 }

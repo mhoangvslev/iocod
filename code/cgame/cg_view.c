@@ -371,6 +371,7 @@ static void CG_OffsetFirstPersonView( void ) {
 	angles[PITCH] += ratio * cg.fall_value;
 #endif
 
+#ifndef STANDALONE
 	// add angles based on velocity
 	VectorCopy( cg.predictedPlayerState.velocity, predictedVelocity );
 
@@ -395,6 +396,7 @@ static void CG_OffsetFirstPersonView( void ) {
 	if (cg.bobcycle & 1)
 		delta = -delta;
 	angles[ROLL] += delta;
+#endif // retail CoD does not tilt the view when walking
 
 //===================================
 
@@ -408,6 +410,27 @@ static void CG_OffsetFirstPersonView( void ) {
 			* (DUCK_TIME - timeDelta) / DUCK_TIME;
 	}
 
+#ifdef STANDALONE
+	{
+		float	amplitude, vert, side;
+		vec3_t	right;
+
+		if ( cg.predictedPlayerState.pm_flags & PMF_PRONE ) {
+			amplitude = cg_bobAmplitudeProne.value;
+		} else if ( cg.predictedPlayerState.pm_flags & PMF_DUCKED ) {
+			amplitude = cg_bobAmplitudeDucked.value;
+		} else {
+			amplitude = cg_bobAmplitudeStanding.value;
+		}
+		speed = cg.predictedPlayerState.pm_flags & PMF_ON_LADDER
+			? fabs( cg.predictedPlayerState.velocity[2] ) : cg.xyspeed;
+		BG_ViewBob( cg.predictedPlayerState.bobCycle, speed, amplitude, cg_bobMax.value,
+			&vert, &side );
+		AngleVectors( angles, NULL, right, NULL );
+		origin[2] += vert;
+		VectorMA( origin, side, right, origin );
+	}
+#else
 	// add bob height
 	bob = cg.bobfracsin * cg.xyspeed * cg_bobup.value;
 	if (bob > 6) {
@@ -415,6 +438,7 @@ static void CG_OffsetFirstPersonView( void ) {
 	}
 
 	origin[2] += bob;
+#endif
 
 
 	// add fall height

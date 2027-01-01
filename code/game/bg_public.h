@@ -752,6 +752,11 @@ void	BG_AddPredictableEventToPlayerstate( int newEvent, int eventParm, playerSta
 float	BG_StepViewAdd( float step, int msec, int delta );
 float	BG_StepViewOffset( float step, int msec );
 
+// the walk cycle after a move of msec, and the camera's bob at a point of it
+int		BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove, int rightmove,
+			int pmFlags, qboolean walking, int msec );
+void	BG_ViewBob( int bobCycle, float xyspeed, float amplitude, float max, float *vert, float *side );
+
 void	BG_TouchJumpPad( playerState_t *ps, entityState_t *jumppad );
 
 void	BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean snap );
