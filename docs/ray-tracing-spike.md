@@ -20,6 +20,10 @@ build-rtspike/Release/rtspike carentan.rts
 
 The scene file holds game data: keep it out of git.
 
+Measured on Windows with MSVC and a GeForce RTX 5070 Ti, `mp_carentan` at 1920x1080: 0.7 to
+0.8 ms per sample with `--shot`, and the window holds 240 fps, the monitor's refresh rate (it is
+vsynced). The first seconds after opening can be much slower. AMD and Intel cards are not tried yet.
+
 | Input | Does |
 |---|---|
 | W A S D, Space, left Ctrl, left Shift | fly, up, down, fast |

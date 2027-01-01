@@ -21,6 +21,10 @@ endif()
 file(GLOB JPEG_SOURCES ${THIRDPARTY}/jpeg-9f/j*.c)
 add_executable(rtspike rtspike.c rt_sun.c ${JPEG_SOURCES})
 target_include_directories(rtspike PRIVATE ${VULKAN_HEADERS} ${THIRDPARTY}/jpeg-9f)
+if(MSVC)
+    # MSVC doesn't understand __inline__, which libjpeg uses
+    target_compile_definitions(rtspike PRIVATE __inline__=inline)
+endif()
 
 if(WIN32)
     set(SDL_DIR ${THIRDPARTY}/libs/win64)
