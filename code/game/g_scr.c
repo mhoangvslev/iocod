@@ -109,6 +109,7 @@ typedef struct {
     int           timerBaseMs;
     int           timerStartMs;
     int           timerLastValue;
+    qboolean      moved;    /* x, y or alpha written since it was last sent */
 } G_ScrHudElem_t;
 
 static G_ScrHudElem_t g_scrHudElems[ G_SCR_MAX_HUDELEMS ];
@@ -3133,6 +3134,67 @@ static void G_Scr_Hud_ReadFloatField( gsc_Context *ctx, int objIdx, const char *
     gsc_pop( ctx, 1 );
 }
 
+/* A script may move an element after showing it, as the stock overheat bar does.
+   The fields are written one by one, so they are sent once, after the scripts. */
+static void G_Scr_Hud_Write( gsc_Context *ctx, const char *name )
+{
+    int             selfObjIdx;
+    G_ScrHudElem_t *hud = G_Scr_Hud_FromSelf( ctx, &selfObjIdx );
+    float           value;
+
+    selfObjIdx = gsc_get_object( ctx, -1 );
+    if ( selfObjIdx < 0 || gsc_numargs( ctx ) < 1 ) {
+        return;
+    }
+    value = gsc_get_float( ctx, 0 );
+    gsc_add_float( ctx, value );
+    gsc_object_set_field( ctx, selfObjIdx, name );
+    if ( !hud ) {
+        return;
+    }
+    if ( !Q_stricmp( name, "x" ) ) {
+        hud->x = value;
+    } else if ( !Q_stricmp( name, "y" ) ) {
+        hud->y = value;
+    } else {
+        hud->color[3] = Com_Clamp( 0.0f, 1.0f, value );
+    }
+    hud->moved = qtrue;
+}
+
+static int GScr_Field_SetHudX( gsc_Context *ctx )
+{
+    G_Scr_Hud_Write( ctx, "x" );
+    return 0;
+}
+
+static int GScr_Field_SetHudY( gsc_Context *ctx )
+{
+    G_Scr_Hud_Write( ctx, "y" );
+    return 0;
+}
+
+static int GScr_Field_SetHudAlpha( gsc_Context *ctx )
+{
+    G_Scr_Hud_Write( ctx, "alpha" );
+    return 0;
+}
+
+static void G_Scr_Hud_SendMoved( void )
+{
+    int i;
+
+    for ( i = 0; i < G_SCR_MAX_HUDELEMS; i++ ) {
+        G_ScrHudElem_t *hud = &g_scrHudElems[ i ];
+
+        /* one not shown yet goes out with its text or shader */
+        if ( hud->inuse && hud->moved && ( hud->shader[0] || hud->text[0] ) ) {
+            G_Scr_Hud_SendUpdate( hud );
+        }
+        hud->moved = qfalse;
+    }
+}
+
 static void G_Scr_Hud_ReadVec3Field( gsc_Context *ctx, int objIdx, const char *name, float out[3] )
 {
     gsc_object_get_field( ctx, objIdx, name );
@@ -4723,6 +4785,7 @@ static void G_Scr_CreateGlobals( void )
     int playerGetObj;
     int playerSetObj;
     int hudProxyObj;
+    int hudSetObj;
     int hudMethodsObj;
     int levelObj;
 
@@ -4869,6 +4932,12 @@ static void G_Scr_CreateGlobals( void )
     /* ---- HUD element proxy ---- */
     hudProxyObj = gsc_add_tagged_object( g_scrCtx, "#hudelem_proxy" );
     g_scrHudElemProxyRef = gsc_ref( g_scrCtx, hudProxyObj );
+
+    hudSetObj = gsc_add_object( g_scrCtx );
+    G_Scr_AddMethod( hudSetObj, "x",     GScr_Field_SetHudX );
+    G_Scr_AddMethod( hudSetObj, "y",     GScr_Field_SetHudY );
+    G_Scr_AddMethod( hudSetObj, "alpha", GScr_Field_SetHudAlpha );
+    gsc_object_set_field( g_scrCtx, hudProxyObj, "__set" );
 
     hudMethodsObj = gsc_add_object( g_scrCtx );
     G_Scr_AddMethod( hudMethodsObj, "settext",       GScr_Meth_Hud_SetText );
@@ -5306,6 +5375,7 @@ void G_Scr_Frame( float dt )
     G_Scr_RunMoves();   /* before the scripts, so movedone resumes them this frame */
     gsc_update( g_scrCtx, dt );
     G_Scr_Hud_UpdateTimers();
+    G_Scr_Hud_SendMoved();
     G_Scr_PublishCharacters();
 }
 

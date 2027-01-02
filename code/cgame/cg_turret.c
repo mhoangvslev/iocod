@@ -64,7 +64,7 @@ static qhandle_t Pose( centity_t *cent ) {
 		models[i].handle = trap_R_RegisterModel( va( "%s?turret%d", name, i ) );
 	}
 	Aim( cent, aim );
-	trap_R_AimXModel( models[i].handle, "tag_aim", aim );
+	trap_R_AimXModel( models[i].handle, aim );
 	return models[i].handle;
 }
 
@@ -133,9 +133,8 @@ void CG_TurretFire( centity_t *cent ) {
 	Aim( cent, aim );
 	VectorSet( angles, aim[PITCH], es->angles[YAW] + aim[YAW], 0 );
 	AngleVectors( angles, forward, NULL, NULL );
-	if ( es->frame > 0 ) {
-		CG_PlayFx( es->frame, flash, forward );
-	}
+	// the world flash seen from right behind it would fill the screen
+	CG_PlayFx( OnThisGun( cent ) ? es->modelindex2 : es->frame, flash, forward );
 	// the client keeps one machine gun loop for each player: the gunner's
 	if ( es->otherEntityNum >= 0 && es->otherEntityNum < MAX_CLIENTS ) {
 		trap_S_PlayWeapon( TurretInfo( es, "w" ), WEAPON_ACT_FIRE, flash, es->otherEntityNum );
@@ -176,6 +175,17 @@ static centity_t *UsableTurret( void ) {
 	return NULL;
 }
 
+static const char *UseKey( void ) {
+	static char	name[16];
+	int			key = trap_Key_GetKey( "+activate" );
+
+	if ( key <= ' ' || key >= 127 ) {
+		return "+activate";
+	}
+	Com_sprintf( name, sizeof( name ), "%c", toupper( key ) );
+	return name;
+}
+
 void CG_DrawTurretHud( void ) {
 	int			num = BG_TurretEntity( &cg.predictedPlayerState );
 	centity_t	*cent;
@@ -196,7 +206,9 @@ void CG_DrawTurretHud( void ) {
 	if ( !cent || !TurretInfo( &cent->currentState, "h" )[0] ) {
 		return;
 	}
-	CG_FormatScriptMessage( TurretInfo( &cent->currentState, "h" ), text, sizeof( text ) );
+	// the string names the key with "%s"
+	CG_FormatScriptMessage( va( "%s\x15%s", TurretInfo( &cent->currentState, "h" ), UseKey() ),
+		text, sizeof( text ) );
 	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
 		colorWhite );
 }

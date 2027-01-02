@@ -60,7 +60,7 @@ static qboolean TagOrigin( const gentity_t *ent, const vec3_t aim, const char *t
 		return qfalse;
 	}
 	memcpy( bones, bind, sizeof( *bones ) * numBones );
-	XModel_AimBone( bones, numBones, "tag_aim", aim );
+	XModel_AimGun( bones, numBones, aim );
 	for ( i = 0; i < numBones; i++ ) {
 		if ( !Q_stricmp( bones[i].name, tag ) ) {
 			AnglesToAxis( ent->s.angles, axis );
@@ -355,8 +355,9 @@ void SP_turret( gentity_t *ent ) {
 	trap_SetConfigstring( CS_TURRETS + (int)( t - turrets ), va( "w\\%s\\r\\%s\\s\\%g\\h\\%s\\a\\%g %g %g %g",
 		t->weapon, t->wd.reticleCenter, t->wd.reticleCenterSize, t->wd.useHintString,
 		t->arcs.left, t->arcs.right, t->arcs.top, t->arcs.bottom ) );
-	// what cgame plays at the muzzle with each shot
+	// what cgame plays at the muzzle with each shot, for others and for the gunner
 	ent->s.frame = G_FxRegister( t->wd.worldFlashEffect );
+	ent->s.modelindex2 = G_FxRegister( t->wd.viewFlashEffect );
 	trap_LinkEntity( ent );
 
 	t->restPitch = RestPitch( ent );

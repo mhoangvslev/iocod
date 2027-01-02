@@ -36,8 +36,8 @@ static ID_INLINE void Quat_RotVec( const vec4_t q, const vec3_t v, vec3_t out ) 
 	out[2] = vz + qw*tz + qx*ty - qy*tx;
 }
 
-// aim a gun's model: pitch and yaw one bone, with all that hangs from it
-void XModel_AimBone( xmBone_t *bones, int numBones, const char *name, const vec3_t angles );
+// aim a gun's model: pitch and yaw it about tag_aim
+void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles );
 
 // world transforms from the local ones; parents come before their children
 void XModel_ComputeWorldBones( xmBone_t *bones, int numBones );

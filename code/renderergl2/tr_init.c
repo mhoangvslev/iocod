@@ -1743,7 +1743,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		extern void      R_UpdatePlayerPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
 		                                     qhandle_t torsoAnim, float torsoFrame );
 		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
-		extern void      R_AimXModelPose( qhandle_t model, const char *bone, const vec3_t angles );
+		extern void      R_AimXModelPose( qhandle_t model, const vec3_t angles );
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
 		extern int       R_XAnimNumFrames  ( qhandle_t h );
 		extern int       R_XAnimFramerate  ( qhandle_t h );

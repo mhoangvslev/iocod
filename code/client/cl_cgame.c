@@ -646,7 +646,7 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		re.AttachXModelPose( args[1], args[2], VMA(3) );
 		return 0;
 	case CG_R_AIMXMODELPOSE:
-		re.AimXModelPose( args[1], VMA(2), VMA(3) );
+		re.AimXModelPose( args[1], VMA(2) );
 		return 0;
 #endif
 	case CG_R_MODELBOUNDS:
