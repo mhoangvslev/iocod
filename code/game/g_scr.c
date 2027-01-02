@@ -42,6 +42,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_sound.h"
 #include "g_fx.h"
 #include "g_scr_say.h"
+#include "g_scr_shock.h"
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
@@ -2618,15 +2619,8 @@ static int GScr_Meth_SetClientDvar( gsc_Context *ctx )       { return GScr_Meth_
 static int GScr_Meth_FreezeControls( gsc_Context *ctx )      { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_Shellshock( gsc_Context *ctx )
 {
-    gentity_t *ent = G_Scr_GetSelf( ctx );
-    float      duration;
-
-    if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    /* arg 0: shellshock name (ignored for now, CoD1 has named presets) */
-    duration = gsc_get_float( ctx, 1 );
-    if ( duration < 0.0f ) duration = 0.0f;
-    ent->client->ps.shellshockDuration = (int)( duration * 1000.0f );
-    ent->client->ps.shellshockTime = level.time + ent->client->ps.shellshockDuration;
+    if ( gsc_numargs( ctx ) < 2 ) return 0;
+    G_ScrShock( G_Scr_GetSelf( ctx ), gsc_get_string( ctx, 0 ), gsc_get_float( ctx, 1 ) );
     return 0;
 }
 static int GScr_Meth_DisableWeapon( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }

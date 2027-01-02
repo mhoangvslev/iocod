@@ -141,6 +141,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_sound.c
         ${SOURCE_DIR}/game/g_fx.c
         ${SOURCE_DIR}/game/g_scr_say.c
+        ${SOURCE_DIR}/game/g_scr_shock.c
         ${SOURCE_DIR}/game/g_scr_mover.c
         ${SOURCE_DIR}/qcommon/bg_impacts.c
         ${SOURCE_DIR}/game/g_hitloc.c
