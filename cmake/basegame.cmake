@@ -57,6 +57,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/cgame/cg_fxsim.c
         ${SOURCE_DIR}/cgame/cg_fxsound.c
         ${SOURCE_DIR}/qcommon/bg_efx.c
+        ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
         ${SOURCE_DIR}/ui/ui_localize.c)
 endif()

@@ -270,3 +270,14 @@ static void Walk( const char *path, int time, int depth, fxLoad_t load, fxSpawn_
 void FX_Walk( const char *path, int time, fxLoad_t load, fxSpawn_t spawn, fxRandom_t rnd ) {
 	Walk( path, time, 0, load, spawn, rnd );
 }
+
+void FX_TagPlace( const vec3_t origin, vec3_t axis[3], const vec3_t tagOrigin, vec3_t tagAxis[3],
+	vec3_t outOrigin, vec3_t outAxis[3] ) {
+	int	i;
+
+	VectorCopy( origin, outOrigin );
+	for ( i = 0; i < 3; i++ ) {
+		VectorMA( outOrigin, tagOrigin[i], axis[i], outOrigin );
+	}
+	MatrixMultiply( tagAxis, axis, outAxis );
+}
