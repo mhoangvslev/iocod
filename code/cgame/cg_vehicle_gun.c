@@ -1,6 +1,8 @@
 #ifdef STANDALONE
 
 #include "cg_local.h"
+#include "cg_fx.h"
+#include "../qcommon/bg_weapon_cod1.h"
 #include "cg_vehicle_gun.h"
 #include "cg_scrmsg.h"
 #include "../qcommon/bg_turret.h"
@@ -29,6 +31,71 @@ static void Aim( const centity_t *cent, vec3_t aim ) {
 	aim[ROLL] = 0;
 }
 
+// a value of what the server says about a jeep's or tank's machine gun
+static const char *CrewGunInfo( const entityState_t *es, const char *key ) {
+	if ( es->eType != ET_GENERAL || es->time2 < 1 || es->time2 > MAX_TURRETS ) {
+		return "";
+	}
+	return Info_ValueForKey( CG_ConfigString( CS_TURRETS + es->time2 - 1 ), key );
+}
+
+// the player in the gunner's seat, -1 for none
+static int CrewGunner( int vehicle ) {
+	int	i;
+
+	if ( BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER
+			&& BG_TurretEntity( &cg.predictedPlayerState ) == vehicle ) {
+		return cg.predictedPlayerState.clientNum;
+	}
+	for ( i = 0; i < cg.snap->numEntities; i++ ) {
+		const entityState_t	*es = &cg.snap->entities[i];
+
+		if ( es->eType == ET_PLAYER && es->otherEntityNum == vehicle
+				&& es->otherEntityNum2 == SEAT_GUNNER && es->number != cg.snap->ps.clientNum ) {
+			return es->number;
+		}
+	}
+	return -1;
+}
+
+// The machine gun follows its gunner's view, in the vehicle's space, and stays
+// as it was left.  False if the vehicle has none or it was never turned.
+static qboolean CrewGunAim( const centity_t *cent, vec3_t aim ) {
+	static struct {
+		int		modelindex;
+		vec3_t	aim;
+	} guns[MAX_GENTITIES];
+	const entityState_t	*es = &cent->currentState;
+	int					num = es->number;
+	int					gunner, i;
+
+	if ( !CrewGunInfo( es, "w" )[0] ) {
+		return qfalse;
+	}
+	gunner = CrewGunner( num );
+	if ( gunner >= 0 ) {
+		vec3_t	axis[3], forward, local;
+
+		AnglesToAxis( cent->lerpAngles, axis );
+		AngleVectors( gunner == cg.predictedPlayerState.clientNum
+			? cg.predictedPlayerState.viewangles : cg_entities[gunner].lerpAngles,
+			forward, NULL, NULL );
+		for ( i = 0; i < 3; i++ ) {
+			local[i] = DotProduct( forward, axis[i] );
+		}
+		guns[num].modelindex = es->modelindex;
+		vectoangles( local, guns[num].aim );
+		guns[num].aim[PITCH] = Com_Clamp( -atof( CrewGunInfo( es, "u" ) ),
+			atof( CrewGunInfo( es, "d" ) ), AngleNormalize180( guns[num].aim[PITCH] ) );
+		guns[num].aim[ROLL] = 0;
+	}
+	if ( guns[num].modelindex != es->modelindex ) {
+		return qfalse;
+	}
+	VectorCopy( guns[num].aim, aim );
+	return qtrue;
+}
+
 qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
 	static struct {
 		int			modelindex;
@@ -37,21 +104,23 @@ qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
 	const entityState_t	*es = &cent->currentState;
 	const char			*name = CG_ConfigString( CS_MODELS + es->modelindex );
 	int					num = es->number;
-	vec3_t				aim;
+	vec3_t				aim, gunAim;
+	qboolean			crewGun;
 
 	if ( !strstr( name, "?turret" ) ) {
 		return model;
 	}
 	Aim( cent, aim );
+	crewGun = CrewGunAim( cent, gunAim );
 	if ( aimed[num].modelindex != es->modelindex ) {
 		// one that was never aimed shares the model at rest
-		if ( !aim[PITCH] && !aim[YAW] ) {
+		if ( !aim[PITCH] && !aim[YAW] && !crewGun ) {
 			return model;
 		}
 		aimed[num].modelindex = es->modelindex;
 		aimed[num].handle = trap_R_RegisterModel( va( "%s%d", name, num ) );
 	}
-	trap_R_AimXModel( aimed[num].handle, 0, 0, aim );
+	trap_R_AimXModel( aimed[num].handle, 0, 0, aim, crewGun ? gunAim : NULL );
 	return aimed[num].handle;
 }
 
@@ -79,6 +148,39 @@ qboolean CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
 		return qtrue;
 	}
 	return qfalse;
+}
+
+// a shot of a jeep's or tank's machine gun: flash and sound at its muzzle
+qboolean CG_VehicleGunFire( centity_t *cent ) {
+	const entityState_t	*es = &cent->currentState;
+	const char			*weapon = CrewGunInfo( es, "w" );
+	orientation_t		tag;
+	qhandle_t			model;
+	vec3_t				axis[3], flash, forward, local;
+	int					gunner, i;
+
+	if ( !weapon[0] ) {
+		return qfalse;
+	}
+	model = CG_VehicleModel( cent, cgs.gameModels[es->modelindex] );
+	if ( !trap_R_LerpTag( &tag, model, 0, 0, 1.0f, "tag_secondary_flash" ) ) {
+		return qtrue;
+	}
+	AnglesToAxis( cent->lerpAngles, axis );
+	VectorCopy( cent->lerpOrigin, flash );
+	VectorClear( forward );
+	VectorCopy( tag.axis[0], local );
+	for ( i = 0; i < 3; i++ ) {
+		VectorMA( flash, tag.origin[i], axis[i], flash );
+		VectorMA( forward, local[i], axis[i], forward );
+	}
+	gunner = CrewGunner( es->number );
+	CG_PlayFx( atoi( CrewGunInfo( es, gunner == cg.predictedPlayerState.clientNum ? "v" : "o" ) ),
+		flash, forward );
+	if ( gunner >= 0 ) {
+		trap_S_PlayWeapon( weapon, WEAPON_ACT_FIRE, flash, gunner );
+	}
+	return qtrue;
 }
 
 // the camera of one sitting in a jeep or tank: on its tags, and level
@@ -166,6 +268,12 @@ void CG_DrawVehicleGunHud( void ) {
 
 	if ( BG_TurretSeat( &cg.predictedPlayerState ) ) {
 		CG_DrawSeatDiagram( BG_TurretSeat( &cg.predictedPlayerState ) );
+		if ( BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER && !cg.renderingThirdPerson ) {
+			BG_VehicleGunMark( mark );
+			for ( i = 0; i < 2; i++ ) {
+				CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
+			}
+		}
 		return;
 	}
 	if ( CG_OnVehicleGun() ) {

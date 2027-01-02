@@ -45,20 +45,21 @@ static vehicleMG_t *MGOf( const gentity_t *ent ) {
 	return NULL;
 }
 
-// what cgame needs, beside the map guns' (which fill CS_TURRETS from the start):
-// one string for each weapon, from the end
-static int InfoIndex( const char *weapon ) {
-	static char	names[MAX_TURRETS][MAX_QPATH];
+// What cgame needs: the weapon, how far the gun goes up and down, and the
+// effects at the muzzle for the gunner and for others.  The map guns fill
+// CS_TURRETS from the start; these are one for each string, from the end.
+static int InfoIndex( const char *info ) {
+	static char	infos[MAX_TURRETS][MAX_INFO_STRING / 4];
 	int			i;
 
 	for ( i = 0; i < MAX_TURRETS - 1; i++ ) {
-		if ( !names[i][0] || !strcmp( names[i], weapon ) ) {
+		if ( !infos[i][0] || !strcmp( infos[i], info ) ) {
 			break;
 		}
 	}
-	Q_strncpyz( names[i], weapon, sizeof( names[i] ) );
+	Q_strncpyz( infos[i], info, sizeof( infos[i] ) );
 	// set again each time: a new map starts with empty strings
-	trap_SetConfigstring( CS_TURRETS + MAX_TURRETS - 1 - i, va( "w\\%s", weapon ) );
+	trap_SetConfigstring( CS_TURRETS + MAX_TURRETS - 1 - i, info );
 	return MAX_TURRETS - 1 - i;
 }
 
@@ -91,10 +92,9 @@ void G_InitVehicleMG( gentity_t *vehicle, const vehicleDef_t *def ) {
 	mg->wd = wd;
 	mg->up = Com_Clamp( 0, 90, def->turretGunnerVertSpanUp );
 	mg->down = Com_Clamp( 0, 90, def->turretGunnerVertSpanDown );
-	vehicle->s.time2 = InfoIndex( def->turretGunnerWeapon ) + 1;
-	// what cgame plays at the muzzle, for others and for the gunner
-	vehicle->s.frame = G_FxRegister( wd.worldFlashEffect );
-	vehicle->s.modelindex2 = G_FxRegister( wd.viewFlashEffect );
+	vehicle->s.time2 = InfoIndex( va( "w\\%s\\u\\%g\\d\\%g\\v\\%d\\o\\%d", def->turretGunnerWeapon,
+		mg->up, mg->down, G_FxRegister( wd.viewFlashEffect ),
+		G_FxRegister( wd.worldFlashEffect ) ) ) + 1;
 }
 
 void G_VehicleMGAim( const gentity_t *vehicle, xmBone_t *bones, int numBones ) {

@@ -9,6 +9,8 @@ void	CG_DrawVehicleGunHud( void );
 
 // the model to draw for an entity: a vehicle's turned as its gun is aimed
 qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model );
+// an EV_FIRE_WEAPON of a jeep or tank; false for anything else
+qboolean	CG_VehicleGunFire( centity_t *cent );
 
 // how the body of a player manning one is posed, as CG_TurretGunner does
 qboolean	CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],

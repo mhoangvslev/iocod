@@ -100,7 +100,9 @@ The HUD draws the vehicle's outline with your seat in place of the stance icon (
 
 Seen from outside, the crew take the lines of `mp/playeranim.script` for their seat (`mounted`, `vehicle`, `vehicle_motion`), carried to other clients in the player entity (`otherEntityNum` the vehicle, `otherEntityNum2` the seat). A tank's driver is not drawn. The driver and gunner hold no weapon and play the level clip only (no steering or firing blends); the passenger keeps theirs, but can't use it yet.
 
-Nothing drives or fires yet. Also not done: a passenger using their own weapon, seated third-person animations, the chase and barrel views, and the script builtins for damage, capture and respawn (`doDamage`, `setContents`, `spawnDuplicate` and others).
+The gunner of a jeep or tank fires its machine gun (`turretGunnerWeapon`, `g_vehicle_mg.c`). The gun follows the view, all round and `turretGunnerVertSpan*` up and down, turning `tag_secondary_base` and `tag_secondary_gun`; a jeep's gunner goes round with it. Holding fire notifies `turret_gunner_fire`, the script answers `fireGunner`, and bullets leave `tag_secondary_flash`. Heat is a map machine gun's, and `getGunnerHeat` and `getGunnerOverheating` feed the script's heat bar. Others see the gun turn from the gunner's view angles; the server says which weapon and effects in a `CS_TURRETS` string named by the vehicle's `time2`. Not done: the tank's coax gun.
+
+Nothing drives yet, and no tank cannon fires. Also not done: a passenger using their own weapon, seated third-person animations, the chase and barrel views, and the script builtins for damage, capture and respawn (`doDamage`, `setContents`, `spawnDuplicate` and others).
 
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.

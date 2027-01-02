@@ -292,7 +292,7 @@ void R_UpdateXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
 /* a gun's model: its own clip at frame (0 for none), then aimed (pitch and yaw
    in model space) */
 void R_AimXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float frame,
-                      const vec3_t angles )
+                      const vec3_t angles, const float *gunAngles )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -306,6 +306,9 @@ void R_AimXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float frame,
     R_ComputePoseFromAnim( s_bindPose[idx], numBones, animHandle, frame, workBones );
     XModel_KeepTranslations( workBones, s_bindPose[idx], numBones );
     XModel_AimGun( workBones, numBones, angles );
+    if ( gunAngles ) {
+        XModel_AimCrewGun( workBones, numBones, gunAngles );
+    }
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
 }

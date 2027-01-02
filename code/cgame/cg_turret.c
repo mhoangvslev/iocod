@@ -82,7 +82,7 @@ static qhandle_t Pose( centity_t *cent ) {
 	}
 	Aim( cent, aim );
 	anim = Clip( cent, &frame );
-	trap_R_AimXModel( models[i].handle, anim, frame, aim );
+	trap_R_AimXModel( models[i].handle, anim, frame, aim, NULL );
 	return models[i].handle;
 }
 

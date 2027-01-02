@@ -128,8 +128,9 @@ typedef struct {
 	/* skin a head, gear or weapon model on its parent's current pose */
 	void      (*AttachXModelPose)( qhandle_t model, qhandle_t parent, const char *tagName );
 	/* skin a gun's model as it is aimed */
+	// gunAngles: a vehicle gunner's machine gun, NULL for none
 	void      (*AimXModelPose)( qhandle_t model, qhandle_t anim, float frame,
-	                            const vec3_t angles );
+	                            const vec3_t angles, const float *gunAngles );
 	// four player clips at once, by weight
 	void      (*BlendPlayerPose)( qhandle_t model, const int *anims, const float *frames,
 	                              const float *weights );
