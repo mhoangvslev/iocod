@@ -348,7 +348,6 @@ static void G_VehicleSeatThink( gentity_t *ent ) {
 	seats_t	*v = SeatsOf( ent );
 	int			i;
 	gentity_t	*gunner = NULL;
-	int			gunnerSeat = 0;
 
 	ent->nextthink = level.time + 1;
 	for ( i = 0; v && i < v->numSeats; i++ ) {
@@ -368,7 +367,6 @@ static void G_VehicleSeatThink( gentity_t *ent ) {
 			G_VehicleSeatLeave( player );
 		} else if ( v->seat[i] == SEAT_GUNNER ) {
 			gunner = player;
-			gunnerSeat = i;
 		}
 	}
 	G_VehicleMGThink( ent, gunner );
@@ -376,7 +374,7 @@ static void G_VehicleSeatThink( gentity_t *ent ) {
 		vec3_t	origin;
 
 		// where the gun has swung their place, sliding rather than jumping
-		SeatPlace( v, gunnerSeat, origin );
+		SeatPlace( v, SEAT_GUNNER, origin );
 		VectorCopy( origin, gunner->client->ps.origin );
 		VectorClear( gunner->client->ps.velocity );
 		BG_PlayerStateToEntityState( &gunner->client->ps, &gunner->s, qfalse );
