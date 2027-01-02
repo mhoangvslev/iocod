@@ -44,6 +44,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
+#include "g_hud_handle.h"
 #include "g_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
@@ -117,6 +118,7 @@ typedef struct {
 } G_ScrHudElem_t;
 
 static G_ScrHudElem_t g_scrHudElems[ G_SCR_MAX_HUDELEMS ];
+static int g_scrHudElemUses[ G_SCR_MAX_HUDELEMS ];   /* see g_hud_handle.h */
 
 #define G_SCR_MAX_ATTACHMENTS 16
 
@@ -970,7 +972,8 @@ static void G_Scr_PushHudElemObject( gsc_Context *ctx, G_ScrHudScope_t scope, in
     if ( hud ) {
         hud->scope = scope;
         hud->owner = owner;
-        gsc_object_set_userdata( ctx, obj, (void *)(intptr_t)hud->id );
+        gsc_object_set_userdata( ctx, obj,
+            (void *)(intptr_t)G_HudHandle( g_scrHudElemUses, hud->id - 1 ) );
     } else {
         /* Safe fallback: still return an object so scripts don't crash on field writes. */
         gsc_object_set_userdata( ctx, obj, NULL );
@@ -3151,7 +3154,9 @@ static G_ScrHudElem_t *G_Scr_Hud_FromSelf( gsc_Context *ctx, int *outSelfObjIdx 
         return NULL;
     }
 
-    hud = G_Scr_Hud_FindById( (int)rawId );
+    /* not the element that has since taken a destroyed one's slot */
+    hud = G_Scr_Hud_FindById( G_HudHandleSlot( g_scrHudElemUses, G_SCR_MAX_HUDELEMS,
+            (int)rawId ) + 1 );
     if ( !hud ) {
         return NULL;
     }
