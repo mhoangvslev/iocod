@@ -129,6 +129,10 @@ typedef struct {
 	void      (*AttachXModelPose)( qhandle_t model, qhandle_t parent, const char *tagName );
 	/* skin a gun's model as it is aimed */
 	void      (*AimXModelPose)( qhandle_t model, const vec3_t angles );
+	// four player clips at once, by weight
+	void      (*BlendPlayerPose)( qhandle_t model, const int *anims, const float *frames,
+	                              const float *weights );
+	qboolean  (*XAnimDelta)( qhandle_t anim, vec3_t offset, float *yaw );
 	void      (*UpdateDObjPoseBlend)( qhandle_t hand, qhandle_t gun,
 	                                  qhandle_t legsAnim, float legsFrame,
 	                                  qhandle_t torsoAnim, float torsoFrame,

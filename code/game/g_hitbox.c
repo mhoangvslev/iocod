@@ -15,6 +15,7 @@ and animations cgame draws them with, and only those a bullet comes near.
 #include "g_local.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
+#include "g_turret.h"
 #include "bg_character.h"
 #include "bg_playeranim.h"
 #include "../qcommon/xmodel_file.h"
@@ -160,6 +161,17 @@ static int HitAnim( const char *name ) {
 	return ++numAnims;
 }
 
+qboolean G_AnimDelta( const char *name, vec3_t offset, float *yaw ) {
+	int handle = HitAnim( name );
+
+	if ( !handle || !anims[handle - 1].anim ) {
+		return qfalse;
+	}
+	VectorCopy( anims[handle - 1].anim->deltaOffset, offset );
+	*yaw = anims[handle - 1].anim->deltaYaw;
+	return qtrue;
+}
+
 static int AnimTime( const char *name ) {
 	int handle = HitAnim( name );
 
@@ -281,25 +293,39 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 	static xmBone_t		posed[XMODEL_MAX_BONES], part[XMODEL_MAX_BONES];
 	static char			name[64];
 	vec3_t				ends[2], angles, forward, right, up, offset;
+	float				yaw;
 	xmPosePart_t		legs, torso;
 	playerAnimBones_t	turn;
 	int					i;
+	gunnerPose_t		gunner;
 
-	BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
-	BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
-	BG_PlayerAnimBlend( &p->track, &pose, level.time, MoveSpeed );
-	PosePart( pose.legs, pose.legsStart, pose.legsLoop, pose.fromLegs, pose.fromLegsTime,
-		pose.fromLegsLoop, pose.legsBlend, &legs );
-	PosePart( pose.torso, pose.torsoStart, pose.torsoLoop, pose.fromTorso, pose.fromTorsoTime,
-		pose.fromTorsoLoop, pose.torsoBlend, &torso );
-	XModel_BlendedPlayerPose( body->bones, body->numBones, EvalAnim, &legs, &torso, posed );
-	// bent toward the aim, as it is drawn
-	BG_PlayerAnimBones( &p->track, ent->s.eFlags, ent->s.apos.trBase[YAW],
-		ent->s.apos.trBase[PITCH], &turn );
-	XModel_PlayerTurn( posed, body->numBones, &turn );
+	if ( G_TurretGunnerPose( ent, &gunner, &yaw ) ) {
+		int		clips[GUNNER_CLIPS];
+		float	frames[GUNNER_CLIPS];
+
+		for ( i = 0; i < GUNNER_CLIPS; i++ ) {
+			clips[i] = AnimFrame( gunner.name[i], 0, qtrue, &frames[i] );
+		}
+		XAnim_WeightedPose( body->bones, body->numBones, EvalAnim, clips, frames, gunner.weight,
+			GUNNER_CLIPS, posed );
+	} else {
+		BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
+		BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
+		BG_PlayerAnimBlend( &p->track, &pose, level.time, MoveSpeed );
+		PosePart( pose.legs, pose.legsStart, pose.legsLoop, pose.fromLegs, pose.fromLegsTime,
+			pose.fromLegsLoop, pose.legsBlend, &legs );
+		PosePart( pose.torso, pose.torsoStart, pose.torsoLoop, pose.fromTorso, pose.fromTorsoTime,
+			pose.fromTorsoLoop, pose.torsoBlend, &torso );
+		XModel_BlendedPlayerPose( body->bones, body->numBones, EvalAnim, &legs, &torso, posed );
+		// bent toward the aim, as it is drawn
+		BG_PlayerAnimBones( &p->track, ent->s.eFlags, ent->s.apos.trBase[YAW],
+			ent->s.apos.trBase[PITCH], &turn );
+		XModel_PlayerTurn( posed, body->numBones, &turn );
+		yaw = p->track.legsYaw;
+	}
 
 	VectorClear( angles );
-	angles[YAW] = p->track.legsYaw;
+	angles[YAW] = yaw;
 	AngleVectors( angles, forward, right, up );
 	for ( i = 0; i < 2; i++ ) {
 		VectorSubtract( i ? end : start, ent->r.currentOrigin, offset );

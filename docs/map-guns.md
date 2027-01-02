@@ -19,14 +19,15 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 
 **Script.** `getturretheat`, `getturretoverheating`, `setleftarc`, `setrightarc`, `setbottomarc`, `useby`; notifies `activated`, `deactivated`, `overheating`, `damage`, `death`. The overheating bar is drawn by `maps/mp/_turret_gmi.gsc`, and only updated while `isalive()` is true for the gun, so the gun has health.
 
-**Gunner.** `playeranim.script` condition `mounted mg42` plays `standMG42_aim` or `_fire` (also crouched) or `proneMG42_aim` or `_fire`. Each is a node of `animtrees/multiplayer.atr` blending clips `pb_{stand|prone}MG42gunner_{aim|fire}_{column}_{row}`: rows 15up, level, 15down; columns 45right to 45left in 15s standing, 40right to 40left in 20s prone. The engine numbers a node's children from the last line of the file. The server puts the gunner at the gun's `tag_weapon` plus the root (delta) movement of the clips, blended by yaw and by the player's height against the gun.
+**Gunner.** `playeranim.script` condition `mounted mg42` plays `standMG42_aim` or `_fire` (also crouched) or `proneMG42_aim` or `_fire`. Each is a node of `animtrees/multiplayer.atr` blending clips `pb_{stand|prone}MG42gunner_{aim|fire}_{column}_{row}`: rows 15up, level, 15down; columns 45right to 45left in 15s standing, 40right to 40left in 20s prone. The engine numbers a node's children from the last line of the file. The clips are mixed between two columns, by the gun's yaw, and two rows, by how high the gunner's feet are against `tag_weapon`. The server puts the gunner at `tag_weapon` plus the root (delta) movement of the clips, and the body faces the gun's yaw plus the clips' delta yaw.
 
 ## iocod
 - `bg_turret.c` holds what server and client share: the arcs, who may get on, and heat. The state travels in four player stats, so pmove predicts the gunner and the network protocol is unchanged.
 - `g_turret.c` runs the guns. Their muzzle effects are registered at spawn, in the same list as the scripts' `loadfx`, so that list is cleared before the map's entities spawn and not when the scripts start, or a gun's flash handle comes to name a map effect. `cg_turret.c` draws them, posed by turning `tag_aim`, and does the camera, crosshair and hint. `CS_TURRETS` tells the client each gun's weapon and arcs.
+- `bg_gunner.c` picks the gunner's four clips and their weights. The clip names are fixed in it; `multiplayer.atr` is not read. The server uses them to place the gunner and for hit tests, cgame to draw the body, both from the gun's entity, so nothing more is sent. The gunner's own weapon is not drawn, as in retail.
 
 ## Not done
-- The gunner's animation, and with it the clips' root movement: other players see them standing with their own weapon, and hit tests follow that pose.
-- The gun's own idle and fire animations, tracers, and bullets going through things.
+- The gunner's death on a gun is the usual one, and there is no blend into or out of the gunner pose.
+- The gun's own idle and fire animations, tracers (retail draws them for the MG42), and bullets going through things.
 - `setleftarc`, `setrightarc`, `setbottomarc`, `useby`, and damage to the gun (`damage`, `death`).
 - The gun is not solid.
