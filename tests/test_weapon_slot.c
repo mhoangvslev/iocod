@@ -186,5 +186,12 @@ int main( void ) {
 		CHECK( G_UseSeen( eye, near_, 0, WallTrace ) );
 		CHECK( !G_UseSeen( eye, beyond, 0, WallTrace ) );
 	}
+	// what a script's setHintString puts on screen
+	{
+		char	cmd[64];
+
+		G_ScriptHintCommand( cmd, sizeof( cmd ), "RE_PRESS_TO_PICKUP\x15" "a \"bomb\"" );
+		CHECK( !strcmp( cmd, "hint \"hintActivate\" 0 \"RE_PRESS_TO_PICKUP\x15" "a 'bomb'\"" ) );
+	}
 	return TEST_RESULT();
 }

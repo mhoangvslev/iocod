@@ -235,6 +235,8 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 - Use takes, of what is within 128 units of the eye with dot at least 0.76 to the thing (a brush's middle, otherwise just above where it stands), the one with the lowest distance plus an off-centre cost of 0 to 256, and never through the map's walls. Read from the stock game code; the cost is taken as linear in the dot.
 - Not done: weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more.
 
+Scripts give a use trigger its own words with `setHintString` (stock Retrieval: picking up the objective), shown with the hand icon. `setCursorHint` is accepted and changes nothing: the hand is the only icon for a trigger. Stock multiplayer maps have no doors or ladder hints, so there are none to show.
+
 ## The use key
 
 `+activate` is sent as the Quake III holdable-item button. CoD has no holdable items, so movement does not act on it; only the server does, to use what the player faces.

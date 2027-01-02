@@ -1956,6 +1956,27 @@ static int GScr_Meth_Solid( gsc_Context *ctx )
     return 0;
 }
 
+static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize );
+
+/* trigger setHintString( &"STRING", ... ): the words of its use prompt */
+static int GScr_Meth_SetHintString( gsc_Context *ctx )
+{
+    char       msg[ 256 ];
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent ) {
+        G_Scr_BuildMessage( ctx, msg, sizeof( msg ) );
+        ent->hintString = msg[ 0 ] ? G_Scr_CopyString( msg ) : NULL;
+    }
+    return 0;
+}
+
+/* trigger setCursorHint( "HINT_ACTIVATE" ): the hand is the only icon drawn */
+static int GScr_Meth_SetCursorHint( gsc_Context *ctx )
+{
+    return 0;
+}
+
 static int GScr_Meth_SetModel( gsc_Context *ctx )
 {
     const char *model = gsc_get_string( ctx, 0 );
@@ -5019,6 +5040,8 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "unlink",          GScr_Meth_Unlink );
     G_Scr_AddMethod( entMethodsObj, "notsolid",        GScr_Meth_NotSolid );
     G_Scr_AddMethod( entMethodsObj, "solid",           GScr_Meth_Solid );
+    G_Scr_AddMethod( entMethodsObj, "sethintstring",   GScr_Meth_SetHintString );
+    G_Scr_AddMethod( entMethodsObj, "setcursorhint",   GScr_Meth_SetCursorHint );
     G_Scr_AddMethod( entMethodsObj, "setmodel",        GScr_Meth_SetModel );
     G_Scr_AddMethod( entMethodsObj, "istouching",      GScr_Meth_IsTouching );
     G_Scr_AddMethod( entMethodsObj, "attach",          GScr_Meth_Attach );

@@ -253,6 +253,10 @@ static void G_PickupHintCommand( gentity_t *ent, gentity_t *other, char *out, in
     int             i, slot, at = 0;
 
     Q_strncpyz( out, "hint", size );
+    if ( ent->hintString ) {
+        G_ScriptHintCommand( out, size, ent->hintString );
+        return;
+    }
     if ( ent->touch != Touch_WeaponCod1 || ( ( ent->flags & FL_DROPPED_ITEM ) &&
          other->s.number == ent->r.ownerNum &&
          level.time - ent->timestamp < DROPPED_WEAPON_GRAB ) ) {
