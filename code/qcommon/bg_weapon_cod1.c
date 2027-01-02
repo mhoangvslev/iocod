@@ -183,6 +183,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "rechamberSound"      ) ) WFSTR( rechamberSound     );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
+    else if ( !Q_stricmp( key, "pickupSound"         ) ) WFSTR( pickupSound        );
+    else if ( !Q_stricmp( key, "ammoPickupSound"     ) ) WFSTR( ammoPickupSound    );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
     else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
     else if ( !Q_stricmp( key, "deploySound"         ) ) WFSTR( deploySound        );
@@ -487,6 +489,12 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out )
 
         if ( key[0] ) SetWeaponField( out, key, val );
     }
+
+    /* what the stock game plays when a file names no sound */
+    if ( !out->raiseSound[0] )      Q_strncpyz( out->raiseSound, "weap_raise", sizeof( out->raiseSound ) );
+    if ( !out->putawaySound[0] )    Q_strncpyz( out->putawaySound, "weap_putaway", sizeof( out->putawaySound ) );
+    if ( !out->pickupSound[0] )     Q_strncpyz( out->pickupSound, "weap_pickup", sizeof( out->pickupSound ) );
+    if ( !out->ammoPickupSound[0] ) Q_strncpyz( out->ammoPickupSound, "weap_ammo_pickup", sizeof( out->ammoPickupSound ) );
 
     BG_WD_FreeFile( raw );
     return qtrue;

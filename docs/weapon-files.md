@@ -2,12 +2,12 @@
 
 Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapons/mp`), and what iocod does with it. The list and its order come from the field table in the stock game module (293 rows, each a name, an offset and a type), so it includes a few that no stock file sets.
 
-- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
+- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
 - **Stock readers**: found by searching the stock game and client modules for the field's offset. Treat it as a lead for where to look, not as proof: a common offset can match unrelated code. `weapon state`, `reload`, `aim` and `sprint` are the shared movement code, by address range; `game` and `client` are the rest of each module. The first fields have offsets too small to search for this way.
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 225 parsed, 216 used.
+Totals: 293 attributes, 227 parsed, 218 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -50,8 +50,8 @@ Totals: 293 attributes, 225 parsed, 216 used.
 | `ammoType` |  |  | shared, game, client |
 | `viewFlashEffect` | yes | yes | shared, game, client |
 | `worldFlashEffect` | yes | yes | sprint, shared, game, client |
-| `pickupSound` |  |  | shared, game, client |
-| `ammoPickupSound` |  |  | shared, game, client |
+| `pickupSound` | yes | yes | shared, game, client |
+| `ammoPickupSound` | yes | yes | shared, game, client |
 | `projectileSound` |  |  | shared, game, client |
 | `pullbackSound` |  |  | weapon state, shared, game, client |
 | `fireSound` | yes | yes | shared, game, client |
@@ -320,7 +320,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
 | `displayName`, `hudIcon`, `wideListIcon`, `killIcon`, `wideKillIcon` | Names and icons on the HUD and in obituaries; `wide*` doubles the width. |
 | `ammoName`, `clipName`, `sharedAmmoCap`, `sharedAmmoCapName` | Weapons of one name share reserve or magazine; a cap across a group (grenades: 3). |
-| `pullbackSound`, `pickupSound`, `ammoPickupSound` | Grenade pin or satchel cord, and pickups. |
+| `pullbackSound` | Grenade pin or satchel cord. |
 | `adsFire`, `adsReloadTransTime` | A Panzerfaust fired from the hip raises first; the sights come back for the last part of a reload. |
 | `dropAmmoMin/Max`, `doNotDrop`, `pickupModel`, `attachModel`, `radiantName` | What a dropped or placed weapon holds and looks like; the flamethrower's tank; the classname maps use. |
 | `adsViewErrorMin/Max`, `rechamberBoltTime`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; a delay within the bolt cycle; stronger sway when shell shocked. |
