@@ -6,6 +6,21 @@
 static char configstring[MAX_CONFIGSTRINGS][MAX_QPATH];
 static gentity_t event;
 static int events;
+static char models[8][MAX_QPATH];
+static int modelCount;
+static char serverCommand[MAX_STRING_CHARS];
+static int serverCommands;
+
+int G_ModelIndex(char *name) {
+	Q_strncpyz(models[++modelCount], name, MAX_QPATH);
+	return modelCount;
+}
+
+void trap_SendServerCommand(int clientNum, const char *text) {
+	CHECK(clientNum == -1);
+	Q_strncpyz(serverCommand, text, sizeof(serverCommand));
+	serverCommands++;
+}
 
 void trap_SetConfigstring(int num, const char *string) {
 	Q_strncpyz(configstring[num], string, MAX_QPATH);
@@ -73,6 +88,54 @@ int main(void) {
 		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/wood.efx"));
 		G_FxExplode(&missile, forward, 0);
 		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/generic.efx"));
+		G_FxReset();
+
+		// UO names the smoke grenade's rows "smoke_grenade_explode", in its own table
+		Stub_SetFile("fx/iw_impacts.csv", "grenade_explode,default,fx\\x\\generic.efx\n");
+		Stub_SetFile("fx/gmi_impacts.csv", "smoke_grenade_explode,default,fx\\x\\smoke.efx\n"
+			"molotov_explode_normal,default,fx\\x\\molotov.efx\n");
+		strcpy(missile.explosionType, "smoke");
+		events = 0;
+		G_FxExplode(&missile, forward, 0);
+		CHECK(events == 1);
+		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/smoke.efx"));
+		strcpy(missile.explosionType, "molotov");
+		G_FxExplode(&missile, forward, 0);
+		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/molotov.efx"));
+		CHECK(serverCommands == 0);
+		G_FxReset();
+
+		// a launched grenade is drawn with its weapon's projectile model, until it blows up
+		{
+			weaponDef_t weapon;
+
+			memset(&weapon, 0, sizeof(weapon));
+			memset(&missile, 0, sizeof(missile));
+			strcpy(weapon.projectileModel, "xmodel/test_nade");
+			strcpy(weapon.projExplosionType, "grenade");
+			G_FxMissile(&missile, &weapon);
+			CHECK(modelCount == 1 && missile.s.modelindex == 1);
+			CHECK(!strcmp(models[1], "xmodel/test_nade"));
+			CHECK(!strcmp(missile.explosionType, "grenade"));
+			G_FxExplode(&missile, forward, 0);
+			CHECK(missile.s.modelindex == 0);
+			CHECK(serverCommands == 0 && missile.s.generic1 == 0);	// the usual bang
+
+			// a blast sound of its own replaces the usual one
+			strcpy(weapon.projExplosionSound, "test_explode");
+			missile.s.number = 70;
+			VectorSet(missile.r.currentOrigin, 4, 5, 6);
+			G_FxMissile(&missile, &weapon);
+			G_FxExplode(&missile, forward, 0);
+			CHECK(serverCommands == 1);
+			CHECK(!strcmp(serverCommand, "snd \"test_explode\" 70 4 5 6"));
+			CHECK(missile.s.generic1 == 1);
+
+			// no model, none drawn
+			weapon.projectileModel[0] = 0;
+			G_FxMissile(&missile, &weapon);
+			CHECK(missile.s.modelindex == 0);
+		}
 		G_FxReset();
 
 		// bullets: by the weapon's class, on what they hit; sky takes none

@@ -42,6 +42,17 @@ static void Field( const char **line, const char *end, char *out, int size ) {
 	out[len] = 0;
 }
 
+void BG_ImpactExplodeType( char *out, int size, const char *projExplosionType ) {
+	// the two types UO's tables name differently
+	if ( !Q_stricmp( projExplosionType, "smoke" ) ) {
+		Q_strncpyz( out, "smoke_grenade_explode", size );
+	} else if ( !Q_stricmp( projExplosionType, "molotov" ) ) {
+		Q_strncpyz( out, "molotov_explode_normal", size );
+	} else {
+		Com_sprintf( out, size, "%s_explode", projExplosionType );
+	}
+}
+
 void BG_ParseImpacts( const char *text, impactTable_t *table ) {
 	while ( *text ) {
 		const char	*end = text + strcspn( text, "\n" );

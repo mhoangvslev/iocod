@@ -28,11 +28,13 @@ int main(void) {
 	CHECK(maxs[2] > mins[2]);
 	CHECK(end[0] == 10 && end[1] == 20 && end[2] < 100);
 
-	CHECK(CG_BlastAlias(name, sizeof(name), WP_GRENADE_LAUNCHER));
+	CHECK(CG_BlastAlias(name, sizeof(name), WP_GRENADE_LAUNCHER, 0));
 	CHECK(!strcmp(name, "grenade_explode_default"));
-	CHECK(CG_BlastAlias(name, sizeof(name), WP_ROCKET_LAUNCHER));
+	CHECK(CG_BlastAlias(name, sizeof(name), WP_ROCKET_LAUNCHER, 0));
 	CHECK(!strcmp(name, "rocket_explode_default"));
 	// bullets end in the same events
-	CHECK(!CG_BlastAlias(name, sizeof(name), WP_MACHINEGUN));
+	CHECK(!CG_BlastAlias(name, sizeof(name), WP_MACHINEGUN, 0));
+	// a smoke grenade pops with its own sound, sent by the server
+	CHECK(!CG_BlastAlias(name, sizeof(name), WP_GRENADE_LAUNCHER, 1));
 	return TEST_RESULT();
 }

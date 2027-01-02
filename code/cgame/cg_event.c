@@ -550,7 +550,7 @@ static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
 static void CG_BlastSound( const entityState_t *es, const vec3_t origin ) {
 	char	name[MAX_QPATH];
 
-	if ( CG_BlastAlias( name, sizeof( name ), es->weapon ) ) {
+	if ( CG_BlastAlias( name, sizeof( name ), es->weapon, es->generic1 ) ) {
 		trap_S_PlayAlias( name, origin, es->number );
 	}
 }
