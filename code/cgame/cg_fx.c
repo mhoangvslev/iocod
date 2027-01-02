@@ -2,7 +2,9 @@
 // see docs/effects.md for what is left out.
 #include "cg_local.h"
 #include "cg_fx.h"
+#include "cg_shake.h"
 #include "cg_fxsim.h"
+#include "cg_fxsound.h"
 
 #define MAX_FX_FILES		128
 #define MAX_FX_PARTICLES	1024
@@ -20,7 +22,10 @@ static int			fxFileCount;
 static fxParticle_t	particles[MAX_FX_PARTICLES];
 static qhandle_t	particleShader[MAX_FX_PARTICLES];
 static vec3_t		particleNormal[MAX_FX_PARTICLES];	// of a decal's surface
+static int			particleCloud[MAX_FX_PARTICLES];	// smoke volume it is part of, 0 for none
+static int			cloudCount;
 static int			nextParticle;
+static fxSounds_t	fxSounds;
 
 static float FX_Random( void ) {
 	return random();
@@ -29,8 +34,11 @@ static float FX_Random( void ) {
 void CG_InitFx( void ) {
 	memset( fxFiles, 0, sizeof( fxFiles ) );
 	memset( particles, 0, sizeof( particles ) );
+	CG_ShakeClear();
 	fxFileCount = 0;
+	cloudCount = 0;
 	nextParticle = 0;
+	FX_ClearSounds( &fxSounds );
 }
 
 static int CG_RegisterFxShader( const char *name ) {
@@ -86,7 +94,8 @@ static fxFile_t *CG_FindFx( const char *path ) {
 	return file;
 }
 
-static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], int time, int depth ) {
+static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], int time, int depth,
+	const char *root, int cloud ) {
 	fxFile_t		*file;
 	const efxPrim_t	*prim;
 	const efxList_t	*list;
@@ -110,10 +119,26 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			delay = prim->delay.set ? (int)prim->delay.min : 0;
 			for ( j = 0; j < count && j < 8; j++ ) {
 				FX_EffectPath( file->effect.items[list->first + rand() % list->count], child, sizeof( child ) );
-				CG_SpawnFx( child, origin, axis, time + delay, depth + 1 );
+				CG_SpawnFx( child, origin, axis, time + delay, depth + 1, root, cloud );
 			}
 			continue;
 		}
+
+		if ( prim->type == EFX_CAMERASHAKE ) {
+			// some files give the strength as "bounce"
+			delay = prim->delay.set ? (int)prim->delay.min : 0;
+			CG_ShakeAdd( origin, prim->intensity.set ? prim->intensity.min : prim->bounce.min,
+				prim->radius.min, prim->life.set ? (int)prim->life.min : 0, time + delay );
+			continue;
+		}
+#ifdef STANDALONE
+		if ( prim->type == EFX_SOUND ) {
+			for ( j = 0; j < count && j < 8; j++ ) {
+				FX_QueueSound( &fxSounds, &file->effect, prim, origin, time, FX_Random );
+			}
+			continue;
+		}
+#endif
 
 		if ( prim->type != EFX_PARTICLE && prim->type != EFX_ORIENTEDPARTICLE &&
 			prim->type != EFX_TAIL && prim->type != EFX_LIGHT && prim->type != EFX_DECAL ) {
@@ -126,6 +151,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			particleShader[nextParticle] = prim->lists[EFXL_SHADERS].count ?
 				file->shaders[prim->lists[EFXL_SHADERS].first + particle->item] : 0;
 			VectorCopy( axis[0], particleNormal[nextParticle] );
+			particleCloud[nextParticle] = FX_IsSmokeCloudPuff( root, prim ) ? cloud : 0;
 			// when full, the oldest is replaced
 			nextParticle = ( nextParticle + 1 ) % MAX_FX_PARTICLES;
 		}
@@ -149,7 +175,21 @@ void CG_PlayFx( int handle, const vec3_t origin, const vec3_t forward ) {
 	}
 	PerpendicularVector( axis[1], axis[0] );
 	CrossProduct( axis[0], axis[1], axis[2] );
-	CG_SpawnFx( name, origin, axis, cg.time, 0 );
+	CG_SpawnFx( name, origin, axis, cg.time, 0, name, ++cloudCount );
+}
+
+// False if the renderer cannot draw it as part of a cloud, and a plain sprite is wanted
+static qboolean CG_AddSmoke( int cloud, qhandle_t shader, const fxState_t *state ) {
+	smokeBlob_t	blob;
+
+	blob.cloud = cloud;
+	blob.shader = shader;
+	VectorCopy( state->origin, blob.origin );
+	blob.radius = state->size;
+	blob.rotation = state->rotation;
+	blob.alpha = Com_Clamp( 0, 1, state->alpha );
+	VectorCopy( state->rgb, blob.rgb );
+	return trap_R_AddSmokeToScene( &blob );
 }
 
 // size is half the width
@@ -194,26 +234,22 @@ static void CG_AddSprite( qhandle_t shader, const fxState_t *state ) {
 
 // a strip that trails behind the particle, turned to face the viewer
 static void CG_AddTail( qhandle_t shader, const fxState_t *state ) {
-	vec3_t	direction, end, toView, side, corner[4];
+	vec3_t	corner[4];
 
-	VectorCopy( state->velocity, direction );
-	if ( !VectorNormalize( direction ) ) {
-		VectorSet( direction, 0, 0, 1 );
-	}
-	VectorMA( state->origin, -state->length, direction, end );
-	VectorSubtract( cg.refdef.vieworg, state->origin, toView );
-	CrossProduct( direction, toView, side );
-	VectorNormalize( side );
-	VectorMA( state->origin, state->size, side, corner[0] );
-	VectorMA( state->origin, -state->size, side, corner[1] );
-	VectorMA( end, -state->size, side, corner[2] );
-	VectorMA( end, state->size, side, corner[3] );
+	FX_TailCorners( state, cg.refdef.vieworg, corner );
 	CG_AddQuad( shader, corner[0], corner[1], corner[2], corner[3], state );
 }
 
 void CG_AddFx( void ) {
 	fxState_t	state;
 	int			i;
+#ifdef STANDALONE
+	fxSound_t	sound;
+
+	while ( FX_NextSound( &fxSounds, cg.time, &sound ) ) {
+		trap_S_PlayAlias( sound.alias, sound.origin, ENTITYNUM_WORLD );
+	}
+#endif
 
 	for ( i = 0; i < MAX_FX_PARTICLES; i++ ) {
 		if ( !particles[i].prim || !FX_Evaluate( &particles[i], cg.time, &state ) ) {
@@ -231,6 +267,9 @@ void CG_AddFx( void ) {
 			particles[i].prim = NULL;
 		} else if ( particles[i].prim->type == EFX_TAIL ) {
 			CG_AddTail( particleShader[i], &state );
+		} else if ( particleCloud[i] && cg_volumetricSmoke.integer
+			&& CG_AddSmoke( particleCloud[i], particleShader[i], &state ) ) {
+			continue;
 		} else {
 			CG_AddSprite( particleShader[i], &state );
 		}

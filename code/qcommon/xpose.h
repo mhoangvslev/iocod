@@ -36,8 +36,17 @@ static ID_INLINE void Quat_RotVec( const vec4_t q, const vec3_t v, vec3_t out ) 
 	out[2] = vz + qw*tz + qx*ty - qy*tx;
 }
 
+// aim a gun's model: pitch and yaw it about tag_aim
+void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles );
+
 // world transforms from the local ones; parents come before their children
 void XModel_ComputeWorldBones( xmBone_t *bones, int numBones );
+
+// spherical interpolation between two unit quaternions, by the shorter way
+void Quat_Slerp( const vec4_t a, const vec4_t b, float t, vec4_t out );
+
+// Moves `bones` back toward the pose `from`: t is 0 for all of `from`, 1 for none.
+void XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t );
 
 // place a model's bones on a posed parent skeleton
 void XModel_AttachBones( const xmBone_t *parent, int numParent,
@@ -73,6 +82,43 @@ void XModel_ClearHit( xmHit_t *hit );
 void XModel_TraceBones( const xmBone_t *bones, const xmBoneBox_t *boxes, int numBones,
                         const byte *priorityMap, const vec3_t start, const vec3_t end,
                         xmHit_t *best );
+
+// an animation part of a player's pose, and the one it is crossfading from
+typedef struct {
+	int		anim;
+	float	frame;
+	int		from;
+	float	fromFrame;
+	float	blend;		// 0 for all of from, 1 for all of anim
+} xmPosePart_t;
+
+void XModel_BlendedPlayerPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        const xmPosePart_t *legs, const xmPosePart_t *torso, xmBone_t *out );
+
+// how a player's bones turn with their aim: Quake angles about the model's axes,
+// and a shift of the whole body
+enum {
+	PAB_BACK_LOW,
+	PAB_BACK_MID,
+	PAB_BACK_UP,
+	PAB_NECK,
+	PAB_HEAD,
+	PAB_PELVIS,
+	PAB_NUM
+};
+
+typedef struct {
+	vec3_t	angles[PAB_NUM];
+	vec3_t	offset;
+} xmTurn_t;
+
+// turns each named bone, and all that hangs from it, about its joint
+void XModel_TurnBones( xmBone_t *bones, int numBones, const char *const *names,
+                       const vec3_t *angles, int numNames, const vec3_t offset );
+
+// the turn applied to a posed player's bones
+void XModel_PlayerTurn( xmBone_t *bones, int numBones, const xmTurn_t *turn );
 
 // a player's pose: the legs animation, with the spine and above from the torso
 // one, on the bind pose

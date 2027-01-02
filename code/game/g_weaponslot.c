@@ -48,6 +48,65 @@ pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name
 	return used ? PICKUP_WEAPON : PICKUP_NONE;
 }
 
+pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, int slot,
+	const char *name, qboolean roomForAmmo, int *other ) {
+	qboolean	drop;
+	int			at;
+
+	if ( G_WeaponPickup( held, numSlots, name, qfalse, &at ) == PICKUP_AMMO ) {
+		return roomForAmmo ? HINT_AMMO : HINT_NONE;
+	}
+	at = G_PickupSlot( held, current, slot, &drop );
+	if ( at < 0 ) {
+		return HINT_NONE;
+	}
+	*other = at;
+	return drop ? HINT_SWAP : HINT_TAKE;
+}
+
+int G_CappedAmmo( int have, int now, int others, int cap ) {
+	if ( cap <= 0 || now + others <= cap ) {
+		return now;
+	}
+	return cap - others > have ? cap - others : have;
+}
+
+// the stock game's words for it; walking over what fits no more says nothing
+void G_PickupMessage( char *out, int size, qboolean added, qboolean used,
+	qboolean clipOnly, const char *name ) {
+	const char	*key = NULL;
+
+	out[0] = '\0';
+	if ( added ) {
+		key = clipOnly ? "GAME_PICKUP_CLIPONLY_AMMO" : "GAME_PICKUP_AMMO";
+	} else if ( used ) {
+		key = "GAME_PICKUP_CANTCARRYMOREAMMO";
+	}
+	if ( key ) {
+		Com_sprintf( out, size, "%s\x15%s", key, name );
+	}
+}
+
+// the localized-string message of a hint; current is what a swap gives up
+void G_HintMessage( char *out, int size, pickupHint_t hint, const char *name,
+	const char *current ) {
+	out[0] = '\0';
+	switch ( hint ) {
+	case HINT_TAKE:
+		Com_sprintf( out, size, "Hold USE [{+activate}] to pick up the &&1\x15%s", name );
+		break;
+	case HINT_SWAP:
+		Com_sprintf( out, size, "Hold USE [{+activate}] to swap &&1 for &&2\x15%s\x15%s",
+			current, name );
+		break;
+	case HINT_AMMO:
+		Com_sprintf( out, size, "Press USE [{+activate}] to pickup the &&1 ammo\x15%s", name );
+		break;
+	default:
+		break;
+	}
+}
+
 // the first weapon with ammunition, else the first one, else -1
 int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
 	int i, any = -1;
@@ -64,6 +123,12 @@ int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
 		}
 	}
 	return any;
+}
+
+int G_DrySwitchSlot( const char *const *held, const int *ammo, int numSlots ) {
+	int i = G_NextWeaponSlot( held, ammo, numSlots );
+
+	return i >= 0 && ammo[i] > 0 ? i : -1;
 }
 
 // a maximum of 0 is no maximum

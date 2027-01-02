@@ -32,6 +32,10 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
 /* Called on damage so scripts can handle CodeCallback_PlayerDamage */
 /* raises the "trigger" notify on a trigger, with the player */
 void G_Scr_Trigger( gentity_t *trigger, gentity_t *player );
+/* raises a notify on an entity, with the player if it is one */
+void G_Scr_EntityNotify( gentity_t *ent, const char *name, gentity_t *player );
+// "activated" with the seat and the player, "deactivated" (seat 0) with the player
+void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int seat, gentity_t *player );
 qboolean G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *attacker,
                          int damage, int dflags, int mod, const char *weapon,
                          vec3_t point, vec3_t dir, int hitLoc );
@@ -58,6 +62,8 @@ void G_Scr_SetEntitySpawnVars( gentity_t *ent );
 #define G_Scr_PlayerSpawn(n)          ((void)0)
 #define G_Scr_PlayerKilled(a,b,c,d,e,f,g,h)     ((void)0)
 #define G_Scr_Trigger(a,b) ((void)0)
+#define G_Scr_EntityNotify(a,b,c) ((void)0)
+#define G_Scr_VehicleNotify(a,b,c,d) ((void)0)
 #define G_Scr_PlayerDamage(a,b,c,d,e,f,g,h,i,j) (qfalse)
 #define G_Scr_EntitySpawned(e)        ((void)0)
 #define G_Scr_EntityFreed(e)          ((void)0)

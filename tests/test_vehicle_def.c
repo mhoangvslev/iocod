@@ -22,7 +22,18 @@ static void ReadsFields(void) {
 	CHECK(def.accel == 0);				// not in the file
 }
 
+// the stock game fits tanks and jeeps to the ground and leaves a gun where the map has it
+static void DropsAllButArtillery(void) {
+	Stub_SetFile("vehicles/gun_mp", "VEHICLEFILE\\type\\artillery");
+	CHECK(!G_VehicleDrops("gun_mp"));
+	Stub_SetFile("vehicles/test_mp", "VEHICLEFILE\\type\\tank");
+	CHECK(G_VehicleDrops("test_mp"));
+	CHECK(G_VehicleDrops("missing_mp"));
+	CHECK(G_VehicleDrops(""));
+}
+
 int main(void) {
+	DropsAllButArtillery();
 	ReadsFields();
 	Stub_SetFile("vehicles/test_mp", NULL);
 	CHECK(!G_LoadVehicleDef("test_mp", &def));

@@ -42,4 +42,7 @@ typedef struct {
 /* Reads vehicles/<name>. Keys the file lacks stay zero and unknown ones are skipped. */
 qboolean G_LoadVehicleDef( const char *name, vehicleDef_t *out );
 
+/* Whether a parked vehicle of this type is moved down (or up) onto the ground. */
+qboolean G_VehicleDrops( const char *name );
+
 #endif

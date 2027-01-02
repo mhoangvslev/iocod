@@ -3681,6 +3681,7 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 	if ( !shader.polygonOffset &&
 	     ( Q_stristr( shader.name, "decals/" ) ||
 	       Q_stristr( shader.name, "decal@" ) ||
+	       Q_stristr( shader.name, "_blend@" ) ||
 	       Q_stristr( shader.name, "/decal_" ) ) )
 	{
 		shader.polygonOffset = qtrue;
@@ -3695,18 +3696,9 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 	 * - masked/fence assets use hard alpha test
 	 * - decal/transparent overlays use soft alpha blending */
 	{
-		/* the material type may carry options: foliage_masked_cullnone@... */
-		qboolean nameCutout = ( Q_stristr( shader.name, "_masked@" ) != NULL ||
-		                        Q_stristr( shader.name, "_masked_cullnone" ) != NULL ||
-		                        Q_stristr( shader.name, "fence" ) != NULL ||
-		                        Q_stristr( shader.name, "wiremesh" ) != NULL ||
-		                        Q_stristr( shader.name, "barbed" ) != NULL );
-		qboolean nameBlend  = ( Q_stristr( shader.name, "decals/" ) != NULL ||
-		                        Q_stristr( shader.name, "decal@" ) != NULL ||
-		                        Q_stristr( shader.name, "transparents/" ) != NULL );
-		/* CoD foliage images store the mask inverted: leaves are alpha 0, the
-		 * empty part of the card is about 0.86 */
-		unsigned cutoutTest = Q_stristr( shader.name, "foliage_masked" ) ? GLS_ATEST_LT_80 : GLS_ATEST_GE_80;
+		unsigned cutoutTest = R_ImplicitCutoutTest( shader.name );
+		qboolean nameCutout = cutoutTest != 0;
+		qboolean nameBlend  = R_ImplicitNameIsBlend( shader.name );
 		qboolean lmWorld    = ( shader.lightmapIndex >= 0 ||
 		                        shader.lightmapIndex == LIGHTMAP_BY_VERTEX ||
 		                        shader.lightmapIndex == LIGHTMAP_WHITEIMAGE );
@@ -3805,17 +3797,7 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 		stages[1].stateBits |= GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO;
 	} else {
 		// two pass lightmap
-		stages[0].bundle[0].image[0] = tr.lightmaps[shader.lightmapIndex];
-		stages[0].bundle[0].isLightmap = qtrue;
-		stages[0].active = qtrue;
-		stages[0].rgbGen = CGEN_IDENTITY;	// lightmaps are scaled on creation
-													// for identitylight
-		stages[0].stateBits = GLS_DEFAULT;
-
-		stages[1].bundle[0].image[0] = image;
-		stages[1].active = qtrue;
-		stages[1].rgbGen = CGEN_IDENTITY;
-		stages[1].stateBits |= GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO;
+		R_ImplicitLightmapStages( stages, image, tr.lightmaps[shader.lightmapIndex] );
 	}
 
 	return FinishShader();

@@ -6,12 +6,13 @@
   - Reload, raise, drop and melee clips are sped up or slowed to the weapon file's times (`reloadTime`, `raiseTime` and so on), and fire and bolt clips play at their own speed, as read from the stock UO cgame. At their own speed the Gewehr 43's reload was cut short and jumped to the idle pose.
   - **A deliberate difference:** out of a reload the pose crossfades into idle over 0.1 s. The stock game switches at once (blend time 0), and some reload clips end a little off the idle pose.
   - As the sights rise the hip reticle shrinks to half size and shifts by `adsAimPitch`, over the last `adsCrosshairInFrac` of the way (`adsCrosshairOutFrac` coming down), and is gone with the sights fully up. Read from the stock UO code; the direction of the shift is inferred.
-  - `adsUp`/`adsDown` play together with the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too. Where both key a bone, the pose is the mean of the two (`XAnim_EvalMixed`). The Gewehr 43 is a case: its own animations also key `tag_torso`, and replacing them left the sights off centre.
-  - The model sits at the camera's origin and axis; no bone places it. Read from the stock UO cgame (`CG_AddViewWeapon`), which looks up no `tag_ads`. The mean is inferred from where the Gewehr's poses end up, not read from the stock animation mixer.
+  - On the sights the mouse is slowed by the zoomed field of view over `cg_fov` (a scoped rifle at 10 of 80: 0.125), as the stock game does; it follows the zoom as the sights move. The weapon file's `adsSensitivity` is not read by the stock client either.
+  - `adsUp`/`adsDown` play together with the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too. Where both name a bone, the pose is the mean of the two (`XAnim_EvalMixed`), a clip with no movement for it counting as zero; this is how stock's blend tree weighs them, read from its code. Firing takes the sights' fire clip only with the sights over three quarters up. Not ported: stock crosses `adsUp` and `adsDown` over half a second instead of switching between them. The Gewehr 43 is a case: its own animations also key `tag_torso`, and replacing them left the sights off centre.
+  - The model sits at the camera's origin and axis; no bone places it. Read from the stock UO cgame (`CG_AddViewWeapon`), which looks up no `tag_ads`.
   - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own bob and kick values on the sights. Sway is in `docs/weapons-and-damage.md`.
   - The view model has its own near plane, `r_znear_depthhack` 0.1 as in the stock game (the world keeps `r_znear` 4). With the world's, recoil on the sights brought the back of a gun past it and cut it open.
   - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
-- **Third-person character** (`cl_character_cod1.c`): a local test path for your own body, drawn only with `cg_thirdPerson`. Other players are drawn by cgame, below.
+- **Third-person character**: your own body, seen with `cg_thirdPerson` or once dead, is drawn by cgame as other players are, below, with the models the server's scripts gave you.
 - Reload, melee, sights, lean and stance commands; CoD console font.
 - The compass turns with the map's `northyaw` key (server info `g_northYaw`). The dial is a damped spring as in the stock game (`cg_compass.c`, checked against United Offensive's cgame in `tests/test_compass.c`): it lags a turn, swings past and settles. It is rotated before it is stretched to the screen, so it keeps its shape on a wide screen; stock rotates screen pixels, which is the same at 4:3.
 
@@ -26,7 +27,7 @@ cgame (`cg_character.c`) poses the body with stock animations and skins every ot
 - **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
 - **Named tag** (the weapon, `tag_weapon_right`): the root bone goes to that bone of the body.
 
-The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`). The local third-person path still takes them as positions.
+The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`).
 
 A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`), and each dead body another (`?<64 + entity number>`).
 
@@ -52,15 +53,33 @@ A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`)
 - Melee takes the block's lines in turn.
 - `dropweapon` is a single pose, held for 500 ms (`PA_POSE_TIME`). `raiseweapon` is empty in the stock script.
 
-The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's, and the server's hit detection.
+The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's in first person, and the server's hit detection.
+
+### Playback speed
+
+A looping animation plays at the player's speed divided by the speed it was made for, as both retail modules (`game_mp` and `cgame_mp`, read by disassembly) do. The made-for speed is the whole distance `tag_origin` travels in the xanim's delta track, over the animation's length; nothing in the script sets it. The rate is at least 0.1 and at most 2 for animations made for more than 150 units a second, 3 under 20, and `3 - (speed - 20) / 130` between. An animation which does not travel plays at rate 1. Changing animation keeps the place in the cycle (`BG_PlayerAnimPace`). The client and the server each keep their own place, so the legs the server poses can be out of step with those drawn. Retail's separate rule for climbing (height only, up to 4) is not done.
+
+### Changing animation
+
+Neither retail module plays a transition between stances in multiplayer; both crossfade (read by disassembly). A movement animation comes in over 120 ms, coming to a stop takes 250 and one standing pose to another 170; the stock script sets 100 for a jump and 50 for a landing. Going down or getting up stretches whatever changes to fill 400 ms. `BG_PlayerAnimBlend` does this for cgame and for hit detection. The animation left behind is held where it was, and a change during a crossfade starts from the animation, not from the mixed pose. Weapon actions start at once. Where the retail server advances its blend weights was not confirmed.
+
+### Turning and aiming
+
+The legs and the chest each swing after the view (`BG_PlayerAnimTurn`), and the bones `back_low`, `back_mid`, `back_up`, `neck` and `head` share the turn and the pitch between them (`BG_PlayerAnimBones`), with the numbers of the retail game module, read by disassembly. Standing still, the feet stay until the view is 40 degrees off; moving at an angle turns them toward it, and backing turns them away from it; a strafe has its own animation. The chest takes three tenths of that turn and three fifths of the pitch, 45 degrees at most. The server does the same for hit detection. The movement direction comes from the velocity, so nothing more is sent. How retail combines these angles with the animation's rotations was not confirmed: iocod turns each bone about its joint in model space. Not done: lean (iocod has none), the tilt of a prone body on a slope, retail's limit on how fast the bone angles change, and climbing and mounted guns.
+
+### Third person camera
+
+As the retail cgame places it, read by disassembly (`CG_ThirdPersonCamera`): 8 units above the eye, then `cg_thirdPersonRange` (120) back along half the view pitch, looking at a point 512 ahead with the pitch capped at 45 down. `cg_thirdPersonAngle` swings the camera right round the player. Leaning does not move it. Stances differ only by the eye height. Not ported: retail starts from the gun on a mounted gun, pushes the camera to the surface near water, and adds shake and weapon sway.
 
 ### Death
+
+A dead player sees their body from behind, along the yaw toward the killer. The eyes it looks from are 8 units above the feet (`DEAD_VIEWHEIGHT`), read from the retail multiplayer game modules, which also show the follow camera and set its distance (`cg_thirdPersonRange`, 120 by default, which iocod now uses too). Retail lowers the eyes there at 180 units a second; iocod does it at once.
 
 The server sets one of three death animation numbers and the time of death (`entityState.time2`) before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries them and the stance. The animation runs from that time, so a body first seen later lies still. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death).
 
 A body stays until eight newer ones have taken every place in the queue (`g_corpse.c`). That is what the retail modules do, read from `cloneplayer` in both the Call of Duty and United Offensive `game_mp`: a queue of eight, the oldest reused, and one think 250 ms later that only clears a flag. No timer removes a body. Quake 3's sinking after five seconds and gibbing of bodies are off in the standalone build.
 
-Known gaps: pain is not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No shadow or chat icon, lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
+Known gaps: pain is not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No chat icon; no shadow under players, as in retail, where `cg_shadows` is a cheat cvar that defaults to 0 (read from the retail executable and cgame; its optional blob is not ported, so `cg_shadows 1` still draws the Quake III one). Lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 
 ## Default config and key bindings
 - At startup the engine runs `default_mp.cfg` when the game data has one, else `default.cfg` (`qcommon/default_cfg.c`). In the stock data `default.cfg` holds the single player binds: F5/F9 saves, and no chat, vote or smoke, satchel and binocular keys. The retail multiplayer game runs `default_mp.cfg`, `language.cfg` (not in the stock packs), its saved `config_mp.cfg` (`uoconfig_mp.cfg` in UO), then `autoexec_mp.cfg`, as read from `CoDUOMP.exe`.

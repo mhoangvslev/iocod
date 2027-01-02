@@ -23,6 +23,10 @@ Stock maps place `script_vehicle` above the ground (8 to 231 units on `mp_foy`),
 - After the change the same check found no point on `mp_carentan` (185) that falls or sits in solid, and 193 clean points of 195 on `mp_foy`.
 - `tests/test_spawnpoint.c` covers the sweeps with made-up terrain and needs no game data.
 
+## Placed weapons
+
+Maps put `weapon_*` and `mpweapon_*` pickups in the air; they fall to the floor at spawn, unless spawnflags has 1 (suspended). Seen in stock at the satchel charges on `mp_foy` (about -415 7340), which iocod left hanging on the wall. How far and with what box retail traces has not been measured. Unit test `weapon_drop`.
+
 ## Gaps
 - Two points on `mp_foy`, near `390 4327 -204` and `387 4324 -208`, still overlap something and log the warning. A player there can walk away. Retail was not checked for the same warning.
 - A script spawn goes through `TeleportPlayer`, which by the code pushes the player forward at 400 units a second. Retail probably does not; this is unverified.

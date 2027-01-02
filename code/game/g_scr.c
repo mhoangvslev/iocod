@@ -34,6 +34,9 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_place.h"
+#include "../qcommon/bg_weapon_cod1.h"
+#include "g_turret.h"
 #include "g_weaponslot.h"
 #include "g_vehicle_def.h"
 #include "g_sound.h"
@@ -41,6 +44,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
+#include "g_vehicle_gun.h"
 #include "g_scr_level.h"
 #include "g_scr_startup.h"
 #include "g_scr_persist.h"
@@ -108,6 +112,7 @@ typedef struct {
     int           timerBaseMs;
     int           timerStartMs;
     int           timerLastValue;
+    qboolean      moved;    /* x, y or alpha written since it was last sent */
 } G_ScrHudElem_t;
 
 static G_ScrHudElem_t g_scrHudElems[ G_SCR_MAX_HUDELEMS ];
@@ -224,7 +229,7 @@ static void G_Scr_NormalizePathSlashes( char *path )
 /*
 Reads a .gsc source file using the game module's file traps.
 The filename received from the GSC library has no extension; we append
-".gsc" automatically (same convention as cl_character_cod1.c).
+".gsc" automatically.
 Memory is malloc'd and tracked for batch-free after gsc_link().
 */
 static const char *G_Scr_ReadFile( void *ctx, const char *filename, int *status )
@@ -1253,6 +1258,18 @@ static int GScr_Meth_GetName( gsc_Context *ctx )
    still ask, as mp_foy's bell tower does once the exploder deletes its trigger. */
 static vec3_t g_scrFreedOrigin[ MAX_GENTITIES ];
 
+static int GScr_Meth_GetTurretHeat( gsc_Context *ctx )
+{
+    gsc_add_float( ctx, G_TurretHeat( G_Scr_GetSelf( ctx ) ) );
+    return 1;
+}
+
+static int GScr_Meth_GetTurretOverheating( gsc_Context *ctx )
+{
+    gsc_add_bool( ctx, G_TurretOverheating( G_Scr_GetSelf( ctx ) ) );
+    return 1;
+}
+
 static int GScr_Meth_GetOrigin( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
@@ -1808,7 +1825,7 @@ static int GScr_Meth_Spawn( gsc_Context *ctx )
              gsc_get_type( ctx, 1 ) == GSC_TYPE_VECTOR ) {
             gsc_get_vec3( ctx, 0, spawnOrigin );
             gsc_get_vec3( ctx, 1, spawnAngles );
-            TeleportPlayer( ent, spawnOrigin, spawnAngles );
+            G_PlacePlayer( ent, spawnOrigin, spawnAngles );
         }
     }
     return 0;
@@ -2120,8 +2137,7 @@ static int G_FindWeaponSlot( gclient_t *cl, const char *weapName )
 {
     int i;
     for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
-        if ( cl->weaponSlots[i].name[0] &&
-             !Q_stricmp( cl->weaponSlots[i].name, weapName ) )
+        if ( G_SlotHoldsWeapon( cl->weaponSlots[i].name, weapName ) )
             return i;
     }
     return -1;
@@ -2192,6 +2208,14 @@ static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *w
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
     ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
     ent->client->weaponSlots[slotIdx].reserveAmmo = BG_WeaponReserve( wd, wd->startAmmo );
+    ent->client->weaponSlots[slotIdx].clipAmmo    =
+        G_SharedCapAmmo( ent->client, slotIdx, wd, 0, wd->clipSize );
+    /* a grenade there is no room for is not given at all */
+    if ( wd->clipOnly && wd->clipSize > 0 && !ent->client->weaponSlots[slotIdx].clipAmmo ) {
+        ent->client->weaponSlots[slotIdx].name[0] = '\0';
+        return -1;
+    }
+    memset( &ent->client->weaponSlots[slotIdx].bolt, 0, sizeof( bolt_t ) );
 
     return slotIdx;
 }
@@ -2289,14 +2313,13 @@ static int GScr_Meth_GiveMaxAmmo( gsc_Context *ctx )
     weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
-        ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
+        ent->client->weaponSlots[slot].clipAmmo    = G_SharedCapAmmo( ent->client,
+            slot, &wd, ent->client->weaponSlots[slot].clipAmmo, wd.clipSize );
         ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.maxAmmo );
-        if ( wd.clipOnly )
-            ent->client->weaponSlots[slot].clipAmmo = wd.clipSize;
         /* resend to client if this is the current weapon */
         if ( slot == ent->client->currentWeaponSlot ) {
             G_SendWeaponToClient( ent->s.number, weapName,
-                wd.clipSize, wd.maxAmmo );
+                ent->client->weaponSlots[slot].clipAmmo, wd.maxAmmo );
         }
     }
     return 0;
@@ -2314,7 +2337,8 @@ static int GScr_Meth_GiveStartAmmo( gsc_Context *ctx )
     weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
-        ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
+        ent->client->weaponSlots[slot].clipAmmo    = G_SharedCapAmmo( ent->client,
+            slot, &wd, ent->client->weaponSlots[slot].clipAmmo, wd.clipSize );
         ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
     return 0;
@@ -2493,6 +2517,7 @@ static int GScr_Meth_SetWeaponSlotWeapon( gsc_Context *ctx )
         ent->client->weaponSlots[slot].name[0] = '\0';
         return 0;
     }
+    memset( &ent->client->weaponSlots[slot].bolt, 0, sizeof( bolt_t ) );
     Q_strncpyz( ent->client->weaponSlots[slot].name, weapName,
                 sizeof( ent->client->weaponSlots[slot].name ) );
     if ( BG_ParseWeaponDef( weapName, &wd ) ) {
@@ -2832,6 +2857,32 @@ static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )
     return 0;
 }
 
+/* a vehicle's gun: FireTurret, isTurretReady and get_fire_time (msec) */
+static int GScr_Meth_FireTurret( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent )
+        G_VehicleGunFire( ent );
+    return 0;
+}
+
+static int GScr_Meth_IsTurretReady( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_bool( ctx, ent && G_VehicleGunReady( ent ) );
+    return 1;
+}
+
+static int GScr_Meth_GetFireTime( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_int( ctx, ent ? G_VehicleGunFireTime( ent ) : 0 );
+    return 1;
+}
+
 static int GScr_Meth_StopLoopSound( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
@@ -3118,6 +3169,67 @@ static void G_Scr_Hud_ReadFloatField( gsc_Context *ctx, int objIdx, const char *
         *value = gsc_to_float( ctx, -1 );
     }
     gsc_pop( ctx, 1 );
+}
+
+/* A script may move an element after showing it, as the stock overheat bar does.
+   The fields are written one by one, so they are sent once, after the scripts. */
+static void G_Scr_Hud_Write( gsc_Context *ctx, const char *name )
+{
+    int             selfObjIdx;
+    G_ScrHudElem_t *hud = G_Scr_Hud_FromSelf( ctx, &selfObjIdx );
+    float           value;
+
+    selfObjIdx = gsc_get_object( ctx, -1 );
+    if ( selfObjIdx < 0 || gsc_numargs( ctx ) < 1 ) {
+        return;
+    }
+    value = gsc_get_float( ctx, 0 );
+    gsc_add_float( ctx, value );
+    gsc_object_set_field( ctx, selfObjIdx, name );
+    if ( !hud ) {
+        return;
+    }
+    if ( !Q_stricmp( name, "x" ) ) {
+        hud->x = value;
+    } else if ( !Q_stricmp( name, "y" ) ) {
+        hud->y = value;
+    } else {
+        hud->color[3] = Com_Clamp( 0.0f, 1.0f, value );
+    }
+    hud->moved = qtrue;
+}
+
+static int GScr_Field_SetHudX( gsc_Context *ctx )
+{
+    G_Scr_Hud_Write( ctx, "x" );
+    return 0;
+}
+
+static int GScr_Field_SetHudY( gsc_Context *ctx )
+{
+    G_Scr_Hud_Write( ctx, "y" );
+    return 0;
+}
+
+static int GScr_Field_SetHudAlpha( gsc_Context *ctx )
+{
+    G_Scr_Hud_Write( ctx, "alpha" );
+    return 0;
+}
+
+static void G_Scr_Hud_SendMoved( void )
+{
+    int i;
+
+    for ( i = 0; i < G_SCR_MAX_HUDELEMS; i++ ) {
+        G_ScrHudElem_t *hud = &g_scrHudElems[ i ];
+
+        /* one not shown yet goes out with its text or shader */
+        if ( hud->inuse && hud->moved && ( hud->shader[0] || hud->text[0] ) ) {
+            G_Scr_Hud_SendUpdate( hud );
+        }
+        hud->moved = qfalse;
+    }
 }
 
 static void G_Scr_Hud_ReadVec3Field( gsc_Context *ctx, int objIdx, const char *name, float out[3] )
@@ -4795,6 +4907,7 @@ static void G_Scr_CreateGlobals( void )
     int playerGetObj;
     int playerSetObj;
     int hudProxyObj;
+    int hudSetObj;
     int hudMethodsObj;
     int levelObj;
 
@@ -4805,6 +4918,8 @@ static void G_Scr_CreateGlobals( void )
     entMethodsObj = gsc_add_object( g_scrCtx );
     G_Scr_AddMethod( entMethodsObj, "getname",         GScr_Meth_GetName );
     G_Scr_AddMethod( entMethodsObj, "getorigin",       GScr_Meth_GetOrigin );
+    G_Scr_AddMethod( entMethodsObj, "getturretheat",   GScr_Meth_GetTurretHeat );
+    G_Scr_AddMethod( entMethodsObj, "getturretoverheating", GScr_Meth_GetTurretOverheating );
     G_Scr_AddMethod( entMethodsObj, "setorigin",       GScr_Meth_SetOrigin );
     G_Scr_AddMethod( entMethodsObj, "moveto",          GScr_Meth_MoveTo );
     G_Scr_AddMethod( entMethodsObj, "movegravity",     GScr_Meth_MoveGravity );
@@ -4844,6 +4959,9 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "playlocalsound",  GScr_Meth_PlayLocalSound );
     G_Scr_AddMethod( entMethodsObj, "playloopsound",   GScr_Meth_PlayLoopSound );
     G_Scr_AddMethod( entMethodsObj, "stoploopsound",   GScr_Meth_StopLoopSound );
+    G_Scr_AddMethod( entMethodsObj, "fireturret",      GScr_Meth_FireTurret );
+    G_Scr_AddMethod( entMethodsObj, "isturretready",   GScr_Meth_IsTurretReady );
+    G_Scr_AddMethod( entMethodsObj, "get_fire_time",   GScr_Meth_GetFireTime );
     G_Scr_AddMethod( entMethodsObj, "settakedamage",   GScr_Meth_SetTakeDamage );
     gsc_object_set_field( g_scrCtx, entProxyObj, "__call" );
 
@@ -4939,6 +5057,12 @@ static void G_Scr_CreateGlobals( void )
     /* ---- HUD element proxy ---- */
     hudProxyObj = gsc_add_tagged_object( g_scrCtx, "#hudelem_proxy" );
     g_scrHudElemProxyRef = gsc_ref( g_scrCtx, hudProxyObj );
+
+    hudSetObj = gsc_add_object( g_scrCtx );
+    G_Scr_AddMethod( hudSetObj, "x",     GScr_Field_SetHudX );
+    G_Scr_AddMethod( hudSetObj, "y",     GScr_Field_SetHudY );
+    G_Scr_AddMethod( hudSetObj, "alpha", GScr_Field_SetHudAlpha );
+    gsc_object_set_field( g_scrCtx, hudProxyObj, "__set" );
 
     hudMethodsObj = gsc_add_object( g_scrCtx );
     G_Scr_AddMethod( hudMethodsObj, "settext",       GScr_Meth_Hud_SetText );
@@ -5085,7 +5209,6 @@ void G_Scr_Init( int restart )
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
     Com_Memset( g_scrCharacterKeys, 0, sizeof( g_scrCharacterKeys ) );
-    G_FxReset();
     g_scrDeferredMenuCount = 0;
 #ifdef STANDALONE
     /* Clear script menu configstrings from previous map */
@@ -5387,6 +5510,7 @@ void G_Scr_Frame( float dt )
     G_Scr_RunMoves();   /* before the scripts, so movedone resumes them this frame */
     gsc_update( g_scrCtx, dt );
     G_Scr_Hud_UpdateTimers();
+    G_Scr_Hud_SendMoved();
     G_Scr_PublishCharacters();
 }
 
@@ -5528,6 +5652,11 @@ static void G_Scr_NotifyEntity( gentity_t *ent, const char *eventName )
 /* `player` may be something else, such as the world after a scripted explosion */
 void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
 {
+    G_Scr_EntityNotify( trigger, "trigger", player );
+}
+
+void G_Scr_EntityNotify( gentity_t *trigger, const char *name, gentity_t *player )
+{
     int clientNum, entNum, top, numArgs = 0;
 
     /* an entity that no script has asked for has nothing waiting on it */
@@ -5543,7 +5672,39 @@ void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
         gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
         numArgs = 1;
     }
-    gsc_notify( g_scrCtx, top, "trigger", numArgs );
+    gsc_notify( g_scrCtx, top, name, numArgs );
+    gsc_pop( g_scrCtx, 1 );
+}
+
+/* A vehicle's "activated" and "deactivated": the entity is told who (and, on
+ * activation, which seat), the player which way round. */
+void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int seat, gentity_t *player )
+{
+    int clientNum, entNum, top, numArgs = 0;
+
+    if ( !g_scrActive || !g_scrCtx ) {
+        return;
+    }
+    if ( G_Scr_GetClientNumForEntity( player, &clientNum ) &&
+         g_scrPlayerRefs[ clientNum ] != GSC_NOREF ) {
+        G_Scr_NotifyPlayer( clientNum, seat ? "vehicle_activated" : "vehicle_deactivated", 0 );
+    } else {
+        player = NULL;
+    }
+    if ( !G_Scr_GetEntityNum( vehicle, &entNum ) || !g_scrEntityObjAlive[ entNum ] ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, vehicle );
+    if ( seat ) {
+        gsc_add_int( g_scrCtx, seat );
+        numArgs++;
+    }
+    if ( player ) {
+        gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
+        numArgs++;
+    }
+    gsc_notify( g_scrCtx, top, name, numArgs );
     gsc_pop( g_scrCtx, 1 );
 }
 
@@ -5770,6 +5931,17 @@ static const char *G_Scr_HeldWeapon( const gentity_t *attacker )
     return "none";
 }
 
+/* a map's machine gun is the weapon of what it does, not the one held */
+static const char *G_Scr_DamageWeapon( const char *weapon, const gentity_t *inflictor,
+                                       const gentity_t *attacker )
+{
+    if ( weapon && weapon[0] ) {
+        return weapon;
+    }
+    weapon = G_TurretWeaponName( inflictor );
+    return weapon ? weapon : G_Scr_HeldWeapon( attacker );
+}
+
 /*
  * CoD1 CodeCallback_PlayerKilled(eInflictor, eAttacker, iDamage, sMeansOfDeath,
  *                                sWeapon, vDir, sHitLoc)
@@ -5817,7 +5989,7 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
         gsc_add_string( g_scrCtx, "MOD_UNKNOWN" );
     }
     /* sWeapon */
-    gsc_add_string( g_scrCtx, weapon && weapon[0] ? weapon : G_Scr_HeldWeapon( attacker ) );
+    gsc_add_string( g_scrCtx, G_Scr_DamageWeapon( weapon, inflictor, attacker ) );
     /* vDir */
     if ( dir ) { VectorCopy( dir, vdir ); }
     gsc_add_vec3( g_scrCtx, vdir );
@@ -5884,7 +6056,7 @@ qboolean G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *att
         gsc_add_string( g_scrCtx, "MOD_UNKNOWN" );
     }
     /* sWeapon */
-    gsc_add_string( g_scrCtx, weapon && weapon[0] ? weapon : G_Scr_HeldWeapon( attacker ) );
+    gsc_add_string( g_scrCtx, G_Scr_DamageWeapon( weapon, inflictor, attacker ) );
     /* vPoint */
     if ( point ) { VectorCopy( point, vpoint ); }
     gsc_add_vec3( g_scrCtx, vpoint );
