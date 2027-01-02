@@ -61,6 +61,10 @@ float	pm_prone_accelerate = 19.0f;	// acceleration while prone
 int		pm_ladderJumpTime = 300;		// ms before ladder re-grab allowed after jump
 float	pm_ladderfriction = 16.0f;		// friction while on ladder
 float	pm_ladderPushVel = 128.0f;		// velocity when jumping off ladder
+#define LADDER_JUMP_UP		187.0f	// retail's upward speed off a ladder
+#define LADDER_PRESS_UP		500.0f	// into the ladder while airborne and rising
+#define LADDER_PRESS		250.0f
+#define LADDER_YAW_CAP		100.0f	// bg_ladder_yawcap
 float	pm_shellshockScale = 0.4f;		// movement scale during shellshock
 
 int		c_pmove = 0;
@@ -621,7 +625,7 @@ static void PM_LadderMove( void ) {
 	float	upscale, scale, wishspeed;
 	float	fSideSpeed, fSpeedDrop;
 	float	right2d[2], right2dLen;
-	float	dot, vz2, vxy2;
+	float	dot;
 
 	// Jump while on ladder: push away from ladder and go airborne
 	if ( PM_CheckJump() ) {
@@ -631,20 +635,18 @@ static void PM_LadderMove( void ) {
 		pm->ps->pm_flags |= PMF_TIME_LADDER;
 		pm->ps->pm_time = pm_ladderJumpTime;
 
-		// CoD2: if looking toward ladder, reflect jump direction off surface
-		// otherwise jump in view direction. Either way, push away from ladder.
-		VectorCopy( pml.forward, jumpDir );
+		// the way they face, mirrored away when that is into the ladder
+		VectorSet( jumpDir, pml.forward[0], pml.forward[1], 0 );
+		VectorNormalize( jumpDir );
 		if ( DotProduct( jumpDir, pml.ladderNormal ) < 0.0f ) {
-			// Looking at ladder: reflect off surface
-			float d = -2.0f * DotProduct( jumpDir, pml.ladderNormal );
-			VectorMA( jumpDir, d, pml.ladderNormal, jumpDir );
+			VectorMA( jumpDir, -2.0f * DotProduct( jumpDir, pml.ladderNormal ),
+				pml.ladderNormal, jumpDir );
 			VectorNormalize( jumpDir );
 		}
 
-		// Set velocity away from ladder
 		pm->ps->velocity[0] = pm_ladderPushVel * jumpDir[0];
 		pm->ps->velocity[1] = pm_ladderPushVel * jumpDir[1];
-		pm->ps->velocity[2] = pm_ladderPushVel * jumpDir[2];
+		pm->ps->velocity[2] = LADDER_JUMP_UP;
 
 		PM_AirMove();
 		return;
@@ -728,13 +730,9 @@ static void PM_LadderMove( void ) {
 		pm->ps->velocity[0] -= dot * pml.ladderNormal[0];
 		pm->ps->velocity[1] -= dot * pml.ladderNormal[1];
 
-		// If moving more vertically than horizontally, push into the ladder
-		vz2  = pm->ps->velocity[2] * pm->ps->velocity[2];
-		vxy2 = pm->ps->velocity[0]*pm->ps->velocity[0] + pm->ps->velocity[1]*pm->ps->velocity[1];
-		if ( vz2 >= vxy2 ) {
-			pm->ps->velocity[0] -= 50.0f * pml.ladderNormal[0];
-			pm->ps->velocity[1] -= 50.0f * pml.ladderNormal[1];
-		}
+		dot = pm->ps->velocity[2] > 0 ? LADDER_PRESS_UP : LADDER_PRESS;
+		pm->ps->velocity[0] -= dot * pml.ladderNormal[0];
+		pm->ps->velocity[1] -= dot * pml.ladderNormal[1];
 	}
 
 	PM_StepSlideMove( qfalse );
@@ -1734,11 +1732,19 @@ static void PM_CheckLadder( void ) {
 	trace_t	trace;
 	vec3_t	lmins, lmaxs;
 	float	traceDist;
+	qboolean	onGround = pm->ps->groundEntityNum != ENTITYNUM_NONE;
 
+#ifdef STANDALONE
+	// the ladder's normal is kept between moves; the grapple it was for is not in the game
+	if ( pm->ps->pm_flags & PMF_ON_LADDER ) {
+		VectorCopy( pm->ps->grapplePoint, pml.ladderNormal );
+	}
+#endif
 	if ( pm->ps->pm_flags & PMF_TIME_LADDER ) {
 		return;
 	}
-	if ( pm->ps->pm_type >= PM_DEAD ) {
+	if ( pm->ps->pm_type >= PM_DEAD || ( pm->ps->pm_flags & PMF_PRONE )
+			|| ( onGround && pm->cmd.forwardmove <= 0 ) ) {
 		pm->ps->pm_flags &= ~PMF_ON_LADDER;
 		VectorClear( pml.ladderNormal );
 		return;
@@ -1751,7 +1757,7 @@ static void PM_CheckLadder( void ) {
 	lmaxs[0] -= 6.0f;  lmaxs[1] -= 6.0f;
 	if ( lmins[2] > lmaxs[2] ) lmaxs[2] = lmins[2];
 
-	traceDist = pml.walking ? 8.0f : 30.0f;
+	traceDist = onGround ? 8.0f : 30.0f;
 
 	// When already on ladder, always search toward the stored ladder surface
 	// to prevent falling off when looking away.
@@ -1773,12 +1779,10 @@ static void PM_CheckLadder( void ) {
 	pm->trace( &trace, pm->ps->origin, lmins, lmaxs, spot, pm->ps->clientNum, pm->tracemask );
 
 	if ( trace.fraction < 1.0f && ( trace.surfaceFlags & SURF_LADDER ) ) {
-		if ( !pml.walking || pm->cmd.forwardmove > 0 ) {
-			if ( pm->ps->pm_flags & PMF_ON_LADDER ) {
-				// Already on ladder: update normal and done
-				VectorCopy( trace.plane.normal, pml.ladderNormal );
-				return;
-			}
+		if ( pm->ps->pm_flags & PMF_ON_LADDER ) {
+			// Already on ladder: update normal and done
+			VectorCopy( trace.plane.normal, pml.ladderNormal );
+		} else {
 			// First contact: do a second trace going INTO the ladder to confirm
 			// the player is truly pressed against it (not just passing by).
 			VectorCopy( trace.plane.normal, pml.ladderNormal );
@@ -1794,6 +1798,9 @@ static void PM_CheckLadder( void ) {
 		pm->ps->pm_flags &= ~PMF_ON_LADDER;
 		VectorClear( pml.ladderNormal );
 	}
+#ifdef STANDALONE
+	VectorCopy( pml.ladderNormal, pm->ps->grapplePoint );
+#endif
 }
 
 /*
@@ -2894,6 +2901,15 @@ void PmoveSingle (pmove_t *pmove) {
 		return;
 	}
 	PM_Deploy( sights );
+#ifdef STANDALONE
+	if ( ( pm->ps->pm_flags & PMF_ON_LADDER ) && VectorLength( pm->ps->grapplePoint ) > 0.1f ) {
+		vec3_t	into, angles;
+
+		VectorNegate( pm->ps->grapplePoint, into );
+		vectoangles( into, angles );
+		PM_LimitViewAngle( YAW, angles[YAW], LADDER_YAW_CAP );
+	}
+#endif
 
 	AngleVectors (pm->ps->viewangles, pml.forward, pml.right, pml.up);
 

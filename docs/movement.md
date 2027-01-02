@@ -75,6 +75,19 @@ The rules above that treat a steep bank as a wall have no counterpart in what wa
 - Fall damage heights are hard-coded.
 - The weapon swings by angles against the view while walking. Not ported from retail: the speed ramp of the weapon's move offsets, the view kick of `adsViewBobMult` on the sights, and the landing dip. Retail CoD1 was not checked for stairs or bob.
 - Ladder code writes values that do not fit the 4-bit `movementDir`.
+- On a ladder retail climbs 1.6 times as fast while sprinting and 0.4 times while aiming or leaning; not ported.
+
+## Ladders
+
+Retail rules, read from the multiplayer game module by disassembly (`PM_CheckLadderMove`, `PM_LadderMove`):
+
+- A short probe (8 units on the ground, 30 in the air), narrower than the player and starting 8 above the feet, must hit `SURF_LADDER` (`textures/common/ladder`). On the ground forward must be held; in the air no key is needed. Prone does not grab.
+- The view steers the climb only while forward or back is held: (view's upward part + 0.25) x 2.5, limited to -1..1. With no key the player hangs.
+- Once on, the probe goes toward the ladder, so looking away keeps hold. The view turns at most 100 degrees to either side (`bg_ladder_yawcap`).
+- A jump leaves at 128 units/s the way one faces (mirrored if that is into the ladder) and 187 upward.
+- While airborne the player is pushed into the ladder, at 500 units/s going up and 250 otherwise.
+
+iocod keeps the ladder's normal in `playerState_t.grapplePoint`, which nothing else uses in the standalone build, so that prediction has it too.
 
 ## Decisions
 

@@ -339,7 +339,9 @@ void PM_StepSlideMove( qboolean gravity ) {
 	if ( pm->ps->pm_flags & PMF_PRONE )
 		stepSize = STEPSIZE_PRONE;
 #endif
-	doProne = ( pml.walking && !(pm->ps->pm_flags & PMF_JUMP_HELD) );
+	doProne = ( pml.walking && !(pm->ps->pm_flags & PMF_JUMP_HELD)
+		// or a climb from the floor is pulled back to it at once
+		&& !( ( pm->ps->pm_flags & PMF_ON_LADDER ) && pm->ps->velocity[2] > 0 ) );
 
 	if ( PM_SlideMove( gravity ) == 0 ) {
 		// moved without hitting anything — but still check for down-step
@@ -511,7 +513,9 @@ downstep:
 	VectorCopy( slide_o, pm->ps->origin );
 	VectorCopy( slide_v, pm->ps->velocity );
 
-	if ( pm->ps->groundEntityNum != ENTITYNUM_NONE ) {
+	// but not off a ladder being climbed, or the climb never leaves the floor
+	if ( pm->ps->groundEntityNum != ENTITYNUM_NONE
+		&& !( ( pm->ps->pm_flags & PMF_ON_LADDER ) && pm->ps->velocity[2] > 0 ) ) {
 		VectorCopy( pm->ps->origin, down );
 		down[2] -= stepSize;
 		pm->trace( &trace, pm->ps->origin, pm->mins, pm->maxs, down,
