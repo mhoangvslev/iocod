@@ -24,6 +24,11 @@ unsigned R_ImplicitCutoutTest( const char *name ) {
 		? GLS_ATEST_LT_80 : GLS_ATEST_GE_80;
 }
 
+// A prop that only casts a shadow when the map is compiled
+qboolean R_IsShadowCasterModel( const char *name ) {
+	return !Q_stricmpn( name, "xmodel/shadow_", 14 );
+}
+
 // A blended overlay (decals, glass). lightmaps is indexed by lightmapIndex.
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex ) {
 	stage->bundle[TB_DIFFUSEMAP].image[0] = image;

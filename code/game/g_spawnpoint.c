@@ -47,3 +47,21 @@ void G_DropVehicle( vec3_t origin, int passEntityNum, int contentMask ) {
 		VectorCopy( tr.endpos, origin );
 	}
 }
+
+void G_DropPlacedWeapon( vec3_t origin, int spawnflags, int passEntityNum, int contentMask ) {
+	// as small as the one a thrown weapon falls as
+	static const vec3_t	mins = { -4, -4, 0 }, maxs = { 4, 4, 4 };
+	vec3_t				end;
+	trace_t				tr;
+
+	if ( spawnflags & 1 ) {
+		return;		// suspended
+	}
+	VectorCopy( origin, end );
+	end[2] -= 4096;
+	trap_Trace( &tr, origin, mins, maxs, end, passEntityNum, contentMask );
+
+	if ( !tr.startsolid && tr.fraction < 1.0f ) {
+		VectorCopy( tr.endpos, origin );
+	}
+}

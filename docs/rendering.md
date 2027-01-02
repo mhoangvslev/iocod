@@ -27,6 +27,7 @@ A sky shader's `sunfile <name>` names `scripts/<name>.sun`; the direction is the
 How much of the disc is covered is measured with an occlusion query, one frame late. The sun is not fogged. `r_sunEffects 0` turns it off. Not drawn in mirrors and portals.
 
 ## Static models
+- `xmodel/shadow_*` props are not drawn: each sits inside a visible `script_model` tree (same origin, angles and scale; 204 of 209 across the stock maps) and stock shows no trace of it. Drawn, their flat cards made dark blobs in the winter trees on `mp_foy`. The 5 without a twin, all in `tankdrivecountry`, have not been checked in stock.
 - `misc_model` and `misc_gamemodel` without a `targetname` are placed by the renderer from the map's entity string (`R_LoadCod1StaticModels` in `tr_bsp_cod1.c`), v59 maps only. They are world surfaces (`SF_STATICMODEL`) that share their model's vertexes, so they need no entity and no `refEntity_t`. `modelscale` and `modelscale_vec` are applied.
 - The server frees the same props (`SP_static_model`), so the two rules must stay the same.
 - They are frustum culled one by one. No dynamic lights or decals on them. Their lighting is computed once, when the map loads. Frame time with them has not been measured.
