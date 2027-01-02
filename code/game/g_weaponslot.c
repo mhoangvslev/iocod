@@ -217,3 +217,11 @@ void G_ScriptHintCommand( char *out, int size, const char *message ) {
 	}
 	Com_sprintf( out, size, "hint \"hintActivate\" 0 \"%s\"", safe );
 }
+
+int G_HealthGain( int health, int max, int percent ) {
+	if ( health <= 0 || health >= max ) {
+		return 0;
+	}
+	health += max * percent / 100;
+	return health > max ? max : health;
+}

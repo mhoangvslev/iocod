@@ -641,6 +641,8 @@ void Weapon_HookThink (gentity_t *ent);
 //
 void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
+void SP_health_cod1( gentity_t *ent );
+qboolean G_IsHealthPack( const gentity_t *ent );
 void G_UpdatePickupHint( gentity_t *player, gentity_t *target );
 float G_WeaponSpeedScale( gclient_t *client );
 void G_WeaponThink( gentity_t *ent, int msec );

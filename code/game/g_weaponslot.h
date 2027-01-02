@@ -8,6 +8,9 @@ void G_UsePoint( qboolean brush, const vec3_t origin, const vec3_t absmin,
 qboolean G_UseSeen( const vec3_t eye, const vec3_t point, int passEntity,
 	void ( *trace )( trace_t *results, const vec3_t start, const vec3_t mins,
 		const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) );
+// health after a pack worth "percent" of full health, 0 if it is not taken
+int G_HealthGain( int health, int max, int percent );
+
 // the "hint" command for a thing whose script gave it words of its own
 void G_ScriptHintCommand( char *out, int size, const char *message );
 

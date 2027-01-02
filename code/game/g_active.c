@@ -800,6 +800,9 @@ static gentity_t *G_ActivateTarget( gentity_t *ent ) {
 
 		if ( !check->inuse || !check->use ) continue;
 		if ( check == ent ) continue;
+		// a health pack is only for the hurt
+		if ( G_IsHealthPack( check ) && client->ps.stats[STAT_HEALTH] >=
+				client->ps.stats[STAT_MAX_HEALTH] ) continue;
 		// walked into, not used
 		if ( check->touch == Touch_Multi ) continue;
 

@@ -240,6 +240,8 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     G_WeaponTaken( ent );
 }
 
+qboolean G_IsHealthPack( const gentity_t *ent );
+
 /* What the weapon the player is looking at offers, as a "hint" server command
  * for cgame: <icon> <wide> <message>, or nothing */
 static void G_PickupHintCommand( gentity_t *ent, gentity_t *other, char *out, int size )
@@ -255,6 +257,14 @@ static void G_PickupHintCommand( gentity_t *ent, gentity_t *other, char *out, in
     Q_strncpyz( out, "hint", size );
     if ( ent->hintString ) {
         G_ScriptHintCommand( out, size, ent->hintString );
+        return;
+    }
+    if ( G_IsHealthPack( ent ) ) {
+        if ( G_HealthGain( client->ps.stats[STAT_HEALTH],
+                client->ps.stats[STAT_MAX_HEALTH], ent->count ) ) {
+            Q_strncpyz( out,
+                "hint \"hintHealth\" 0 \"Press USE [{+activate}] to pickup health\"", size );
+        }
         return;
     }
     if ( ent->touch != Touch_WeaponCod1 || ( ( ent->flags & FL_DROPPED_ITEM ) &&
@@ -318,6 +328,77 @@ void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
 static void Use_WeaponCod1( gentity_t *ent, gentity_t *other, gentity_t *activator )
 {
     G_PickupWeapon( ent, activator, qtrue );
+}
+
+// a dropped or placed health pack: walked over or used, and only by the hurt.
+// A taken pack is hidden, not freed: the gametype script deletes it later.
+static void G_PickupHealth( gentity_t *ent, gentity_t *other )
+{
+    int health;
+
+    if ( !other->client || !ent->touch ) {
+        return;
+    }
+    health = G_HealthGain( other->health, other->client->ps.stats[STAT_MAX_HEALTH],
+        ent->count );
+    if ( !health ) {
+        return;
+    }
+    other->health = other->client->ps.stats[STAT_HEALTH] = health;
+
+    G_PlayerSound( other, "health_pickup_medium" );
+    trap_SendServerCommand( other->s.number,
+        va( "f \"GAME_PICKUP_HEALTH\x15%d\"", ent->count ) );
+    G_LogPrintf( "Item;%d;%s\n", other->s.number, ent->classname );
+
+    ent->touch = NULL;
+    ent->use = NULL;
+    ent->r.contents = 0;
+    trap_UnlinkEntity( ent );
+}
+
+static void Touch_HealthCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
+{
+    G_PickupHealth( ent, other );
+}
+
+static void Use_HealthCod1( gentity_t *ent, gentity_t *other, gentity_t *activator )
+{
+    G_PickupHealth( ent, activator );
+}
+
+void SP_health_cod1( gentity_t *ent )
+{
+    const char *model = "xmodel/health_medium";
+
+    if ( !ent->count ) {
+        ent->count = 25;
+        if ( strstr( ent->classname, "_small" ) ) {
+            ent->count = 10;
+            model = "xmodel/health_small";
+        } else if ( strstr( ent->classname, "_large" ) ) {
+            ent->count = 50;
+            model = "xmodel/health_large";
+        }
+    }
+    ent->s.modelindex = G_ModelIndex( model );
+
+    // the same box to walk into as a weapon's
+    VectorSet( ent->r.mins, -36, -36, -88 );
+    VectorSet( ent->r.maxs,  36,  36,  18 );
+    ent->r.contents = CONTENTS_TRIGGER;
+    ent->touch      = Touch_HealthCod1;
+    ent->use        = Use_HealthCod1;
+
+    G_DropPlacedWeapon( ent->s.origin, ent->spawnflags, ent->s.number, MASK_SOLID );
+    G_SetOrigin( ent, ent->s.origin );
+    VectorCopy( ent->s.angles, ent->s.apos.trBase );
+    trap_LinkEntity( ent );
+}
+
+qboolean G_IsHealthPack( const gentity_t *ent )
+{
+    return ent->touch == Touch_HealthCod1;
 }
 
 /*

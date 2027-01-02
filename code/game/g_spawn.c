@@ -377,6 +377,14 @@ qboolean G_CallSpawn( gentity_t *ent ) {
 		return qfalse;
 	}
 
+#ifdef STANDALONE
+	// CoD health packs, not Quake's items of the same name
+	if ( !Q_stricmpn( ent->classname, "item_health", 11 ) ) {
+		SP_health_cod1( ent );
+		return qtrue;
+	}
+#endif
+
 	// check item spawn functions
 	for ( item=bg_itemlist+1 ; item->classname ; item++ ) {
 		if ( !strcmp(item->classname, ent->classname) ) {

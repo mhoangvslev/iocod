@@ -193,5 +193,11 @@ int main( void ) {
 		G_ScriptHintCommand( cmd, sizeof( cmd ), "RE_PRESS_TO_PICKUP\x15" "a \"bomb\"" );
 		CHECK( !strcmp( cmd, "hint \"hintActivate\" 0 \"RE_PRESS_TO_PICKUP\x15" "a 'bomb'\"" ) );
 	}
+	// a health pack heals a share of full health, and only the hurt take one
+	CHECK( G_HealthGain( 50, 100, 25 ) == 75 );
+	CHECK( G_HealthGain( 90, 100, 25 ) == 100 );
+	CHECK( G_HealthGain( 100, 200, 25 ) == 150 );
+	CHECK( G_HealthGain( 100, 100, 25 ) == 0 );
+	CHECK( G_HealthGain( 0, 100, 25 ) == 0 );
 	return TEST_RESULT();
 }
