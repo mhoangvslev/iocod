@@ -57,7 +57,7 @@ iocod_test(vehicle_gun ${SOURCE_DIR}/game/g_vehicle_gun.c ${SOURCE_DIR}/game/g_v
     ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
     ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
 target_compile_definitions(test_vehicle_gun PRIVATE QAGAME)
-iocod_test(vehicle_seat ${SOURCE_DIR}/game/g_vehicle_seat.c ${SOURCE_DIR}/game/g_vehicle_def.c
+iocod_test(vehicle_seat ${SOURCE_DIR}/game/g_vehicle_seat.c ${SOURCE_DIR}/game/g_vehicle_mg.c ${SOURCE_DIR}/game/g_vehicle_def.c
     ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
     ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
 target_compile_definitions(test_vehicle_seat PRIVATE QAGAME)

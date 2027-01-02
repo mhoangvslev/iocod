@@ -49,6 +49,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_scr.h"
 #include "g_hud_handle.h"
 #include "g_vehicle_gun.h"
+#include "g_vehicle_mg.h"
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
 #include "g_scr_startup.h"
@@ -4222,6 +4223,31 @@ static int GScr_Meth_NoHeat( gsc_Context *ctx )
     gsc_add_int( ctx, 0 );
     return 1;
 }
+static int GScr_Meth_FireGunner( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent )
+        G_VehicleFireGunner( ent );
+    return 0;
+}
+
+static int GScr_Meth_GetGunnerHeat( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_float( ctx, ent ? G_VehicleGunnerHeat( ent ) : 0 );
+    return 1;
+}
+
+static int GScr_Meth_GetGunnerOverheating( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_bool( ctx, ent && G_VehicleGunnerOverheating( ent ) );
+    return 1;
+}
+
 static int GScr_Meth_GetVehicleOwner( gsc_Context *ctx )  { (void)ctx; return 0; }
 
 /* There is no archived snapshot history, so no killcam: scripts read this back
@@ -5037,8 +5063,9 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "get_fire_time",   GScr_Meth_GetFireTime );
     G_Scr_AddMethod( entMethodsObj, "getaltheat",      GScr_Meth_NoHeat );
     G_Scr_AddMethod( entMethodsObj, "getaltoverheating", GScr_Meth_NoHeat );
-    G_Scr_AddMethod( entMethodsObj, "getgunnerheat",   GScr_Meth_NoHeat );
-    G_Scr_AddMethod( entMethodsObj, "getgunneroverheating", GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getgunnerheat",   GScr_Meth_GetGunnerHeat );
+    G_Scr_AddMethod( entMethodsObj, "firegunner",      GScr_Meth_FireGunner );
+    G_Scr_AddMethod( entMethodsObj, "getgunneroverheating", GScr_Meth_GetGunnerOverheating );
     G_Scr_AddMethod( entMethodsObj, "settakedamage",   GScr_Meth_SetTakeDamage );
     gsc_object_set_field( g_scrCtx, entProxyObj, "__call" );
 

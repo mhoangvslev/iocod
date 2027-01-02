@@ -5,6 +5,10 @@
 #include "g_scr.h"
 #include "g_hitbox.h"
 #include "g_vehicle_seat.h"
+#include "g_vehicle_mg.h"
+#include "g_sound.h"
+#include "g_fx.h"
+#include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_vehicle_seat.h"
 #include "test.h"
@@ -18,6 +22,46 @@ static int			blockedSides;	// get-out places with no room, first tried first
 static char			notified[32];
 static int			notifiedSeat;
 static int			deactivations;
+static int			shots, fireNotifies, fireEvents, overheatSounds;
+static vec3_t		muzzle, shotAngles;
+
+qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *wd ) {
+	memset( wd, 0, sizeof( *wd ) );
+	if ( strcmp( name, "50cal_tank_mp" ) ) {
+		return qfalse;
+	}
+	wd->damage = 88;
+	wd->fireHeat = 0.06f;
+	wd->cooldownRate = 0.01f;
+	return qtrue;
+}
+int BG_WeaponFireMsec( const weaponDef_t *wd ) { (void)wd; return 110; }
+void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t from, const vec3_t angles,
+		int damage, const weaponDef_t *wd ) {
+	(void)gunner; (void)turret; (void)damage; (void)wd;
+	VectorCopy( from, muzzle );
+	VectorCopy( angles, shotAngles );
+	shots++;
+}
+void G_AddEvent( gentity_t *ent, int event, int parm ) {
+	(void)ent; (void)parm;
+	fireEvents += event == EV_FIRE_WEAPON;
+}
+void G_Scr_EntityNotify( gentity_t *ent, const char *name, gentity_t *arg ) {
+	(void)ent; (void)arg;
+	fireNotifies += !strcmp( name, "turret_gunner_fire" );
+}
+qboolean G_SoundCommand( char *out, int size, const char *alias, int entityNum, const vec3_t at ) {
+	(void)entityNum; (void)at;
+	Q_strncpyz( out, alias, size );
+	return qtrue;
+}
+void trap_SendServerCommand( int clientNum, const char *text ) {
+	(void)clientNum;
+	overheatSounds += !strcmp( text, "mg_overheat_vehicle" );
+}
+void trap_SetConfigstring( int num, const char *string ) { (void)num; (void)string; }
+int G_FxRegister( const char *name ) { (void)name; return 0; }
 
 void trap_Trace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs,
 		const vec3_t end, int passEntityNum, int contentMask ) {
@@ -52,17 +96,27 @@ static void Tag( xmBone_t *bone, const char *name, float x, float y, float z ) {
 	VectorSet( bone->lTrans, x, y, z );
 }
 const xmBone_t *G_ModelBones( int modelindex, int *numBones ) {
-	static xmBone_t	bones[5];
+	static xmBone_t	bones[8];
 
 	memset( bones, 0, sizeof( bones ) );
 	strcpy( bones[0].name, "tag_body" );
 	bones[0].parent = -1;
 	bones[0].lRot[0] = 1;
-	Tag( &bones[1], "tag_player", modelindex == 8 ? 0 : -1, modelindex == 8 ? 0 : 20, modelindex == 8 ? 87 : 37 );
-	Tag( &bones[2], "tag_secondary_player", -52, 1, 30 );
-	Tag( &bones[3], "tag_secondary_view", 13, -20, 144 );
-	Tag( &bones[4], "tag_passenger", -1, -23, 37 );
-	*numBones = modelindex == 8 ? 4 : 5;
+	// the gunner's machine gun; in a jeep their place goes round with it
+	Tag( &bones[1], "tag_secondary_base", -30, 0, 50 );
+	Tag( &bones[2], "tag_secondary_gun", 0, 0, 10 );
+	Tag( &bones[3], "tag_secondary_flash", 40, 0, 0 );
+	bones[2].parent = 1;
+	bones[3].parent = 2;
+	Tag( &bones[4], "tag_player", modelindex == 8 ? 0 : -1, modelindex == 8 ? 0 : 20, modelindex == 8 ? 87 : 37 );
+	Tag( &bones[5], "tag_secondary_player", -52, 1, 30 );
+	if ( modelindex != 8 ) {
+		bones[5].parent = 1;
+		VectorSet( bones[5].lTrans, -22, 1, -20 );
+	}
+	Tag( &bones[6], "tag_secondary_view", 13, -20, 144 );
+	Tag( &bones[7], "tag_passenger", -1, -23, 37 );
+	*numBones = modelindex == 8 ? 7 : 8;
 	return bones;
 }
 void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int s, gentity_t *player ) {
@@ -106,13 +160,79 @@ static gentity_t *Vehicle( int num, const char *type, char *model, int hull ) {
 	&& fabs( (p)->client->ps.origin[1] - (y) ) < 0.1f && fabs( (p)->client->ps.origin[2] - (z) ) < 0.1f )
 
 static const char	jeepDef[] = "VEHICLEFILE\\type\\4 wheel\\hasGunner\\1\\numPassengers\\1"
-	"\\useHintString\\GMI_VEHICLE_JEEP_HINT";
+	"\\useHintString\\GMI_VEHICLE_JEEP_HINT"
+	"\\turretGunnerWeapon\\50cal_tank_mp\\turretGunnerVertSpanUp\\30\\turretGunnerVertSpanDown\\30";
 static const char	tankDef[] = "VEHICLEFILE\\type\\tank\\hasGunner\\1"
 	"\\useHintString\\GMI_VEHICLE_SHERMAN_HINT";
 
 static void Think( gentity_t *vehicle, int msec ) {
+	level.previousTime = level.time;
 	level.time += msec;
 	vehicle->think( vehicle );
+}
+
+static void TestCrewGun( gentity_t *jeep ) {
+	gentity_t		*g = Player( 1 );
+	playerState_t	*ps = &g->client->ps;
+	int				i, fired;
+
+	// everyone out first
+	for ( i = 0; i < 4; i++ ) {
+		blockedSides = 0;
+		G_VehicleSeatLeave( Player( i ) );
+		memset( &clients[i], 0, sizeof( clients[i] ) );
+		Player( i );
+	}
+	Think( jeep, 50 );
+	aimedAt = jeep->hull->s.number;
+	// the first seat is the driver's, the second the gunner's
+	G_VehicleSeatEnter( jeep, Player( 0 ) );
+	G_VehicleSeatEnter( jeep, g );
+	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( g, 99, 148, 40 ) );
+
+	// looking left of the jeep (it faces +y) turns the gun; the gunner goes round
+	VectorSet( ps->viewangles, 0, 180, 0 );
+	Think( jeep, 50 );
+	CHECK( AT( g, 99, 148, 40 ) == qfalse );
+	CHECK( AT( g, 122, 169, 40 ) );		// behind the mount, which is now at +x
+
+	// holding fire asks the script every third frame, and it fires
+	g->client->buttons = BUTTON_ATTACK;
+	fireNotifies = shots = 0;
+	for ( i = 0; i < 30; i++ ) {
+		Think( jeep, 50 );
+		G_VehicleFireGunner( jeep );
+		G_VehicleFireGunner( jeep );	// once for each shot
+	}
+	CHECK( fireNotifies == 10 && shots == 10 && fireEvents == 10 );
+	// from the muzzle, 40 along the gun from the mount, the way the gunner looks
+	CHECK( fabs( muzzle[0] - 60 ) < 0.1f && fabs( muzzle[1] - 170 ) < 0.1f
+		&& fabs( muzzle[2] - 70 ) < 0.1f );
+	CHECK( fabs( AngleSubtract( shotAngles[YAW], 180 ) ) < 0.1f );
+	CHECK( G_VehicleGunnerHeat( jeep ) > 0.2f && !G_VehicleGunnerOverheating( jeep ) );
+
+	// about 5 s of fire overheats it
+	for ( i = 0; i < 80 && !G_VehicleGunnerOverheating( jeep ); i++ ) {
+		Think( jeep, 50 );
+	}
+	CHECK( G_VehicleGunnerOverheating( jeep ) && i > 55 && overheatSounds == 1 );
+	fired = fireNotifies;
+	for ( i = 0; i < 40; i++ ) {
+		Think( jeep, 50 );
+	}
+	CHECK( fireNotifies == fired );		// locked until half cool
+	for ( i = 0; i < 20; i++ ) {
+		Think( jeep, 50 );
+	}
+	CHECK( fireNotifies > fired && !G_VehicleGunnerOverheating( jeep ) );
+
+	// the gun only goes 30 up and down
+	VectorSet( ps->viewangles, -60, 90, 0 );
+	Think( jeep, 1000 );
+	Think( jeep, 200 );
+	G_VehicleFireGunner( jeep );
+	CHECK( fabs( shotAngles[PITCH] + 30 ) < 0.1f );
+	g->client->buttons = 0;
 }
 
 int main( void ) {
@@ -229,5 +349,6 @@ int main( void ) {
 	CHECK( BG_VehicleAmmoRaise( 83, SEAT_PASSENGER ) == 20 );	// fire mode
 	CHECK( BG_VehicleAmmoRaise( 20, SEAT_PASSENGER ) == 0 );
 	CHECK( BG_VehicleAmmoRaise( 6, 0 ) == 0 );
+	TestCrewGun( jeep );
 	return TEST_RESULT();
 }
