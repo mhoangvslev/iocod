@@ -234,7 +234,11 @@ typedef enum {
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
 	STAT_AIM_SPREAD,				// hip fire spread, 0..255 from the stance minimum to the maximum
 	STAT_DEPLOY,					// a light machine gun's state, DEPLOY_* bits
-	STAT_DEPLOY_YAW					// the way a deployed one points, as ANGLE2SHORT
+	STAT_DEPLOY_YAW,				// the way a deployed one points, as ANGLE2SHORT
+	STAT_TURRET,					// the map's machine gun the player is on, see bg_turret.c
+	STAT_TURRET_YAW,				// the way it was placed, as ANGLE2SHORT
+	STAT_TURRET_ARC_YAW,			// degrees left | right << 8
+	STAT_TURRET_ARC_PITCH			// degrees up | down << 8
 } statIndex_t;
 
 #define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
