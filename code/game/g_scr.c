@@ -5084,7 +5084,6 @@ void G_Scr_Init( void )
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
     Com_Memset( g_scrViewModels, 0, sizeof( g_scrViewModels ) );
     Com_Memset( g_scrCharacterKeys, 0, sizeof( g_scrCharacterKeys ) );
-    G_FxReset();
     g_scrDeferredMenuCount = 0;
 #ifdef STANDALONE
     /* Clear script menu configstrings from previous map */

@@ -23,7 +23,7 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 
 ## iocod
 - `bg_turret.c` holds what server and client share: the arcs, who may get on, and heat. The state travels in four player stats, so pmove predicts the gunner and the network protocol is unchanged.
-- `g_turret.c` runs the guns. `cg_turret.c` draws them, posed by turning `tag_aim`, and does the camera, crosshair and hint. `CS_TURRETS` tells the client each gun's weapon and arcs.
+- `g_turret.c` runs the guns. Their muzzle effects are registered at spawn, in the same list as the scripts' `loadfx`, so that list is cleared before the map's entities spawn and not when the scripts start, or a gun's flash handle comes to name a map effect. `cg_turret.c` draws them, posed by turning `tag_aim`, and does the camera, crosshair and hint. `CS_TURRETS` tells the client each gun's weapon and arcs.
 
 ## Not done
 - The gunner's animation, and with it the clips' root movement: other players see them standing with their own weapon, and hit tests follow that pose.
