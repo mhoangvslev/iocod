@@ -797,16 +797,14 @@ static gentity_t *G_ActivateTarget( gentity_t *ent ) {
 		gentity_t	*check = &g_entities[i];
 		vec3_t		point;
 		float		score;
-		trace_t		tr;
 
 		if ( !check->inuse || !check->use ) continue;
 		if ( check == ent ) continue;
 		// walked into, not used
 		if ( check->touch == Touch_Multi ) continue;
 
-		// the middle of the thing: a brush's origin is the map's
-		VectorAdd( check->r.absmin, check->r.absmax, point );
-		VectorScale( point, 0.5f, point );
+		G_UsePoint( check->r.bmodel, check->r.currentOrigin, check->r.absmin,
+			check->r.absmax, point );
 		// a machine gun is aimed at by its receiver, and from behind
 		if ( BG_IsTurret( &check->s ) ) {
 			if ( !G_TurretCanUse( check, ent, point ) ) continue;
@@ -814,8 +812,7 @@ static gentity_t *G_ActivateTarget( gentity_t *ent ) {
 		score = G_UseScore( eyeOrg, forward, point );
 		if ( score < 0 || ( best && score >= bestScore ) ) continue;
 		// not through a wall
-		trap_Trace( &tr, eyeOrg, NULL, NULL, point, ent->s.number, CONTENTS_SOLID );
-		if ( tr.fraction < 1 && tr.entityNum == ENTITYNUM_WORLD ) continue;
+		if ( !G_UseSeen( eyeOrg, point, ent->s.number, trap_Trace ) ) continue;
 
 		bestScore = score;
 		best = check;

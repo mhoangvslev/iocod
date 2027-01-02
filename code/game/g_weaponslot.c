@@ -2,6 +2,7 @@
 
 #include "../qcommon/q_shared.h"
 #include "g_weaponslot.h"
+#include "../qcommon/surfaceflags.h"
 
 /*
 =================
@@ -182,4 +183,24 @@ float G_UseScore( const vec3_t eye, const vec3_t forward, const vec3_t point ) {
 		return -1;
 	}
 	return dist + USE_OFF * ( 1.0f - dot ) / ( 1.0f - USE_DOT );
+}
+
+void G_UsePoint( qboolean brush, const vec3_t origin, const vec3_t absmin,
+		const vec3_t absmax, vec3_t point ) {
+	if ( brush ) {
+		VectorAdd( absmin, absmax, point );
+		VectorScale( point, 0.5f, point );
+		return;
+	}
+	VectorCopy( origin, point );
+	point[2] += 8;
+}
+
+qboolean G_UseSeen( const vec3_t eye, const vec3_t point, int passEntity,
+		void ( *trace )( trace_t *results, const vec3_t start, const vec3_t mins,
+			const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) ) {
+	trace_t	tr;
+
+	trace( &tr, eye, NULL, NULL, point, passEntity, CONTENTS_SOLID );
+	return tr.fraction >= 1 || tr.entityNum != ENTITYNUM_WORLD;
 }

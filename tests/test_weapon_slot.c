@@ -124,6 +124,18 @@ static void DrySwitch( void ) {
 	CHECK( G_DrySwitchSlot( held, none, 7 ) == -1 );
 }
 
+// a wall across x = 50
+static void WallTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs,
+		const vec3_t end, int pass, int mask ) {
+	memset( tr, 0, sizeof( *tr ) );
+	tr->fraction = 1;
+	tr->entityNum = ENTITYNUM_NONE;
+	if ( start[0] < 50 && end[0] > 50 ) {
+		tr->fraction = ( 50 - start[0] ) / ( end[0] - start[0] );
+		tr->entityNum = ENTITYNUM_WORLD;
+	}
+}
+
 int main( void ) {
 	DrySwitch();
 	SharedCap();
@@ -155,6 +167,24 @@ int main( void ) {
 		CHECK( G_UseScore( eye, ahead, aside ) > 200 );	// 75 away, 0.8 off
 		CHECK( G_UseScore( eye, ahead, behind ) < 0 );
 		CHECK( G_UseScore( eye, ahead, away ) < 0 );
+	}
+	// where that is measured to: a thing on the floor keeps a walk-in box that
+	// reaches far below it, which must not be what is looked at
+	{
+		vec3_t	origin = { 10, 20, 100 }, point;
+		vec3_t	mins = { -26, -16, 12 }, maxs = { 46, 56, 118 };
+
+		G_UsePoint( qfalse, origin, mins, maxs, point );
+		CHECK( point[0] == 10 && point[1] == 20 && point[2] == 108 );
+		G_UsePoint( qtrue, origin, mins, maxs, point );
+		CHECK( point[0] == 10 && point[1] == 20 && point[2] == 65 );
+	}
+	// nothing is taken through the map's walls
+	{
+		vec3_t	eye = { 0, 0, 0 }, near_ = { 40, 0, 0 }, beyond = { 60, 0, 0 };
+
+		CHECK( G_UseSeen( eye, near_, 0, WallTrace ) );
+		CHECK( !G_UseSeen( eye, beyond, 0, WallTrace ) );
 	}
 	return TEST_RESULT();
 }

@@ -232,7 +232,7 @@ From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weap
 
 - The ammunition taken is the item's clip and reserve together, up to the weapon file's maximum. The item is then gone even if only part fitted.
 - A new weapon goes into its own slot. Primary weapons have two; with both full, the one in hand is dropped for it. With both full and something else in hand, neither is given up. A full pistol or grenade slot gives up what is in it.
-- Use takes, of what is within 128 units of the eye with dot at least 0.76 to the middle of its bounds, the one with the lowest distance plus an off-centre cost of 0 to 256, and never through the map's walls. Read from the stock game code; the cost is taken as linear in the dot.
+- Use takes, of what is within 128 units of the eye with dot at least 0.76 to the thing (a brush's middle, otherwise just above where it stands), the one with the lowest distance plus an off-centre cost of 0 to 256, and never through the map's walls. Read from the stock game code; the cost is taken as linear in the dot.
 - Not done: weapons sharing one kind of ammunition; `slotStackable`; a grenade thrown away to nothing is not given back by walking over more.
 
 ## The use key
