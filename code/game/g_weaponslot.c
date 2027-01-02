@@ -225,3 +225,7 @@ int G_HealthGain( int health, int max, int percent ) {
 	health += max * percent / 100;
 	return health > max ? max : health;
 }
+
+qboolean G_SelectsSlot( int current, int slot, const char *name ) {
+	return name[0] && slot != current;
+}

@@ -199,5 +199,10 @@ int main( void ) {
 	CHECK( G_HealthGain( 100, 200, 25 ) == 150 );
 	CHECK( G_HealthGain( 100, 100, 25 ) == 0 );
 	CHECK( G_HealthGain( 0, 100, 25 ) == 0 );
+	// a slot key does nothing for the weapon already selected, or an empty slot
+	CHECK( G_SelectsSlot( 0, 1, "colt_mp" ) );
+	CHECK( !G_SelectsSlot( 1, 1, "colt_mp" ) );
+	CHECK( !G_SelectsSlot( 0, 1, "" ) );
+	CHECK( G_SelectsSlot( -1, 0, "kar98k_mp" ) );
 	return TEST_RESULT();
 }

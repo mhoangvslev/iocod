@@ -1,5 +1,8 @@
 int G_WeaponSlotNumber( const char *name );
 
+// whether asking for "slot", which holds "name", changes anything
+qboolean G_SelectsSlot( int current, int slot, const char *name );
+
 // where a thing is looked at: a brush's middle (its origin is the map's),
 // anything else just above where it stands
 void G_UsePoint( qboolean brush, const vec3_t origin, const vec3_t absmin,
