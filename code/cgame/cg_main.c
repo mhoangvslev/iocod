@@ -1933,6 +1933,7 @@ static void CG_RegisterStanceShaders( void ) {
 		cgs.cod1Stance[CG_STANCE_CROUCH] = trap_R_RegisterShaderNoMip( "gfx/hud/stance_crouch" );
 		cgs.cod1Stance[CG_STANCE_PRONE] = trap_R_RegisterShaderNoMip( "gfx/hud/stance_prone" );
 	}
+	CG_StanceFallback( cgs.cod1Stance );
 }
 #endif
 

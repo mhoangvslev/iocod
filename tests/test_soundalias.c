@@ -233,7 +233,20 @@ static void KeepsALoop(void) {
 	CHECK(!strcmp(SA_Loop(&loop, "drip", Random)->file, "other.wav"));
 }
 
+// Call of Duty alone has no sprint step aliases: the running ones stand in
+static void SprintStepsFallBackToRunning(void) {
+	Load(HEADER "step_run_dirt,1,run.wav,0.5,0.5,1,1,10,100,auto,,,,,,,,\r\n"
+		"step_sprint_snow,1,sprint.wav,0.5,0.5,1,1,10,100,auto,,,,,,,,\r\n"
+		"step_run_snow,1,runsnow.wav,0.5,0.5,1,1,10,100,auto,,,,,,,,\r\n");
+	CHECK(SA_Pick("step_sprint_dirt", 0, Random) != NULL);
+	CHECK(!strcmp(SA_Pick("step_sprint_dirt", 0, Random)->file, "run.wav"));
+	CHECK(!strcmp(SA_Pick("step_sprint_snow", 0, Random)->file, "sprint.wav"));
+	CHECK(SA_Pick("step_sprint_wood", 0, Random) == NULL);
+	CHECK(SA_Pick("gear_rattle_sprint", 0, Random) == NULL);
+}
+
 int main(void) {
+	SprintStepsFallBackToRunning();
 	FadesLinearlyWithDistance();
 	DrawsVolumeAndPitch();
 	ReadsColumnsByTheirHeader();

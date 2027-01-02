@@ -18,6 +18,9 @@ cgStance_t CG_Stance( int pmFlags );
 // The shader of a figure, or of the white one the stamina gauge cuts from
 const char *CG_StanceShader( cgStance_t stance, qboolean fatigue );
 
+// A game without the sprint figure keeps the standing one while sprinting
+void CG_StanceFallback( int figures[CG_NUM_STANCES] );
+
 // Cuts the fatigue figure down to what is left of the sprint, from the bottom up:
 // moves y, shortens h and gives the top texture coordinate
 void CG_FatigueGauge( float sprintFatigue, float *y, float *h, float *t1 );

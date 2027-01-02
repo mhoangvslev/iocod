@@ -379,6 +379,10 @@ const soundAlias_t *SA_Pick( const char *name, float distance, float (*roll)( vo
 	int				count, i, inRange = 0, newest = 0;
 
 	rows = SA_FindRows( name, &count );
+	// only United Offensive has sprint steps
+	if ( !count && !Q_stricmpn( name, "step_sprint_", 12 ) ) {
+		rows = SA_FindRows( va( "step_run_%s", name + 12 ), &count );
+	}
 	for ( i = 0; i < count; i++ ) {
 		if ( SA_InRange( &rows[i], distance ) ) {
 			inRange++;
