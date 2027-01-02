@@ -715,7 +715,8 @@ static void Cmd_WeapSlot_f( gentity_t *ent ) {
 	trap_Argv( 1, arg, sizeof(arg) );
 	slot = atoi( arg );
 	if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return;
-	if ( !cl->weaponSlots[slot].name[0] ) return;
+	// sending the weapon in hand again would raise it again
+	if ( !G_SelectsSlot( cl->currentWeaponSlot, slot, cl->weaponSlots[slot].name ) ) return;
 	G_SendSlotWeapon( ent, slot );
 }
 
