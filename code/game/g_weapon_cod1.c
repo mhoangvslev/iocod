@@ -861,6 +861,29 @@ static void G_DiscardWeapon( gentity_t *ent, const weaponDef_t *old )
     G_WeaponEvent( ent, WEAPON_ACT_SWITCH );
 }
 
+/* Bring up the next weapon that has anything left, if one does */
+static void G_SwitchFromDry( gentity_t *ent )
+{
+    gclient_t  *client = ent->client;
+    const char *held[COD1_WEAPON_SLOT_NUM];
+    int         ammo[COD1_WEAPON_SLOT_NUM];
+    int         i;
+
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        held[i] = client->weaponSlots[i].name;
+        ammo[i] = client->weaponSlots[i].clipAmmo +
+                  client->weaponSlots[i].reserveAmmo;
+    }
+    i = G_DrySwitchSlot( held, ammo, COD1_WEAPON_SLOT_NUM );
+    if ( i < 0 ) {
+        return;
+    }
+    client->currentWeaponSlot = i;
+    trap_SendServerCommand( ent->s.number, va( "weapon %s %d %d",
+        client->weaponSlots[i].name, client->weaponSlots[i].clipAmmo,
+        client->weaponSlots[i].reserveAmmo ) );
+}
+
 /* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
 /* The sights, sway and recoil of the gun, as the client draws them */
 static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
@@ -1023,9 +1046,14 @@ void G_WeaponThink( gentity_t *ent, int msec )
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
     loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time
         && ready && ( bolt->working || !bolt->unworked );
-    if ( BG_DryFireStep( &client->dryFireTime, msec, held && !client->weaponRaising,
+    /* the click of a trigger pulled on an empty weapon that is done firing */
+    if ( BG_DryFireStep( &client->dryFireTime, msec,
+            held && !client->weaponRaising && client->weaponTime <= 1,
             *clip, client->weaponSlots[client->currentWeaponSlot].reserveAmmo ) ) {
         G_OthersSound( ent, "player_out_of_ammo" );
+        if ( !wd.clipOnly ) {
+            G_SwitchFromDry( ent );
+        }
     }
     if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
         /* thrown when the trigger is let go, not when it is pulled */

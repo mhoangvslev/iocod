@@ -113,7 +113,19 @@ static void SharedCap( void ) {
 	CHECK( G_CappedAmmo( 0, 8, 5, 0 ) == 8 );
 }
 
+// pulling a dry trigger brings up the next weapon that can fire, as stock does
+static void DrySwitch( void ) {
+	const char	*held[] = { "bar_mp", "", "colt_mp", "frag_mp", "", "", "" };
+	int			ammo[] = { 0, 0, 8, 2, 0, 0, 0 };
+	int			none[] = { 0, 0, 0, 0, 0, 0, 0 };
+
+	CHECK( G_DrySwitchSlot( held, ammo, 7 ) == 2 );
+	// nothing to shoot with: it stays in the hands
+	CHECK( G_DrySwitchSlot( held, none, 7 ) == -1 );
+}
+
 int main( void ) {
+	DrySwitch();
 	SharedCap();
 	HintMessages();
 	PickupMessages();

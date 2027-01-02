@@ -125,6 +125,12 @@ int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
 	return any;
 }
 
+int G_DrySwitchSlot( const char *const *held, const int *ammo, int numSlots ) {
+	int i = G_NextWeaponSlot( held, ammo, numSlots );
+
+	return i >= 0 && ammo[i] > 0 ? i : -1;
+}
+
 // a maximum of 0 is no maximum
 int G_TakeAmmo( int have, int offered, int max ) {
 	if ( max > 0 && have + offered > max ) {
