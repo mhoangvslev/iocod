@@ -123,6 +123,7 @@ typedef struct {
 	float meleeTime;
 	float reloadTime;
 	float reloadEmptyTime;
+	float adsReloadTransTime; /* the sights come back this long before it ends */
 	float reloadAddTime;      /* time when ammo is added during reload */
 	float reloadStartTime;
 	float reloadStartAddTime;

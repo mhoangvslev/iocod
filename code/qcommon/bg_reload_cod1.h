@@ -31,5 +31,8 @@ qboolean BG_WeaponCanReload( const weaponDef_t *def, int clip, int reserve );
 int BG_ReloadStep( const weaponDef_t *def, reload_t *reload, int *clip, int *reserve, int msec,
 	qboolean want, qboolean interrupt, qboolean ready );
 
+// may the sights be up: no reload, or close enough to its end
+qboolean BG_ReloadSightsUp( const weaponDef_t *def, const reload_t *reload );
+
 // what your own weapon is heard doing at these events; "" for nothing
 const char *BG_ReloadEventSound( const weaponDef_t *def, int events, int clip );

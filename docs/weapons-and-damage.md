@@ -30,7 +30,8 @@ Standalone builds only, unless noted.
 ## Aiming down sights
 - The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not. A light machine gun differs, see below.
 - The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
-- Not done: `adsReloadTransTime` and the overlay's own timing.
+- The sights come down for a reload and back `adsReloadTransTime` before it ends (before the end of the closing move, when loading round by round). Players nearby hear `reloadEndSound` as that closing move starts. Read from the stock game module.
+- Not done: the overlay's own timing.
 
 ## Light machine guns
 Weapons of class `lmg` (the MG34) are set down before they can be used. Read from the stock UO game and client modules, not watched in the running game.

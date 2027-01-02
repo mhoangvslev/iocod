@@ -177,7 +177,33 @@ static void WorksACutBoltAgain(void) {
 	CHECK(!bolt.unworked && !bolt.working);
 }
 
+/* the sights come down for a reload and back before it ends, as stock does */
+static void SightsComeBackEarly(void) {
+	Magazine();
+	def.adsReloadTransTime = 0.6f;
+	CHECK(BG_ReloadSightsUp(&def, &reload));
+	Step(10, qtrue, qfalse);
+	CHECK(!BG_ReloadSightsUp(&def, &reload));
+	Run(1390);
+	CHECK(!BG_ReloadSightsUp(&def, &reload));
+	Run(10);
+	CHECK(BG_ReloadSightsUp(&def, &reload));
+
+	/* round by round: down through every round, back near the end of the last move */
+	SingleRounds();
+	def.adsReloadTransTime = 0.3f;
+	Step(10, qtrue, qfalse);
+	while (reload.state != RELOAD_END) {
+		CHECK(!BG_ReloadSightsUp(&def, &reload));
+		Step(10, qfalse, qfalse);
+	}
+	CHECK(!BG_ReloadSightsUp(&def, &reload));
+	Run(100);
+	CHECK(BG_ReloadSightsUp(&def, &reload));
+}
+
 int main(void) {
+	SightsComeBackEarly();
 	WorksACutBoltAgain();
 	ReadsTheReloadValues();
 	PutsTheMagazineInAtTheAddTime();
