@@ -24,6 +24,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #ifdef STANDALONE
+#include "cg_turret.h"
+#endif
+#ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
 #endif
 #include "cg_stepsound.h"
@@ -940,6 +943,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
 #ifdef STANDALONE
+		if ( BG_IsTurret( es ) ) {
+			CG_TurretFire( cent );
+			break;
+		}
 		CG_PlayerWeaponEvent( cent, EV_FIRE_WEAPON );
 		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_FIRE ) ) {
 			break;
@@ -1149,6 +1156,13 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			CG_MissileHitWall( es->weapon, es->clientNum, position, dir, IMPACTSOUND_DEFAULT );
 		}
 		break;
+
+#ifdef STANDALONE
+	case EV_BULLET:
+		DEBUGNAME("EV_BULLET");
+		CG_BulletTracer( es->origin2, es->pos.trBase, es->otherEntityNum, es->eventParm );
+		break;
+#endif
 
 	case EV_BULLET_HIT_WALL:
 		DEBUGNAME("EV_BULLET_HIT_WALL");

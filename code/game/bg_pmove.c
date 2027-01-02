@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/q_shared.h"
 #include "bg_public.h"
 #include "bg_local.h"
+#include "../qcommon/bg_turret.h"
 
 pmove_t		*pm;
 pml_t		pml;
@@ -1880,6 +1881,9 @@ static void PM_CheckDuck (void)
 		pm->ps->pm_flags &= ~PMF_PRONE;
 		pm->maxs[2] = DEAD_HEIGHT;
 		pm->ps->viewheight = DEAD_VIEWHEIGHT;
+#ifdef STANDALONE
+		pm->ps->stats[STAT_VIEWHEIGHT_MOVE] = 0;
+#endif
 		return;
 	}
 
@@ -1904,17 +1908,8 @@ static void PM_CheckDuck (void)
 		pm->ps->pm_flags |= PMF_DUCKED;
 		pm->maxs[2] = PRONE_HEIGHT;
 #ifdef STANDALONE
-		/* CoD1: smooth viewheight transition to prone (~300ms) */
-		{
-			int target = PRONE_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 300.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 2, pml.msec );
 #else
 		pm->ps->viewheight = PRONE_VIEWHEIGHT;
 #endif
@@ -1939,33 +1934,16 @@ static void PM_CheckDuck (void)
 	if ( pm->ps->pm_flags & PMF_DUCKED ) {
 		pm->maxs[2] = CROUCH_HEIGHT;
 #ifdef STANDALONE
-		/* CoD1: smooth viewheight transition (~200ms lerp) */
-		{
-			int target = CROUCH_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 200.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 1, pml.msec );
 #else
 		pm->ps->viewheight = CROUCH_VIEWHEIGHT;
 #endif
 	} else {
 		pm->maxs[2] = DEFAULT_HEIGHT;
 #ifdef STANDALONE
-		{
-			int target = DEFAULT_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 200.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 0, pml.msec );
 #else
 		pm->ps->viewheight = DEFAULT_VIEWHEIGHT;
 #endif
@@ -2761,6 +2739,41 @@ static void PM_Deploy( qboolean sights ) {
 
 /*
 ================
+PM_Turret
+
+On a machine gun fixed to the map the player neither moves nor uses their own
+weapon: the view stops at the gun's arcs and the gun decides the stance.
+================
+*/
+static void PM_Turret( void ) {
+	float	yawCentre, yawCap, pitchCentre, pitchCap;
+
+	BG_TurretViewLimits( pm->ps, &yawCentre, &yawCap, &pitchCentre, &pitchCap );
+	PM_LimitViewAngle( YAW, yawCentre, yawCap );
+	PM_LimitViewAngle( PITCH, pitchCentre, pitchCap );
+
+	pm->cmd.forwardmove = pm->cmd.rightmove = pm->cmd.upmove = 0;
+	pm->cmd.buttons &= ~( BUTTON_PRONE | BUTTON_CROUCH | BUTTON_STAND );
+	switch ( BG_TurretStance( pm->ps ) ) {
+	case TURRET_PRONE:
+		pm->cmd.buttons |= BUTTON_PRONE;
+		break;
+	case TURRET_CROUCH:
+		pm->cmd.upmove = -127;
+		pm->cmd.buttons |= BUTTON_CROUCH;
+		break;
+	default:
+		pm->cmd.buttons |= BUTTON_STAND;
+		break;
+	}
+	pm->ps->stats[STAT_DEPLOY] = 0;
+	VectorClear( pm->ps->velocity );
+	PM_CheckDuck();
+	PM_DropTimers();
+}
+
+/*
+================
 PmoveSingle
 
 ================
@@ -2853,6 +2866,10 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// update the viewangles
 	PM_UpdateViewAngles( pm->ps, &pm->cmd );
+	if ( BG_TurretEntity( pm->ps ) && pm->ps->pm_type == PM_NORMAL ) {
+		PM_Turret();
+		return;
+	}
 	PM_Deploy( sights );
 
 	AngleVectors (pm->ps->viewangles, pml.forward, pml.right, pml.up);

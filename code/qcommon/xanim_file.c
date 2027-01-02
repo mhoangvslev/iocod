@@ -107,6 +107,9 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	xaAnim_t	*anim;
 	byte		flip[32], simple[32];
 	int			i, version, numFrames, numParts, flags, framerate, flagBytes;
+	float		distance = 0.0f;
+	vec3_t		deltaOffset = { 0, 0, 0 };
+	float		deltaYaw = 0;
 
 	if ( !buf || len < 9 ) {
 		return NULL;
@@ -122,12 +125,21 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	}
 
 	if ( flags & 0x2 ) {
-		// the movement of tag_origin, which nothing uses yet
+		// the movement of tag_origin
 		xaRotTrack_t	rot;
 		xaTransTrack_t	trans;
 
 		ReadRotTrack( &r, numFrames, &rot, qfalse, qtrue, alloc );
 		ReadTransTrack( &r, numFrames, &trans, alloc );
+		if ( rot.numKeys ) {
+			deltaYaw = (float)( 2.0 * atan2( rot.rots[0][3], rot.rots[0][0] ) * 180.0 / M_PI );
+		}
+		if ( trans.numKeys ) {
+			VectorCopy( trans.trans[0], deltaOffset );
+		}
+		if ( trans.numKeys > 1 ) {
+			distance = Distance( trans.trans[0], trans.trans[trans.numKeys - 1] );
+		}
 		FreeTracks( &rot, &trans, release );
 	}
 	if ( flags & 0x1 ) {
@@ -147,6 +159,9 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	anim->numParts = numParts;
 	anim->framerate = framerate;
 	anim->flags = flags;
+	VectorCopy( deltaOffset, anim->deltaOffset );
+	anim->deltaYaw = deltaYaw;
+	anim->distance = distance;
 	anim->parts = (xaPartAnim_t *)alloc( sizeof( *anim->parts ) * numParts );
 	memset( anim->parts, 0, sizeof( *anim->parts ) * numParts );
 	for ( i = 0; i < numParts; i++ ) {
@@ -173,36 +188,6 @@ void XAnim_Free( xaAnim_t *anim, xaRelease_t release ) {
 	}
 	release( anim->parts );
 	release( anim );
-}
-
-// spherical interpolation between two unit quaternions, by the shorter way
-static void Slerp( const vec4_t a, const vec4_t b, float t, vec4_t out ) {
-	float	dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-	float	sign = dot < 0.0f ? -1.0f : 1.0f;
-	float	s0, s1, len;
-	int		i;
-
-	dot *= sign;
-	if ( dot > 0.9995f ) {
-		s0 = 1.0f - t;
-		s1 = t;
-	} else {
-		float theta = (float)acos( (double)dot );
-
-		s0 = (float)( sin( (double)( ( 1.0f - t ) * theta ) ) / sin( (double)theta ) );
-		s1 = (float)( sin( (double)( t * theta ) ) / sin( (double)theta ) );
-	}
-	for ( i = 0; i < 4; i++ ) {
-		out[i] = s0 * a[i] + s1 * sign * b[i];
-	}
-	len = out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3];
-	if ( len > 0.0f ) {
-		float inv = 1.0f / (float)sqrt( (double)len );
-
-		for ( i = 0; i < 4; i++ ) {
-			out[i] *= inv;
-		}
-	}
 }
 
 // the last key at or before a frame, or -1; *lerp is how far on to the next
@@ -257,7 +242,7 @@ int XAnim_Eval( const xaAnim_t *anim, float fframe, xmBone_t *bones, int numBone
 				key = KeyAt( part->rotTrack.frames, part->rotTrack.numKeys, frame, fraction,
 					&lerp );
 				if ( key >= 0 && lerp > 0.0f ) {
-					Slerp( part->rotTrack.rots[key], part->rotTrack.rots[key + 1], lerp,
+					Quat_Slerp( part->rotTrack.rots[key], part->rotTrack.rots[key + 1], lerp,
 						bones[j].lRot );
 				} else if ( key >= 0 ) {
 					Vector4Copy( part->rotTrack.rots[key], bones[j].lRot );
@@ -318,39 +303,44 @@ void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float 
 				vec4_t from;
 
 				Vector4Copy( bones[i].lRot, from );
-				Slerp( from, other[i].lRot, 0.5f, bones[i].lRot );
+				Quat_Slerp( from, other[i].lRot, 0.5f, bones[i].lRot );
 			} else {
 				Vector4Copy( other[i].lRot, bones[i].lRot );
 			}
 		}
-		if ( pb->transTrack.numKeys > 0 ) {
-			if ( pa && pa->transTrack.numKeys > 0 ) {
-				for ( axis = 0; axis < 3; axis++ ) {
-					bones[i].lTrans[axis] = 0.5f * ( bones[i].lTrans[axis] + other[i].lTrans[axis] );
+		if ( pa ) {
+			// a clip that names the bone counts, with no movement if it has none
+			for ( axis = 0; axis < 3; axis++ ) {
+				float ta = pa->transTrack.numKeys > 0 ? bones[i].lTrans[axis] : 0;
+				float tb = pb->transTrack.numKeys > 0 ? other[i].lTrans[axis] : 0;
+
+				if ( pa->transTrack.numKeys > 0 || pb->transTrack.numKeys > 0 ) {
+					bones[i].lTrans[axis] = 0.5f * ( ta + tb );
 				}
-			} else {
-				VectorCopy( other[i].lTrans, bones[i].lTrans );
 			}
+		} else if ( pb->transTrack.numKeys > 0 ) {
+			VectorCopy( other[i].lTrans, bones[i].lTrans );
 		}
 	}
 	XModel_ComputeWorldBones( bones, numBones );
 }
 
-void XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t ) {
-	int i, axis;
+void XAnim_WeightedPose( const xmBone_t *bind, int numBones,
+		void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+		const int *anims, const float *frames, const float *weights, int count, xmBone_t *out ) {
+	static xmBone_t	next[XMODEL_MAX_BONES];
+	float			total = 0;
+	int				i;
 
-	if ( t >= 1.0f ) {
-		return;
-	}
-	for ( i = 0; i < numBones; i++ ) {
-		vec4_t to;
-
-		Vector4Copy( bones[i].lRot, to );
-		Slerp( from[i].lRot, to, t, bones[i].lRot );
-		for ( axis = 0; axis < 3; axis++ ) {
-			bones[i].lTrans[axis] = from[i].lTrans[axis] +
-				t * ( bones[i].lTrans[axis] - from[i].lTrans[axis] );
+	Com_Memcpy( out, bind, sizeof( *out ) * numBones );
+	for ( i = 0; i < count; i++ ) {
+		if ( weights[i] <= 0 ) {
+			continue;
 		}
+		XModel_OffsetPose( bind, numBones, eval, anims[i], frames[i], next );
+		total += weights[i];
+		XModel_BlendPose( next, out, numBones, weights[i] / total );
+		Com_Memcpy( out, next, sizeof( *out ) * numBones );
 	}
-	XModel_ComputeWorldBones( bones, numBones );
+	XModel_ComputeWorldBones( out, numBones );
 }

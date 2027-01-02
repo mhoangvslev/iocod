@@ -418,6 +418,10 @@ typedef struct {
 } shaderStage_t;
 
 // tr_implicit.c
+qboolean R_IsShadowCasterModel( const char *name );
+unsigned R_ImplicitCutoutTest( const char *name );
+void R_ImplicitLightmapStages( shaderStage_t *stages, image_t *image, image_t *lightmap );
+qboolean R_ImplicitNameIsBlend( const char *name );
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex );
 void R_SkinStages( shaderStage_t *stages, const char *typeText );
 
@@ -771,6 +775,9 @@ typedef struct {
 
 	int			numPolys;
 	struct srfPoly_s	*polys;
+
+	int			numSmoke;
+	const smokeBlob_t	*smoke;
 
 	int			numDrawSurfs;
 	struct drawSurf_s	*drawSurfs;
@@ -2179,6 +2186,15 @@ void R_ColorStaticModel( const srfStaticModel_t *srf, int firstVert );
 void R_LoadSunFx( void );
 void R_ShutdownSunFx( void );
 void RB_SunFx( void );
+
+// volumetric smoke, tr_smoke.c
+#define MAX_SMOKE_BLOBS		2048
+#define MAX_SMOKE_CLOUDS	8
+qboolean R_SmokeSupported( void );
+image_t *R_SmokePicture( qhandle_t shader );
+qboolean RE_AddSmokeToScene( const smokeBlob_t *blob );
+void RB_DrawSmoke( void );
+void R_ShutdownSmoke( void );
 //void RB_InstantQuad2(vec4_t quadVerts[4], vec2_t texCoords[4], vec4_t color, shaderProgram_t *sp, vec2_t invTexRes);
 void RB_InstantQuad2(vec4_t quadVerts[4], vec2_t texCoords[4]);
 
@@ -2587,6 +2603,7 @@ typedef struct {
 	drawSurf_t	drawSurfs[MAX_DRAWSURFS];
 	dlight_t	dlights[MAX_DLIGHTS];
 	trRefEntity_t	entities[MAX_REFENTITIES];
+	smokeBlob_t	smoke[MAX_SMOKE_BLOBS];
 	srfPoly_t	*polys;//[MAX_POLYS];
 	polyVert_t	*polyVerts;//[MAX_POLYVERTS];
 	pshadow_t pshadows[MAX_CALC_PSHADOWS];

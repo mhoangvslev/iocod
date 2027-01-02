@@ -22,6 +22,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_weapons.c -- events and effects dealing with weapons
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_turret.h"
+#include "cg_tracer.h"
+#endif
 
 /*
 ==========================
@@ -1554,6 +1558,12 @@ void CG_NextWeapon_f( void ) {
 	if ( cg.snap->ps.pm_flags & PMF_FOLLOW ) {
 		return;
 	}
+#ifdef STANDALONE
+	if ( BG_TurretSeat( &cg.snap->ps ) ) {
+		trap_SendClientCommand( "vseat 1" );
+		return;
+	}
+#endif
 
 	cg.weaponSelectTime = cg.time;
 	original = cg.weaponSelect;
@@ -1590,6 +1600,12 @@ void CG_PrevWeapon_f( void ) {
 	if ( cg.snap->ps.pm_flags & PMF_FOLLOW ) {
 		return;
 	}
+#ifdef STANDALONE
+	if ( BG_TurretSeat( &cg.snap->ps ) ) {
+		trap_SendClientCommand( "vseat -1" );
+		return;
+	}
+#endif
 
 	cg.weaponSelectTime = cg.time;
 	original = cg.weaponSelect;
@@ -2092,15 +2108,64 @@ BULLETS
 */
 
 
+// a flat streak from start to finish, turned toward the eye
+static void CG_Streak( const vec3_t start, const vec3_t finish, float width ) {
+	vec3_t		forward, right;
+	polyVert_t	verts[4];
+	vec3_t		line;
+
+	VectorSubtract( finish, start, forward );
+	VectorNormalize( forward );
+
+	line[0] = DotProduct( forward, cg.refdef.viewaxis[1] );
+	line[1] = DotProduct( forward, cg.refdef.viewaxis[2] );
+
+	VectorScale( cg.refdef.viewaxis[1], line[1], right );
+	VectorMA( right, -line[0], cg.refdef.viewaxis[2], right );
+	VectorNormalize( right );
+
+	VectorMA( finish, width, right, verts[0].xyz );
+	verts[0].st[0] = 0;
+	verts[0].st[1] = 1;
+	verts[0].modulate[0] = 255;
+	verts[0].modulate[1] = 255;
+	verts[0].modulate[2] = 255;
+	verts[0].modulate[3] = 255;
+
+	VectorMA( finish, -width, right, verts[1].xyz );
+	verts[1].st[0] = 1;
+	verts[1].st[1] = 0;
+	verts[1].modulate[0] = 255;
+	verts[1].modulate[1] = 255;
+	verts[1].modulate[2] = 255;
+	verts[1].modulate[3] = 255;
+
+	VectorMA( start, -width, right, verts[2].xyz );
+	verts[2].st[0] = 1;
+	verts[2].st[1] = 1;
+	verts[2].modulate[0] = 255;
+	verts[2].modulate[1] = 255;
+	verts[2].modulate[2] = 255;
+	verts[2].modulate[3] = 255;
+
+	VectorMA( start, width, right, verts[3].xyz );
+	verts[3].st[0] = 0;
+	verts[3].st[1] = 0;
+	verts[3].modulate[0] = 255;
+	verts[3].modulate[1] = 255;
+	verts[3].modulate[2] = 255;
+	verts[3].modulate[3] = 255;
+
+	trap_R_AddPolyToScene( cgs.media.tracerShader, 4, verts );
+}
+
 /*
 ===============
 CG_Tracer
 ===============
 */
 void CG_Tracer( vec3_t source, vec3_t dest ) {
-	vec3_t		forward, right;
-	polyVert_t	verts[4];
-	vec3_t		line;
+	vec3_t		forward;
 	float		len, begin, end;
 	vec3_t		start, finish;
 	vec3_t		midpoint;
@@ -2121,46 +2186,7 @@ void CG_Tracer( vec3_t source, vec3_t dest ) {
 	VectorMA( source, begin, forward, start );
 	VectorMA( source, end, forward, finish );
 
-	line[0] = DotProduct( forward, cg.refdef.viewaxis[1] );
-	line[1] = DotProduct( forward, cg.refdef.viewaxis[2] );
-
-	VectorScale( cg.refdef.viewaxis[1], line[1], right );
-	VectorMA( right, -line[0], cg.refdef.viewaxis[2], right );
-	VectorNormalize( right );
-
-	VectorMA( finish, cg_tracerWidth.value, right, verts[0].xyz );
-	verts[0].st[0] = 0;
-	verts[0].st[1] = 1;
-	verts[0].modulate[0] = 255;
-	verts[0].modulate[1] = 255;
-	verts[0].modulate[2] = 255;
-	verts[0].modulate[3] = 255;
-
-	VectorMA( finish, -cg_tracerWidth.value, right, verts[1].xyz );
-	verts[1].st[0] = 1;
-	verts[1].st[1] = 0;
-	verts[1].modulate[0] = 255;
-	verts[1].modulate[1] = 255;
-	verts[1].modulate[2] = 255;
-	verts[1].modulate[3] = 255;
-
-	VectorMA( start, -cg_tracerWidth.value, right, verts[2].xyz );
-	verts[2].st[0] = 1;
-	verts[2].st[1] = 1;
-	verts[2].modulate[0] = 255;
-	verts[2].modulate[1] = 255;
-	verts[2].modulate[2] = 255;
-	verts[2].modulate[3] = 255;
-
-	VectorMA( start, cg_tracerWidth.value, right, verts[3].xyz );
-	verts[3].st[0] = 0;
-	verts[3].st[1] = 0;
-	verts[3].modulate[0] = 255;
-	verts[3].modulate[1] = 255;
-	verts[3].modulate[2] = 255;
-	verts[3].modulate[3] = 255;
-
-	trap_R_AddPolyToScene( cgs.media.tracerShader, 4, verts );
+	CG_Streak( start, finish, cg_tracerWidth.value );
 
 	midpoint[0] = ( start[0] + finish[0] ) * 0.5;
 	midpoint[1] = ( start[1] + finish[1] ) * 0.5;
@@ -2171,6 +2197,83 @@ void CG_Tracer( vec3_t source, vec3_t dest ) {
 
 }
 
+
+#ifdef STANDALONE
+#define	MAX_FLYING_TRACERS	64
+
+typedef struct {
+	vec3_t	muzzle, end;
+	int		time;
+	float	length, width;
+	qboolean	live;
+} flyingTracer_t;
+
+static flyingTracer_t	flyingTracers[MAX_FLYING_TRACERS];
+
+// A bullet hit somewhere: whoever it passes hears it, and by chance it is seen
+void CG_BulletTracer( const vec3_t muzzle, const vec3_t end, int shooter, int flags ) {
+	static int		next;
+	qboolean		heavy = ( flags & BULLET_HEAVY ) != 0;
+	float			chance = heavy ? cg_tracerChanceLmg.value : cg_tracerChance.value;
+	float			length = heavy ? cg_tracerLengthLmg.value : cg_tracerLength.value;
+	float			width = heavy ? cg_tracerWidthLmg.value : cg_tracerWidth.value;
+	vec3_t			from, to, at;
+	flyingTracer_t	*t;
+
+	if ( chance <= 0 ) {
+		return;
+	}
+	if ( CG_Whizby( muzzle, end, cg.refdef.vieworg, at ) ) {
+		trap_S_PlayAlias( "whizby", at, ENTITYNUM_WORLD );
+	}
+	if ( random() >= chance ) {
+		return;
+	}
+
+	// the muzzle sent is the eye: the gun is below it, and to the right
+	VectorCopy( muzzle, from );
+	if ( shooter == cg.predictedPlayerState.clientNum && !cg.renderingThirdPerson ) {
+		VectorMA( from, -4, cg.refdef.viewaxis[1], from );
+		VectorMA( from, -4, cg.refdef.viewaxis[2], from );
+	} else {
+		from[2] -= 8;
+	}
+
+	if ( flags & BULLET_FLESH ) {
+		if ( CG_FleshStreak( from, end, length, random(), at, to ) ) {
+			CG_Streak( at, to, width );
+		}
+		return;
+	}
+
+	t = &flyingTracers[next++ % MAX_FLYING_TRACERS];
+	VectorCopy( from, t->muzzle );
+	VectorCopy( end, t->end );
+	t->time = cg.time;
+	t->length = length;
+	t->width = width;
+	t->live = qtrue;
+}
+
+void CG_AddFlyingTracers( void ) {
+	vec3_t	from, to;
+	int		i;
+
+	for ( i = 0; i < MAX_FLYING_TRACERS; i++ ) {
+		flyingTracer_t *t = &flyingTracers[i];
+
+		if ( !t->live ) {
+			continue;
+		}
+		if ( CG_TracerSegment( t->muzzle, t->end, t->length, cg_tracerSpeed.value,
+				cg.time - t->time, from, to ) ) {
+			CG_Streak( from, to, t->width );
+		} else {
+			t->live = qfalse;
+		}
+	}
+}
+#endif
 
 /*
 ======================

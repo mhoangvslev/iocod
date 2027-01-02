@@ -1216,7 +1216,6 @@ void CL_ShutdownAll(qboolean shutdownRef)
 	S_DisableSounds();
 #ifdef STANDALONE
 	CL_WeaponCod1_Shutdown();
-	CL_CharacterCod1_Shutdown();
 #endif
 	// shutdown CGame
 	CL_ShutdownCGame();
@@ -3781,7 +3780,6 @@ void CL_Init( void ) {
 #endif
 #ifdef STANDALONE
 	CL_WeaponCod1_Init();
-	CL_CharacterCod1_Init();
 #endif
 	if( !com_dedicated->integer ) {
 		Cmd_AddCommand ("sayto", CL_Sayto_f );

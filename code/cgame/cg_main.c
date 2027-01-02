@@ -137,6 +137,7 @@ vmCvar_t	cg_noPlayerAnims;
 vmCvar_t	cg_showmiss;
 vmCvar_t	cg_footsteps;
 vmCvar_t	cg_addMarks;
+vmCvar_t	cg_volumetricSmoke;
 vmCvar_t	cg_brassTime;
 vmCvar_t	cg_viewsize;
 vmCvar_t	cg_drawGun;
@@ -147,6 +148,12 @@ vmCvar_t	cg_gun_z;
 vmCvar_t	cg_tracerChance;
 vmCvar_t	cg_tracerWidth;
 vmCvar_t	cg_tracerLength;
+#ifdef STANDALONE
+vmCvar_t	cg_tracerChanceLmg;
+vmCvar_t	cg_tracerWidthLmg;
+vmCvar_t	cg_tracerLengthLmg;
+vmCvar_t	cg_tracerSpeed;
+#endif
 vmCvar_t	cg_autoswitch;
 vmCvar_t	cg_ignore;
 vmCvar_t	cg_simpleItems;
@@ -231,7 +238,11 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_fov, "cg_fov", "90", CVAR_ARCHIVE },
 #endif
 	{ &cg_viewsize, "cg_viewsize", "100", CVAR_ARCHIVE },
+#ifdef STANDALONE
+	{ &cg_shadows, "cg_shadows", "0", CVAR_ARCHIVE | CVAR_CHEAT },
+#else
 	{ &cg_shadows, "cg_shadows", "1", CVAR_ARCHIVE  },
+#endif
 	{ &cg_gibs, "cg_gibs", "1", CVAR_ARCHIVE  },
 	{ &cg_draw2D, "cg_draw2D", "1", CVAR_ARCHIVE  },
 	{ &cg_drawStatus, "cg_drawStatus", "1", CVAR_ARCHIVE  },
@@ -252,6 +263,7 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_brassTime, "cg_brassTime", "2500", CVAR_ARCHIVE },
 	{ &cg_simpleItems, "cg_simpleItems", "0", CVAR_ARCHIVE },
 	{ &cg_addMarks, "cg_marks", "1", CVAR_ARCHIVE },
+	{ &cg_volumetricSmoke, "cg_volumetricSmoke", "0", CVAR_ARCHIVE },
 	{ &cg_lagometer, "cg_lagometer", "1", CVAR_ARCHIVE },
 	{ &cg_railTrailTime, "cg_railTrailTime", "400", CVAR_ARCHIVE  },
 	{ &cg_gun_x, "cg_gunX", "0", CVAR_CHEAT },
@@ -280,9 +292,22 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_showmiss, "cg_showmiss", "0", 0 },
 	{ &cg_footsteps, "cg_footsteps", "1", CVAR_CHEAT },
 	{ &cg_tracerChance, "cg_tracerchance", "0.4", CVAR_CHEAT },
+#ifdef STANDALONE
+	{ &cg_tracerWidth, "cg_tracerwidth", "0.8", CVAR_CHEAT },
+	{ &cg_tracerLength, "cg_tracerlength", "160", CVAR_CHEAT },
+	{ &cg_tracerChanceLmg, "cg_tracerchancelmg", "0.7", CVAR_CHEAT },
+	{ &cg_tracerWidthLmg, "cg_tracerwidthlmg", "1.6", CVAR_CHEAT },
+	{ &cg_tracerLengthLmg, "cg_tracerlengthlmg", "220", CVAR_CHEAT },
+	{ &cg_tracerSpeed, "cg_tracerSpeed", "4500", CVAR_CHEAT },
+#else
 	{ &cg_tracerWidth, "cg_tracerwidth", "1", CVAR_CHEAT },
 	{ &cg_tracerLength, "cg_tracerlength", "100", CVAR_CHEAT },
+#endif
+#ifdef STANDALONE
+	{ &cg_thirdPersonRange, "cg_thirdPersonRange", "120", CVAR_CHEAT },	// retail
+#else
 	{ &cg_thirdPersonRange, "cg_thirdPersonRange", "40", CVAR_CHEAT },
+#endif
 	{ &cg_thirdPersonAngle, "cg_thirdPersonAngle", "0", CVAR_CHEAT },
 	{ &cg_thirdPerson, "cg_thirdPerson", "0", 0 },
 	{ &cg_teamChatTime, "cg_teamChatTime", "3000", CVAR_ARCHIVE  },

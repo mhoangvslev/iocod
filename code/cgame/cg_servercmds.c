@@ -1211,6 +1211,18 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+#ifdef STANDALONE
+	// what the weapon looked at offers: hint <icon> <wide> <message>
+	if ( !strcmp( cmd, "hint" ) ) {
+		const char	*icon = CG_Argv( 1 );
+
+		cg.pickupHintIcon = icon[0] ? trap_R_RegisterShaderNoMip( icon ) : 0;
+		cg.pickupHintWide = atoi( CG_Argv( 2 ) );
+		CG_FormatScriptMessage( CG_Argv( 3 ), cg.pickupHint, sizeof( cg.pickupHint ) );
+		return;
+	}
+#endif
+
 	if ( !strcmp( cmd, "cp" ) ) {
 		CG_CenterPrint( CG_Argv(1), SCREEN_HEIGHT * 0.30, BIGCHAR_WIDTH );
 		return;

@@ -4,7 +4,7 @@ Mainly `code/game/bg_pmove.c`. Source comments cite the CoD1 Linux game library,
 
 ## What is added
 - **Tuning:** acceleration 9, friction 5.5, crouch and prone speeds. Player heights 72, 48, 20; eyes 60, 40, 11; origin at the feet.
-- **Stances:** stand, crouch, prone, with smoothed eye height.
+- **Stances:** stand, crouch, prone. The eyes move between them along retail's curves, read from the retail modules by disassembly (`BG_ViewHeightStep`, `tests/test_view_height.c`): 200 ms between standing and crouching, 400 ms between crouching and prone (dipping to 15 and back to 18 on the way down), and standing to prone is one after the other. Changing one's mind half way goes back from the same share of the way. The hull changes at once. Where the eyes are between two stances is kept in a player state stat, so that prediction repeats it. Retail moves a dead view at 180 units a second instead; not done.
 - **Stairs** (retail UO 1.51, from the binaries): a move on the ground that changes height raises one step event, up or down. The view catches up in 100 ms, the player loses speed on the step and the walk cycle is hurried.
 - **Walk cycle and view bob** (retail UO 1.51): the cycle follows speed, stance and direction. The camera moves up, down and sideways and does not tilt.
   Numbers and source: [stairs-and-view-bob.md](stairs-and-view-bob.md).
@@ -47,7 +47,7 @@ From stock `ui_mp/hud.menu`, the sound aliases and `uo_cgame_mp_x86.dll`, read a
 
 Only your own sprint sounds different: other players' entity states do not say they sprint. Retail also asks for a breath on each step below half, with an effect that was not worked out, and names a `sprint_breath_last` that has no alias and is never played.
 
-Not done: the weapon's side (lowering it with `sprintMove*`, no firing or reload, widest spread), the 1 s flash of the stance figure on crouching and going prone, `gear_rattle` when walking and running, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
+Not done: the weapon's side (no firing or reload, widest spread; the gun's lowered pose is done, see `stairs-and-view-bob.md`), the 1 s flash of the stance figure on crouching and going prone, `gear_rattle` when walking and running, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
 
 ## Steep banks
 
