@@ -6,6 +6,8 @@
 
 Not done: `pingPlayer` (the sender does not flash on the compass), the icon over the sender's head, `mp_quickmap`, and retail's letting the mouse keep turning while the menu is up (`cl_bypassMouseInput`). How retail draws the menu and the chat line has not been compared.
 
+These menus have no `onESC` script and their footer says "Esc. Exit", so Escape closes a menu that has number keys and no `onESC`.
+
 ## Client (`code/client`)
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, ammo counts, and the hip fire reticle from the weapon file's `reticle*` keys.
   - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.

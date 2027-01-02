@@ -2863,6 +2863,10 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 				itemDef_t it;
 		    it.parent = menu;
 		    Item_RunScript(&it, menu->onESC);
+			} else if (!g_waitingForKey && menu->numExecKeys) {
+				// CoD's number key menus, such as quick chat, have no onESC
+				// and say "Esc. Exit"
+				Menus_CloseByName(menu->window.name);
 			}
 			break;
 		case K_TAB:
