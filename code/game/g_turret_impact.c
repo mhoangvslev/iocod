@@ -10,8 +10,8 @@
 
 #define	TURRET_IMPACT_RANGE	10000.0f
 
-qboolean G_TurretImpact( gentity_t *gunner, const char *weaponClass, const vec3_t flash,
-		const vec3_t angles, vec3_t end ) {
+int G_TurretImpact( gentity_t *gunner, const char *weaponClass, const vec3_t flash,
+		const vec3_t angles, vec3_t end, int *surfaceFlags ) {
 	vec3_t	start, forward;
 	trace_t	tr;
 
@@ -19,16 +19,18 @@ qboolean G_TurretImpact( gentity_t *gunner, const char *weaponClass, const vec3_
 	AngleVectors( angles, forward, NULL, NULL );
 	VectorMA( start, TURRET_IMPACT_RANGE, forward, end );
 	G_BulletTrace( &tr, start, end, gunner );
+	*surfaceFlags = 0;
 	if ( tr.fraction >= 1.0f ) {
-		return qfalse;
+		return ENTITYNUM_NONE;
 	}
 	VectorCopy( tr.endpos, end );
+	*surfaceFlags = tr.surfaceFlags;
 	// hits on players are shown where the damage is done
 	if ( tr.entityNum < MAX_CLIENTS ) {
-		return qtrue;
+		return tr.entityNum;
 	}
 	G_FxBulletImpact( weaponClass, tr.endpos, tr.plane.normal, tr.surfaceFlags );
-	return qfalse;
+	return ENTITYNUM_NONE;
 }
 
 #endif // STANDALONE

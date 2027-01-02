@@ -29,4 +29,11 @@ const char *BG_SurfaceName( int surfaceFlags );
 // the alias to play instead of a blast's that a surface does not have
 qboolean BG_BlastFallback( char *out, int size, const char *alias );
 
+// what an EV_BULLET says of its hit, with BULLET_HEAVY still to be added by
+// the caller; ammoType is the weapon file's
+int BG_BulletImpactParm( const char *ammoType, int rifleBullet, int surfaceFlags,
+	qboolean flesh );
+// the sound of that hit, as the player hit hears it if "victim". qfalse: silent
+qboolean BG_BulletImpactAlias( char *out, int size, int parm, qboolean victim );
+
 #endif

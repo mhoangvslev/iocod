@@ -1,4 +1,6 @@
 #include "bg_impacts.h"
+#include "surfaceflags.h"
+#include "../game/bg_public.h"
 
 // bits 20 to 24 of surfaceFlags, from 1 up
 static const char *surfaceNames[] = {
@@ -113,5 +115,49 @@ qboolean BG_BlastFallback( char *out, int size, const char *alias ) {
 		return qfalse;
 	}
 	Com_sprintf( out, size, "%.*s_explode_default", (int)( surface - alias ), alias );
+	return qtrue;
+}
+
+// above BULLET_HEAVY and BULLET_FLESH: one bit of size, five of surface
+#define IMPACT_LARGE	4
+#define IMPACT_SHIFT	3
+#define IMPACT_SILENT	31
+
+int BG_BulletImpactParm( const char *ammoType, int rifleBullet, int surfaceFlags,
+		qboolean flesh ) {
+	int	parm = !Q_stricmp( ammoType, "smg" ) || !Q_stricmp( ammoType, "pistol" ) ?
+		0 : IMPACT_LARGE;
+
+	// a player is always flesh, which leaves the surface free for what the
+	// one hit hears
+	if ( flesh ) {
+		return parm | BULLET_FLESH | ( ( rifleBullet != 0 ) << IMPACT_SHIFT );
+	}
+	if ( surfaceFlags & ( SURF_SKY | SURF_NOIMPACT ) ) {
+		return parm | ( IMPACT_SILENT << IMPACT_SHIFT );
+	}
+	return parm | ( ( ( surfaceFlags >> 20 ) & 31 ) << IMPACT_SHIFT );
+}
+
+qboolean BG_BulletImpactAlias( char *out, int size, int parm, qboolean victim ) {
+	int			surface = ( parm >> IMPACT_SHIFT ) & 31;
+	qboolean	large = ( parm & IMPACT_LARGE ) != 0;
+	const char	*name;
+
+	if ( parm & BULLET_FLESH ) {
+		if ( victim ) {
+			large = surface != 0;
+		}
+		name = "flesh";
+	} else if ( surface == IMPACT_SILENT ) {
+		return qfalse;
+	} else {
+		name = BG_SurfaceName( surface << 20 );
+		// as the stock sound tables spell it
+		if ( !strcmp( name, "asphalt" ) ) {
+			name = "asphault";
+		}
+	}
+	Com_sprintf( out, size, "bullet_%s_%s", large ? "large" : "small", name );
 	return qtrue;
 }

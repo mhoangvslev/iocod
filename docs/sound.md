@@ -111,3 +111,7 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 - The menus' aliases are not loaded.
 - Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.
 - Subtitles and reverb presets (`eagle/*.eal`) are not read.
+
+## Bullet impacts
+The effect files of a hit have no sound; the client plays `bullet_small_<surface>` or `bullet_large_<surface>` where each bullet lands, its own shooter included. The weapon file's `ammoType` picks the size (`smg` and `pistol` are small). The surface is the map's, with asphalt spelled `asphault` as the stock tables have it. A player hit sounds `bullet_<size>_flesh`; the one hit takes the size from `rifleBullet` instead. World impacts are not heard past 700 units. Read from the retail modules and sound tables, not compared by ear. Not done: the one hit is still drawn the flesh effect, which retail leaves out.
+
