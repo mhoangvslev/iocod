@@ -170,6 +170,13 @@ static int AnimTime( const char *name ) {
 		anims[handle - 1].anim->framerate );
 }
 
+static float MoveSpeed( const char *name ) {
+	int				handle = HitAnim( name );
+	const xaAnim_t	*anim = handle ? anims[handle - 1].anim : NULL;
+
+	return anim ? BG_PlayerAnimSpeed( anim->distance, anim->numFrames, anim->framerate ) : 0.0f;
+}
+
 static void EvalAnim( int handle, float frame, xmBone_t *bones, int numBones ) {
 	if ( handle > 0 && handle <= numAnims && anims[handle - 1].anim ) {
 		XAnim_Eval( anims[handle - 1].anim, frame, bones, numBones );
@@ -185,6 +192,17 @@ static int AnimFrame( const char *name, int start, qboolean loop, float *frame )
 			anims[handle - 1].anim->framerate );
 	}
 	return handle;
+}
+
+// a part of the pose, with what it is crossfading from, as cgame draws it
+static void PosePart( const char *name, int start, qboolean loop, const char *from,
+		int fromAt, qboolean fromLoop, float blend, xmPosePart_t *part ) {
+	memset( part, 0, sizeof( *part ) );
+	part->anim = AnimFrame( name, start, loop, &part->frame );
+	part->blend = blend;
+	if ( blend < 1.0f && from ) {
+		part->from = AnimFrame( from, level.time - fromAt, fromLoop, &part->fromFrame );
+	}
 }
 
 static qboolean IsTarget( const gentity_t *ent ) {
@@ -204,6 +222,7 @@ void G_HitboxEvent( const gentity_t *ent, int event ) {
 
 void G_HitboxFrame( void ) {
 	playerAnimInput_t	in;
+	playerAnimPose_t	pose;
 	int					i;
 
 	if ( !animScriptRead ) {
@@ -239,10 +258,15 @@ void G_HitboxFrame( void ) {
 		in.weapon = p->character.weapon;
 		in.weaponClass = p->character.weaponClass;
 		BG_PlayerAnimTrack( &animScript, &p->track, &in, level.time );
+		BG_PlayerAnimTurn( &p->track, &in, ent->s.apos.trBase[PITCH], level.time );
 		if ( p->action != PAA_NONE ) {
 			BG_PlayerAnimAction( &animScript, &p->track, p->action, level.time );
 			p->action = PAA_NONE;
 		}
+		// every frame, as the animations move on whether or not anyone shoots
+		BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
+		BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
+		BG_PlayerAnimBlend( &p->track, &pose, level.time, MoveSpeed );
 	}
 }
 
@@ -257,17 +281,25 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 	static xmBone_t		posed[XMODEL_MAX_BONES], part[XMODEL_MAX_BONES];
 	static char			name[64];
 	vec3_t				ends[2], angles, forward, right, up, offset;
-	float				legsFrame, torsoFrame;
-	int					legs, torso, i;
+	xmPosePart_t		legs, torso;
+	playerAnimBones_t	turn;
+	int					i;
 
 	BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
-	legs = AnimFrame( pose.legs, pose.legsStart, pose.legsLoop, &legsFrame );
-	torso = AnimFrame( pose.torso, pose.torsoStart, pose.torsoLoop, &torsoFrame );
-	XModel_PlayerPose( body->bones, body->numBones, EvalAnim, legs, legsFrame, torso, torsoFrame,
-		posed );
+	BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
+	BG_PlayerAnimBlend( &p->track, &pose, level.time, MoveSpeed );
+	PosePart( pose.legs, pose.legsStart, pose.legsLoop, pose.fromLegs, pose.fromLegsTime,
+		pose.fromLegsLoop, pose.legsBlend, &legs );
+	PosePart( pose.torso, pose.torsoStart, pose.torsoLoop, pose.fromTorso, pose.fromTorsoTime,
+		pose.fromTorsoLoop, pose.torsoBlend, &torso );
+	XModel_BlendedPlayerPose( body->bones, body->numBones, EvalAnim, &legs, &torso, posed );
+	// bent toward the aim, as it is drawn
+	BG_PlayerAnimBones( &p->track, ent->s.eFlags, ent->s.apos.trBase[YAW],
+		ent->s.apos.trBase[PITCH], &turn );
+	XModel_PlayerTurn( posed, body->numBones, &turn );
 
 	VectorClear( angles );
-	angles[YAW] = ent->s.apos.trBase[YAW];
+	angles[YAW] = p->track.legsYaw;
 	AngleVectors( angles, forward, right, up );
 	for ( i = 0; i < 2; i++ ) {
 		VectorSubtract( i ? end : start, ent->r.currentOrigin, offset );

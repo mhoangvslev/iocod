@@ -51,6 +51,8 @@ iocod_test(vehicle_eye ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c)
 iocod_test(vehicle_gun ${SOURCE_DIR}/game/g_vehicle_gun.c ${SOURCE_DIR}/game/g_vehicle_def.c
     ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
 target_compile_definitions(test_vehicle_gun PRIVATE QAGAME)
+iocod_test(place ${SOURCE_DIR}/game/g_place.c)
+target_compile_definitions(test_place PRIVATE QAGAME)
 iocod_test(vehicle_ground ${SOURCE_DIR}/game/g_vehicle_ground.c ${SOURCE_DIR}/qcommon/xmodel_file.c
     ${SOURCE_DIR}/qcommon/xpose.c)
 target_compile_definitions(test_vehicle_ground PRIVATE QAGAME)

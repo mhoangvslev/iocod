@@ -66,6 +66,18 @@ typedef struct {
 	byte		modulate[4];
 } polyVert_t;
 
+// one particle of a cloud of volumetric smoke
+typedef struct {
+	int			cloud;		// particles of the same cloud are drawn as one volume
+	vec3_t		origin;
+	float		radius;
+	float		alpha;		// how much of what is behind its middle it hides, 0 to 1
+	vec3_t		rgb;
+	// the sprite it would be drawn as
+	qhandle_t	shader;
+	float		rotation;	// degrees
+} smokeBlob_t;
+
 typedef struct poly_s {
 	qhandle_t			hShader;
 	int					numVerts;

@@ -75,7 +75,6 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/client/cl_weapon_cod1.c
         ${SOURCE_DIR}/client/cl_reloadsound.c
         ${SOURCE_DIR}/client/cl_soundalias.c
-        ${SOURCE_DIR}/client/cl_character_cod1.c
         ${GSC_SOURCES}
     )
 

@@ -314,9 +314,8 @@ void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
    the bind pose.
    =========================================================================== */
 
-void R_UpdatePlayerPose( qhandle_t modelHandle,
-                         qhandle_t legsAnimHandle, float legsFrame,
-                         qhandle_t torsoAnimHandle, float torsoFrame )
+void R_UpdatePlayerPose( qhandle_t modelHandle, const xmPosePart_t *legs,
+                         const xmPosePart_t *torso, const xmTurn_t *turn )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -327,8 +326,11 @@ void R_UpdatePlayerPose( qhandle_t modelHandle,
 
     numBones = s_bindCount[idx];
 
-    XModel_PlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legsAnimHandle, legsFrame,
-                       torsoAnimHandle, torsoFrame, workBones );
+    XModel_BlendedPlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legs, torso,
+                              workBones );
+    if ( turn ) {
+        XModel_PlayerTurn( workBones, numBones, turn );
+    }
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
 }
@@ -487,6 +489,13 @@ int R_XAnimFramerate( qhandle_t h )
     int idx = (int)h - 1;
     if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return 30;
     return s_animTable[idx]->framerate;
+}
+
+float R_XAnimDistance( qhandle_t h )
+{
+    int idx = (int)h - 1;
+    if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return 0.0f;
+    return s_animTable[idx]->distance;
 }
 
 /* ===========================================================================

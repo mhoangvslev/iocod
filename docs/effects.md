@@ -21,13 +21,15 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 
 ## How a particle behaves
 
-`code/cgame/cg_fxsim.c` (tests in `tests/test_fxsim.c`). None of this has been compared with retail yet; each line is a reading of the file format that a side by side capture can correct.
+`code/cgame/cg_fxsim.c` (tests in `tests/test_fxsim.c`). Apart from the two brightness rules, none of this has been compared with retail yet; each line is a reading of the file format that a side by side capture can correct.
 
 - `origin`, `velocity` and `acceleration` are in effect space, x along the effect's direction. `absoluteVel` and `absoluteAccel` put them in world space.
 - `gravity` is added to the acceleration along world z, so negative values fall.
 - `orgOnSphere` and `orgOnCylinder` move the start by `radius` (and `height`) at random.
 - `linear` goes from `start` to `end` over the life. `nonlinear` holds `start` until `parm` percent of the life. `clamp` reaches `end` at `parm` percent and holds it. `wave` and `random` are treated as `linear`. Without a flag the value stays at `start`.
 - `evenDistribution` spaces the delays of one play evenly over the `delay` range, the first at its start.
+- Without the `useAlpha` flag a sprite or tail's colour is multiplied by its `alpha`. Most such shaders are added to the picture (`blendfunc add`), where vertex alpha does nothing, so the flash sprites would otherwise never fade.
+- A `Light`'s colour is drawn at a quarter. Measured on the `mp_foy` MG42 flash over snow (same spot and view as retail, brightness 0 to 255 beside the gun while firing): retail 180 to 205, iocod 221 to 243 before, 189 to 212 with the light at a quarter and the sprites fading. Only that light was measured; explosions have not been compared.
 - Defaults when a key is missing: one particle, 50 ms, white, opaque, size 1, `end` equal to `start`.
 
 ## From a script to the screen
@@ -71,6 +73,28 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 
 - A bullet plays `bullet_<weaponClass>_normal` from the impact tables where it hits (`G_FxBulletImpact`, `tests/test_script_fx.c`), through the same event as `playfx`. Multiplayer weapon files have no key that names the type: the mapping from class is inferred from the names, and `turret` is taken as `hmg` without evidence.
 - Not done: the `_reflect` rows (empty for most surfaces), other players' muzzle flashes, and shell ejection, which belongs on the `tag_brass` bone.
+
+## Lit smoke
+
+`cg_volumetricSmoke 1` draws the cloud of a smoke grenade lit and soft edged. It is off by default, and retail has nothing like it.
+
+- The puffs are the same particles with the same pictures, so the billows and what the cloud hides are those of the sprites. The puffs are the alpha blended particles, 16 units or more, of an effect whose file name holds `grenadesmoke` (`FX_IsSmokeCloudPuff`).
+- Each frame the renderer pours the puffs of a cloud into a 32x32x24 grid (`renderercommon/tr_smokegrid.c`, `tests/test_smoke_grid.c`). Each pixel of a puff is shaded by how much of the grid lies between it and the sun, and by its height in the cloud (`renderergl2/tr_smoke.c`). There is no shadow from buildings and no light from lamps.
+- A puff fades out over the last 24 units (half its radius if less) before a surface or the eye, where a sprite is cut off straight. So it hides less than a sprite just there. It never shows through a wall.
+- A ray marched volume with noise was tried first and dropped: it read as smooth fog without the billows, and hid much less than the sprites in the first seconds.
+- Needs OpenGL 3.0. It falls back to the sprites on OpenGL ES, without framebuffer objects, with a multisampled window drawn into directly, for a puff whose shader has no picture, and for a ninth cloud in one view.
+- Clouds are drawn after everything else in the world, so a sprite effect inside or in front of a cloud is covered by it. Map fog is not applied to them. Only the first stage of a puff's shader is drawn.
+- The stock puff pictures (`smk_p_*_wht_*`), middle half: alpha 0.82 to 0.90 (`top`) and 0.58 to 0.65 (`none`), grey 0.48 to 0.57. The grid takes 0.6 of a particle's alpha.
+- The grenade's effect (`grenadesmoke_generic.efx`): embers (no `useAlpha`), one sound and six `FxRunner`s whose 62 alpha blended particles are the puffs. The largest grow to 400 units and live 20 s.
+
+### Later: smoke that fills the space
+
+Noted for later, not built. Counter-Strike 2's smoke is the model: a grid of small cubes that spreads through the open space, so walls shape it and it flows through doorways, with billows that shade each other. Here the grid only shades the sprites, and neither it nor they know about walls.
+
+- Shape: flood the grid outward from the grenade, stopped by the map's collision.
+- The server (for what bots and players can see) and each client would run the same fill on the same map from the grenade's position, which is already sent. That should need no protocol change, which is untested. Holes made by bullets and blasts, and moving doors, would need more.
+- Look: ray march the cubes with finer noise than the first attempt had.
+- It changes where smoke blocks sight compared with retail, so it would be a server setting, off by default, the same for everyone in a match.
 
 ## Marks
 

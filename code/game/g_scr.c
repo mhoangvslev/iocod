@@ -34,6 +34,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_place.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "g_turret.h"
 #include "g_weaponslot.h"
@@ -226,7 +227,7 @@ static void G_Scr_NormalizePathSlashes( char *path )
 /*
 Reads a .gsc source file using the game module's file traps.
 The filename received from the GSC library has no extension; we append
-".gsc" automatically (same convention as cl_character_cod1.c).
+".gsc" automatically.
 Memory is malloc'd and tracked for batch-free after gsc_link().
 */
 static const char *G_Scr_ReadFile( void *ctx, const char *filename, int *status )
@@ -1822,7 +1823,7 @@ static int GScr_Meth_Spawn( gsc_Context *ctx )
              gsc_get_type( ctx, 1 ) == GSC_TYPE_VECTOR ) {
             gsc_get_vec3( ctx, 0, spawnOrigin );
             gsc_get_vec3( ctx, 1, spawnAngles );
-            TeleportPlayer( ent, spawnOrigin, spawnAngles );
+            G_PlacePlayer( ent, spawnOrigin, spawnAngles );
         }
     }
     return 0;

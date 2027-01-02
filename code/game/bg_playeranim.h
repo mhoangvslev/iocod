@@ -4,6 +4,8 @@
 #ifndef BG_PLAYERANIM_H
 #define BG_PLAYERANIM_H
 
+#include "../qcommon/xpose.h"
+
 // the script's movement types, then the events read from it
 typedef enum {
 	PAL_IDLE,
@@ -99,6 +101,8 @@ qboolean	BG_PlayerAnimSelect( const playerAnimScript_t *script, int list,
 // and to the right of the way the player faces
 void		BG_PlayerAnimMovement( int eFlags, float forward, float right, playerAnimState_t *state );
 
+typedef xmTurn_t playerAnimBones_t;
+
 // what a player does with their weapon; the server says when
 typedef enum {
 	PAA_NONE,
@@ -135,6 +139,25 @@ typedef struct {
 	int					actionTime;
 	int					meleeCount;
 	playerAnimChoice_t	actionChoice;
+	// where the looping animations have got to, which depends on the speed
+	float				speed;		// units a second
+	int					paceTime;
+	double				legsClock, torsoClock;	// msec of animation played
+	// the crossfade from one animation to the next
+	int					stance;		// EF_CROUCHING and EF_PRONE
+	int					blendStance;	// at the last crossfade
+	int					stanceTime;	// when it last changed, 0 if never
+	int					blendTime;	// of the last call
+	// which way the legs and the chest face, which follow the view
+	int					turnTime;
+	float				legsYaw, torsoYaw, torsoPitch;
+	qboolean			legsSwinging, torsoSwinging, pitchSwinging;
+	struct {
+		const char	*name, *from;
+		int			at, fromAt;		// msec into the animation
+		qboolean	loop, fromLoop;
+		int			start, length;	// of the crossfade, msec
+	} blend[2];						// legs, torso
 } playerAnimTrack_t;
 
 // the animations to pose a skeleton with
@@ -142,6 +165,11 @@ typedef struct {
 	const char	*legs, *torso;
 	int			legsStart, torsoStart;	// msec
 	qboolean	legsLoop, torsoLoop;	// else held on the last frame
+	// what each is crossfading from, where it had got to, and how far along
+	const char	*fromLegs, *fromTorso;
+	int			fromLegsTime, fromTorsoTime;	// msec into the animation
+	qboolean	fromLegsLoop, fromTorsoLoop;
+	float		legsBlend, torsoBlend;			// 1 when done
 } playerAnimPose_t;
 
 // follows a live player: movement on the ground, jumps and landings
@@ -159,6 +187,32 @@ void		BG_PlayerAnimAction( const playerAnimScript_t *script, playerAnimTrack_t *
 // what to pose a tracked player with; animTime gives an animation's length in msec
 void		BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
 				int time, int (*animTime)( const char *name ), playerAnimPose_t *pose );
+
+// Plays the looping animations of a pose as fast as the player moves: moves
+// their starts so that BG_PlayerAnimFrame gives the frame.  Call after
+// BG_PlayerAnimPose; moveSpeed gives the speed an animation was made for.
+void		BG_PlayerAnimPace( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
+				float (*moveSpeed)( const char *name ) );
+
+// Crossfades a pose from the animations last given, over the times retail
+// takes.  Call after BG_PlayerAnimPace for the same time.
+void		BG_PlayerAnimBlend( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
+				float (*moveSpeed)( const char *name ) );
+
+// the speed of an animation which travels distance in numFrames, 0 if it does not
+float		BG_PlayerAnimSpeed( float distance, int numFrames, int frameRate );
+
+// the playback rate for a player at speed, as retail's
+float		BG_PlayerAnimRate( float speed, float animSpeed );
+
+// Swings the legs, the chest and its pitch after the view, as retail does.
+// Call after BG_PlayerAnimTrack for the same time.
+void		BG_PlayerAnimTurn( playerAnimTrack_t *track, const playerAnimInput_t *in,
+				float pitch, int time );
+
+// how far each bone of the posed player turns from the legs' yaw to the aim
+void		BG_PlayerAnimBones( const playerAnimTrack_t *track, int eFlags, float yaw,
+				float pitch, playerAnimBones_t *bones );
 
 // an animation's length in msec, 0 for a single pose
 int			BG_PlayerAnimLength( int numFrames, int frameRate );

@@ -2,6 +2,7 @@
 // (CS_CHARACTERS): the body, posed as mp/playeranim.script says for what the
 // player is doing, and the head, gear and weapon skinned on that pose.
 #include "cg_local.h"
+#include "cg_ownbody.h"
 
 #ifdef STANDALONE
 
@@ -190,30 +191,51 @@ static int CG_AnimTime( const char *name ) {
 	return BG_PlayerAnimLength( trap_R_XAnimNumFrames( anim ), trap_R_XAnimFramerate( anim ) );
 }
 
-// an animation and its frame, since start; looping or held on the last frame
-static qhandle_t CG_AnimFrame( const char *name, int start, qboolean loop, float *frame ) {
+// the speed an animation was made for, from how far it travels
+static float CG_MoveSpeed( const char *name ) {
 	qhandle_t	anim = trap_R_RegisterXAnim( name );
 
-	*frame = BG_PlayerAnimFrame( cg.time, start, loop, trap_R_XAnimNumFrames( anim ),
+	return BG_PlayerAnimSpeed( trap_R_XAnimDistance( anim ), trap_R_XAnimNumFrames( anim ),
+		trap_R_XAnimFramerate( anim ) );
+}
+
+// an animation and its frame, msec into it; looping or held on the last frame
+static qhandle_t CG_AnimFrame( const char *name, int at, qboolean loop, float *frame ) {
+	qhandle_t	anim = trap_R_RegisterXAnim( name );
+
+	*frame = BG_PlayerAnimFrame( at, 0, loop, trap_R_XAnimNumFrames( anim ),
 		trap_R_XAnimFramerate( anim ) );
 	return anim;
 }
 
+// a part of the pose, with what it is crossfading from
+static void CG_PosePart( const char *name, int start, qboolean loop, const char *from,
+		int fromAt, qboolean fromLoop, float blend, xmPosePart_t *part ) {
+	memset( part, 0, sizeof( *part ) );
+	part->anim = CG_AnimFrame( name, cg.time - start, loop, &part->frame );
+	part->blend = blend;
+	if ( blend < 1.0f && from ) {
+		// held where it had got to
+		part->from = CG_AnimFrame( from, fromAt, fromLoop, &part->fromFrame );
+	}
+}
+
+// yaw is the way the legs face; turn bends the bones from there to the aim
 static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
-		const char *legs, int legsStart, qboolean legsLoop,
-		const char *torso, int torsoStart, qboolean torsoLoop ) {
-	refEntity_t	ent;
-	vec3_t		angles;
-	qhandle_t	legsAnim, torsoAnim;
-	float		legsFrame, torsoFrame;
-	int			i;
+		const playerAnimPose_t *pose, float yaw, const playerAnimBones_t *turn ) {
+	refEntity_t		ent;
+	vec3_t			angles;
+	xmPosePart_t	legs, torso;
+	int				i;
 
 	if ( !m->character.numParts || !m->models[0] ) {
 		return;
 	}
-	legsAnim = CG_AnimFrame( legs, legsStart, legsLoop, &legsFrame );
-	torsoAnim = CG_AnimFrame( torso, torsoStart, torsoLoop, &torsoFrame );
-	trap_R_UpdateXModelPose( m->models[0], legsAnim, legsFrame, torsoAnim, torsoFrame );
+	CG_PosePart( pose->legs, pose->legsStart, pose->legsLoop, pose->fromLegs,
+		pose->fromLegsTime, pose->fromLegsLoop, pose->legsBlend, &legs );
+	CG_PosePart( pose->torso, pose->torsoStart, pose->torsoLoop, pose->fromTorso,
+		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
+	trap_R_UpdateXModelPose( m->models[0], &legs, &torso, turn );
 
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
@@ -225,7 +247,7 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	ent.lightingOrigin[2] += ( cent->currentState.eFlags & EF_PRONE ) ? 12
 		: ( cent->currentState.eFlags & EF_CROUCHING ) ? 20 : 32;
 	VectorClear( angles );
-	angles[YAW] = cent->lerpAngles[YAW];
+	angles[YAW] = yaw;
 	AnglesToAxis( angles, ent.axis );
 
 	for ( i = 0; i < m->character.numParts; i++ ) {
@@ -246,9 +268,9 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	const entityState_t	*es = &cent->currentState;
 	cgPlayer_t			*p;
 
-	// your own shots are the client's business
-	if ( es->number >= MAX_CLIENTS || es->number == cg.snap->ps.clientNum
-		|| ( es->eFlags & EF_DEAD ) ) {
+	// in first person your own body is not drawn
+	if ( es->number >= MAX_CLIENTS || ( es->eFlags & EF_DEAD )
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	p = CG_CharacterForClient( es->clientNum );
@@ -258,10 +280,12 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 
 void CG_DrawCharacter( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
-	// your own body is drawn by the client; only watch how you move, for your death
+	// your own body is drawn only when seen from outside, but how you move is
+	// watched in first person too, for your death
 	qboolean			own = es->number == cg.snap->ps.clientNum;
 	playerAnimInput_t	in;
 	playerAnimPose_t	pose;
+	playerAnimBones_t	turn;
 	cgPlayer_t			*p;
 
 	if ( es->eFlags & EF_NODRAW ) {
@@ -283,10 +307,12 @@ void CG_DrawCharacter( centity_t *cent ) {
 			return;
 		}
 		if ( body->choice.legs ) {
-			CG_AddCharacter( cent, &body->body,
-				body->choice.legs, body->time, qfalse,
-				body->choice.torso ? body->choice.torso : body->choice.legs,
-				body->time, qfalse );
+			memset( &pose, 0, sizeof( pose ) );
+			pose.legs = body->choice.legs;
+			pose.torso = body->choice.torso ? body->choice.torso : body->choice.legs;
+			pose.legsStart = pose.torsoStart = body->time;
+			pose.legsBlend = pose.torsoBlend = 1.0f;
+			CG_AddCharacter( cent, &body->body, &pose, cent->lerpAngles[YAW], NULL );
 		}
 		return;
 	}
@@ -294,16 +320,19 @@ void CG_DrawCharacter( centity_t *cent ) {
 	p = CG_CharacterForClient( es->clientNum );
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
-	if ( own ) {
+	if ( !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	if ( p->action && p->actionTime == cg.time ) {
 		BG_PlayerAnimAction( &animScript, &p->track, p->action, cg.time );
 		p->action = PAA_NONE;
 	}
+	BG_PlayerAnimTurn( &p->track, &in, cent->lerpAngles[PITCH], cg.time );
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
-	CG_AddCharacter( cent, &p->live, pose.legs, pose.legsStart, pose.legsLoop,
-		pose.torso, pose.torsoStart, pose.torsoLoop );
+	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
+	BG_PlayerAnimBlend( &p->track, &pose, cg.time, CG_MoveSpeed );
+	BG_PlayerAnimBones( &p->track, in.eFlags, in.yaw, cent->lerpAngles[PITCH], &turn );
+	CG_AddCharacter( cent, &p->live, &pose, p->track.legsYaw, &turn );
 }
 
 #endif // STANDALONE

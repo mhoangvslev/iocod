@@ -472,6 +472,10 @@ qboolean trap_GetEntityToken( char *buffer, int bufferSize ) {
 	return syscall( CG_GET_ENTITY_TOKEN, buffer, bufferSize );
 }
 
+qboolean trap_R_AddSmokeToScene( const smokeBlob_t *blob ) {
+	return syscall( CG_R_ADDSMOKETOSCENE, blob );
+}
+
 qboolean trap_R_inPVS( const vec3_t p1, const vec3_t p2 ) {
 	return syscall( CG_R_INPVS, p1, p2 );
 }
@@ -489,10 +493,15 @@ int trap_R_XAnimFramerate( qhandle_t anim ) {
 	return syscall( CG_R_XANIMFRAMERATE, anim );
 }
 
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		qhandle_t torsoAnim, float torsoFrame ) {
-	syscall( CG_R_UPDATEXMODELPOSE, model, legsAnim, PASSFLOAT( legsFrame ), torsoAnim,
-		PASSFLOAT( torsoFrame ) );
+float trap_R_XAnimDistance( qhandle_t anim ) {
+	floatint_t fi;
+	fi.i = syscall( CG_R_XANIMDISTANCE, anim );
+	return fi.f;
+}
+
+void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
+		const xmPosePart_t *torso, const xmTurn_t *turn ) {
+	syscall( CG_R_UPDATEXMODELPOSE, model, legs, torso, turn );
 }
 
 void trap_R_AimXModel( qhandle_t model, const vec3_t angles ) {
