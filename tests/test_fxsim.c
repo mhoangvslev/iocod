@@ -167,7 +167,46 @@ static void TestEvenDistribution(void) {
 	CHECK(p.born == 595);
 }
 
+// an effect kept on a bone (a muzzle flash on the gun) is moved to where the bone is now
+static void TestPlace(void) {
+	vec3_t at = { 10, 20, 30 };
+	vec3_t turned[3] = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };	// facing +y
+	fxState_t state = { { 4, 1, 2 }, { 5, 0, 0 } };
+
+	FX_Place(&state, at, turned);
+	CHECK(state.origin[0] == 9 && state.origin[1] == 24 && state.origin[2] == 32);
+	CHECK(state.velocity[0] == 0 && state.velocity[1] == 5 && state.velocity[2] == 0);
+}
+
+// a muzzle flash file often only names the effect that draws it
+static efxEffect_t runner, sprites;
+static int spawned, spawnedAt;
+
+static const efxEffect_t *Load(const char *path) {
+	return !strcmp(path, "fx/flash.efx") ? &runner : !strcmp(path, "fx/sprites.efx") ? &sprites : NULL;
+}
+
+static void Spawn(const efxEffect_t *effect, const efxPrim_t *prim, int time) {
+	CHECK(effect == &sprites && prim == &sprites.prims[0]);
+	spawned++;
+	spawnedAt = time;
+}
+
+static void TestRunner(void) {
+	CHECK(BG_ParseEfx("FxRunner\n{\ndelay 50\nplayfx\n[\nsprites\n]\n}\n", &runner));
+	CHECK(BG_ParseEfx("Particle\n{\nlife 10\n}\n", &sprites));
+	FX_Walk("fx/flash.efx", 100, Load, Spawn, Random);
+	CHECK(spawned == 1 && spawnedAt == 150);
+
+	// an effect that plays itself ends
+	CHECK(BG_ParseEfx("FxRunner\n{\nplayfx\n[\nflash\n]\n}\n", &runner));
+	FX_Walk("fx/flash.efx", 100, Load, Spawn, Random);
+	CHECK(spawned == 1);
+}
+
 int main(void) {
+	TestRunner();
+	TestPlace();
 	TestEvenDistribution();
 	TestNames();
 	TestCountAndLife();
