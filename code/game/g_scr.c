@@ -4485,7 +4485,7 @@ static int GScr_Fn_PlayFxOnTag( gsc_Context *ctx ) { (void)ctx; return 0; }
 /* gettime() — returns level time in seconds */
 static int GScr_Fn_GetTime( gsc_Context *ctx )
 {
-    gsc_add_float( ctx, (float)level.time * 0.001f );
+    gsc_add_int( ctx, level.time );   /* milliseconds, as stock */
     return 1;
 }
 

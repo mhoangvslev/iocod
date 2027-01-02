@@ -128,21 +128,33 @@ qboolean CG_VehicleGunView( void ) {
 	return qtrue;
 }
 
-// the vehicle's outline with a dot at your seat, where the stock game draws it
+// turned about its centre, in the HUD's 640 by 480
+static void CG_DrawTurnedPic( float x, float y, float w, float h, float angle, const char *name ) {
+	CG_AdjustFrom640( &x, &y, &w, &h );
+	trap_R_DrawRotatePic2( x, y, w, h, 0, 0, 1, 1, angle, trap_R_RegisterShaderNoMip( name ) );
+}
+
+// the vehicle's outline with a dot at your seat, turning as you look around
 static void CG_DrawSeatDiagram( int seat ) {
 	centity_t		*cent = &cg_entities[BG_TurretEntity( &cg.predictedPlayerState )];
 	orientation_t	passenger;
 	qboolean		tank;
+	float			turn;
 
 	if ( !cent->currentValid ) {
 		return;
 	}
 	tank = !trap_R_LerpTag( &passenger, cgs.gameModels[cent->currentState.modelindex],
 		0, 0, 1.0f, "tag_passenger" );
-	CG_DrawPic( 100, 434.375f, 40, 40, trap_R_RegisterShaderNoMip(
-		tank ? "gfx/hud/hud@tankbody" : "gfx/hud/hud@jeepbody" ) );
-	CG_DrawPic( 100, 434.375f, 40, 40,
-		trap_R_RegisterShaderNoMip( BG_VehicleSeatIcon( seat, tank ) ) );
+	// the vehicle's front points where it is on screen; where the stock game draws it
+	turn = AngleSubtract( cg.refdefViewAngles[YAW], cent->lerpAngles[YAW] );
+	CG_DrawTurnedPic( 102, 440, 40, 40, turn,
+		tank ? "gfx/hud/hud@tankbody" : "gfx/hud/hud@jeepbody" );
+	if ( tank ) {
+		// the turret does not turn yet, so it lies along the hull
+		CG_DrawTurnedPic( 102, 440, 40, 40, turn, "gfx/hud/hud@tankbarrel" );
+	}
+	CG_DrawTurnedPic( 102, 440, 40, 40, turn, BG_VehicleSeatIcon( seat, tank ) );
 }
 
 void CG_DrawVehicleGunHud( void ) {
