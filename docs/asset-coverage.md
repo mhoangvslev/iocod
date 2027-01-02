@@ -17,7 +17,7 @@ Each type of stock asset is a way into a gap: list its attributes, see how retai
 | 7 | `vehicles/` (40), `script_vehicle`, `script_vehicle_collmap` | Vehicles are static models | No driving | large | vehicles |
 | 8 | `misc_mg42` (54 placed; `weaponinfo`, `leftarc`, `rightarc`) | Drawn as a model | Map machine guns cannot be used | medium | open |
 | 9 | `.menu`, `.str` | Several menu keywords ignored, see [client-and-hud.md](client-and-hud.md) | Menu and HUD differences | medium | HUD and scoreboard |
-| 10 | `shadertypes/*.stype` (159) | Not read. Most skin images are named `type@name`, and the type matches a template that gives blend, alpha test, culling and surface type. iocod guesses these from the name | Wrong transparency or culling on some models | small to medium | open |
+| 10 | `shadertypes/*.stype` (159) | Only `identityLighting` is read (lamp shades). Most skin images are named `type@name`, and the type matches a template that gives blend, alpha test, culling and surface type. iocod guesses these from the name | Wrong transparency or culling on some models | small to medium | open |
 | 11 | material surface type (`surfaceparm bark`, `metal`, `snow`, ...) | No lookup of the surface type was found | Footsteps and hits cannot differ by surface (needed by 2 and 3) | medium | with 2 and 3 |
 | 12 | `trigger_lookat` (64), `trigger_damage`, `trigger_hurt` | `lookat` never fires, `damage` does not notify (a fix is in review), `hurt` keeps the Quake 3 rules | Map objectives and hazards may misbehave | small | map triggers |
 | 13 | `.shock` (8), `camerashake` in effects | `shellshock` ignores its preset | Explosions do not daze | medium | open |
