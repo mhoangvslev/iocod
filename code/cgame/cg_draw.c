@@ -24,6 +24,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // active (after loading) gameplay
 
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "cg_turret.h"
+#include "../qcommon/bg_turret.h"
+#endif
 
 #if defined(MISSIONPACK) || defined(STANDALONE)
 #include "../ui/ui_shared.h"
@@ -2723,7 +2727,12 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 #ifdef MISSIONPACK
 			CG_DrawProxWarning();
 #endif      
+#ifdef STANDALONE
+			CG_DrawTurretHud();
+			if(stereoFrame == STEREO_CENTER && !BG_TurretEntity( &cg.predictedPlayerState ))
+#else
 			if(stereoFrame == STEREO_CENTER)
+#endif
 				CG_DrawCrosshair();
 			CG_DrawCrosshairNames();
 			CG_DrawWeaponSelect();

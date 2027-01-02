@@ -14,7 +14,7 @@ So "present" means iocod has code for it, not that it behaves like retail. A nam
 
 | # | Gap | Retail evidence | iocod | Player notices |
 |---|---|---|---|---|
-| 1 | Mounted machine guns: `misc_mg42` (54 placed; `weaponinfo`, `leftarc`, `rightarc`, `bottomarc`) | `HINT_MG42`, event `EV_FIRE_WEAPON_MG42`, stance `MG42` | spawned as a static model (`g_spawn.c`) | map machine guns cannot be used |
+| 1 | Mounted machine guns: `misc_mg42` (54 placed; `weaponinfo`, `leftarc`, `rightarc`, `bottomarc`) | `HINT_MG42`, event `EV_FIRE_WEAPON_MG42`, stance `MG42` | can be used ([map-guns.md](map-guns.md)); the gunner is not animated | other players see no gunner pose |
 | 2 | Ladder climbing sounds, and the quieter walking step while leaning | `PM_Footsteps` (game `0x2000B960`) steps by climbing speed on a ladder; `0x20009970` picks the walk sound when leaning | no sound on ladders; leaning players sound like runners | an enemy on a ladder cannot be heard |
 | 3 | Head icons: `self.headicon`, `headiconteam`, `precacheHeadIcon` | client fields (game `0x2006F750`), `iHeadIcon` and `iHeadIconTeam` network fields (`CoDUOMP.exe`) | the builtin does nothing and the fields are not read | no icons over team mates or chatting players. **Needs a protocol change** |
 | 4 | Quick messages: `mp_QuickMessage`, `mp_quickmap`, `sayteam`, `pingplayer` | command table (cgame `0x3008ADB8`) | commands missing, both builtins empty | the quick chat keys do nothing |
