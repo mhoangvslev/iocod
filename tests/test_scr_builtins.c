@@ -1,4 +1,5 @@
 // Script functions the single player scripts call, run through the real VM
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,7 +56,7 @@ static void Run( const char *script )
 	gsc_destroy( ctx );
 }
 
-#define NEAR( a, b ) ( fabsf( (a) - (b) ) < 0.001f )
+#define NEAR( a, b ) ( fabs( (a) - (b) ) < 0.001 )
 
 int main( void )
 {
