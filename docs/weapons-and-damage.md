@@ -170,6 +170,8 @@ Looking at a weapon within use range shows what `+activate` would do, with the w
 
 Taking ammunition says "Picked up ammo for the …" ("Picked up … ammo" for grenades and other weapons that are their own ammunition), walking or by use. When none fits, only the use key is answered, with "Can't carry any more … ammo". A new weapon says nothing. The strings are the stock game's (`game.str`). Not done: the health message.
 
+Frag grenades of every side share one limit, as do smoke and flash grenades (`sharedAmmoCapName` and `sharedAmmoCap` in the weapon file). It applies to pickups, `giveWeapon`, `giveStartAmmo` and `giveMaxAmmo`; the scripts' `setWeaponSlotAmmo` and `setWeaponSlotClipAmmo` ignore it, which is how stock hands out spawn grenades. Read from the stock game module.
+
 A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
 
 

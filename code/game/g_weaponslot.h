@@ -13,6 +13,9 @@ typedef enum {
 	HINT_AMMO
 } pickupHint_t;
 
+// "now" rounds of a weapon whose group's other weapons hold "others", kept
+// within the group's limit; never less than the "have" already there
+int G_CappedAmmo( int have, int now, int others, int cap );
 // what picking up a weapon already carried says; "used" is the use key
 void G_PickupMessage( char *out, int size, qboolean added, qboolean used,
 	qboolean clipOnly, const char *name );

@@ -649,6 +649,8 @@ void G_SendSlotWeapon( gentity_t *ent, int slot );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
 void G_DropCurrentWeapon( gentity_t *ent );
+int G_SharedCapAmmo( gclient_t *client, int slot, const weaponDef_t *wd,
+	int have, int now );
 void G_DropWeaponsOnDeath( gentity_t *ent );
 #endif
 

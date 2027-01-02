@@ -120,6 +120,28 @@ static void G_PlayerSound( gentity_t *ent, const char *alias )
     }
 }
 
+/* "now" rounds for the slot, within the limit its weapon shares with others */
+int G_SharedCapAmmo( gclient_t *client, int slot, const weaponDef_t *wd,
+                     int have, int now )
+{
+    weaponDef_t other;
+    int         i, others = 0;
+
+    if ( !wd->sharedAmmoCapName[0] ) {
+        return now;
+    }
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        Com_Memset( &other, 0, sizeof( other ) );
+        if ( i != slot && client->weaponSlots[i].name[0] &&
+             BG_ParseWeaponDef( client->weaponSlots[i].name, &other ) &&
+             !Q_stricmp( other.sharedAmmoCapName, wd->sharedAmmoCapName ) ) {
+            others += client->weaponSlots[i].clipAmmo +
+                      client->weaponSlots[i].reserveAmmo;
+        }
+    }
+    return G_CappedAmmo( have, now, others, wd->sharedAmmoCap );
+}
+
 /* A player walks into a weapon on the ground, or uses it */
 static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
 {
@@ -159,7 +181,8 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
         int *ammo = wd.clipOnly ? &client->weaponSlots[slot].clipAmmo
                                 : &client->weaponSlots[slot].reserveAmmo;
         int  max = wd.clipOnly && wd.clipSize > 0 ? wd.clipSize : wd.maxAmmo;
-        int  now = G_TakeAmmo( *ammo, ent->count + ent->damage, max );
+        int  now = G_SharedCapAmmo( client, slot, &wd, *ammo,
+            G_TakeAmmo( *ammo, ent->count + ent->damage, max ) );
 
         G_PickupMessage( message, sizeof( message ), now != *ammo, used,
             wd.clipOnly, wd.displayName );

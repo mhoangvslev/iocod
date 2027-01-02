@@ -208,6 +208,8 @@ typedef struct {
 	int   reloadAmmoAdd;      /* rounds in a group, 0: a whole magazine */
 	int   reloadStartAdd;     /* rounds that go in while getting ready */
 	int   clipOnly;           /* no spare magazines: thrown away when used up */
+	char  sharedAmmoCapName[MAX_QPATH];	/* weapons that count against one limit */
+	int   sharedAmmoCap;
 	int   noPartialReload;    /* only with room for a whole group */
 
 	/* Ammo */
