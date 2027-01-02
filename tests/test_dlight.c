@@ -1,5 +1,6 @@
 // The blob a dynamic light is drawn with, as the stock game builds it
 #include "q_shared.h"
+#include "surfaceflags.h"
 #include "tr_dlight.h"
 #include "test.h"
 
@@ -9,8 +10,17 @@ static int At(int x, int y) {
 	return image[y][x][0];
 }
 
+// sort 3 is opaque, 4 a decal (terrain blend layers), 5 alpha tested, 9 blended
+static void TestSurfaces(void) {
+	CHECK(R_SurfaceTakesLights(3, 0) && R_SurfaceTakesLights(4, 0) && R_SurfaceTakesLights(5, 0));
+	CHECK(!R_SurfaceTakesLights(6, 0) && !R_SurfaceTakesLights(9, 0));
+	CHECK(!R_SurfaceTakesLights(3, SURF_NODLIGHT) && !R_SurfaceTakesLights(3, SURF_SKY));
+}
+
 int main(void) {
 	int x, y;
+
+	TestSurfaces();
 
 	R_DlightBlob(&image[0][0][0]);
 	CHECK(DLIGHT_IMAGE_SIZE == 64);

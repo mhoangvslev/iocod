@@ -1,6 +1,7 @@
 // The stock game's blob, read from its executable: an inverse square of the
 // distance, shifted so that it is full close in and ends at nothing on the radius.
 #include "tr_dlight.h"
+#include "../qcommon/surfaceflags.h"
 
 #define CORE	0.1124278f		// stock r_dlightRadius: full out to here
 #define SHIFT	0.3162278f		// stock r_dlightShift: flattens the middle
@@ -25,4 +26,9 @@ void R_DlightBlob( byte *rgba ) {
 			*rgba++ = 255;
 		}
 	}
+}
+
+qboolean R_SurfaceTakesLights( float sort, int surfaceFlags ) {
+	// up to see-through, so that decals and foliage are lit like walls
+	return sort <= 5 && !( surfaceFlags & ( SURF_NODLIGHT | SURF_SKY ) );
 }

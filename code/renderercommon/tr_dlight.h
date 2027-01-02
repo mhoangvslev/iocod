@@ -9,4 +9,7 @@
 // RGBA, DLIGHT_IMAGE_SIZE square; its radius is half the side
 void R_DlightBlob( byte *rgba );
 
+// the stock game's rule, by the shader's sort and surface flags
+qboolean R_SurfaceTakesLights( float sort, int surfaceFlags );
+
 #endif
