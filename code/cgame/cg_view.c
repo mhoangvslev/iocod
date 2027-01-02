@@ -24,6 +24,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // for a 3D rendering
 #include "cg_local.h"
 #ifdef STANDALONE
+#include "cg_shake.h"
+#endif
+#ifdef STANDALONE
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
@@ -657,6 +660,24 @@ static void CG_DamageBlendBlob( void ) {
 }
 
 
+#ifdef STANDALONE
+static float CG_ShakeRandom( void ) {
+	return random();
+}
+
+// explosions and guns near by (cg_shake.h)
+static void CG_ShakeCameraByEffects( void ) {
+	vec3_t	origin, angles, view;
+
+	if ( !CG_ShakeView( cg.refdef.vieworg, cg.time, CG_ShakeRandom, origin, angles ) ) {
+		return;
+	}
+	VectorAdd( cg.refdef.vieworg, origin, cg.refdef.vieworg );
+	VectorAdd( cg.refdefViewAngles, angles, view );
+	AnglesToAxis( view, cg.refdef.viewaxis );
+}
+#endif
+
 /*
 ===============
 CG_CalcViewValues
@@ -897,6 +918,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 	// build cg.refdef
 	inwater = CG_CalcViewValues();
+#ifdef STANDALONE
+	CG_ShakeCameraByEffects();
+#endif
 
 	// first person blend blobs, done after AnglesToAxis
 	if ( !cg.renderingThirdPerson ) {

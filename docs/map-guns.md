@@ -19,6 +19,10 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 
 **Script.** `getturretheat`, `getturretoverheating`, `setleftarc`, `setrightarc`, `setbottomarc`, `useby`; notifies `activated`, `deactivated`, `overheating`, `damage`, `death`. The overheating bar is drawn by `maps/mp/_turret_gmi.gsc`, and only updated while `isalive()` is true for the gun, so the gun has health.
 
+**Overheating** also plays a sound at the gun (`mg_overheat_vehicle`: the client picks by entity type, and a map gun's falls on that side).
+
+**Camera shake.** Each of the gunner's shots runs the `CameraShake` of `_global_hmg_v.efx` (`intensity 4`, `radius 1000`, `life 25 35`). The client takes 0.05 of the intensity, fades it over the life and with distance, keeps four, and turns the strongest into up to 0.8 units of jitter and a sine swing of 18, 16 and 10 degrees (pitch, yaw, roll) per unit of strength: about 0.7 degrees for the MG42.
+
 **Gunner.** `playeranim.script` condition `mounted mg42` plays `standMG42_aim` or `_fire` (also crouched) or `proneMG42_aim` or `_fire`. Each is a node of `animtrees/multiplayer.atr` blending clips `pb_{stand|prone}MG42gunner_{aim|fire}_{column}_{row}`: rows 15up, level, 15down; columns 45right to 45left in 15s standing, 40right to 40left in 20s prone. The engine numbers a node's children from the last line of the file. The clips are mixed between two columns, by the gun's yaw, and two rows, by how high the gunner's feet are against `tag_weapon`. The server puts the gunner at `tag_weapon` plus the root (delta) movement of the clips, and the body faces the gun's yaw plus the clips' delta yaw.
 
 ## iocod
@@ -27,6 +31,8 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 - `bg_gunner.c` picks the gunner's four clips and their weights. The clip names are fixed in it; `multiplayer.atr` is not read. The server uses them to place the gunner and for hit tests, cgame to draw the body, both from the gun's entity, so nothing more is sent. The gunner's own weapon is not drawn, as in retail.
 
 ## Not done
+- The icon in the use hint, and the gun's kill icon (no weapon icons are drawn).
+- Tracers are drawn for all bullets alike, not by this code.
 - The gunner's death on a gun is the usual one, and there is no blend into or out of the gunner pose.
 - The gun's own idle and fire animations, tracers (retail draws them for the MG42), and bullets going through things.
 - `setleftarc`, `setrightarc`, `setbottomarc`, `useby`, and damage to the gun (`damage`, `death`).

@@ -13,6 +13,7 @@ weapon they hold.  Their own weapon waits, and is not changed.
 #include "g_scr.h"
 #include "g_hitbox.h"
 #include "g_fx.h"
+#include "g_sound.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
 #include "g_turret.h"
@@ -299,6 +300,13 @@ static void G_TurretThink( gentity_t *ent ) {
 		ent->s.eFlags &= ~EF_FIRING;
 	}
 	if ( events & TURRET_OVERHEATED ) {
+		char	command[MAX_STRING_CHARS];
+
+		// the stock client picks this one of its two overheat sounds for a map gun
+		if ( G_SoundCommand( command, sizeof( command ), "mg_overheat_vehicle",
+				ent->s.number, ent->r.currentOrigin ) ) {
+			trap_SendServerCommand( -1, command );
+		}
 		G_Scr_EntityNotify( ent, "overheating", player );
 	}
 }
