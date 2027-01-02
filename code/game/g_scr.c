@@ -3059,7 +3059,7 @@ static const char *G_Scr_Hud_SetCommand( const G_ScrHudElem_t *hud )
 static void G_Scr_Hud_SendUpdateToClient( const G_ScrHudElem_t *hud, int clientNum )
 {
     if ( hud ) {
-        trap_SendServerCommand( clientNum, G_Scr_Hud_SetCommand( hud ) );
+        G_HudSendElement( clientNum, hud->id, G_Scr_Hud_SetCommand( hud ), level.time );
     }
 }
 
@@ -3068,11 +3068,6 @@ static void G_Scr_Hud_SendUpdate( const G_ScrHudElem_t *hud )
     int i;
 
     if ( !hud || !hud->inuse ) {
-        return;
-    }
-
-    if ( hud->scope == G_SCR_HUD_SCOPE_ALL ) {
-        G_HudSendToAll( level.clients, level.maxclients, G_Scr_Hud_SetCommand( hud ) );
         return;
     }
 
@@ -3091,6 +3086,7 @@ static void G_Scr_Hud_SendDelete( const G_ScrHudElem_t *hud )
         return;
     }
 
+    G_HudForgetSent();
     if ( hud->scope == G_SCR_HUD_SCOPE_ALL ) {
         G_HudSendToAll( level.clients, level.maxclients, va( "scr_hud del %d", hud->id ) );
         return;
@@ -3113,7 +3109,8 @@ static void G_Scr_Hud_SendAllToClient( int clientNum )
 
     for ( i = 0; i < G_SCR_MAX_HUDELEMS; i++ ) {
         G_ScrHudElem_t *hud = &g_scrHudElems[ i ];
-        if ( G_Scr_Hud_ClientMatches( hud, clientNum ) ) {
+        /* one with no text or shader draws nothing on a client that lacks it */
+        if ( G_Scr_Hud_ClientMatches( hud, clientNum ) && ( hud->text[0] || hud->shader[0] ) ) {
             G_Scr_Hud_SendUpdateToClient( hud, clientNum );
         }
     }
@@ -3122,6 +3119,7 @@ static void G_Scr_Hud_SendAllToClient( int clientNum )
 static void G_Scr_Hud_ResetAll( qboolean broadcast )
 {
     Com_Memset( g_scrHudElems, 0, sizeof( g_scrHudElems ) );
+    G_HudForgetSent();
     if ( broadcast ) {
         trap_SendServerCommand( -1, "scr_hud reset" );
     }
