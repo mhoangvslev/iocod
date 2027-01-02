@@ -2768,7 +2768,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 #ifdef STANDALONE
 			CG_DrawTurretHud();
 			CG_DrawVehicleGunHud();
-			if(stereoFrame == STEREO_CENTER && !BG_TurretEntity( &cg.predictedPlayerState ))
+			if(stereoFrame == STEREO_CENTER && BG_TurretHandsFree( &cg.predictedPlayerState ))
 #else
 			if(stereoFrame == STEREO_CENTER)
 #endif

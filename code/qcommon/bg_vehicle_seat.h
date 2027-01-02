@@ -30,4 +30,7 @@ const char	*BG_VehicleSeatIcon( int seat, qboolean tank );
 // how far up (640x480) an ammo counter ownerdraw moves in this seat
 int			BG_VehicleAmmoRaise( int ownerDraw, int seat );
 
+// a sitting passenger's eye above their feet
+#define PASSENGER_VIEWHEIGHT	32
+
 #endif

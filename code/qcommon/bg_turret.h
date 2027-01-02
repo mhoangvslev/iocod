@@ -38,6 +38,8 @@ int			BG_TurretHintKind( const playerState_t *ps );	// vehicleKind_t
 // the seat of one who is in a vehicle (bg_vehicle_seat.h); 0: on a gun on foot
 void		BG_TurretSetSeat( playerState_t *ps, int seat );
 int			BG_TurretSeat( const playerState_t *ps );
+// whether their own weapon is theirs to use: on foot, or a jeep's passenger
+qboolean	BG_TurretHandsFree( const playerState_t *ps );
 turretStance_t	BG_TurretStance( const playerState_t *ps );
 // the view's limits while on it, as a centre and a half width for each axis
 void		BG_TurretViewLimits( const playerState_t *ps, float *yawCentre, float *yawCap,

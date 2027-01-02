@@ -1,6 +1,7 @@
 #include "q_shared.h"
 #include "../game/bg_public.h"
 #include "bg_turret.h"
+#include "bg_vehicle_seat.h"
 
 // STAT_TURRET holds the gun's entity number and, above it, the stance
 #define STANCE_SHIFT	GENTITYNUM_BITS
@@ -51,6 +52,10 @@ int BG_TurretSeat( const playerState_t *ps ) {
 	int	stat = ps->stats[STAT_TURRET];
 
 	return ( stat & ( SEAT_BIT | HINT_BIT ) ) == SEAT_BIT ? ( stat >> STANCE_SHIFT ) & 3 : 0;
+}
+
+qboolean BG_TurretHandsFree( const playerState_t *ps ) {
+	return !BG_TurretEntity( ps ) || BG_TurretSeat( ps ) == SEAT_PASSENGER;
 }
 
 int BG_TurretEntity( const playerState_t *ps ) {

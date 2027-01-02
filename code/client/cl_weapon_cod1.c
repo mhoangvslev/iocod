@@ -558,7 +558,7 @@ static void CL_WeaponThink( void )
     qboolean   canFire, shot, interrupted;
 
     /* on a map's machine gun the weapon in hand waits, as on the server */
-    if ( cl.snap.valid && BG_TurretEntity( &cl.snap.ps ) ) {
+    if ( cl.snap.valid && !BG_TurretHandsFree( &cl.snap.ps ) ) {
         cl_weapon.loopFiring = qfalse;
         cl_weapon.adsFrac = 0.0f;
         return;
@@ -969,7 +969,7 @@ void CL_DrawWeaponHud( void )
 {
     qboolean show = cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL && cl_weapon.active;
 
-    if ( show && !BG_TurretEntity( &cl.snap.ps ) ) DrawReticle();
+    if ( show && BG_TurretHandsFree( &cl.snap.ps ) ) DrawReticle();
 }
 
 /* ===========================================================================
@@ -1104,7 +1104,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     if ( !cl.snap.valid )                         return;
     if ( Cvar_VariableIntegerValue( "cg_thirdPerson" ) ) return;
     if ( cl.snap.ps.pm_type != 0 )                return;
-    if ( BG_TurretEntity( &cl.snap.ps ) )         return;
+    if ( !BG_TurretHandsFree( &cl.snap.ps ) )     return;
     /* a spent grenade or launcher tube is gone: its putaway only takes time */
     if ( cl_weapon.currentAnim == WA_DROP &&
          BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) )
