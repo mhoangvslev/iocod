@@ -232,7 +232,11 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_fov, "cg_fov", "90", CVAR_ARCHIVE },
 #endif
 	{ &cg_viewsize, "cg_viewsize", "100", CVAR_ARCHIVE },
+#ifdef STANDALONE
+	{ &cg_shadows, "cg_shadows", "0", CVAR_ARCHIVE | CVAR_CHEAT },
+#else
 	{ &cg_shadows, "cg_shadows", "1", CVAR_ARCHIVE  },
+#endif
 	{ &cg_gibs, "cg_gibs", "1", CVAR_ARCHIVE  },
 	{ &cg_draw2D, "cg_draw2D", "1", CVAR_ARCHIVE  },
 	{ &cg_drawStatus, "cg_drawStatus", "1", CVAR_ARCHIVE  },
