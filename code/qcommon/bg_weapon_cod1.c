@@ -325,6 +325,9 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "adsZoomFov"          ) ) WFFLT( adsZoomFov         );
     else if ( !Q_stricmp( key, "adsZoomInFrac"       ) ) WFFLT( adsZoomInFrac      );
     else if ( !Q_stricmp( key, "adsZoomOutFrac"      ) ) WFFLT( adsZoomOutFrac     );
+    else if ( !Q_stricmp( key, "adsCrosshairInFrac"  ) ) WFFLT( adsCrosshairInFrac );
+    else if ( !Q_stricmp( key, "adsCrosshairOutFrac" ) ) WFFLT( adsCrosshairOutFrac );
+    else if ( !Q_stricmp( key, "adsAimPitch"         ) ) WFFLT( adsAimPitch        );
     else if ( !Q_stricmp( key, "adsBobFactor"        ) ) WFFLT( adsBobFactor       );
     else if ( !Q_stricmp( key, "adsViewBobMult"      ) ) WFFLT( adsViewBobMult     );
     else if ( !Q_stricmp( key, "adsSpread"           ) ) WFFLT( adsSpread          );
@@ -629,6 +632,15 @@ qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t ou
 	VectorMA( velocity, -2 * DotProduct( velocity, normal ), normal, out );
 	VectorScale( out, 0.4f, out );
 	return normal[2] > 0.7f && VectorLength( out ) < 20;
+}
+
+float BG_ReticleAdsFrac( const weaponDef_t *def, float adsFrac, qboolean raising ) {
+	float part = raising ? def->adsCrosshairInFrac : def->adsCrosshairOutFrac;
+
+	if ( part <= 0 ) {
+		return adsFrac >= 1.0f ? 1.0f : 0.0f;
+	}
+	return Com_Clamp( 0.0f, 1.0f, ( adsFrac - ( 1.0f - part ) ) / part );
 }
 
 // as the stock client: a clip with a time in the weapon file is played to fit it

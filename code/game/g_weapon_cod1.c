@@ -627,7 +627,7 @@ static void G_FireWeapon( gentity_t *attacker )
         bulletMod = MOD_RIFLE_BULLET;
 
     /* Compute aim vectors */
-    AngleVectors( client->ps.viewangles, forward, right, up );
+    AngleVectors( client->shotAngles, forward, right, up );
     CalcMuzzlePointCod1( attacker, forward, muzzle );
 
     /* The shot goes into the cone as it stands, then kicks it wider. */
@@ -741,6 +741,25 @@ static void G_DiscardWeapon( gentity_t *ent, const weaponDef_t *old )
 }
 
 /* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
+/* The sights, sway and recoil of the gun, as the client draws them */
+static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
+{
+    qboolean raising = BG_WeaponDeploys( wd )
+        ? ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) != 0
+        : ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) &&
+          client->reload.state == RELOAD_NONE && !client->melee.time &&
+          ( wd->rechamberWhileAds || !BG_WeaponRechambering( wd, client->weaponTime ) );
+
+    client->adsFrac = BG_WeaponAdsStep( wd, client->adsFrac, msec, raising );
+    BG_WeaponKickStep( &client->gunKick, wd, client->adsFrac, msec );
+    BG_GunSwayStep( &client->gunSway, wd, client->adsFrac,
+                    ( client->ps.pm_flags & PMF_DUCKED ) != 0,
+                    ( client->ps.pm_flags & PMF_PRONE ) != 0,
+                    client->ps.viewangles, msec );
+    BG_GunShotAngles( &client->gunSway, wd, client->adsFrac, client->ps.commandTime,
+                      client->ps.viewangles, client->gunKick.gunAngles, client->shotAngles );
+}
+
 void G_WeaponThink( gentity_t *ent, int msec )
 {
     gclient_t   *client = ent->client;
@@ -778,6 +797,8 @@ void G_WeaponThink( gentity_t *ent, int msec )
         client->reloadSlot = client->currentWeaponSlot;
         client->weaponRaising = qtrue;
         client->deployFrac = 0;
+        client->adsFrac = 0;
+        memset( &client->gunKick, 0, sizeof( client->gunKick ) );
         client->discardWeapon = qfalse;
         memset( &client->grenade, 0, sizeof( client->grenade ) );
     }
@@ -825,8 +846,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
     } else {
         client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
     }
+    G_AimGun( client, &wd, msec );
     if ( shot ) {
+        float rnd[4] = { random(), random(), random(), random() };
+
         G_FireWeapon( ent );
+        /* after the shot, so it is the next one that feels the kick */
+        BG_WeaponKickFire( &client->gunKick, &wd, client->adsFrac, rnd );
         client->discardWeapon = BG_WeaponSpent( &wd, *clip, *reserve );
     }
 

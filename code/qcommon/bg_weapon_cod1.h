@@ -137,6 +137,9 @@ typedef struct {
 	float adsZoomInFrac;
 	float adsZoomOutFrac;
 	float adsBobFactor;
+	float adsCrosshairInFrac;	// share of the way up over which the hip reticle goes
+	float adsCrosshairOutFrac;
+	float adsAimPitch;			// how far it moves down the screen meanwhile, degrees
 	float adsViewBobMult;
 	float adsSpread;
 	float adsSpreadDucked;
@@ -263,6 +266,8 @@ void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 	const vec3_t ownerVelocity, missile_t *missile );
 qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo );
 qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out );
+// how far the hip reticle has gone, 0 to 1, as the sights move
+float BG_ReticleAdsFrac( const weaponDef_t *def, float adsFrac, qboolean raising );
 float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );

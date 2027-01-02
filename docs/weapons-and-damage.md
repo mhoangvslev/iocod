@@ -51,6 +51,14 @@ Not done:
 - Bots do not know to deploy, and other players are not shown doing it.
 - Map machine guns (`misc_mg42`) are a separate system: [map-guns.md](map-guns.md).
 
+## Sway
+`bg_gunsway_cod1.c`, read from the code of the stock UO game (not measured in the running game). It turns the gun against the view, never the camera or the user command.
+
+- **Idle:** amount A is `hipIdleAmount` to `adsIdleAmount` by how far the sights are up (a weapon without sights: `hipIdleAmount`, or 80). The stance factor k is 1, `idleCrouchFactor` or `idleProneFactor`, reached at 0.5 a second. With t in ms: pitch `0.01·A·k·sin(0.001t)`, yaw `0.01·A·k·sin(0.0007t)`, roll `0.04·A·k·sin(0.0005t)` degrees.
+- **Turn lag:** the `sway*` values, blended to the `adsSway*` ones. The view's change since the last frame, held within `swayMaxAngle`, times `PitchScale`/`YawScale` is the angle the gun trails by, and times `HorizScale`/`VertScale` how far it moves. Both approach by `swayLerpSpeed`. A weapon with an `adsOverlayReticle` does not lag on the sights. The side of the shift is inferred.
+- **Shots:** from the hip they go along the view. Once the sights are on their way up they go where the gun points: view plus idle, turn lag and gun kick (a shot's own kick counts from the next one). Server and client each roll their own kick and step the lag at their own rate, as stock's do, so the drawn gun and the shot can differ a little. A scope's picture is drawn at that point. Melee follows the view.
+- Not done: shellshock scaling.
+
 ## Recoil
 `bg_kick_cod1.c`, read from the stock UO modules and executable.
 
@@ -58,7 +66,7 @@ Not done:
 - View kick runs in steps of at most 5 msec. The velocity is pulled towards the centre by `ViewKickCenterSpeed` (`ads` past half way up). On the way back the movement is 0.06 of the velocity, so the return is slow. Crossing the centre stops it. Each axis stops at 10 degrees.
 - Like the stock engine, iocod adds the view kick to the angles of each user command, so it moves the aim as well as the view. The server needs nothing.
 - Gun kick turns only the weapon model: a spring with `GunKickAccel`, `SpeedDecay`, `StaticDecay`, `SpeedMax` (blended by how far the sights are up), held within `gunMaxPitch` and `gunMaxYaw`, and only for weapons with `aimDownSight`.
-- Unchecked: whether the stock server also bends shots by the gun kick, and recoil with no weapon or on a deployed machine gun. Not compared side by side in the running game.
+- The stock server also bends shots by the gun kick on the sights (see Sway). Unchecked: recoil with no weapon or on a deployed machine gun. Not compared side by side in the running game.
 
 ## Reloading
 `BG_ReloadStep` (`bg_reload_cod1.c`) follows the stock UO `PM_Weapon` and runs on the server (per usercmd) and the client (per frame). The client no longer tells the server how much it loaded (`rld` is gone).
