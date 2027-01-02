@@ -108,9 +108,12 @@ void CG_DrawVehicleGunHud( void ) {
 	float	icon[4];
 
 	if ( CG_OnVehicleGun() ) {
-		BG_VehicleGunMark( mark );
-		for ( i = 0; i < 2; i++ ) {
-			CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
+		// it belongs to the gunner's own view
+		if ( !cg.renderingThirdPerson ) {
+			BG_VehicleGunMark( mark );
+			for ( i = 0; i < 2; i++ ) {
+				CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
+			}
 		}
 		return;
 	}
