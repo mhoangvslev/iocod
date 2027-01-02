@@ -308,6 +308,25 @@ void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
     R_SkinAndTagModel( idx, workBones, numBones );
 }
 
+/* four clips of a gunner mixed (bg_gunner.h) */
+void R_BlendPlayerPose( qhandle_t modelHandle, const int *anims, const float *frames,
+                        const float *weights )
+{
+    int      idx = (int)modelHandle;
+    int      numBones;
+    xmBone_t workBones[XMODEL_MAX_BONES];
+
+    if ( idx < 0 || idx >= BIND_TABLE_SIZE ) return;
+    if ( !s_bindPose[idx] || s_bindCount[idx] <= 0 ) return;
+
+    numBones = s_bindCount[idx];
+
+    XAnim_WeightedPose( s_bindPose[idx], numBones, R_EvalXAnimBones, anims, frames, weights,
+                        4, workBones );
+    R_CachePoseForModel( idx, workBones, numBones );
+    R_SkinAndTagModel( idx, workBones, numBones );
+}
+
 /* ===========================================================================
    R_UpdatePlayerPose
    The same for a player animation (pb_*), whose translations are offsets from
@@ -482,6 +501,15 @@ int R_XAnimNumFrames( qhandle_t h )
     int idx = (int)h - 1;
     if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return 0;
     return s_animTable[idx]->numFrames;
+}
+
+qboolean R_XAnimDelta( qhandle_t h, vec3_t offset, float *yaw )
+{
+    int idx = (int)h - 1;
+    if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return qfalse;
+    VectorCopy( s_animTable[idx]->deltaOffset, offset );
+    *yaw = s_animTable[idx]->deltaYaw;
+    return qtrue;
 }
 
 int R_XAnimFramerate( qhandle_t h )

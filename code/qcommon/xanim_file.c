@@ -108,6 +108,8 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	byte		flip[32], simple[32];
 	int			i, version, numFrames, numParts, flags, framerate, flagBytes;
 	float		distance = 0.0f;
+	vec3_t		deltaOffset = { 0, 0, 0 };
+	float		deltaYaw = 0;
 
 	if ( !buf || len < 9 ) {
 		return NULL;
@@ -123,12 +125,18 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	}
 
 	if ( flags & 0x2 ) {
-		// the movement of tag_origin: only its length is used
+		// the movement of tag_origin
 		xaRotTrack_t	rot;
 		xaTransTrack_t	trans;
 
 		ReadRotTrack( &r, numFrames, &rot, qfalse, qtrue, alloc );
 		ReadTransTrack( &r, numFrames, &trans, alloc );
+		if ( rot.numKeys ) {
+			deltaYaw = (float)( 2.0 * atan2( rot.rots[0][3], rot.rots[0][0] ) * 180.0 / M_PI );
+		}
+		if ( trans.numKeys ) {
+			VectorCopy( trans.trans[0], deltaOffset );
+		}
 		if ( trans.numKeys > 1 ) {
 			distance = Distance( trans.trans[0], trans.trans[trans.numKeys - 1] );
 		}
@@ -151,6 +159,8 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	anim->numParts = numParts;
 	anim->framerate = framerate;
 	anim->flags = flags;
+	VectorCopy( deltaOffset, anim->deltaOffset );
+	anim->deltaYaw = deltaYaw;
 	anim->distance = distance;
 	anim->parts = (xaPartAnim_t *)alloc( sizeof( *anim->parts ) * numParts );
 	memset( anim->parts, 0, sizeof( *anim->parts ) * numParts );
@@ -309,4 +319,24 @@ void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float 
 		}
 	}
 	XModel_ComputeWorldBones( bones, numBones );
+}
+
+void XAnim_WeightedPose( const xmBone_t *bind, int numBones,
+		void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+		const int *anims, const float *frames, const float *weights, int count, xmBone_t *out ) {
+	static xmBone_t	next[XMODEL_MAX_BONES];
+	float			total = 0;
+	int				i;
+
+	Com_Memcpy( out, bind, sizeof( *out ) * numBones );
+	for ( i = 0; i < count; i++ ) {
+		if ( weights[i] <= 0 ) {
+			continue;
+		}
+		XModel_OffsetPose( bind, numBones, eval, anims[i], frames[i], next );
+		total += weights[i];
+		XModel_BlendPose( next, out, numBones, weights[i] / total );
+		Com_Memcpy( out, next, sizeof( *out ) * numBones );
+	}
+	XModel_ComputeWorldBones( out, numBones );
 }

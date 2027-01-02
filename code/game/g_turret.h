@@ -3,11 +3,16 @@
 
 #ifdef STANDALONE
 
+#include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_gunner.h"
+
 void		SP_turret( gentity_t *ent );
 // whether this player may get on this gun now
 qboolean	G_TurretCanUse( gentity_t *turret, gentity_t *player, vec3_t aimPoint );
 // off the gun, if on one, back to where they got on
 void		G_TurretDismount( gentity_t *player );
+// for a player on a gun: the clips their body mixes and the way it faces
+qboolean	G_TurretGunnerPose( const gentity_t *player, gunnerPose_t *pose, float *bodyYaw );
 // the weapon file of a gun, NULL for any other entity
 const char	*G_TurretWeaponName( const gentity_t *ent );
 float		G_TurretHeat( const gentity_t *ent );

@@ -13,6 +13,7 @@ weapon they hold.  Their own weapon waits, and is not changed.
 #include "g_scr.h"
 #include "g_hitbox.h"
 #include "g_fx.h"
+#include "g_sound.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
 #include "g_turret.h"
@@ -91,16 +92,42 @@ static float RestPitch( gentity_t *ent ) {
 	return -90;
 }
 
-// The gunner goes round with the gun, at tag_weapon, keeping their height unless
-// there is ground above it.  The stock game also adds the root movement of the
-// gunner's animation, which is not played yet (docs/map-guns.md).
+// the clips for a gunner with their feet at this height
+static qboolean GunnerPose( const turret_t *t, float feet, const vec3_t tag, gunnerPose_t *pose ) {
+	return BG_GunnerPose( t->stance, ( t->ent->s.eFlags & EF_FIRING ) != 0,
+		t->ent->s.angles2[YAW], feet - tag[2], G_AnimDelta, pose );
+}
+
+qboolean G_TurretGunnerPose( const gentity_t *player, gunnerPose_t *pose, float *bodyYaw ) {
+	turret_t	*t;
+	vec3_t		tag;
+	int			num = player->client ? BG_TurretEntity( &player->client->ps ) : 0;
+
+	t = num ? TurretOf( &g_entities[num] ) : NULL;
+	if ( !t || !TagOrigin( t->ent, t->ent->s.angles2, "tag_weapon", tag )
+			|| !GunnerPose( t, player->client->ps.origin[2], tag, pose ) ) {
+		return qfalse;
+	}
+	*bodyYaw = t->ent->s.angles[YAW] + t->ent->s.angles2[YAW] + pose->yaw;
+	return qtrue;
+}
+
+// The gunner goes round with the gun: at tag_weapon, moved as their clips say,
+// keeping their height unless there is ground above it.
 static void PlaceGunner( const turret_t *t, gentity_t *player ) {
 	gentity_t	*ent = t->ent;
 	vec3_t		start, end;
 	trace_t		tr;
+	gunnerPose_t	pose;
 
 	if ( !TagOrigin( ent, ent->s.angles2, "tag_weapon", start ) ) {
 		return;
+	}
+	if ( GunnerPose( t, player->client->ps.origin[2], start, &pose ) ) {
+		float	yaw = DEG2RAD( ent->s.angles[YAW] + ent->s.angles2[YAW] );
+
+		start[0] += pose.offset[0] * cos( yaw ) - pose.offset[1] * sin( yaw );
+		start[1] += pose.offset[0] * sin( yaw ) + pose.offset[1] * cos( yaw );
 	}
 	VectorCopy( start, end );
 	start[2] = ent->r.currentOrigin[2];
@@ -273,6 +300,13 @@ static void G_TurretThink( gentity_t *ent ) {
 		ent->s.eFlags &= ~EF_FIRING;
 	}
 	if ( events & TURRET_OVERHEATED ) {
+		char	command[MAX_STRING_CHARS];
+
+		// the stock client picks this one of its two overheat sounds for a map gun
+		if ( G_SoundCommand( command, sizeof( command ), "mg_overheat_vehicle",
+				ent->s.number, ent->r.currentOrigin ) ) {
+			trap_SendServerCommand( -1, command );
+		}
 		G_Scr_EntityNotify( ent, "overheating", player );
 	}
 }

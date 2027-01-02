@@ -17,6 +17,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/game/bg_pmove.c
     ${SOURCE_DIR}/qcommon/bg_turret.c
     ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
+    ${SOURCE_DIR}/qcommon/bg_gunner.c
     ${SOURCE_DIR}/game/bg_slidemove.c
     ${SOURCE_DIR}/game/bg_lib.c
     ${SOURCE_DIR}/cgame/cg_consolecmds.c
@@ -47,6 +48,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/cgame/cg_character.c
         ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/cgame/cg_fx.c
+        ${SOURCE_DIR}/cgame/cg_shake.c
     ${SOURCE_DIR}/cgame/cg_turret.c
     ${SOURCE_DIR}/cgame/cg_vehicle_gun.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
@@ -72,6 +74,7 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/bg_pmove.c
     ${SOURCE_DIR}/qcommon/bg_turret.c
     ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
+    ${SOURCE_DIR}/qcommon/bg_gunner.c
     ${SOURCE_DIR}/game/bg_slidemove.c
     ${SOURCE_DIR}/game/bg_lib.c
     ${SOURCE_DIR}/game/g_active.c

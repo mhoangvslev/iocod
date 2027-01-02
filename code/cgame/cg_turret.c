@@ -13,6 +13,7 @@ The game runs them (g_turret.c) and says in CS_TURRETS what each one is.
 #include "cg_turret.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
+#include "../game/bg_playeranim.h"
 
 static struct {
 	char		model[MAX_QPATH];
@@ -96,6 +97,46 @@ void CG_Turret( centity_t *cent ) {
 	VectorCopy( cent->lerpOrigin, ent.oldorigin );
 	AnglesToAxis( cent->currentState.angles, ent.axis );
 	trap_R_AddRefEntityToScene( &ent );
+}
+
+static qboolean ClipDelta( const char *name, vec3_t offset, float *yaw ) {
+	return trap_R_XAnimDelta( trap_R_RegisterXAnim( name ), offset, yaw );
+}
+
+qboolean CG_TurretGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
+		float frames[GUNNER_CLIPS], float weights[GUNNER_CLIPS], float *bodyYaw ) {
+	const entityState_t	*es;
+	centity_t			*gun = NULL;
+	gunnerPose_t		pose;
+	vec3_t				tag, aim;
+	int					i;
+
+	for ( i = 0; i < cg.snap->numEntities && !gun; i++ ) {
+		es = &cg.snap->entities[i];
+		if ( BG_IsTurret( es ) && es->otherEntityNum == cent->currentState.number ) {
+			gun = &cg_entities[es->number];
+		}
+	}
+	if ( !gun ) {
+		return qfalse;
+	}
+	es = &gun->currentState;
+	TagOrigin( gun, Pose( gun ), "tag_weapon", tag );
+	Aim( gun, aim );
+	if ( !BG_GunnerPose( cent->currentState.eFlags & EF_PRONE ? TURRET_PRONE : TURRET_STAND,
+			( es->eFlags & EF_FIRING ) != 0, aim[YAW], cent->lerpOrigin[2] - tag[2],
+			ClipDelta, &pose ) ) {
+		return qfalse;
+	}
+	for ( i = 0; i < GUNNER_CLIPS; i++ ) {
+		anims[i] = trap_R_RegisterXAnim( pose.name[i] );
+		// the fire clips loop; the aim ones are a single pose
+		frames[i] = BG_PlayerAnimFrame( cg.time, 0, qtrue, trap_R_XAnimNumFrames( anims[i] ),
+			trap_R_XAnimFramerate( anims[i] ) );
+		weights[i] = pose.weight[i];
+	}
+	*bodyYaw = es->angles[YAW] + aim[YAW] + pose.yaw;
+	return qtrue;
 }
 
 // the stock game shakes the view along the gun by this much while it fires
