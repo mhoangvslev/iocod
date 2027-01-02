@@ -27,4 +27,7 @@ const char	*BG_VehicleSeatEye( int seat, qboolean tank, vec3_t offset );
 // the HUD's picture of which seat one is in, over the vehicle's outline
 const char	*BG_VehicleSeatIcon( int seat, qboolean tank );
 
+// how far up (640x480) an ammo counter ownerdraw moves in this seat
+int			BG_VehicleAmmoRaise( int ownerDraw, int seat );
+
 #endif

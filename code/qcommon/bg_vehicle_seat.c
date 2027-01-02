@@ -31,3 +31,11 @@ const char *BG_VehicleSeatIcon( int seat, qboolean tank ) {
 	return seat == SEAT_GUNNER ? "gfx/hud/hud@jeep_gunner_1" :
 		seat == SEAT_PASSENGER ? "gfx/hud/hud@jeep_passenger_1" : "gfx/hud/hud@jeep_driver_1";
 }
+
+int BG_VehicleAmmoRaise( int ownerDraw, int seat ) {
+	if ( seat != SEAT_PASSENGER ) {
+		return 0;
+	}
+	// the stock places: the backdrop 21 up, the counts and the fire mode 20
+	return ownerDraw == 6 ? 21 : ownerDraw == 5 || ownerDraw == 83 ? 20 : 0;
+}

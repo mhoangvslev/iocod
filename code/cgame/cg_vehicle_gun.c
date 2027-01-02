@@ -148,13 +148,13 @@ static void CG_DrawSeatDiagram( int seat ) {
 		0, 0, 1.0f, "tag_passenger" );
 	// the vehicle's front points where it is on screen; where the stock game draws it
 	turn = AngleSubtract( cg.refdefViewAngles[YAW], cent->lerpAngles[YAW] );
-	CG_DrawTurnedPic( 102, 440, 40, 40, turn,
+	CG_DrawTurnedPic( 100, 434.375f, 40, 40, turn,
 		tank ? "gfx/hud/hud@tankbody" : "gfx/hud/hud@jeepbody" );
 	if ( tank ) {
 		// the turret does not turn yet, so it lies along the hull
-		CG_DrawTurnedPic( 102, 440, 40, 40, turn, "gfx/hud/hud@tankbarrel" );
+		CG_DrawTurnedPic( 100, 434.375f, 40, 40, turn, "gfx/hud/hud@tankbarrel" );
 	}
-	CG_DrawTurnedPic( 102, 440, 40, 40, turn, BG_VehicleSeatIcon( seat, tank ) );
+	CG_DrawTurnedPic( 100, 434.375f, 40, 40, turn, BG_VehicleSeatIcon( seat, tank ) );
 }
 
 void CG_DrawVehicleGunHud( void ) {

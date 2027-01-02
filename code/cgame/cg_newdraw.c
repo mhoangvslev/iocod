@@ -1552,6 +1552,9 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER ) ) {
 		return;
 	}
+	// a passenger keeps their weapon: its counter moves above the vehicle's bars
+	y -= BG_VehicleAmmoRaise( ownerDraw, BG_TurretSeat( &cg.predictedPlayerState ) );
+	rect.y = y;
 	/*
 	 * CoD1 HUD ownerdraw IDs differ from Q3 for a few slots:
 	 * 5(ammo value), 6(ammo backdrop), 20(stance), 21(score).
