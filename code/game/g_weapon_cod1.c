@@ -755,8 +755,23 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
                     ( client->ps.pm_flags & PMF_DUCKED ) != 0,
                     ( client->ps.pm_flags & PMF_PRONE ) != 0,
                     client->ps.viewangles, msec );
-    BG_GunShotAngles( &client->gunSway, wd, client->adsFrac, client->ps.commandTime,
-                      client->ps.viewangles, client->gunKick.gunAngles, client->shotAngles );
+    {
+        int    stance = ( client->ps.pm_flags & PMF_SPRINTING ? GUN_SPRINTING : 0 ) |
+                        ( client->ps.pm_flags & PMF_PRONE ? GUN_PRONE : 0 ) |
+                        ( client->ps.pm_flags & PMF_DUCKED ? GUN_DUCKED : 0 );
+        float  top = client->ps.speed /
+                     ( wd->moveSpeedScale > 0 ? wd->moveSpeedScale : 1.0f );
+        vec3_t pos, ang;
+
+        BG_GunPoseStep( &client->gunPose, wd, stance,
+                        sqrt( Square( client->ps.velocity[0] ) + Square( client->ps.velocity[1] ) ),
+                        top, client->reload.state == RELOAD_LOOP ||
+                             client->reload.state == RELOAD_LOOP_LAST, msec );
+        BG_GunPose( &client->gunPose, client->adsFrac, pos, ang );
+        VectorAdd( ang, client->gunKick.gunAngles, ang );
+        BG_GunShotAngles( &client->gunSway, wd, client->adsFrac, client->ps.commandTime,
+                          client->ps.viewangles, ang, client->shotAngles );
+    }
 }
 
 void G_WeaponThink( gentity_t *ent, int msec )
@@ -798,6 +813,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
         client->deployFrac = 0;
         client->adsFrac = 0;
         memset( &client->gunKick, 0, sizeof( client->gunKick ) );
+        memset( &client->gunPose, 0, sizeof( client->gunPose ) );
         client->discardWeapon = qfalse;
         memset( &client->grenade, 0, sizeof( client->grenade ) );
     }

@@ -65,6 +65,9 @@ typedef struct {
 	float  proneOfsF, proneOfsR, proneOfsU;         /* base position offset */
 	float  proneMoveF, proneMoveR, proneMoveU;      /* movement offset */
 	float  proneRotP, proneRotY, proneRotR;         /* rotation */
+	float  sprintMoveF, sprintMoveR, sprintMoveU;
+	float  sprintRotP, sprintRotY, sprintRotR;
+	float  sprintMoveMinSpeed;
 
 	/* Movement interpolation */
 	float  posMoveRate;              /* position transition speed */
