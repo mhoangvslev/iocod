@@ -15,7 +15,9 @@ something is left alone.
 =================
 */
 void CL_BindSprintIfMissing( void ) {
-	if ( Key_GetKey( "+sprint" ) == -1 && !Key_GetBinding( K_ALT )[0] ) {
+	const char *alt = Key_GetBinding( K_ALT );	// NULL when unbound
+
+	if ( Key_GetKey( "+sprint" ) == -1 && ( !alt || !alt[0] ) ) {
 		Key_SetBinding( K_ALT, "+sprint" );
 	}
 }
