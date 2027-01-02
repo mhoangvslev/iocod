@@ -550,8 +550,24 @@ static void SwitchesFireMode(void) {
 	CHECK(!BG_WeaponCanSwitchMode(&def, 0, 200));
 }
 
+// stock maps place "mpweapon_bazooka", whose weapon file is bazooka_mp
+static void FindsThePlacedWeapon(void) {
+	char name[64];
+
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\damage\\45");
+	BG_PlacedWeaponName("mpweapon_test", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	// a dropped weapon already has the whole name
+	BG_PlacedWeaponName("weapon_test_mp", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	// with neither file, the class says what was asked for
+	BG_PlacedWeaponName("mpweapon_nothing", name, sizeof(name));
+	CHECK(!strcmp(name, "nothing"));
+}
+
 int main(void) {
 	ReadsAMapMachineGun();
+	FindsThePlacedWeapon();
 	SwitchesFireMode();
 	BouncesAGrenadeAsTheStockGame();
 	SlowsTheMouseWithTheZoom();
