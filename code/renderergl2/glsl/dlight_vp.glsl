@@ -13,7 +13,8 @@ uniform float  u_Time;
 uniform vec4   u_Color;
 uniform mat4   u_ModelViewProjectionMatrix;
 
-varying vec2   var_Tex1;
+varying vec3   var_Dist;
+varying vec3   var_Normal;
 varying vec4   var_Color;
 
 #if defined(USE_DEFORM_VERTEXES)
@@ -84,9 +85,7 @@ void main()
 		
 	vec3 dist = u_DlightInfo.xyz - position;
 
-	var_Tex1 = dist.xy * u_DlightInfo.a + vec2(0.5);
-	float dlightmod = step(0.0, dot(dist, normal));
-	dlightmod *= clamp(2.0 * (1.0 - abs(dist.z) * u_DlightInfo.a), 0.0, 1.0);
-	
-	var_Color = u_Color * dlightmod;
+	var_Dist = dist * u_DlightInfo.a;
+	var_Normal = normal;
+	var_Color = u_Color * step(0.0, dot(dist, normal));
 }

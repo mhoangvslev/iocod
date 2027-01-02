@@ -11,6 +11,8 @@ void		CG_Turret( centity_t *cent );
 // the camera of a player on a gun; false when on none
 qboolean	CG_TurretView( void );
 // a shot's flash and sound
+// whether this player is on a fixed gun
+qboolean	CG_OnTurret( int clientNum );
 void		CG_TurretFire( centity_t *cent );
 // for a player on a gun: the clips their body mixes and the way it faces
 qboolean	CG_TurretGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],

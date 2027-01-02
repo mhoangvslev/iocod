@@ -1536,6 +1536,7 @@ void CG_DrawInformation( void );
 qboolean CG_DrawOldScoreboard( void );
 
 // cg_character.c
+qboolean CG_RayTracing( void );
 void CG_DrawCharacter( centity_t *cent );
 qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw );
 void CG_UseNormalFont( qboolean use );

@@ -24,6 +24,13 @@ static int			nextParticle;
 static fxParticle_t	casings[MAX_CASINGS];
 static qhandle_t	casingModel[MAX_CASINGS];
 static int			nextCasing;
+// tag_flash as last drawn, in the view's own axes, so that it can be put back
+// in front of whatever view the world is drawn from
+static vec3_t		muzzleOrigin, muzzleAxis[3];
+static int			muzzleTime;
+
+// older than this, the gun is not being drawn: third person, a scope
+#define MUZZLE_KEPT		250
 static char			shellPath[MAX_QPATH];
 static int			shellTime;
 static vec3_t		*shellAxis;		// of the walk under way
@@ -46,6 +53,7 @@ void CL_FlashClear( void ) {
 	memset( particles, 0, sizeof( particles ) );
 	memset( casings, 0, sizeof( casings ) );
 	shellPath[0] = 0;
+	muzzleTime = 0;
 	firedTime = 0;
 }
 
@@ -100,8 +108,8 @@ static void CL_FlashSpawn( const efxEffect_t *effect, const efxPrim_t *prim, int
 			shaders = files[i].shaders;
 		}
 	}
-	if ( !shaders || !list->count || ( prim->type != EFX_PARTICLE &&
-			prim->type != EFX_ORIENTEDPARTICLE && prim->type != EFX_TAIL ) ) {
+	if ( !shaders || ( prim->type != EFX_LIGHT && ( !list->count || ( prim->type != EFX_PARTICLE &&
+			prim->type != EFX_ORIENTEDPARTICLE && prim->type != EFX_TAIL ) ) ) ) {
 		return;
 	}
 	count = FX_SpawnCount( prim, CL_FlashRandom );
@@ -110,7 +118,7 @@ static void CL_FlashSpawn( const efxEffect_t *effect, const efxPrim_t *prim, int
 
 		FX_SpawnParticle( particle, prim, none, forward, time, CL_FlashRandom );
 		FX_SpreadDelay( particle, prim, time, j, count < 16 ? count : 16 );
-		particleShader[nextParticle] = shaders[list->first + particle->item];
+		particleShader[nextParticle] = list->count ? shaders[list->first + particle->item] : 0;
 		nextParticle = ( nextParticle + 1 ) % MAX_FLASH_PARTICLES;
 	}
 }
@@ -241,5 +249,49 @@ void CL_ShellAdd( const vec3_t brass, vec3_t axis[3], const vec3_t camera, int t
 		FX_ModelAxis( &state, ent.axis );
 		ent.nonNormalizedAxes = qtrue;
 		re.AddRefEntityToScene( &ent );
+	}
+}
+
+void CL_FlashMuzzle( const vec3_t origin, vec3_t axis[3], const vec3_t camera,
+	vec3_t viewAxis[3], int time ) {
+	vec3_t	offset;
+	int		i, j;
+
+	VectorSubtract( origin, camera, offset );
+	for ( i = 0; i < 3; i++ ) {
+		muzzleOrigin[i] = DotProduct( offset, viewAxis[i] );
+		for ( j = 0; j < 3; j++ ) {
+			muzzleAxis[j][i] = DotProduct( axis[j], viewAxis[i] );
+		}
+	}
+	muzzleTime = time;
+}
+
+void CL_FlashLights( const vec3_t camera, vec3_t viewAxis[3], int time ) {
+	vec3_t	origin, axis[3];
+	int		i, j;
+
+	// ray tracing lights with the shot itself, in CL_FlashAdd
+	if ( !muzzleTime || time - muzzleTime > MUZZLE_KEPT ||
+			Cvar_VariableIntegerValue( "r_rayTracing" ) ) {
+		return;
+	}
+	VectorCopy( camera, origin );
+	for ( i = 0; i < 3; i++ ) {
+		VectorMA( origin, muzzleOrigin[i], viewAxis[i], origin );
+		VectorClear( axis[i] );
+		for ( j = 0; j < 3; j++ ) {
+			VectorMA( axis[i], muzzleAxis[i][j], viewAxis[j], axis[i] );
+		}
+	}
+	for ( i = 0; i < MAX_FLASH_PARTICLES; i++ ) {
+		fxState_t	state;
+
+		if ( !particles[i].prim || particles[i].prim->type != EFX_LIGHT ||
+				!FX_Evaluate( &particles[i], time, &state ) ) {
+			continue;
+		}
+		FX_Place( &state, origin, axis );
+		re.AddLightToScene( state.origin, state.size, state.rgb[0], state.rgb[1], state.rgb[2] );
 	}
 }

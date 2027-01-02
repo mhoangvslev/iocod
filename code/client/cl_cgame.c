@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cl_cgame.c  -- client system interaction with client game
 
 #include "client.h"
+#include "cl_flash.h"
 #include "cl_screen_router.h"
 #include "../qcommon/cm_xmodel.h"
 
@@ -634,6 +635,10 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_RENDERSCENE:
 	{
 		refdef_t *refdef = VMA(1);
+		// your own muzzle flash is the client's, and lights the world
+		if ( !( refdef->rdflags & RDF_NOWORLDMODEL ) ) {
+			CL_FlashLights( refdef->vieworg, refdef->viewaxis, cl.serverTime );
+		}
 		re.RenderScene( refdef );
 		return 0;
 	}

@@ -1548,6 +1548,7 @@ typedef struct {
 	FBO_t *last2DFBO;
 	qboolean    colorMask[4];
 	qboolean    depthFill;
+	qboolean	lightPass;		// only adding the dynamic lights to what is drawn
 	float       greyscale;
 	qboolean	rtWorld;		// this view's world triangles are already drawn, ray traced
 } backEndState_t;

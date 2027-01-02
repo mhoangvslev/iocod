@@ -183,6 +183,22 @@ qboolean CG_TurretView( void ) {
 	return qtrue;
 }
 
+qboolean CG_OnTurret( int clientNum ) {
+	int i;
+
+	if ( clientNum == cg.predictedPlayerState.clientNum ) {
+		return BG_TurretEntity( &cg.predictedPlayerState ) != 0;
+	}
+	for ( i = 0; i < cg.snap->numEntities; i++ ) {
+		const entityState_t *es = &cg.snap->entities[i];
+
+		if ( BG_IsTurret( es ) && es->otherEntityNum == clientNum ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 void CG_TurretFire( centity_t *cent ) {
 	entityState_t	*es = &cent->currentState;
 	vec3_t			flash, aim, angles, forward;
