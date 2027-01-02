@@ -5,6 +5,8 @@
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
 #include "cg_ownbody.h"
+#include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_vehicle_seat.h"
 
 #ifdef STANDALONE
 
@@ -336,6 +338,75 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	CG_AddPosed( cent, m, yaw, qtrue, fired );
 }
 
+// One in a jeep or tank is posed by the script's line for the seat, and stays
+// with the vehicle rather than the view.  False on foot.
+static qboolean CG_AddSeated( const centity_t *cent, const cgModels_t *m,
+		const playerAnimTrack_t *track, const playerAnimInput_t *in ) {
+	const entityState_t	*es = &cent->currentState;
+	int					num, seat;
+	centity_t			*vehicle;
+	orientation_t		tag;
+	playerAnimState_t	state;
+	playerAnimChoice_t	choice;
+	playerAnimTrack_t	sitting;
+	playerAnimBones_t	turn;
+	xmPosePart_t		legs, torso;
+	const char			*legsName, *torsoName;
+	qboolean			tank;
+	float				yaw;
+
+	if ( es->number == cg.snap->ps.clientNum ) {
+		seat = BG_TurretSeat( &cg.predictedPlayerState );
+		num = seat ? BG_TurretEntity( &cg.predictedPlayerState ) : 0;
+	} else {
+		seat = es->otherEntityNum2;
+		num = es->otherEntityNum;
+	}
+	vehicle = &cg_entities[num];
+	if ( !seat || !num || !vehicle->currentValid ) {
+		return qfalse;
+	}
+	tank = !trap_R_LerpTag( &tag, cgs.gameModels[vehicle->currentState.modelindex],
+		0, 0, 1.0f, "tag_passenger" );
+	// a tank's driver is inside
+	if ( ( tank && seat == SEAT_DRIVER ) || !m->character.numParts || !m->models[0] ) {
+		return qtrue;
+	}
+	state = track->state;
+	state.moveType = PAL_IDLE;
+	BG_PlayerAnimSeat( seat, tank, &state );
+	if ( !BG_PlayerAnimSelect( &animScript, PAL_IDLE, &state, 0, &choice ) ) {
+		return qtrue;
+	}
+	legsName = choice.legs;
+	torsoName = choice.torso ? choice.torso : choice.legs;
+	// the script names a set of turning clips for the crew; the level one is played
+	if ( seat != SEAT_PASSENGER ) {
+		legsName = torsoName = tank ? "pb_standMG42gunner_aim_forward_level"
+			: seat == SEAT_DRIVER ? "c_mp_jeep_driver_idle" : "c_mp_jeep_gunner_idle";
+	} else if ( !legsName ) {
+		return qtrue;
+	}
+	CG_PosePart( legsName, 0, qtrue, NULL, 0, qfalse, 1.0f, &legs );
+	CG_PosePart( torsoName, 0, qtrue, NULL, 0, qfalse, 1.0f, &torso );
+
+	// a gunner swings with the view; the others face the vehicle's front
+	yaw = seat == SEAT_GUNNER ? cent->lerpAngles[YAW] : vehicle->lerpAngles[YAW];
+	if ( seat == SEAT_PASSENGER ) {
+		// the chest and head turn after the view
+		sitting = *track;
+		sitting.legsYaw = yaw;
+		sitting.torsoYaw = cent->lerpAngles[YAW];
+		BG_PlayerAnimBones( &sitting, in->eFlags, cent->lerpAngles[YAW],
+			cent->lerpAngles[PITCH], &turn );
+	}
+	trap_R_UpdateXModelPose( m->models[0], &legs, &torso,
+		seat == SEAT_PASSENGER ? &turn : NULL );
+	// the crew's hands are on the controls
+	CG_AddPosed( cent, m, yaw, seat == SEAT_PASSENGER, qfalse );
+	return qtrue;
+}
+
 // a player on a fixed gun is posed by the gun, not by the script
 static qboolean CG_AddGunner( const centity_t *cent, const cgModels_t *m ) {
 	qhandle_t	anims[GUNNER_CLIPS];
@@ -453,7 +524,10 @@ void CG_DrawCharacter( centity_t *cent ) {
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
 	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
 	BG_PlayerAnimBlend( &p->track, &pose, cg.time, CG_MoveSpeed );
-	// on a gun the script's pose is tracked but not shown
+	// in a seat or on a gun the walking pose is tracked but not shown
+	if ( CG_AddSeated( cent, &p->live, &p->track, &in ) ) {
+		return;
+	}
 	if ( CG_AddGunner( cent, &p->live ) ) {
 		return;
 	}
