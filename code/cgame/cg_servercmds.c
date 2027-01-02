@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "cg_gametype.h"
+#include "../qcommon/bg_hud.h"
 #include "cg_fx.h"
 #include "cg_scrcvar.h"
 #include "cg_scoredeaths.h"
@@ -109,6 +110,21 @@ static void CG_ScrHud_ServerCommand( void )
 
 	if ( !Q_stricmp( op, "reset" ) ) {
 		CG_ScrHud_Reset();
+		return;
+	}
+
+	// sent before the "set" that gives the size to grow to
+	if ( !Q_stricmp( op, "scale" ) ) {
+		id = atoi( CG_Argv( 2 ) );
+		if ( trap_Argc() >= 4 && id >= 1 && id <= MAX_SCR_HUD_ELEMS ) {
+			cgScrHudElem_t	*elem = &cgs.scrHudElems[ id - 1 ];
+			int				elapsed = cg.time - elem->scaleStart;
+
+			elem->fromWidth = BG_HudScale( elem->fromWidth, elem->width, elapsed, elem->scaleMsec );
+			elem->fromHeight = BG_HudScale( elem->fromHeight, elem->height, elapsed, elem->scaleMsec );
+			elem->scaleStart = cg.time;
+			elem->scaleMsec = atoi( CG_Argv( 3 ) );
+		}
 		return;
 	}
 

@@ -1549,6 +1549,7 @@ typedef struct {
 	qboolean    colorMask[4];
 	qboolean    depthFill;
 	float       greyscale;
+	qboolean	rtWorld;		// this view's world triangles are already drawn, ray traced
 } backEndState_t;
 
 /*
@@ -2321,6 +2322,16 @@ vao_t          *R_CreateVao2(const char *name, int numVertexes, srfVert_t *verts
 
 void            R_BindVao(vao_t *vao);
 void            R_BindNullVao(void);
+
+//
+// tr_rt.c
+//
+void		R_RT_Register( void );
+void		R_RT_Unload( void );
+qboolean	RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs );
+qboolean RB_RT_Holds( const drawSurf_t *drawSurf, int i );
+qboolean R_RT_Active( void );
+qboolean RB_RT_Hidden( const drawSurf_t *drawSurf );
 
 void Vao_SetVertexPointers(vao_t *vao);
 

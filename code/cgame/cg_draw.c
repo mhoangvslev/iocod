@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // active (after loading) gameplay
 
 #include "cg_local.h"
+#include "../qcommon/bg_hud.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
@@ -103,7 +104,7 @@ static void CG_ScrHud_DrawText( const cgScrHudElem_t *elem, vec4_t color )
 
 void CG_ScrHud_Draw( void )
 {
-	int i;
+	int i, width, height;
 	vec4_t color;
 
 	for ( i = 0; i < MAX_SCR_HUD_ELEMS; i++ ) {
@@ -118,15 +119,19 @@ void CG_ScrHud_Draw( void )
 		color[2] = elem->color[2];
 		color[3] = elem->color[3];
 
-		if ( elem->shader[0] && elem->width > 0 && elem->height > 0 ) {
+		width = BG_HudScale( elem->fromWidth, elem->width, cg.time - elem->scaleStart,
+			elem->scaleMsec );
+		height = BG_HudScale( elem->fromHeight, elem->height, cg.time - elem->scaleStart,
+			elem->scaleMsec );
+		if ( elem->shader[0] && width > 0 && height > 0 ) {
 			if ( !elem->shaderHandle ) {
 				elem->shaderHandle = trap_R_RegisterShaderNoMip( elem->shader );
 			}
 			if ( elem->shaderHandle ) {
 				trap_R_SetColor( color );
-				CG_DrawPic( elem->x - elem->width * 0.5f * ( elem->align & 3 ),
-					elem->y - elem->height * 0.5f * ( elem->align >> 2 & 3 ),
-					(float)elem->width, (float)elem->height, elem->shaderHandle );
+				CG_DrawPic( elem->x - width * 0.5f * ( elem->align & 3 ),
+					elem->y - height * 0.5f * ( elem->align >> 2 & 3 ),
+					(float)width, (float)height, elem->shaderHandle );
 				trap_R_SetColor( NULL );
 			}
 		}
