@@ -42,8 +42,29 @@ void QDECL G_Printf(const char *fmt, ...) {
 	va_end(args);
 }
 
+static struct {
+	const char	*path;
+	const char	*data;
+	int			len;
+} extras[4];
+static int numExtras;
+
+void Stub_AddData(const char *path, const void *data, int len) {
+	extras[numExtras].path = path;
+	extras[numExtras].data = data;
+	extras[numExtras++].len = len;
+}
+
 int trap_FS_FOpenFile(const char *qpath, fileHandle_t *f, fsMode_t mode) {
+	int i;
+
 	(void)mode;
+	for (i = 0; i < numExtras; i++) {
+		if (!strcmp(qpath, extras[i].path)) {
+			*f = 2 + i;
+			return extras[i].len;
+		}
+	}
 	if (!fileContents || strcmp(qpath, filePath)) {
 		*f = 0;
 		return -1;
@@ -53,8 +74,7 @@ int trap_FS_FOpenFile(const char *qpath, fileHandle_t *f, fsMode_t mode) {
 }
 
 void trap_FS_Read(void *buffer, int len, fileHandle_t f) {
-	(void)f;
-	memcpy(buffer, fileContents, len);
+	memcpy(buffer, f >= 2 ? extras[f - 2].data : fileContents, len);
 }
 
 long FS_ReadFile(const char *qpath, void **buffer) {
