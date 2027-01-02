@@ -1257,18 +1257,6 @@ void CL_DrawViewModel( stereoFrame_t stereo )
    Console commands
    =========================================================================== */
 
-static void CL_Give_f( void )
-{
-    if ( Cmd_Argc() < 2 ) {
-        Com_Printf( "Usage: give <weaponname>\n"
-                    "  e.g.  give mp44_mp\n"
-                    "  e.g.  give colt_mp\n"
-                    "  e.g.  give mp40_mp\n" );
-        return;
-    }
-    CL_GiveWeapon( Cmd_Argv(1) );
-}
-
 static void CL_DropWeapon_f( void )
 {
     if ( cl_weapon.active )
@@ -1327,7 +1315,6 @@ void CL_WeaponCod1_Init( void )
 
     s_scriptHands[0] = '\0';
 
-    Cmd_AddCommand( "give",       CL_Give_f       );
     Cmd_AddCommand( "dropweapon", CL_DropWeapon_f );
     Cmd_AddCommand( "weaponinfo", CL_WeaponInfo_f );
 
@@ -1342,7 +1329,6 @@ void CL_WeaponCod1_Init( void )
 
 void CL_WeaponCod1_Shutdown( void )
 {
-    Cmd_RemoveCommand( "give"       );
     Cmd_RemoveCommand( "dropweapon" );
     Cmd_RemoveCommand( "weaponinfo" );
     Com_Memset( &cl_weapon, 0, sizeof(cl_weapon) );
