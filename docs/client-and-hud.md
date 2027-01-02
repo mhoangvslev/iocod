@@ -2,7 +2,7 @@
 
 ## Shellshock
 
-A script's `shellshock(preset, seconds)` slows the player; the times are in the player state. The preset name is not sent yet, so every shock is shown with `scripts/default_mp.shock` (`cg_shock.c`):
+A script's `shellshock(preset, seconds)` slows the player (times in the player state) and sends that player the server command `shock <preset>`. The client reads `scripts/<preset>.shock` (`cg_shock.c`) and, while the shock lasts:
 
 - **View:** sways on a smooth curve through random points, one every `viewKickPeriod`, up to `viewKickRadius` (a slope, so 0.05 is about 3 degrees), dying down over the last `viewKickFadeTime` seconds. Only what is drawn moves, not the aim.
 - **Blur:** the last frame is drawn over the new one, under the HUD, and the result is kept for the next. A frame is down to a hundredth after `screenBlendTime` seconds, shortened over the last `screenBlendFadeTime`. The shortening follows retail; how its engine turns the time into opacity was not read.
@@ -12,7 +12,7 @@ A script's `shellshock(preset, seconds)` slows the player; the times are in the 
 
 Retail behaviour was read from its client module, not run: the view sway, the mouse scale and the sound timing follow it. Retail's random points come from a table of its own, so the exact path differs.
 
-Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the other presets (`melee`).
+Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the preset for someone watching the player (they get `default_mp`).
 
 ## Quick chat
 

@@ -74,11 +74,11 @@ console doesn't pause the game.
 */
 
 #ifdef STANDALONE
-// The preset shellshocks are shown with. The server does not say which one a
-// script asked for, so it is the one stock multiplayer uses for explosions.
+// the preset of the last shellshock this player was given
 static cgShock_t	shock;
+static qboolean		shockLoaded;
 
-static void CG_LoadShock( const char *name ) {
+void CG_LoadShock( const char *name ) {
 	char			text[4096];
 	fileHandle_t	f;
 	int				length;
@@ -96,6 +96,7 @@ static void CG_LoadShock( const char *name ) {
 	text[length] = '\0';
 	trap_FS_FCloseFile( f );
 	CG_ShockParse( text, &shock );
+	shockLoaded = qtrue;
 }
 
 static int CG_ShockElapsed( const playerState_t *ps ) {
@@ -125,11 +126,10 @@ static void CG_ApplyShock( const playerState_t *ps ) {
 	vec3_t			forward, up;
 	float			kick[2], volume[SA_NUM_CHANNELS];
 	int				elapsed = CG_ShockElapsed( ps );
-	static qboolean	loaded;
 
-	if ( !loaded && ps->shellshockDuration ) {
+	// someone watching a shocked player was told no preset
+	if ( !shockLoaded && ps->shellshockDuration ) {
 		CG_LoadShock( "default_mp" );
-		loaded = qtrue;
 	}
 
 	if ( !cg.renderingThirdPerson ) {

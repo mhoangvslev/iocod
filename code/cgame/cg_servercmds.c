@@ -1221,6 +1221,10 @@ static void CG_ServerCommand( void ) {
 		CG_FormatScriptMessage( CG_Argv( 3 ), cg.pickupHint, sizeof( cg.pickupHint ) );
 		return;
 	}
+	if ( !strcmp( cmd, "shock" ) ) {
+		CG_LoadShock( CG_Argv(1) );
+		return;
+	}
 #endif
 
 	if ( !strcmp( cmd, "cp" ) ) {

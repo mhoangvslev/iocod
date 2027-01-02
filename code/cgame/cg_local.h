@@ -1711,6 +1711,7 @@ void		trap_R_SetColor( const float *rgba );	// NULL = 1,1,1,1
 #ifdef STANDALONE
 void		trap_R_BlendSavedScreen( float alpha );
 void		CG_ShockScreen( void );
+void		CG_LoadShock( const char *name );
 #endif
 void		trap_R_DrawStretchPic( float x, float y, float w, float h,
 			float s1, float t1, float s2, float t2, qhandle_t hShader );
