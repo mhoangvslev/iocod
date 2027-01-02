@@ -72,6 +72,13 @@ static const char *script =
 "			both climb\r\n"
 "		}\r\n"
 "	}\r\n"
+"	climbdown\r\n"
+"	{\r\n"
+"		default\r\n"
+"		{\r\n"
+"			both climb_down\r\n"
+"		}\r\n"
+"	}\r\n"
 "}\r\n"
 "EVENTS\r\n"
 "fireweapon\r\n"
@@ -615,6 +622,40 @@ static void TestTurn( void ) {
 	CHECK( Near( track.legsYaw, 90 ) );
 }
 
+// on a ladder the script climbs, as fast as the height changes, facing the view
+static void TestClimb( void ) {
+	playerAnimTrack_t	track;
+	playerAnimInput_t	in;
+	playerAnimPose_t	pose;
+
+	memset( &track, 0, sizeof( track ) );
+	memset( &in, 0, sizeof( in ) );
+	in.yaw = 90;
+	in.eFlags = EF_LADDER;
+	in.velocity[0] = 50;	// pressed into the ladder
+	in.velocity[2] = 80;
+	in.weapon = "kar98k_mp";
+	in.weaponClass = "rifle";
+	BG_PlayerAnimTrack( &parsed, &track, &in, 1000 );
+	BG_PlayerAnimTurn( &track, &in, -60, 1000 );
+	BG_PlayerAnimPose( &parsed, &track, 1000, AnimTime, &pose );
+	CHECK( !strcmp( pose.legs, "climb" ) );
+	CHECK( track.speed == 80 );
+	CHECK( track.legsYaw == 90 && track.torsoYaw == 90 && track.torsoPitch == 0 );
+
+	in.velocity[2] = -80;
+	BG_PlayerAnimTrack( &parsed, &track, &in, 1050 );
+	BG_PlayerAnimPose( &parsed, &track, 1050, AnimTime, &pose );
+	CHECK( !strcmp( pose.legs, "climb_down" ) );
+
+	// retail lets a climb play up to four times as fast
+	memset( &track, 0, sizeof( track ) );
+	track.climbing = qtrue;
+	Paced( &track, 1000, 0, "run" );
+	pose = Paced( &track, 1100, 600, "run" );
+	CHECK( 1100 - pose.legsStart == 1000 + 400 );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -717,6 +758,7 @@ int main( void ) {
 	TestBlend();
 	TestBones();
 	TestTurn();
+	TestClimb();
 
 	return TEST_RESULT();
 }

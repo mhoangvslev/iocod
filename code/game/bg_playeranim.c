@@ -32,6 +32,7 @@ enum {
 static const char *listNames[PAL_NUM_LISTS] = {
 	"idle", "idlecr", "idleprone", "walk", "walkbk", "walkcr", "walkcrbk",
 	"walkprone", "walkpronebk", "run", "runbk", "runcr", "runcrbk",
+	"climbup", "climbdown",
 	"jump", "jumpbk", "land", "death",
 	"fireweapon", "meleeattack", "reload", "dropweapon"
 };
@@ -427,7 +428,13 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 	playerAnimState_t	now;
 	vec3_t				angles, forward, right;
 
-	track->speed = VectorLength( in->velocity );
+	track->climbing = ( in->eFlags & EF_LADDER ) && !in->onGround;
+	if ( track->climbing ) {
+		inAir = qfalse;		// holding on: neither jumping nor falling
+		track->speed = (float)fabs( in->velocity[2] );
+	} else {
+		track->speed = VectorLength( in->velocity );
+	}
 	track->stance = in->eFlags & ( EF_CROUCHING | EF_PRONE );
 	VectorClear( angles );
 	angles[YAW] = in->yaw;
@@ -435,6 +442,10 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 	memset( &now, 0, sizeof( now ) );
 	BG_PlayerAnimMovement( in->eFlags, DotProduct( in->velocity, forward ),
 		DotProduct( in->velocity, right ), &now );
+	if ( track->climbing ) {
+		now.moveType = in->velocity[2] < 0 ? PAL_CLIMBDOWN : PAL_CLIMBUP;
+		now.strafe = PAS_NOT;
+	}
 	now.weapon = in->weapon;
 	now.weaponClass = in->weaponClass;
 
@@ -615,6 +626,19 @@ float BG_PlayerAnimSpeed( float distance, int numFrames, int frameRate ) {
 }
 
 // the constants both retail game and cgame modules use
+// retail's climbing animations follow the height alone, to four times their speed
+#define PA_CLIMB_MAX_RATE	4.0f
+
+static float PA_TrackRate( const playerAnimTrack_t *track, float animSpeed ) {
+	float rate;
+
+	if ( !track->climbing || animSpeed <= 0.0f ) {
+		return BG_PlayerAnimRate( track->speed, animSpeed );
+	}
+	rate = track->speed / animSpeed;
+	return rate > PA_CLIMB_MAX_RATE ? PA_CLIMB_MAX_RATE : rate;
+}
+
 float BG_PlayerAnimRate( float speed, float animSpeed ) {
 	float rate, most;
 
@@ -646,11 +670,11 @@ void BG_PlayerAnimPace( playerAnimTrack_t *track, playerAnimPose_t *pose, int ti
 	}
 	track->paceTime = time;
 	if ( pose->legsLoop ) {
-		track->legsClock += dt * BG_PlayerAnimRate( track->speed, moveSpeed( pose->legs ) );
+		track->legsClock += dt * PA_TrackRate( track, moveSpeed( pose->legs ) );
 		pose->legsStart = time - (int)( track->legsClock + 0.5 );
 	}
 	if ( pose->torsoLoop ) {
-		track->torsoClock += dt * BG_PlayerAnimRate( track->speed, moveSpeed( pose->torso ) );
+		track->torsoClock += dt * PA_TrackRate( track, moveSpeed( pose->torso ) );
 		pose->torsoStart = time - (int)( track->torsoClock + 0.5 );
 	}
 }
@@ -777,7 +801,7 @@ void BG_PlayerAnimTurn( playerAnimTrack_t *track, const playerAnimInput_t *in,
 	int			dt = time - track->turnTime;
 
 	// which way they move, from the way they face: backing is facing away
-	if ( in->onGround && speed > 5 ) {
+	if ( in->onGround && speed > 5 && !track->climbing ) {
 		moveDir = PA_Wrap( (float)( atan2( in->velocity[1], in->velocity[0] )
 			* 180.0 / M_PI ) - yaw );
 		if ( fabs( moveDir ) > 90.5f ) {
@@ -796,7 +820,7 @@ void BG_PlayerAnimTurn( playerAnimTrack_t *track, const playerAnimInput_t *in,
 	// a strafe has an animation of its own
 	legs = track->state.strafe ? yaw : yaw + moveDir;
 
-	tilt = PA_Wrap( pitch ) * 0.6f;
+	tilt = track->climbing ? 0.0f : PA_Wrap( pitch ) * 0.6f;
 	tilt = tilt > 45 ? 45 : tilt < -45 ? -45 : tilt;
 
 	// not seen for a while: there already
