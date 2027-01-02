@@ -95,7 +95,15 @@ static void TestHeat(void) {
 	CHECK(heat.heat == 0);
 }
 
+// the stock scripts show the heat bar only while isalive(gun)
+static void TestHealth(void) {
+	CHECK(BG_TurretHealth(0) == 100);
+	CHECK(BG_TurretHealth(-5) == 100);
+	CHECK(BG_TurretHealth(450) == 450);
+}
+
 int main(void) {
+	TestHealth();
 	TestAim();
 	TestCanUse();
 	TestHeat();

@@ -95,3 +95,7 @@ int BG_TurretStep( turretHeat_t *turret, int fireMsec, float fireHeat, float coo
 	}
 	return events;
 }
+
+int BG_TurretHealth( int mapHealth ) {
+	return mapHealth > 0 ? mapHealth : 100;
+}

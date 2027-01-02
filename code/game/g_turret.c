@@ -341,6 +341,8 @@ void SP_turret( gentity_t *ent ) {
 		t->damage = t->wd.damage;
 	}
 
+	// the stock script draws the heat bar only for a gun that is alive
+	ent->health = BG_TurretHealth( ent->health );
 	ent->s.eType = ET_GENERAL;
 	ent->s.modelindex = G_ModelIndex( ent->model );
 	ent->s.generic1 = t - turrets + 1;

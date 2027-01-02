@@ -17,7 +17,7 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 
 **Empty gun.** It swings back at 200 degrees a second and tilts muzzle up, in 3 degree steps, until the butt rests on something.
 
-**Script.** `getturretheat`, `getturretoverheating`, `setleftarc`, `setrightarc`, `setbottomarc`, `useby`; notifies `activated`, `deactivated`, `overheating`, `damage`, `death`. The overheating bar is drawn by `maps/mp/_turret_gmi.gsc`.
+**Script.** `getturretheat`, `getturretoverheating`, `setleftarc`, `setrightarc`, `setbottomarc`, `useby`; notifies `activated`, `deactivated`, `overheating`, `damage`, `death`. The overheating bar is drawn by `maps/mp/_turret_gmi.gsc`, and only updated while `isalive()` is true for the gun, so the gun has health.
 
 **Gunner.** `playeranim.script` condition `mounted mg42` plays `standMG42_aim` or `_fire` (also crouched) or `proneMG42_aim` or `_fire`. Each is a node of `animtrees/multiplayer.atr` blending clips `pb_{stand|prone}MG42gunner_{aim|fire}_{column}_{row}`: rows 15up, level, 15down; columns 45right to 45left in 15s standing, 40right to 40left in 20s prone. The engine numbers a node's children from the last line of the file. The server puts the gunner at the gun's `tag_weapon` plus the root (delta) movement of the clips, blended by yaw and by the player's height against the gun.
 

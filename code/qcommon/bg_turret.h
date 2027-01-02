@@ -48,4 +48,7 @@ qboolean	BG_TurretCanUse( const vec3_t eye, const vec3_t forward, const vec3_t f
 int			BG_TurretStep( turretHeat_t *turret, int fireMsec, float fireHeat,
 				float cooldownRate, qboolean held, int msec );
 
+// the gun's health: the map's, or 100
+int			BG_TurretHealth( int mapHealth );
+
 #endif
