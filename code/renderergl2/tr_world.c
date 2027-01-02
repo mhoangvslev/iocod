@@ -216,10 +216,6 @@ static int R_DlightSurface( msurface_t *surf, int dlightBits ) {
 			((srfBspSurface_t *)surf->data)->dlightBits = dlightBits;
 			break;
 
-		case SF_STATICMODEL:
-			((srfStaticModel_t *)surf->data)->dlightBits = dlightBits;
-			break;
-
 		default:
 			dlightBits = 0;
 			break;

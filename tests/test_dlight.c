@@ -3,6 +3,7 @@
 #include "surfaceflags.h"
 #include "tr_dlight.h"
 #include "test.h"
+#include <math.h>
 
 static byte image[DLIGHT_IMAGE_SIZE][DLIGHT_IMAGE_SIZE][4];
 
@@ -17,10 +18,29 @@ static void TestSurfaces(void) {
 	CHECK(!R_SurfaceTakesLights(3, SURF_NODLIGHT) && !R_SurfaceTakesLights(3, SURF_SKY));
 }
 
+// on a model the light is a point light, colour * radius^2/32 / distance^2,
+// as strong as the surface faces it
+static void TestVertex(void) {
+	vec3_t	light = { 0, 0, 40 }, point = { 0, 0, 0 }, up = { 0, 0, 1 }, down = { 0, 0, -1 };
+	vec3_t	side = { 30, 0, 0 }, color = { 1, 0.5f, 0.25f }, rgb;
+
+	VectorClear(rgb);
+	R_DlightVertex(rgb, point, up, light, color, 160);	// 800 / 1600
+	CHECK(fabs(rgb[0] - 0.5f) < 0.001f && fabs(rgb[1] - 0.25f) < 0.001f);
+	R_DlightVertex(rgb, point, down, light, color, 160);	// facing away: nothing more
+	CHECK(fabs(rgb[0] - 0.5f) < 0.001f);
+	VectorClear(rgb);
+	R_DlightVertex(rgb, side, up, light, color, 160);	// 800 / 2500, at 4 of 5
+	CHECK(fabs(rgb[0] - 0.256f) < 0.001f);
+	R_DlightVertex(rgb, point, up, light, color, 1000);	// never over white
+	CHECK(rgb[0] == 1 && rgb[1] == 1 && rgb[2] <= 1);
+}
+
 int main(void) {
 	int x, y;
 
 	TestSurfaces();
+	TestVertex();
 
 	R_DlightBlob(&image[0][0][0]);
 	CHECK(DLIGHT_IMAGE_SIZE == 64);

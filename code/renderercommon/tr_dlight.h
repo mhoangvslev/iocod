@@ -12,4 +12,8 @@ void R_DlightBlob( byte *rgba );
 // the stock game's rule, by the shader's sort and surface flags
 qboolean R_SurfaceTakesLights( float sort, int surfaceFlags );
 
+// adds what the light at origin gives a model's vertex, up to white
+void R_DlightVertex( vec3_t rgb, const vec3_t point, const vec3_t normal,
+	const vec3_t origin, const vec3_t color, float radius );
+
 #endif

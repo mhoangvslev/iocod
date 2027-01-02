@@ -1319,7 +1319,6 @@ typedef struct srfStaticModel_s
 	vec3_t          origin;
 	vec3_t          axis[3];		// rotation and scale
 	byte            (*colors)[4];	// its lighting, or NULL
-	int             dlightBits;		// as of the view being drawn
 } srfStaticModel_t;
 
 

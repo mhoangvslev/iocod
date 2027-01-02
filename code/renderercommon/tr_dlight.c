@@ -32,3 +32,26 @@ qboolean R_SurfaceTakesLights( float sort, int surfaceFlags ) {
 	// up to see-through, so that decals and foliage are lit like walls
 	return sort <= 5 && !( surfaceFlags & ( SURF_NODLIGHT | SURF_SKY ) );
 }
+
+void R_DlightVertex( vec3_t rgb, const vec3_t point, const vec3_t normal,
+	const vec3_t origin, const vec3_t color, float radius ) {
+	vec3_t	to;
+	float	distance, facing, amount;
+	int		i;
+
+	// the stock game hands it to OpenGL as a light with diffuse colour * r^2/32
+	// and attenuation 0.001 + d^2
+	VectorSubtract( origin, point, to );
+	distance = VectorNormalize( to );
+	facing = DotProduct( to, normal );
+	if ( facing <= 0 ) {
+		return;
+	}
+	amount = facing * radius * radius / 32.0f / ( 0.001f + distance * distance );
+	for ( i = 0; i < 3; i++ ) {
+		rgb[i] += color[i] * amount;
+		if ( rgb[i] > 1 ) {
+			rgb[i] = 1;
+		}
+	}
+}
