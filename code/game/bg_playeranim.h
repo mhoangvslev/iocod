@@ -49,6 +49,8 @@ typedef struct {
 	qboolean	ads;
 	const char	*weapon;		// weapon file name, "" for none
 	const char	*weaponClass;	// its weaponClass
+	const char	*mounted;		// the script's name of a vehicle seat, NULL on foot
+	const char	*vehicle;		// "jeep" or "tank", with mounted
 } playerAnimState_t;
 
 // an animation the block leaves out is NULL
@@ -102,6 +104,9 @@ qboolean	BG_PlayerAnimSelect( const playerAnimScript_t *script, int list,
 // movement type, strafing and ADS from the stance bits and the velocity along
 // and to the right of the way the player faces
 void		BG_PlayerAnimMovement( int eFlags, float forward, float right, playerAnimState_t *state );
+
+// the state of one in a vehicle's seat (SEAT_*, bg_vehicle_seat.h)
+void		BG_PlayerAnimSeat( int seat, qboolean tank, playerAnimState_t *state );
 
 typedef xmTurn_t playerAnimBones_t;
 
