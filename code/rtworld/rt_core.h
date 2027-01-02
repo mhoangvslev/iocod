@@ -33,7 +33,16 @@ typedef struct {
 	uint32_t numVerts, numOpaque, numBlend, numMaterials, numTextures, numLamps, numLightmaps;
 	const unsigned char *verts, *indices, *triangles, *materials, *lamps, *lightmaps;
 	const rtTexture_t *textures;
+	int moving;		// leave room for RT_SetMoving, RT_AddTexture and RT_AddMaterial
 } rtScene_t;
+
+#define RT_MOVING_VERTS (1 << 18)
+#define RT_MOVING_TRIS (1 << 18)
+#define RT_MAX_TEXTURES 2048
+#define RT_MAX_MATERIALS 4096
+// a moving triangle's lightmap says what it belongs to
+#define RT_KIND_MOVING 0xFFFFFFFFu
+#define RT_KIND_WEAPON 0xFFFFFFFEu		// the first person weapon: drawn over everything
 
 typedef struct {
 	float origin[4], forward[4], right[4], up[4];
@@ -80,6 +89,14 @@ void RT_CreateInstance(const char *const *extensions, uint32_t count, int valida
 void RT_CreateDevice(VkSurfaceKHR surface);
 // Uploads the scene and builds the pipeline for pictures of this size
 void RT_Load(const rtScene_t *scene, uint32_t width, uint32_t height);
+// Between frames, with moving set. Both return the index to use.
+uint32_t RT_AddTexture(const rtTexture_t *texture);
+uint32_t RT_AddMaterial(uint32_t texture, uint32_t flags);
+// The triangles that move, for the frames traced from now on. verts is laid out as the scene's,
+// indices count from its start, triangles holds a material and a kind for each. count is how many
+// are solid, with holes, and the weapon's, in that order.
+void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
+	const uint32_t *triangles, const uint32_t count[3]);
 void RT_Begin(void);
 void RT_SubmitAndWait(VkSemaphore wait, VkSemaphore signal);
 void RT_Barrier(VkImage image, VkImageLayout from, VkImageLayout to);

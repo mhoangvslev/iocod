@@ -2306,7 +2306,8 @@ void            R_BindNullVao(void);
 //
 void		R_RT_Register( void );
 void		R_RT_Unload( void );
-qboolean	RB_RT_DrawWorld( void );
+qboolean	RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs );
+qboolean RB_RT_Holds( const drawSurf_t *drawSurf, int i );
 
 void Vao_SetVertexPointers(vao_t *vao);
 

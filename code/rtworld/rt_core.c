@@ -200,9 +200,15 @@ void RT_SubmitAndWait(VkSemaphore wait, VkSemaphore signal) {
 }
 
 // A buffer in video memory holding a copy of data
+static buffer_t UploadRoom(const void *data, VkDeviceSize size, VkDeviceSize room, VkBufferUsageFlags usage);
+
 static buffer_t Upload(const void *data, VkDeviceSize size, VkBufferUsageFlags usage) {
+	return UploadRoom(data, size, 0, usage);
+}
+
+static buffer_t UploadRoom(const void *data, VkDeviceSize size, VkDeviceSize room, VkBufferUsageFlags usage) {
 	buffer_t staging = CreateBuffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
-	buffer_t b = CreateBuffer(size, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0);
+	buffer_t b = CreateBuffer(size + room, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0);
 	VkBufferCopy copy = { 0, 0, 0 };
 	void *mapped;
 
@@ -474,6 +480,70 @@ static VkAccelerationStructureKHR BuildStructure(VkAccelerationStructureTypeKHR 
 	return structure;
 }
 
+// A structure that is built again each frame
+typedef struct {
+	VkAccelerationStructureKHR structure;
+	buffer_t scratch;
+	VkDeviceAddress address;
+} remade_t;
+
+static void Remade(remade_t *r, VkAccelerationStructureTypeKHR type,
+		const VkAccelerationStructureGeometryKHR *geometry, uint32_t most) {
+	VkAccelerationStructureBuildGeometryInfoKHR build = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR };
+	VkAccelerationStructureBuildSizesInfoKHR sizes = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR };
+	VkAccelerationStructureCreateInfoKHR info = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR };
+	VkAccelerationStructureDeviceAddressInfoKHR address = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR };
+	buffer_t storage;
+
+	build.type = type;
+	build.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;
+	build.geometryCount = 1;
+	build.pGeometries = geometry;
+	vkGetAccelerationStructureBuildSizesKHR(rtDevice, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
+		&build, &most, &sizes);
+	storage = CreateBuffer(sizes.accelerationStructureSize, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR, 0);
+	r->scratch = CreateBuffer(sizes.buildScratchSize + 256, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0);
+	info.buffer = storage.buffer;
+	info.size = sizes.accelerationStructureSize;
+	info.type = type;
+	VK(vkCreateAccelerationStructureKHR(rtDevice, &info, NULL, &r->structure));
+	{
+		kept_t k = { 0 };
+
+		k.structure = r->structure;
+		Keep(k);
+	}
+	address.accelerationStructure = r->structure;
+	r->address = vkGetAccelerationStructureDeviceAddressKHR(rtDevice, &address);
+}
+
+// Records the build into rtCmd
+static void Rebuild(const remade_t *r, VkAccelerationStructureTypeKHR type,
+		const VkAccelerationStructureGeometryKHR *geometry, uint32_t primitives) {
+	VkAccelerationStructureBuildGeometryInfoKHR build = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR };
+	VkAccelerationStructureBuildRangeInfoKHR range = { 0 };
+	const VkAccelerationStructureBuildRangeInfoKHR *ranges = &range;
+
+	build.type = type;
+	build.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;
+	build.geometryCount = 1;
+	build.pGeometries = geometry;
+	build.dstAccelerationStructure = r->structure;
+	build.scratchData.deviceAddress = (r->scratch.address + 255) & ~(VkDeviceAddress)255;
+	range.primitiveCount = primitives;
+	vkCmdBuildAccelerationStructuresKHR(rtCmd, 1, &build, &ranges);
+}
+
+// What the host writes for the moving triangles, and the structures made from it
+static struct {
+	int enabled;
+	uint32_t firstVert, firstTri, numVerts, count[3], numStatic;
+	buffer_t verts, indices, triangles, materials, instances;
+	unsigned char *vertData, *indexData, *triangleData, *materialData;
+	VkAccelerationStructureInstanceKHR *instanceData;
+	remade_t bottom[3], top;
+} moving;
+
 typedef struct {
 	buffer_t verts, indices, triangles, materials, lamps, meter;
 	rtImage_t lightmaps, *textures;
@@ -499,6 +569,36 @@ float RT_TakeAverage(void) {
 	return average;
 }
 
+static VkAccelerationStructureGeometryKHR InstanceGeometry(VkDeviceAddress list) {
+	VkAccelerationStructureGeometryKHR geometry = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR };
+
+	geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
+	geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+	geometry.geometry.instances.data.deviceAddress = list;
+	return geometry;
+}
+
+// The moving triangles of one group: solid, with holes, or the weapon's
+static VkAccelerationStructureGeometryKHR MovingGeometry(const gpuScene_t *g, int group) {
+	VkAccelerationStructureGeometryKHR geometry = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR };
+	VkAccelerationStructureGeometryTrianglesDataKHR *t = &geometry.geometry.triangles;
+	uint32_t first = moving.firstTri;
+	int i;
+
+	for (i = 0; i < group; i++)
+		first += moving.count[i];
+	geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+	geometry.flags = group == 0 ? VK_GEOMETRY_OPAQUE_BIT_KHR : VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR;
+	t->sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+	t->vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
+	t->vertexData.deviceAddress = g->verts.address;
+	t->vertexStride = 32;
+	t->maxVertex = moving.firstVert + RT_MOVING_VERTS - 1;
+	t->indexType = VK_INDEX_TYPE_UINT32;
+	t->indexData.deviceAddress = g->indices.address + (VkDeviceSize)first * 12;
+	return geometry;
+}
+
 static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 	const uint32_t numTris = s->numOpaque + s->numBlend;
 	const VkBufferUsageFlags input = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
@@ -520,10 +620,24 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 		count[group] = out - first[group];
 	}
 
-	g->verts = Upload(s->verts, (VkDeviceSize)s->numVerts * 32, input);
-	g->indices = Upload(indices, (VkDeviceSize)numTris * 12, input);
-	g->triangles = Upload(triangles, (VkDeviceSize)numTris * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-	g->materials = Upload(s->materials, (VkDeviceSize)s->numMaterials * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+	memset(&moving, 0, sizeof(moving));
+	moving.enabled = s->moving;
+	moving.firstVert = s->numVerts;
+	moving.firstTri = numTris;
+	g->verts = UploadRoom(s->verts, (VkDeviceSize)s->numVerts * 32,
+		s->moving ? (VkDeviceSize)RT_MOVING_VERTS * 32 : 0, input);
+	g->indices = UploadRoom(indices, (VkDeviceSize)numTris * 12,
+		s->moving ? (VkDeviceSize)RT_MOVING_TRIS * 12 : 0, input);
+	g->triangles = UploadRoom(triangles, (VkDeviceSize)numTris * 8,
+		s->moving ? (VkDeviceSize)RT_MOVING_TRIS * 8 : 0, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+	if (s->moving) {
+		// the host adds materials as it meets them, so this one stays where it can write
+		g->materials = CreateBuffer((VkDeviceSize)RT_MAX_MATERIALS * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 1);
+		VK(vkMapMemory(rtDevice, g->materials.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.materialData));
+		memcpy(moving.materialData, s->materials, (size_t)s->numMaterials * 8);
+	} else {
+		g->materials = Upload(s->materials, (VkDeviceSize)s->numMaterials * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+	}
 	g->lamps = Upload(s->lamps, (VkDeviceSize)s->numLamps * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 	free(indices);
 	free(triangles);
@@ -563,13 +677,37 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 	if (!numInstances)
 		RT_Fail("the scene has no triangles");
 
-	{
-		VkAccelerationStructureGeometryKHR geometry = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR };
+	if (s->moving) {
+		const VkBufferUsageFlags build = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+		VkAccelerationStructureGeometryKHR geometry;
+
+		moving.verts = CreateBuffer((VkDeviceSize)RT_MOVING_VERTS * 32, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
+		moving.indices = CreateBuffer((VkDeviceSize)RT_MOVING_TRIS * 12, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
+		moving.triangles = CreateBuffer((VkDeviceSize)RT_MOVING_TRIS * 8, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
+		moving.instances = CreateBuffer(6 * sizeof(instances[0]), build, 1);
+		VK(vkMapMemory(rtDevice, moving.verts.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.vertData));
+		VK(vkMapMemory(rtDevice, moving.indices.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.indexData));
+		VK(vkMapMemory(rtDevice, moving.triangles.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.triangleData));
+		VK(vkMapMemory(rtDevice, moving.instances.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.instanceData));
+		moving.numStatic = numInstances;
+		memcpy(moving.instanceData, instances, numInstances * sizeof(instances[0]));
+
+		for (group = 0; group < 3; group++) {
+			geometry = MovingGeometry(g, group);
+			Remade(&moving.bottom[group], VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
+				&geometry, RT_MOVING_TRIS);
+		}
+		geometry = InstanceGeometry(moving.instances.address);
+		Remade(&moving.top, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, 6);
+		g->top = moving.top.structure;
+		RT_Begin();
+		Rebuild(&moving.top, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, numInstances);
+		RT_SubmitAndWait(VK_NULL_HANDLE, VK_NULL_HANDLE);
+	} else {
+		VkAccelerationStructureGeometryKHR geometry = InstanceGeometry(0);
 		buffer_t list = Upload(instances, (VkDeviceSize)numInstances * sizeof(instances[0]),
 			VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
 
-		geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
-		geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
 		geometry.geometry.instances.data.deviceAddress = list.address;
 		g->top = BuildStructure(VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, numInstances);
 		DestroyBuffer(&list);
@@ -662,6 +800,7 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 		VkWriteDescriptorSetAccelerationStructureKHR structureWrite = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR };
 	VkWriteDescriptorSet write;
 	const buffer_t *buffers[5];
+	const uint32_t numSlots = s->moving && s->numTextures < RT_MAX_TEXTURES ? RT_MAX_TEXTURES : s->numTextures;
 	uint32_t i;
 
 	samplers[0] = samplers[1] = VK_NULL_HANDLE;
@@ -673,7 +812,7 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 	for (i = 0; i < 14; i++) {
 		bindings[i].binding = i;
 		bindings[i].descriptorType = types[i];
-		bindings[i].descriptorCount = i == 13 ? s->numTextures : 1;
+		bindings[i].descriptorCount = i == 13 ? numSlots : 1;
 		bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 		poolSizes[i].type = types[i];
 		poolSizes[i].descriptorCount = bindings[i].descriptorCount;
@@ -707,7 +846,7 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 	poolInfo.pPoolSizes = poolSizes;
 	VK(vkCreateDescriptorPool(rtDevice, &poolInfo, NULL, &pool));
 	variable.descriptorSetCount = 1;
-	variable.pDescriptorCounts = &s->numTextures;
+	variable.pDescriptorCounts = &numSlots;
 	allocInfo.pNext = &variable;
 	allocInfo.descriptorPool = pool;
 	allocInfo.descriptorSetCount = 1;
@@ -719,7 +858,7 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 	buffers[2] = &g->triangles;
 	buffers[3] = &g->materials;
 	buffers[4] = &g->lamps;
-	for (i = 0; i < 13 + s->numTextures; i++) {
+	for (i = 0; i < 13 + numSlots; i++) {
 		VkDescriptorBufferInfo bufferInfo = { 0, 0, VK_WHOLE_SIZE };
 		VkDescriptorImageInfo imageInfo = { 0 };
 
@@ -749,7 +888,7 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 			write.pImageInfo = &imageInfo;
 		} else {
 			imageInfo.sampler = i == 8 ? samplers[1] : samplers[0];
-			imageInfo.imageView = i == 8 ? g->lightmaps.view : g->textures[i - 13].view;
+			imageInfo.imageView = i == 8 ? g->lightmaps.view : g->textures[i - 13 < s->numTextures ? i - 13 : 0].view;
 			imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 			write.pImageInfo = &imageInfo;
 		}
@@ -758,6 +897,8 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 }
 
 static uint32_t traceWidth, traceHeight;
+static uint32_t numTextures, numMaterials;
+static gpuScene_t *loaded;
 
 static void Between(void) {
 	VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
@@ -874,6 +1015,104 @@ static int SameLight(const rtPush_t *a, const rtPush_t *b) {
 		a->up[3] == b->up[3] && a->mode == b->mode && (a->flags & 0xFF) == (b->flags & 0xFF);
 }
 
+uint32_t RT_AddTexture(const rtTexture_t *t) {
+	VkWriteDescriptorSet write = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+	VkDescriptorImageInfo info = { 0 };
+	rtImage_t image;
+
+	if (!moving.enabled || numTextures >= RT_MAX_TEXTURES || t->format != 0)
+		return 0;
+	image = CreateImage(VK_FORMAT_R8G8B8A8_UNORM, t->width, t->height, 1,
+		VK_IMAGE_USAGE_SAMPLED_BIT, t->data, t->size);
+	info.sampler = samplers[0];
+	info.imageView = image.view;
+	info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+	write.dstSet = set;
+	write.dstBinding = 13;
+	write.dstArrayElement = numTextures;
+	write.descriptorCount = 1;
+	write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+	write.pImageInfo = &info;
+	vkUpdateDescriptorSets(rtDevice, 1, &write, 0, NULL);
+	return numTextures++;
+}
+
+uint32_t RT_AddMaterial(uint32_t texture, uint32_t flags) {
+	uint32_t material[2];
+
+	if (!moving.enabled || numMaterials >= RT_MAX_MATERIALS)
+		return 0;
+	material[0] = texture;
+	material[1] = flags;
+	memcpy(moving.materialData + numMaterials * 8, material, 8);
+	return numMaterials++;
+}
+
+void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
+		const uint32_t *triangles, const uint32_t count[3]) {
+	const uint32_t numTris = count[0] + count[1] + count[2];
+	uint32_t *out = (uint32_t *)moving.indexData, i;
+
+	if (!moving.enabled || numVerts > RT_MOVING_VERTS || numTris > RT_MOVING_TRIS)
+		return;
+	memcpy(moving.vertData, verts, (size_t)numVerts * 32);
+	for (i = 0; i < numTris * 3; i++)
+		out[i] = indices[i] + moving.firstVert;
+	memcpy(moving.triangleData, triangles, (size_t)numTris * 8);
+	moving.numVerts = numVerts;
+	memcpy(moving.count, count, sizeof(moving.count));
+}
+
+// Copies the moving triangles in behind the scene's and builds what holds them
+static void RecordMoving(void) {
+	const uint32_t numTris = moving.count[0] + moving.count[1] + moving.count[2];
+	VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+	VkAccelerationStructureGeometryKHR geometry;
+	uint32_t numInstances = moving.numStatic, first = moving.firstTri;
+	int group;
+
+	barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+	barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+#define WAIT() vkCmdPipelineBarrier(rtCmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, \
+		VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &barrier, 0, NULL, 0, NULL)
+	if (numTris) {
+		VkBufferCopy copy = { 0, 0, 0 };
+
+		copy.dstOffset = (VkDeviceSize)moving.firstVert * 32;
+		copy.size = (VkDeviceSize)moving.numVerts * 32;
+		vkCmdCopyBuffer(rtCmd, moving.verts.buffer, loaded->verts.buffer, 1, &copy);
+		copy.dstOffset = (VkDeviceSize)moving.firstTri * 12;
+		copy.size = (VkDeviceSize)numTris * 12;
+		vkCmdCopyBuffer(rtCmd, moving.indices.buffer, loaded->indices.buffer, 1, &copy);
+		copy.dstOffset = (VkDeviceSize)moving.firstTri * 8;
+		copy.size = (VkDeviceSize)numTris * 8;
+		vkCmdCopyBuffer(rtCmd, moving.triangles.buffer, loaded->triangles.buffer, 1, &copy);
+		WAIT();
+	}
+	for (group = 0; group < 3; group++) {
+		VkAccelerationStructureInstanceKHR *in = &moving.instanceData[numInstances];
+
+		if (!moving.count[group])
+			continue;
+		geometry = MovingGeometry(loaded, group);
+		Rebuild(&moving.bottom[group], VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
+			&geometry, moving.count[group]);
+		memset(in, 0, sizeof(*in));
+		in->transform.matrix[0][0] = in->transform.matrix[1][1] = in->transform.matrix[2][2] = 1;
+		in->instanceCustomIndex = first;
+		in->mask = group == 2 ? 4 : 1;
+		in->flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
+		in->accelerationStructureReference = moving.bottom[group].address;
+		numInstances++;
+		first += moving.count[group];
+	}
+	WAIT();
+	geometry = InstanceGeometry(moving.instances.address);
+	Rebuild(&moving.top, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, numInstances);
+	WAIT();
+#undef WAIT
+}
+
 void RT_Trace(const rtPush_t *host) {
 	rtPush_t push = *host;
 	denoisePush_t filter;
@@ -892,6 +1131,8 @@ void RT_Trace(const rtPush_t *host) {
 	memcpy(&cameras[0], push.origin, sizeof(camera_t));		// the first four vectors of the push
 	memcpy(&cameras[1], haveLast ? previous.origin : push.origin, sizeof(camera_t));
 
+	if (moving.enabled)
+		RecordMoving();
 	vkCmdBindPipeline(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
 	vkCmdBindDescriptorSets(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout, 0, 1, &set, 0, NULL);
 	vkCmdPushConstants(rtCmd, pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
@@ -928,6 +1169,9 @@ void RT_Load(const rtScene_t *scene, uint32_t w, uint32_t h) {
 	height = h;
 	lampCount = scene->numLamps;
 	UploadScene(scene, &gpu);
+	loaded = &gpu;
+	numTextures = scene->numTextures;
+	numMaterials = scene->numMaterials;
 	picture = CreateImage(VK_FORMAT_R8G8B8A8_UNORM, w, h, 1,
 		VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, NULL, 0);
 	depth = CreateImage(VK_FORMAT_R32_SFLOAT, w, h, 1,
@@ -1057,4 +1301,5 @@ void RT_Shutdown(void) {
 	denoiseSetLayout = VK_NULL_HANDLE;
 	denoiseModule = VK_NULL_HANDLE;
 	haveLast = 0;
+	memset(&moving, 0, sizeof(moving));
 }

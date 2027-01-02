@@ -38,6 +38,13 @@ static struct {
 	GLuint textures[2], program, vao;
 	GLint projection, tracedSky;
 	float exposure;
+	// the moving triangles, gathered each frame
+	unsigned char *movingVerts;
+	uint32_t *movingIndices[3], *movingTriangles[3], *allIndices, *allTriangles;
+	uint32_t numMovingVerts, count[3];
+	struct { const shader_t *shader; uint32_t material, holes; } seen[RT_MAX_MATERIALS];
+	int numSeen;
+	byte taken[MAX_DRAWSURFS];
 } rt;
 
 void RT_Fail( const char *what ) {
@@ -68,6 +75,13 @@ void R_RT_Unload( void ) {
 		qglDeleteProgram( rt.program );
 		qglDeleteTextures( 2, rt.textures );
 		qglDeleteVertexArrays( 1, &rt.vao );
+	}
+	free( rt.movingVerts );
+	free( rt.allIndices );
+	free( rt.allTriangles );
+	for ( int i = 0; i < 3; i++ ) {
+		free( rt.movingIndices[i] );
+		free( rt.movingTriangles[i] );
 	}
 	free( rt.colour );
 	free( rt.depth );
@@ -142,18 +156,45 @@ static qboolean ReadImage( const image_t *image, rtTexture_t *texture ) {
 	return qtrue;
 }
 
-static const srfBspSurface_t *Traced( const msurface_t *surface ) {
-	if ( *surface->data != SF_TRIANGLES || surface->shader->isSky ||
-			( surface->shader->surfaceFlags & SURF_NODRAW ) )
-		return NULL;
-	return (const srfBspSurface_t *)surface->data;
+// Whether a surface of the map is traced: its own triangles, and the props it places
+static qboolean Traced( surfaceType_t type, const shader_t *shader ) {
+	if ( shader->isSky || ( shader->surfaceFlags & SURF_NODRAW ) )
+		return qfalse;
+	return type == SF_TRIANGLES || ( type == SF_STATICMODEL && ColourStage( shader ) );
+}
+
+// world surfaces outside the world's own model are brush models, but props are wherever they are
+static qboolean InScene( const world_t *world, int i ) {
+	const msurface_t *surface = &world->surfaces[i];
+
+	if ( !Traced( *surface->data, surface->shader ) )
+		return qfalse;
+	if ( *surface->data == SF_STATICMODEL || !world->numBModels || !world->bmodels[0].numSurfaces )
+		return qtrue;
+	return i >= world->bmodels[0].firstSurface &&
+		i < world->bmodels[0].firstSurface + world->bmodels[0].numSurfaces;
+}
+
+static int SurfaceVerts( const msurface_t *surface ) {
+	return *surface->data == SF_TRIANGLES ? ( (const srfBspSurface_t *)surface->data )->numVerts
+		: ( (const srfStaticModel_t *)surface->data )->mesh->numVerts;
+}
+
+static int SurfaceIndexes( const msurface_t *surface ) {
+	return *surface->data == SF_TRIANGLES ? ( (const srfBspSurface_t *)surface->data )->numIndexes
+		: ( (const srfStaticModel_t *)surface->data )->mesh->numIndexes;
+}
+
+static uint32_t SurfaceIndex( const msurface_t *surface, int i ) {
+	return *surface->data == SF_TRIANGLES ? ( (const srfBspSurface_t *)surface->data )->indexes[i]
+		: ( (const srfStaticModel_t *)surface->data )->mesh->indexes[i];
 }
 
 // Gathers the world's triangles, textures, sun and lamps and hands them to the tracer
 static void LoadWorld( void ) {
 	static const unsigned char grey[4] = { 128, 128, 128, 255 };
 	const world_t *world = tr.world;
-	int first = 0, count = world->numsurfaces;
+	const int count = world->numsurfaces;
 	int i, j, pass, numVerts = 0, numIndexes = 0, numTriangles[2] = { 0, 0 };
 	shader_t **shaders;
 	const image_t **images;
@@ -164,16 +205,10 @@ static void LoadWorld( void ) {
 	float *lamps;
 	rtScene_t scene;
 
-	if ( world->numBModels && world->bmodels[0].numSurfaces ) {
-		first = world->bmodels[0].firstSurface;
-		count = world->bmodels[0].numSurfaces;
-	}
-	for ( i = first; i < first + count; i++ ) {
-		const srfBspSurface_t *s = Traced( &world->surfaces[i] );
-
-		if ( s ) {
-			numVerts += s->numVerts;
-			numIndexes += s->numIndexes;
+	for ( i = 0; i < count; i++ ) {
+		if ( InScene( world, i ) ) {
+			numVerts += SurfaceVerts( &world->surfaces[i] );
+			numIndexes += SurfaceIndexes( &world->surfaces[i] );
 		}
 	}
 	if ( !numIndexes )
@@ -202,12 +237,11 @@ static void LoadWorld( void ) {
 	vert = verts;
 	numVerts = 0;
 	for ( i = 0; i < count; i++ ) {
-		const msurface_t *surface = &world->surfaces[first + i];
-		const srfBspSurface_t *s = Traced( surface );
+		const msurface_t *surface = &world->surfaces[i];
 		const shaderStage_t *stage;
 		uint32_t texture = 0;
 
-		if ( !s )
+		if ( !InScene( world, i ) )
 			continue;
 		for ( j = 0; j < numMaterials; j++ )
 			if ( shaders[j] == surface->shader )
@@ -232,31 +266,50 @@ static void LoadWorld( void ) {
 		}
 		materialOf[i] = j;
 		vertexOf[i] = numVerts;
-		for ( j = 0; j < s->numVerts; j++, vert += 32 ) {
-			const srfVert_t *v = &s->verts[j];
-			int k;
+		if ( *surface->data == SF_TRIANGLES ) {
+			const srfBspSurface_t *s = (const srfBspSurface_t *)surface->data;
 
-			Com_Memcpy( vert, v->xyz, 12 );
-			Com_Memcpy( vert + 12, v->st, 8 );
-			Com_Memcpy( vert + 20, v->lightmap, 8 );
-			for ( k = 0; k < 4; k++ )
-				vert[28 + k] = v->color[k] >> 8;
+			for ( j = 0; j < s->numVerts; j++, vert += 32 ) {
+				const srfVert_t *v = &s->verts[j];
+				int k;
+
+				Com_Memcpy( vert, v->xyz, 12 );
+				Com_Memcpy( vert + 12, v->st, 8 );
+				Com_Memcpy( vert + 20, v->lightmap, 8 );
+				for ( k = 0; k < 4; k++ )
+					vert[28 + k] = v->color[k] >> 8;
+			}
+		} else {
+			const srfStaticModel_t *prop = (const srfStaticModel_t *)surface->data;
+
+			for ( j = 0; j < prop->mesh->numVerts; j++, vert += 32 ) {
+				const float *v = prop->mesh->verts[j].xyz;
+				vec3_t point;
+
+				VectorMA( prop->origin, v[0], prop->axis[0], point );
+				VectorMA( point, v[1], prop->axis[1], point );
+				VectorMA( point, v[2], prop->axis[2], point );
+				Com_Memcpy( vert, point, 12 );
+				Com_Memcpy( vert + 12, prop->mesh->st[j].st, 8 );
+				Com_Memset( vert + 20, 0, 8 );
+				Com_Memset( vert + 28, 255, 4 );
+			}
 		}
-		numVerts += s->numVerts;
+		numVerts += SurfaceVerts( surface );
 	}
 
 	// solid and cut-out triangles first, then the blended ones
 	numIndexes = 0;
 	for ( pass = 0; pass < 2; pass++ ) {
 		for ( i = 0; i < count; i++ ) {
-			const srfBspSurface_t *s = Traced( &world->surfaces[first + i] );
+			const msurface_t *surface = &world->surfaces[i];
 
-			if ( !s || ( materials[materialOf[i] * 2 + 1] == 4 ) != pass )
+			if ( !InScene( world, i ) || ( materials[materialOf[i] * 2 + 1] == 4 ) != pass )
 				continue;
-			for ( j = 0; j + 2 < s->numIndexes; j += 3, numIndexes += 3 ) {
-				indices[numIndexes] = vertexOf[i] + s->indexes[j];
-				indices[numIndexes + 1] = vertexOf[i] + s->indexes[j + 1];
-				indices[numIndexes + 2] = vertexOf[i] + s->indexes[j + 2];
+			for ( j = 0; j + 2 < SurfaceIndexes( surface ); j += 3, numIndexes += 3 ) {
+				indices[numIndexes] = vertexOf[i] + SurfaceIndex( surface, j );
+				indices[numIndexes + 1] = vertexOf[i] + SurfaceIndex( surface, j + 1 );
+				indices[numIndexes + 2] = vertexOf[i] + SurfaceIndex( surface, j + 2 );
 				triangles[numIndexes / 3 * 2] = materialOf[i];
 				triangles[numIndexes / 3 * 2 + 1] = 0;
 				numTriangles[pass]++;
@@ -278,6 +331,7 @@ static void LoadWorld( void ) {
 	scene.materials = (const unsigned char *)materials;
 	scene.lamps = (const unsigned char *)lamps;
 	scene.textures = textures;
+	scene.moving = 1;
 
 	RT_Load( &scene, rt.width, rt.height );
 	ri.Printf( PRINT_ALL, "ray tracing: %d triangles, %u textures, %u lamps at %dx%d\n",
@@ -295,6 +349,138 @@ static void LoadWorld( void ) {
 	free( indices );
 	free( triangles );
 	free( lamps );
+}
+
+/* ------------------------------------------------------------------ what moves */
+
+// The tracer's material for a model's shader, or -1 if GL is to go on drawing it
+static int MovingMaterial( const shader_t *shader, uint32_t *holes ) {
+	const shaderStage_t *stage = ColourStage( shader );
+	uint32_t flags, texture = 0;
+	rtTexture_t pixels;
+	int i;
+
+	for ( i = 0; i < rt.numSeen; i++ ) {
+		if ( rt.seen[i].shader == shader ) {
+			*holes = rt.seen[i].holes;
+			return rt.seen[i].material;
+		}
+	}
+	if ( !stage || shader->isSky || ( shader->surfaceFlags & SURF_NODRAW ) || rt.numSeen == RT_MAX_MATERIALS )
+		return -1;
+	flags = MaterialFlags( shader, stage );
+	if ( flags == 4 )
+		return -1;		// see-through
+	if ( ReadImage( stage->bundle[TB_COLORMAP].image[0], &pixels ) ) {
+		texture = RT_AddTexture( &pixels );
+		free( (void *)pixels.data );
+	}
+	rt.seen[rt.numSeen].shader = shader;
+	rt.seen[rt.numSeen].holes = flags != 0;
+	rt.seen[rt.numSeen].material = RT_AddMaterial( texture, flags );
+	*holes = flags != 0;
+	return rt.seen[rt.numSeen++].material;
+}
+
+/*
+Takes the models in the view out of GL's list and hands their triangles, posed as GL would have
+drawn them, to the tracer. Sprites, beams and other effects stay with GL.
+*/
+static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
+	const double originalTime = backEnd.refdef.floatTime;
+	uint32_t numIndexes[3] = { 0 }, numTris = 0;
+	int i, j, group;
+
+	Com_Memset( rt.taken, 0, sizeof( rt.taken ) );
+	rt.numMovingVerts = 0;
+	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
+		const drawSurf_t *drawSurf = &drawSurfs[i];
+		const surfaceType_t type = *drawSurf->surface;
+		int entityNum, fogNum, dlighted, pshadowed, material;
+		const trRefEntity_t *entity;
+		shader_t *shader;
+		orientationr_t orientation;
+		uint32_t holes, base;
+
+		if ( type != SF_MDV && type != SF_MDR && type != SF_IQM )
+			continue;
+		R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
+		if ( entityNum == REFENTITYNUM_WORLD )
+			continue;
+		entity = &backEnd.refdef.entities[entityNum];
+		if ( entity->e.renderfx & RF_CROSSHAIR )
+			continue;
+		material = MovingMaterial( shader, &holes );
+		if ( material < 0 )
+			continue;
+		group = ( entity->e.renderfx & RF_DEPTHHACK ) ? 2 : holes ? 1 : 0;
+
+		backEnd.currentEntity = &backEnd.refdef.entities[entityNum];
+		backEnd.refdef.floatTime = originalTime - (double)entity->e.shaderTime;
+		R_RotateForEntity( entity, &backEnd.viewParms, &orientation );
+		backEnd.or = orientation;
+		RB_BeginSurface( shader, 0, 0 );
+		rb_surfaceTable[type]( drawSurf->surface );
+
+		if ( rt.numMovingVerts + tess.numVertexes <= RT_MOVING_VERTS &&
+				numTris + tess.numIndexes / 3 <= RT_MOVING_TRIS ) {
+			unsigned char *vert = rt.movingVerts + (size_t)rt.numMovingVerts * 32;
+
+			base = rt.numMovingVerts;
+			for ( j = 0; j < tess.numVertexes; j++, vert += 32 ) {
+				const float *v = tess.xyz[j];
+				vec3_t point;
+
+				VectorMA( orientation.origin, v[0], orientation.axis[0], point );
+				VectorMA( point, v[1], orientation.axis[1], point );
+				VectorMA( point, v[2], orientation.axis[2], point );
+				Com_Memcpy( vert, point, 12 );
+				Com_Memcpy( vert + 12, tess.texCoords[j], 8 );
+				Com_Memset( vert + 20, 0, 8 );
+				Com_Memset( vert + 28, 255, 4 );
+			}
+			for ( j = 0; j + 2 < tess.numIndexes; j += 3, numTris++ ) {
+				uint32_t *out = rt.movingIndices[group] + numIndexes[group];
+				uint32_t *tri = rt.movingTriangles[group] + numIndexes[group] / 3 * 2;
+
+				out[0] = base + tess.indexes[j];
+				out[1] = base + tess.indexes[j + 1];
+				out[2] = base + tess.indexes[j + 2];
+				tri[0] = material;
+				tri[1] = group == 2 ? RT_KIND_WEAPON : RT_KIND_MOVING;
+				numIndexes[group] += 3;
+			}
+			rt.numMovingVerts += tess.numVertexes;
+			rt.taken[i] = 1;
+		}
+		tess.numIndexes = 0;
+		tess.numVertexes = 0;
+	}
+
+	backEnd.refdef.floatTime = originalTime;
+	backEnd.currentEntity = &tr.worldEntity;
+	backEnd.or = backEnd.viewParms.world;
+
+	for ( group = 0, numTris = 0; group < 3; group++ ) {
+		rt.count[group] = numIndexes[group] / 3;
+		Com_Memcpy( rt.allIndices + numTris * 3, rt.movingIndices[group], numIndexes[group] * 4 );
+		Com_Memcpy( rt.allTriangles + numTris * 2, rt.movingTriangles[group], rt.count[group] * 8 );
+		numTris += rt.count[group];
+	}
+	RT_SetMoving( rt.movingVerts, rt.numMovingVerts, rt.allIndices, rt.allTriangles, rt.count );
+}
+
+// Whether the traced picture already holds this one of the view's surfaces
+qboolean RB_RT_Holds( const drawSurf_t *drawSurf, int i ) {
+	int entityNum, fogNum, dlighted, pshadowed;
+	shader_t *shader;
+
+	if ( i < MAX_DRAWSURFS && rt.taken[i] )
+		return qtrue;
+	if ( *drawSurf->surface != SF_TRIANGLES && *drawSurf->surface != SF_STATICMODEL )
+		return qfalse;
+	R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
+	return entityNum == REFENTITYNUM_WORLD && Traced( *drawSurf->surface, shader );
 }
 
 /* ------------------------------------------------------------------ GL side */
@@ -381,6 +567,17 @@ static void Start( void ) {
 	rt.exposure = 0.8f;
 	if ( !rt.colour || !rt.depth )
 		RT_Fail( "out of memory" );
+	rt.movingVerts = malloc( (size_t)RT_MOVING_VERTS * 32 );
+	rt.allIndices = malloc( (size_t)RT_MOVING_TRIS * 12 );
+	rt.allTriangles = malloc( (size_t)RT_MOVING_TRIS * 8 );
+	for ( int i = 0; i < 3; i++ ) {
+		rt.movingIndices[i] = malloc( (size_t)RT_MOVING_TRIS * 12 );
+		rt.movingTriangles[i] = malloc( (size_t)RT_MOVING_TRIS * 8 );
+		if ( !rt.movingIndices[i] || !rt.movingTriangles[i] )
+			RT_Fail( "out of memory" );
+	}
+	if ( !rt.movingVerts || !rt.allIndices || !rt.allTriangles )
+		RT_Fail( "out of memory" );
 	CreateComposite();
 
 #ifdef _WIN32
@@ -402,7 +599,7 @@ static void Start( void ) {
 Draws the traced world into the view just cleared. Returns qfalse when the world is to be drawn as
 usual: the setting is off, this is not the player's view, or ray tracing could not start.
 */
-qboolean RB_RT_DrawWorld( void ) {
+qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	const viewParms_t *view = &backEnd.viewParms;
 	rtPush_t push;
 	vec3_t right;
@@ -430,6 +627,7 @@ qboolean RB_RT_DrawWorld( void ) {
 
 	if ( !r_rtDenoise->integer )
 		push.flags |= FLAG_NO_DENOISE;
+	GatherMoving( drawSurfs, numDrawSurfs );
 	push.sunDir[3] = rt.exposure * Com_Clamp( 0.05f, 4.0f, r_rtExposure->value );
 	RT_Render( &push, rt.colour, rt.depth );
 	rt.exposure += ( RT_Exposure( RT_TakeAverage(), push.up[3] ) - rt.exposure ) * 0.05f;
@@ -462,6 +660,7 @@ qboolean RB_RT_DrawWorld( void ) {
 
 void R_RT_Register( void ) {}
 void R_RT_Unload( void ) {}
-qboolean RB_RT_DrawWorld( void ) { return qfalse; }
+qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) { return qfalse; }
+qboolean RB_RT_Holds( const drawSurf_t *drawSurf, int i ) { return qfalse; }
 
 #endif

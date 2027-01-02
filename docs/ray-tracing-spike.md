@@ -83,12 +83,19 @@ picture back through uncached memory had held it to 14 fps. Sharing the image be
 OpenGL would avoid the copy altogether.
 
 Known gaps in the game:
-- Props, characters and weapons are not traced: they cast no ray-traced shadows and keep their
-  baked or grid light at every hour, as do bullet marks.
 - Some grain stays where a surface has just come into view.
 - No material maps (Laigter) yet, and no fog.
 - Thin wires are fainter.
 - At night trees and bushes glow against the sky, and a wall beside a lamp can turn bright orange.
+
+## Props and models
+The map's placed props are in the traced scene from the start. Soldiers, vehicles, weapons and
+other models are gathered every frame: the renderer poses them as it would for drawing, and their
+triangles are copied after the map's and built into structures of their own. GL no longer draws
+them. Sprites, effects and see-through surfaces are still GL's. The first person weapon has its own
+mask so that it is drawn over a wall it pokes into. Gaps: a model outside the view casts no shadow,
+the texture's animation and second stages (shine, detail) are dropped, and shadows of moving models
+lag a few frames behind.
 
 ## Grain
 A few rays per pixel leave grain, so `rt_denoise.comp` runs after the tracer. It finds where each
