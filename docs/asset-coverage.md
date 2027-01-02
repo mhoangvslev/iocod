@@ -59,7 +59,7 @@ Who has each gap. Before starting one, check this table; a gap has one owner, an
 | Muzzle flashes of others, shell ejection, projectile trails, water and foliage effects, objective modes and their HUD | effects and objective modes |
 | Vehicles, all columns | vehicles |
 | Map machine guns | machine guns |
-| Movement and body sounds (ladder #157; jump, fall, water and gear #191; foliage, pain and death voice, body fall); shellshock (#162 to #165, #198); quick chat and head icons (#160, #166); kill message icons, damage direction, compass pointers, use and pickup hints | asset survey |
+| Movement and body sounds (ladder #157; jump, fall, water and gear #191; foliage, pain and death voice, body fall); shellshock (#162 to #165, #198); quick chat and head icons (#160, #166); kill message icons (#214), damage direction, compass pointers, use and pickup hints (weapon pickup #193; the map machine gun's use hint icon is still missing) | asset survey |
 
 ## Gaps nobody has in hand, most serious first
 
