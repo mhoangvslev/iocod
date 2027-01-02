@@ -63,6 +63,10 @@ int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( c
 // grenade's cloud, which may be drawn as a volume instead of as sprites
 qboolean FX_IsSmokeCloudPuff( const char *root, const efxPrim_t *prim );
 
+// A light's colour as it goes to the renderer. Ray tracing takes the stock lighting's
+// place and is given what it was tuned with, a quarter
+void FX_LightColour( vec3_t rgb, qboolean rayTracing );
+
 // Takes a state reckoned in the frame of a bone, effect direction x, to the world
 void FX_Place( fxState_t *state, const vec3_t origin, vec3_t axis[3] );
 

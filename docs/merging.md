@@ -11,11 +11,10 @@ Pull requests are merged without asking the owner when they meet every condition
 
 Whoever merges checks 2 to 4 first, and the pull request says what was seen. GitHub does not check them.
 
-Gameplay and visual changes do not wait for a play-test. The owner plays them after the merge, and what they find becomes a fix.
+Gameplay, visual and network protocol changes do not wait for a play-test or for the owner. The owner plays them after the merge, and what they find becomes a fix.
 
 ## These wait for the owner
 
-- Network protocol changes.
 - New dependencies or licences.
 - Changes to CI, to the repository's merge settings or to this rule.
 

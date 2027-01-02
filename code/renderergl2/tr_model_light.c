@@ -1,6 +1,7 @@
 // Lights the vertexes of CoD models: the map side of renderercommon/tr_modellight.c.
 // Static props are lit once, when the map loads; entities each frame.
 #include "tr_local.h"
+#include "../renderercommon/tr_dlight.h"
 
 #define CONTENTS_LIGHT_TRACE	( CONTENTS_SOLID | 0x2000 )	// the mask stock traces with
 
@@ -43,6 +44,21 @@ static mlWorld_t *R_ModelLightWorld( int renderfx ) {
 	return tr.world->modelLight;
 }
 
+// muzzle flashes, explosions and other lights of the moment
+static void R_AddDlights( vec3_t rgb, const vec3_t point, const vec3_t normal ) {
+	int	i;
+
+	// ray tracing takes the stock lighting's place
+	if ( R_RT_Active() ) {
+		return;
+	}
+	for ( i = 0; i < backEnd.refdef.num_dlights; i++ ) {
+		const dlight_t *dl = &backEnd.refdef.dlights[i];
+
+		R_DlightVertex( rgb, point, normal, dl->origin, dl->color, dl->radius );
+	}
+}
+
 // colour the vertexes of the current entity's model that were just put in tess
 void R_LightEntityVertexes( int firstVert, int numVerts ) {
 	const refEntity_t	*e = &backEnd.currentEntity->e;
@@ -77,6 +93,7 @@ void R_LightEntityVertexes( int firstVert, int numVerts ) {
 		}
 		VectorNormalize( normal );
 		ML_Shade( &lastSample, xyz, normal, rgb );
+		R_AddDlights( rgb, xyz, normal );
 		R_VertexColor( firstVert + i, rgb );
 	}
 }
@@ -124,10 +141,16 @@ void R_ColorStaticModel( const srfStaticModel_t *srf, int firstVert ) {
 			continue;
 		}
 		{
-			vec3_t rgb;
+			vec3_t rgb, xyz, normal;
 
 			for ( j = 0; j < 3; j++ ) {
 				rgb[j] = srf->colors[i][j] / 255.0f;
+			}
+			if ( backEnd.refdef.num_dlights ) {
+				// RB_SurfaceStaticModel has placed the vertex already
+				VectorCopy( tess.xyz[firstVert + i], xyz );
+				R_VaoUnpackNormal( normal, tess.normal[firstVert + i] );
+				R_AddDlights( rgb, xyz, normal );
 			}
 			R_VertexColor( firstVert + i, rgb );
 		}
