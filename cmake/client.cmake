@@ -20,6 +20,7 @@ set(CLIENT_SOURCES
     ${SOURCE_DIR}/client/cl_parse.c
     ${SOURCE_DIR}/client/cl_systeminfo.c
     ${SOURCE_DIR}/client/cl_scrn.c
+    ${SOURCE_DIR}/client/cl_screen_router.c
     ${SOURCE_DIR}/client/cl_ui.c
     ${SOURCE_DIR}/client/cl_avi.c
     ${SOURCE_DIR}/client/libmumblelink.c
