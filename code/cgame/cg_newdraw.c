@@ -26,6 +26,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #ifdef STANDALONE
+#include "../qcommon/bg_ammo_hud.h"
+#endif
+#ifdef STANDALONE
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_vehicle_seat.h"
 #endif
@@ -1565,16 +1568,19 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	switch ( ownerDraw ) {
 		case 5:
 		{
-			/* "clip | reserve": the counts come from the client's weapon code */
-			char num[16];
+			/* the counts come from the client's weapon code; y is the baseline */
+			char	clip[8], spare[8];
 
-			trap_Cvar_VariableStringBuffer( "cg_weaponClip", num, sizeof( num ) );
-			if ( num[0] ) {
-				/* columns as the stock game places them in hud@ammocounterback */
-				CG_Text_Paint( x, y + h * 0.1f, scale, color, num, 0, 0, textStyle );
-				CG_Text_Paint( x + 28, y + h * 0.1f, scale, color, "|", 0, 0, textStyle );
-				trap_Cvar_VariableStringBuffer( "cg_weaponReserve", num, sizeof( num ) );
-				CG_Text_Paint( x + 44, y + h * 0.1f, scale, color, num, 0, 0, textStyle );
+			trap_Cvar_VariableStringBuffer( "cg_weaponClip", clip, sizeof( clip ) );
+			trap_Cvar_VariableStringBuffer( "cg_weaponReserve", spare, sizeof( spare ) );
+			if ( clip[0] ) {
+				CG_Text_Paint( BG_AmmoClipX( x, w ), y, scale, color, clip, 0, 0, textStyle );
+				CG_Text_Paint( BG_AmmoBarX( x, w, CG_Text_Width( "|", scale, 0 ) ), y,
+					scale, color, "|", 0, 0, textStyle );
+			}
+			if ( spare[0] ) {
+				CG_Text_Paint( BG_AmmoSpareX( x, w, CG_Text_Width( spare, scale, 0 ), clip[0] != 0 ),
+					y, scale, color, spare, 0, 0, textStyle );
 			}
 			return;
 		}

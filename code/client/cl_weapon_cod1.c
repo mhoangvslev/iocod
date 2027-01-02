@@ -23,6 +23,7 @@ Cvars:
 ===========================================================================
 */
 #include "client.h"
+#include "../qcommon/bg_ammo_hud.h"
 #include "../qcommon/bg_turret.h"
 #include "cl_flash.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -960,10 +961,14 @@ static void DrawReticle( void )
 void CL_DrawWeaponHud( void )
 {
     qboolean show = cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL && cl_weapon.active;
+    ammoCounter_t count;
 
     /* cgame's ammo ownerdraw reads these; empty means nothing to show */
-    Cvar_Set( "cg_weaponClip",    show ? va( "%d", cl_weapon.clipAmmo )    : "" );
-    Cvar_Set( "cg_weaponReserve", show ? va( "%d", cl_weapon.reserveAmmo ) : "" );
+    if ( show ) {
+        BG_AmmoCounter( cl_weapon.def.clipOnly, cl_weapon.clipAmmo, cl_weapon.reserveAmmo, &count );
+    }
+    Cvar_Set( "cg_weaponClip",    show ? count.clip  : "" );
+    Cvar_Set( "cg_weaponReserve", show ? count.spare : "" );
 
     if ( show && !BG_TurretEntity( &cl.snap.ps ) ) DrawReticle();
 }
