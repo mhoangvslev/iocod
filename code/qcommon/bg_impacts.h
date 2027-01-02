@@ -17,6 +17,8 @@ typedef struct {
 	int			count;
 } impactTable_t;
 
+// the rows a missile's projExplosionType plays: "grenade" gives "grenade_explode"
+void BG_ImpactExplodeType( char *out, int size, const char *projExplosionType );
 // adds the rows of one file; a row for a type and surface already there replaces it
 void BG_ParseImpacts( const char *text, impactTable_t *table );
 // surfaceFlags as the map has them. NULL when nothing plays.
