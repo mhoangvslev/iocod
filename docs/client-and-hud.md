@@ -11,7 +11,7 @@
   - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own bob and kick values on the sights. Sway is in `docs/weapons-and-damage.md`.
   - The view model has its own near plane, `r_znear_depthhack` 0.1 as in the stock game (the world keeps `r_znear` 4). With the world's, recoil on the sights brought the back of a gun past it and cut it open.
   - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
-- **Third-person character**: your own body, seen with `cg_thirdPerson` or once dead, is drawn by cgame as other players are, below, with the models the server's scripts gave you. Its weapon actions (fire, reload, melee, switch) are not animated.
+- **Third-person character**: your own body, seen with `cg_thirdPerson` or once dead, is drawn by cgame as other players are, below, with the models the server's scripts gave you.
 - Reload, melee, sights, lean and stance commands; CoD console font.
 - The compass turns with the map's `northyaw` key (server info `g_northYaw`). The dial is a damped spring as in the stock game (`cg_compass.c`, checked against United Offensive's cgame in `tests/test_compass.c`): it lags a turn, swings past and settles. It is rotated before it is stretched to the screen, so it keeps its shape on a wide screen; stock rotates screen pixels, which is the same at 4:3.
 
@@ -52,7 +52,7 @@ A `legs` only event leaves the torso to the movement. A torso animation (`pt_*`)
 - Melee takes the block's lines in turn.
 - `dropweapon` is a single pose, held for 500 ms (`PA_POSE_TIME`). `raiseweapon` is empty in the stock script.
 
-The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's, and the server's hit detection.
+The durations that the script leaves out, and the 500 ms, are iocod's choice and not measured against retail. The server sends `EV_FIRE_WEAPON`, `EV_RELOAD_START`, `EV_RELOAD_END`, `EV_MELEE` and `EV_CHANGE_WEAPON` (`docs/weapons-and-damage.md`). `BG_PlayerAnimEventAction` reads them for both cgame, which skips its own player's in first person, and the server's hit detection.
 
 ### Death
 

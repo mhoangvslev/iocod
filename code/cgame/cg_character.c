@@ -246,9 +246,9 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	const entityState_t	*es = &cent->currentState;
 	cgPlayer_t			*p;
 
-	// your own shots are the client's business
-	if ( es->number >= MAX_CLIENTS || es->number == cg.snap->ps.clientNum
-		|| ( es->eFlags & EF_DEAD ) ) {
+	// in first person your own body is not drawn
+	if ( es->number >= MAX_CLIENTS || ( es->eFlags & EF_DEAD )
+		|| ( es->number == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) ) {
 		return;
 	}
 	p = CG_CharacterForClient( es->clientNum );
