@@ -1544,7 +1544,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 #ifdef STANDALONE
 	// no ammo counter or stance icon from the Flak 88 or a vehicle's controls,
 	// as in the stock game
-	if ( ( ownerDraw == 5 || ownerDraw == 6 || ownerDraw == 20 ) && ( CG_OnVehicleGun()
+	if ( ( ownerDraw == 5 || ownerDraw == 6 || ownerDraw == 20 || ownerDraw == 83 ) && ( CG_OnVehicleGun()
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_DRIVER
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER ) ) {
 		return;
@@ -1573,6 +1573,8 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 
 			trap_Cvar_VariableStringBuffer( "cg_weaponClip", clip, sizeof( clip ) );
 			trap_Cvar_VariableStringBuffer( "cg_weaponReserve", spare, sizeof( spare ) );
+			// stock draws the counter in the 16 point font, not the small one
+			CG_UseNormalFont( qtrue );
 			if ( clip[0] ) {
 				CG_Text_Paint( BG_AmmoClipX( x, w ), y, scale, color, clip, 0, 0, textStyle );
 				CG_Text_Paint( BG_AmmoBarX( x, w, CG_Text_Width( "|", scale, 0 ) ), y,
@@ -1582,6 +1584,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 				CG_Text_Paint( BG_AmmoSpareX( x, w, CG_Text_Width( spare, scale, 0 ), clip[0] != 0 ),
 					y, scale, color, spare, 0, 0, textStyle );
 			}
+			CG_UseNormalFont( qfalse );
 			return;
 		}
 		case 6:
@@ -1849,13 +1852,18 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	    break;
 	  }
 
-  /* CG_PLAYER_WEAPON_MODE_ICON (83): fire mode icon — draw shader if available */
-  case 83:
-    if ( shader ) {
+  /* CG_PLAYER_WEAPON_MODE_ICON (83): the weapon file's modeIcon, named by the
+     client's weapon code */
+  case 83: {
+    char icon[MAX_QPATH];
+
+    trap_Cvar_VariableStringBuffer( "cg_weaponModeIcon", icon, sizeof( icon ) );
+    if ( icon[0] ) {
       trap_R_SetColor( color );
-      CG_DrawPic( x, y, w, h, shader );
+      CG_DrawPic( x, y, w, h, trap_R_RegisterShaderNoMip( icon ) );
       trap_R_SetColor( NULL );
     }
+  }
     break;
 
   /* CoD1 ownerdraw 20 collides with Q3 CG_PLAYER_SCORE; keep Q3 handler above. */

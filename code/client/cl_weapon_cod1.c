@@ -969,6 +969,7 @@ void CL_DrawWeaponHud( void )
     }
     Cvar_Set( "cg_weaponClip",    show ? count.clip  : "" );
     Cvar_Set( "cg_weaponReserve", show ? count.spare : "" );
+    Cvar_Set( "cg_weaponModeIcon", show ? cl_weapon.def.modeIcon : "" );
 
     if ( show && !BG_TurretEntity( &cl.snap.ps ) ) DrawReticle();
 }
