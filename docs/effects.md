@@ -69,6 +69,7 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - Gaps: other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
 - Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
 - Which surface was hit on terrain and curves depends on the collision loader giving patches their surface flags; without it every ground blast is the generic one.
+- A blast at rest takes the surface under the missile, traced from just above it: snapping its origin to whole units can leave it level with or inside the ground, and a trace from there finds no surface (`G_FxExplodeAtRest`, `tests/test_script_fx.c`).
 
 ## Bullet impacts
 
