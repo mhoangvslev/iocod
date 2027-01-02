@@ -13,7 +13,7 @@ Everything the stock United Offensive multiplayer game does for each thing a pla
 | Raise, put away | `raiseSound` and `putawaySound` (default `weap_raise`, silent `weap_putaway`); a pull-out pose for others | pull-out pose |
 | Sights | overlay sized `adsOverlayWidth`×`Height`, shown in the last `adsZoomInFrac`; no sound; others see ads poses and hear walking steps | overlay size and timing not checked |
 | Fire mode | `altSwitchSound`, `altDropAnim`, `altRaiseAnim`; sound only for others | others hearing it (needs an event) |
-| Grenade, satchel | `pullbackSound` and `holdFireAnim`; cooking plays `us_grenade_lever` and pulses the crosshair; bounce and explosion by surface; `projectileModel`; 3 grenades and 3 smokes shared | crosshair pulse |
+| Grenade, satchel | `pullbackSound` and `holdFireAnim`; cooking plays `us_grenade_lever` and pulses the crosshair; bounce (a satchel, `cloth 1`, plays `satchel_bounce`) and explosion by surface (`grenade_explode_*`, the satchel `rocket_explode_*`, the smoke its own `projExplosionSound`, falling back to `_default`); the RGD-33 and Stielhandgranate have no pin sound; `projectileModel`; 3 grenades and 3 smokes shared | crosshair pulse |
 | Rocket, Panzerfaust | projectile model, trail, light, `projectileSound` (silent in stock's files), gone after 15 s; the Panzerfaust's next weapon comes up with no put away | trail, light (the model is drawn) |
 | Dry trigger | `player_out_of_ammo` every 500 ms while held, then a switch | done |
 | Bullets passing | `whizby` at the closest point of a path within 140 units of the view | done in the soldier work (tracers and whizby), not in this stack |

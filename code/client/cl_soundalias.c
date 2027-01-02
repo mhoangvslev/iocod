@@ -1,5 +1,6 @@
 // Loading the sound aliases of the current map. See docs/sound.md.
 #include "client.h"
+#include "../qcommon/bg_impacts.h"
 #include "cl_reloadsound.h"
 #include "../qcommon/bg_soundalias.h"
 
@@ -60,6 +61,7 @@ int CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	soundShape_t		shape;
 	sfxHandle_t			sfx;
 	float				distance = 0;
+	char				fallback[64];
 
 	if ( !name[0] ) {
 		return 0;
@@ -71,6 +73,9 @@ int CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	}
 
 	a = SA_Pick( name, distance, Roll );
+	if ( !a && BG_BlastFallback( fallback, sizeof( fallback ), name ) ) {
+		a = SA_Pick( fallback, distance, Roll );
+	}
 	if ( !a ) {
 		Com_DPrintf( "no sound alias '%s'\n", name );
 		return 0;

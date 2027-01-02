@@ -1058,7 +1058,8 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_GRENADE_BOUNCE:
 		DEBUGNAME("EV_GRENADE_BOUNCE");
 #ifdef STANDALONE
-		trap_S_PlayAlias( "grenade_bounce_default", cent->lerpOrigin, es->number );
+		trap_S_PlayAlias( es->eventParm ? "satchel_bounce" : "grenade_bounce_default",
+			cent->lerpOrigin, es->number );
 		break;
 #endif
 		if ( rand() & 1 ) {

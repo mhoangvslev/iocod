@@ -98,3 +98,20 @@ const char *BG_ImpactEffect( const impactTable_t *table, const char *type, int s
 	}
 	return entry && entry->effect[0] ? entry->effect : NULL;
 }
+
+const char *BG_SurfaceName( int surfaceFlags ) {
+	int	surface = ( surfaceFlags >> 20 ) & 31;
+
+	return surface >= 1 && surface <= ARRAY_LEN( surfaceNames ) ?
+		surfaceNames[surface - 1] : "default";
+}
+
+qboolean BG_BlastFallback( char *out, int size, const char *alias ) {
+	const char	*surface = strstr( alias, "_explode_" );
+
+	if ( !surface || !strcmp( surface, "_explode_default" ) ) {
+		return qfalse;
+	}
+	Com_sprintf( out, size, "%.*s_explode_default", (int)( surface - alias ), alias );
+	return qtrue;
+}

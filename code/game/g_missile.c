@@ -302,7 +302,7 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace ) {
 		( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) ) {
 #endif
 		G_BounceMissile( ent, trace );
-		G_AddEvent( ent, EV_GRENADE_BOUNCE, 0 );
+		G_AddEvent( ent, EV_GRENADE_BOUNCE, ent->cloth );
 		return;
 	}
 

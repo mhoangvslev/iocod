@@ -24,4 +24,9 @@ void BG_ParseImpacts( const char *text, impactTable_t *table );
 // surfaceFlags as the map has them. NULL when nothing plays.
 const char *BG_ImpactEffect( const impactTable_t *table, const char *type, int surfaceFlags );
 
+// "default" where the map names none
+const char *BG_SurfaceName( int surfaceFlags );
+// the alias to play instead of a blast's that a surface does not have
+qboolean BG_BlastFallback( char *out, int size, const char *alias );
+
 #endif

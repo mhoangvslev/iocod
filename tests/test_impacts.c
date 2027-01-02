@@ -31,5 +31,14 @@ int main(void) {
 	BG_ParseImpacts("grenade_explode,snow,fx/c/snow.efx\n", &table);
 	CHECK(!strcmp(BG_ImpactEffect(&table, "grenade_explode", SURFACE(19)), "fx/c/snow.efx"));
 	CHECK(!strcmp(BG_ImpactEffect(&table, "grenade_explode", 0), "fx/a/generic.efx"));
+	// a surface without a bang of its own takes the default one
+	{
+		char	alias[64];
+
+		CHECK( BG_BlastFallback( alias, sizeof( alias ), "grenade_explode_wood" ) );
+		CHECK( !strcmp( alias, "grenade_explode_default" ) );
+		CHECK( !BG_BlastFallback( alias, sizeof( alias ), "grenade_explode_default" ) );
+		CHECK( !BG_BlastFallback( alias, sizeof( alias ), "satchel_bounce" ) );
+	}
 	return TEST_RESULT();
 }

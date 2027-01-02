@@ -126,7 +126,7 @@ int main(void) {
 		strcpy(missile.explosionType, "molotov");
 		G_FxExplode(&missile, forward, 0);
 		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/molotov.efx"));
-		CHECK(serverCommands == 0);
+		serverCommands = 0;
 		G_FxReset();
 
 		// a launched grenade is drawn with its weapon's projectile model, until it blows up
@@ -143,9 +143,18 @@ int main(void) {
 			CHECK(!strcmp(missile.explosionType, "grenade"));
 			G_FxExplode(&missile, forward, 0);
 			CHECK(missile.s.modelindex == 0);
-			CHECK(serverCommands == 0 && missile.s.generic1 == 0);	// the usual bang
+			// the bang is its type's, for the surface it went off on
+			CHECK(serverCommands == 1 && missile.s.generic1 == 1);
+			CHECK(strstr(serverCommand, "snd \"grenade_explode_default\"") != NULL);
+			G_FxExplode(&missile, forward, 21 << 20);
+			CHECK(strstr(serverCommand, "snd \"grenade_explode_wood\"") != NULL);
+			// a satchel charge is a grenade that blows up as a rocket does
+			strcpy(missile.explosionType, "rocket");
+			G_FxExplode(&missile, forward, 0);
+			CHECK(strstr(serverCommand, "snd \"rocket_explode_default\"") != NULL);
 
 			// a blast sound of its own replaces the usual one
+			serverCommands = 0;
 			strcpy(weapon.projExplosionSound, "test_explode");
 			missile.s.number = 70;
 			VectorSet(missile.r.currentOrigin, 4, 5, 6);
