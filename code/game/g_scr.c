@@ -34,6 +34,8 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "../qcommon/bg_weapon_cod1.h"
+#include "g_turret.h"
 #include "g_weaponslot.h"
 #include "g_vehicle_def.h"
 #include "g_sound.h"
@@ -1251,6 +1253,18 @@ static int GScr_Meth_GetName( gsc_Context *ctx )
 /* Where an entity was when it was freed. The other threads waiting on it may
    still ask, as mp_foy's bell tower does once the exploder deletes its trigger. */
 static vec3_t g_scrFreedOrigin[ MAX_GENTITIES ];
+
+static int GScr_Meth_GetTurretHeat( gsc_Context *ctx )
+{
+    gsc_add_float( ctx, G_TurretHeat( G_Scr_GetSelf( ctx ) ) );
+    return 1;
+}
+
+static int GScr_Meth_GetTurretOverheating( gsc_Context *ctx )
+{
+    gsc_add_bool( ctx, G_TurretOverheating( G_Scr_GetSelf( ctx ) ) );
+    return 1;
+}
 
 static int GScr_Meth_GetOrigin( gsc_Context *ctx )
 {
@@ -4719,6 +4733,8 @@ static void G_Scr_CreateGlobals( void )
     entMethodsObj = gsc_add_object( g_scrCtx );
     G_Scr_AddMethod( entMethodsObj, "getname",         GScr_Meth_GetName );
     G_Scr_AddMethod( entMethodsObj, "getorigin",       GScr_Meth_GetOrigin );
+    G_Scr_AddMethod( entMethodsObj, "getturretheat",   GScr_Meth_GetTurretHeat );
+    G_Scr_AddMethod( entMethodsObj, "getturretoverheating", GScr_Meth_GetTurretOverheating );
     G_Scr_AddMethod( entMethodsObj, "setorigin",       GScr_Meth_SetOrigin );
     G_Scr_AddMethod( entMethodsObj, "moveto",          GScr_Meth_MoveTo );
     G_Scr_AddMethod( entMethodsObj, "movegravity",     GScr_Meth_MoveGravity );
@@ -5431,6 +5447,11 @@ static void G_Scr_NotifyEntity( gentity_t *ent, const char *eventName )
 /* `player` may be something else, such as the world after a scripted explosion */
 void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
 {
+    G_Scr_EntityNotify( trigger, "trigger", player );
+}
+
+void G_Scr_EntityNotify( gentity_t *trigger, const char *name, gentity_t *player )
+{
     int clientNum, entNum, top, numArgs = 0;
 
     /* an entity that no script has asked for has nothing waiting on it */
@@ -5446,7 +5467,7 @@ void G_Scr_Trigger( gentity_t *trigger, gentity_t *player )
         gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
         numArgs = 1;
     }
-    gsc_notify( g_scrCtx, top, "trigger", numArgs );
+    gsc_notify( g_scrCtx, top, name, numArgs );
     gsc_pop( g_scrCtx, 1 );
 }
 
@@ -5665,6 +5686,17 @@ static const char *G_Scr_HeldWeapon( const gentity_t *attacker )
     return "none";
 }
 
+/* a map's machine gun is the weapon of what it does, not the one held */
+static const char *G_Scr_DamageWeapon( const char *weapon, const gentity_t *inflictor,
+                                       const gentity_t *attacker )
+{
+    if ( weapon && weapon[0] ) {
+        return weapon;
+    }
+    weapon = G_TurretWeaponName( inflictor );
+    return weapon ? weapon : G_Scr_HeldWeapon( attacker );
+}
+
 /*
  * CoD1 CodeCallback_PlayerKilled(eInflictor, eAttacker, iDamage, sMeansOfDeath,
  *                                sWeapon, vDir, sHitLoc)
@@ -5712,7 +5744,7 @@ void G_Scr_PlayerKilled( int clientNum, gentity_t *inflictor, gentity_t *attacke
         gsc_add_string( g_scrCtx, "MOD_UNKNOWN" );
     }
     /* sWeapon */
-    gsc_add_string( g_scrCtx, weapon && weapon[0] ? weapon : G_Scr_HeldWeapon( attacker ) );
+    gsc_add_string( g_scrCtx, G_Scr_DamageWeapon( weapon, inflictor, attacker ) );
     /* vDir */
     if ( dir ) { VectorCopy( dir, vdir ); }
     gsc_add_vec3( g_scrCtx, vdir );
@@ -5779,7 +5811,7 @@ qboolean G_Scr_PlayerDamage( int clientNum, gentity_t *inflictor, gentity_t *att
         gsc_add_string( g_scrCtx, "MOD_UNKNOWN" );
     }
     /* sWeapon */
-    gsc_add_string( g_scrCtx, weapon && weapon[0] ? weapon : G_Scr_HeldWeapon( attacker ) );
+    gsc_add_string( g_scrCtx, G_Scr_DamageWeapon( weapon, inflictor, attacker ) );
     /* vPoint */
     if ( point ) { VectorCopy( point, vpoint ); }
     gsc_add_vec3( g_scrCtx, vpoint );

@@ -1,5 +1,5 @@
 #include "q_shared.h"
-#include "bg_public.h"
+#include "../game/bg_public.h"
 #include "bg_turret.h"
 
 // STAT_TURRET holds the gun's entity number and, above it, the stance
