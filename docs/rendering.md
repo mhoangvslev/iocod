@@ -62,6 +62,8 @@ Compared with stock on `mp_foy` with that scaling: view gun, hands and a tank we
 
 **Where a model is sampled** (one sample, not smoothed over time): view hands and gun together at the eye; players and corpses 32 units up standing, 20 crouched, 12 prone; other entities at their origin; map props at the centre of their bounds.
 
+**Full-bright materials:** a skin named `<type>@<name>` takes its stages in stock from `shadertypes/model/<type>.stype`. `glass_light` and `cloth_light` (the shades and glass of lit lamps) and `flashlight` are `rgbGen identityLighting`; iocod reads that much from the file and draws them unlit (`R_SkinStages`, unit test `implicit_shader`). Wall and table lamps on `mp_foy` then match stock (median pixel of the wall lamp 1.00 times stock). The rest of the template is still not read (see [asset-coverage.md](asset-coverage.md)).
+
 **Gaps:** dynamic lights still use the renderer's own pass, not stock's extra hardware light. Lean does not move the view weapon's sample point. The CPU cost has not been measured.
 
 ## Other

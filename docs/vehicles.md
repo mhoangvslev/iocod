@@ -5,7 +5,7 @@ What UO's vehicle definitions hold, how retail uses them, and what iocod does wi
 **Source:** the stock data and scripts, and a static reading of the retail UO game. Nothing here was measured in the running game. "Unverified" marks an inference. Stock values are not recorded; read them from the player's own files at run time.
 
 ## iocod today
-- `precacheVehicle` reads the named definition (`g_vehicle_def.c`) and warns if the data has none. Nothing uses the values yet. A `script_vehicle` is a static model, moved down to the ground at spawn once [PR 43](https://github.com/mhoangvslev/iocod/pull/43) is in.
+- `precacheVehicle` reads the named definition (`g_vehicle_def.c`) and warns if the data has none. Nothing uses the values yet. A `script_vehicle` is a static model, moved to the ground at spawn unless it is artillery.
 - There are no seats, turrets, movement, vehicle damage or vehicle HUD.
 - `isinvehicle` and `getvehicleowner` are stand-ins. `spawnvehicle`, `fireturret`, `firealtturret`, `firegunner`, `linkto`, `dodamage` and `setcontents` do not exist.
 
@@ -80,6 +80,7 @@ Types: W four wheels, T tank, A artillery, P plane, B boat. Retail's code has be
 - **Model tags.** Retail looks up `tag_player`, `tag_detach`, `tag_popout`, `tag_body`, `tag_turret`, `tag_barrel`, the coaxial, secondary player, gun and base tags, chase and aim cameras, four flash tags of each kind, six wheels and four passengers; the client also `tag_steeringwheel`. A driven vehicle needs `tag_player`, `tag_barrel` and `tag_flash`. Wheels and tracks need the wheel tags to follow the ground.
 - **A collision hull:** a `script_vehicle_collmap` brush entity named after the model.
 - **Script effects and HUD:** explosion, burning, smoke, water and fire effects; jeep and tank icons, health bar, shell-ready icon and tank reticles.
+- **Standing on the ground.** Maps put tanks and jeeps above the ground, and the stock game fits them to it. It leaves `artillery` (the Flak 88) exactly at its map origin, so iocod drops only the other types. The stock game also tilts them to the slope, which iocod does not.
 - **The turret at rest.** A parts file saves `tag_turret` as it was modelled: the Flak 88 is saved turned 23 degrees. The stock game shows the gun straight ahead of the vehicle's angles, so iocod zeroes that saved turn for a `script_vehicle` (drawn as `xmodel/...?turret`). Aiming will set the angle there.
 
 ## Scripts

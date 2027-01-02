@@ -395,13 +395,16 @@ def main():
     parser.add_argument("--gametype", default="dm")
     parser.add_argument("--wait", type=int, default=600, help="engine frames to wait before quit")
     parser.add_argument("--min-frames", type=int, default=200, help="server game frames required")
-    parser.add_argument("--timeout", type=int, default=180, help="seconds per map")
+    parser.add_argument("--timeout", type=int, help="seconds per map (180, or 600 with --vehicles)")
     parser.add_argument("--logs", help="folder to keep each map's output in")
     parser.add_argument("--players", action="store_true", help="play a dm match with two test clients")
     parser.add_argument("--triggers", action="store_true", help="check the trigger notify on mp_carentan, mp_hurtgen and uo mp_foy")
     parser.add_argument("--vehicles", action="store_true", help="walk a test client into each parked vehicle (uo mp_foy)")
     parser.add_argument("maps", nargs="*", help="game:map, e.g. uo:mp_foy")
     args = parser.parse_args()
+    if args.timeout is None:
+        # the vehicle walks alone take five minutes
+        args.timeout = 600 if args.vehicles else 180
     if args.players and args.gametype != "dm":
         parser.error("--players only knows the dm menus")
     if args.triggers:
