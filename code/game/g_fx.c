@@ -99,13 +99,15 @@ void G_FxMissile( struct gentity_s *missile, const weaponDef_t *weapon ) {
 	missile->explosionFx = G_FxRegister( weapon->projExplosionEffect );
 	Q_strncpyz( missile->explosionType, weapon->projExplosionType, sizeof( missile->explosionType ) );
 	Q_strncpyz( missile->explosionSound, weapon->projExplosionSound, sizeof( missile->explosionSound ) );
+	missile->cloth = weapon->cloth;
 	missile->s.modelindex = weapon->projectileModel[0] ?
 		G_ModelIndex( (char *)weapon->projectileModel ) : 0;
 }
 
 void G_FxExplode( struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {
 	int		handle = missile->explosionFx;
-	char	type[32], command[MAX_STRING_CHARS];
+	char	type[64], command[MAX_STRING_CHARS];
+	const char	*alias;
 
 	if ( !handle && missile->explosionType[0] ) {
 		BG_ImpactExplodeType( type, sizeof( type ), missile->explosionType );
@@ -113,8 +115,17 @@ void G_FxExplode( struct gentity_s *missile, const vec3_t normal, int surfaceFla
 	}
 	G_FxPlay( handle, missile->r.currentOrigin, normal );
 
+	// a grenade or rocket with no bang of its own has its type's, by surface
+	alias = missile->explosionSound;
+	if ( !alias[0] && ( !Q_stricmp( missile->explosionType, "grenade" ) ||
+			!Q_stricmp( missile->explosionType, "rocket" ) ) ) {
+		Com_sprintf( type, sizeof( type ), "%s_explode_%s", missile->explosionType,
+			BG_SurfaceName( surfaceFlags ) );
+		alias = type;
+	}
+
 	// generic1 tells the clients not to play the usual bang
-	if ( G_SoundCommand( command, sizeof( command ), missile->explosionSound,
+	if ( G_SoundCommand( command, sizeof( command ), alias,
 			missile->s.number, missile->r.currentOrigin ) ) {
 		trap_SendServerCommand( -1, command );
 		missile->s.generic1 = 1;

@@ -122,6 +122,7 @@ struct gentity_s {
 	vec3_t		pos1, pos2;
 
 	char		*message;
+	qboolean	cloth;		// a satchel, which lands softly
 	char		*hintString;	// what the use prompt says, set by script
 
 	int			timestamp;		// body queue sinking, etc

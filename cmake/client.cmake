@@ -64,6 +64,7 @@ if(BUILD_STANDALONE)
     list(APPEND CLIENT_DEFINITIONS STANDALONE NO_QVM)
     list(APPEND CLIENT_SOURCES
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_impacts.c
         ${SOURCE_DIR}/qcommon/bg_efx.c
         ${SOURCE_DIR}/qcommon/bg_kick_cod1.c
         ${SOURCE_DIR}/qcommon/bg_gunsway_cod1.c

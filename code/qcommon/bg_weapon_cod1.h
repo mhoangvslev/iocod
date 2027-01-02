@@ -254,6 +254,7 @@ typedef struct {
 	char  projExplosionEffect[MAX_QPATH];
 	char  projExplosionType[16];
 	char  projExplosionSound[64];
+    int   cloth;                    /* 1: bounces as cloth (satchel_bounce) */
 	char  projectileModel[MAX_QPATH];
     char  loopFireSound[MAX_QPATH];   /* while a machine gun fires */
     char  stopFireSound[MAX_QPATH];   /* when it stops */

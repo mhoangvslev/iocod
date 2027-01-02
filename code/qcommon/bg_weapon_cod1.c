@@ -200,6 +200,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reticleMinOfs"       ) ) WFFLT( reticleMinOfs      );
     else if ( !Q_stricmp( key, "worldModel"          ) ) WFSTR( worldModel         );
     else if ( !Q_stricmp( key, "rifleBullet"         ) ) WFINT( rifleBullet        );
+    else if ( !Q_stricmp( key, "cloth"               ) ) WFINT( cloth              );
 
     /* A machine gun fixed to the map */
     else if ( !Q_stricmp( key, "stance"              ) ) WFSTR( stance             );
