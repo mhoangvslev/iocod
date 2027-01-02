@@ -200,15 +200,17 @@ void SP_script_vehicle_collmap( gentity_t *ent ) { (void)ent; }
 // parked, for want of vehicle physics
 void SP_script_vehicle( gentity_t *ent ) {
 	char	*type;
+	float	harc;
 
 	G_SpawnString( "vehicletype", "", &type );
+	G_SpawnFloat( "harc", "0", &harc );
 	if ( G_VehicleDrops( type ) ) {
 		G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
 		G_FitVehicleModelToGround( ent->s.origin, ent->s.angles, ent->model,
 			ENTITYNUM_NONE, MASK_SOLID );
 	}
 	SP_misc_model( ent );
-	G_InitVehicleGun( ent, type );
+	G_InitVehicleGun( ent, type, harc );
 	// drawn with the turret at rest (see XModel_RestTurret)
 	ent->s.modelindex = G_ModelIndex( va( "%s?turret", ent->model ) );
 }

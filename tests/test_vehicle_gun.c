@@ -115,6 +115,8 @@ static gentity_t *Player( int num ) {
 	return ent;
 }
 
+static float	placedArc;	// the map entity's harc
+
 static gentity_t *Vehicle( int num, const char *type, int hull ) {
 	gentity_t	*ent = &g_entities[num];
 
@@ -124,7 +126,7 @@ static gentity_t *Vehicle( int num, const char *type, int hull ) {
 	// facing +y
 	VectorSet( ent->s.angles, 0, 90, 0 );
 	VectorSet( ent->r.currentOrigin, 100, 200, 8 );
-	G_InitVehicleGun( ent, type );
+	G_InitVehicleGun( ent, type, placedArc );
 	ent->hull = &g_entities[hull];
 	g_entities[hull].inuse = qtrue;
 	g_entities[hull].s.number = hull;
@@ -206,5 +208,19 @@ int main( void ) {
 	CHECK( fabs( gun->s.angles2[YAW] - 90 ) < 0.5f );
 	CHECK( fabs( gun->s.angles2[PITCH] + 30 ) < 0.5f );
 	CHECK( !gun->s.loopSound && stopSounds == 1 );
+	G_VehicleGunDismount( player );
+
+	// a map can hold a gun to an arc either side of how it is placed, while
+	// the gunner still looks where they like
+	placedArc = 30;
+	gun = Vehicle( 74, "gun_mp", 75 );
+	G_VehicleGunMount( gun, player );
+	VectorSet( player->client->ps.viewangles, 0, 180, 0 );		// 90 to its left
+	Run( gun, 5000 );
+	CHECK( fabs( gun->s.angles2[YAW] - 30 ) < 0.1f );
+	CHECK( !gun->s.loopSound );
+	VectorSet( player->client->ps.viewangles, 0, -45, 0 );		// 135 to its right
+	Run( gun, 5000 );
+	CHECK( fabs( gun->s.angles2[YAW] + 30 ) < 0.1f );
 	return TEST_RESULT();
 }

@@ -25,7 +25,8 @@ weapon.  The places to stand are what was measured in the stock game.
 
 typedef struct {
 	gentity_t		*ent;
-	turretArcs_t	arcs;
+	turretArcs_t	arcs;			// where the gunner may look
+	float			turnLimit;		// the gun either side of how it was placed
 	vec3_t			savedOrigin;	// where the gunner got on from
 	vec3_t			pivot;			// the barrel's, forward, left and up of the gun
 	float			rate;
@@ -70,7 +71,7 @@ static void ModelTag( gentity_t *ent, const char *name, vec3_t out ) {
 	}
 }
 
-void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType ) {
+void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType, float harc ) {
 	vehicleDef_t	def;
 	vehicleGun_t	*gun = NULL;
 	int				i;
@@ -93,6 +94,8 @@ void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType ) {
 	gun->arcs.right = Com_Clamp( 0, 180, def.turretHorizSpanRight );
 	gun->arcs.top = Com_Clamp( 0, 180, def.turretVertSpanUp );
 	gun->arcs.bottom = Com_Clamp( 0, 180, def.turretVertSpanDown );
+	// a map may hold the gun to less than its file does, not the view
+	gun->turnLimit = harc > 0 && harc < 180 ? harc : 180;
 	gun->rate = def.turretRotRate > 0 ? def.turretRotRate : TURN_RATE;
 	gun->spinSound = def.turretSpinSnd[0] ? G_SoundIndex( def.turretSpinSnd ) : 0;
 	Q_strncpyz( gun->stopSound, def.turretStopSnd, sizeof( gun->stopSound ) );
@@ -232,6 +235,7 @@ static void WantedAim( const vehicleGun_t *gun, const gentity_t *player, vec3_t 
 	vectoangles( toward, aim );
 	aim[PITCH] = Com_Clamp( -gun->arcs.top, gun->arcs.bottom, AngleNormalize180( aim[PITCH] ) );
 	aim[YAW] = AngleSubtract( aim[YAW], ent->s.angles[YAW] );
+	aim[YAW] = Com_Clamp( -gun->turnLimit, gun->turnLimit, aim[YAW] );
 }
 
 // turn toward the gunner's aim no faster than the gun can, and take them along
@@ -244,7 +248,9 @@ static void Turn( vehicleGun_t *gun, gentity_t *player ) {
 
 	WantedAim( gun, player, aim );
 	for ( i = PITCH; i <= YAW; i++ ) {
-		float	left = AngleSubtract( aim[i], ent->s.angles2[i] );
+		// the short way round, but not through where it cannot point
+		float	left = i == YAW && gun->turnLimit < 180 ? aim[i] - ent->s.angles2[i]
+			: AngleSubtract( aim[i], ent->s.angles2[i] );
 
 		if ( fabs( left ) > 0.25f ) {
 			turning = qtrue;

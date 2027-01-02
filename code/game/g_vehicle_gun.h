@@ -7,8 +7,9 @@ struct gentity_s;
 
 #define VEHICLE_GUN_RANGE	128.0f	// from the eye to the gun's collision
 
-// called for every script_vehicle as it spawns, with its vehicletype
-void	G_InitVehicleGun( struct gentity_s *vehicle, const char *vehicleType );
+// called for every script_vehicle as it spawns, with its vehicletype and the
+// map's "harc", degrees it may turn either side (0 for no limit of its own)
+void	G_InitVehicleGun( struct gentity_s *vehicle, const char *vehicleType, float harc );
 // the free gun this player is looking at and could get on, NULL for none
 struct gentity_s	*G_VehicleGunAimedAt( struct gentity_s *player );
 void	G_VehicleGunMount( struct gentity_s *vehicle, struct gentity_s *player );
