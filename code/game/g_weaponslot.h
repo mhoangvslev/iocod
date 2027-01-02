@@ -13,6 +13,9 @@ typedef enum {
 	HINT_AMMO
 } pickupHint_t;
 
+// what picking up a weapon already carried says; "used" is the use key
+void G_PickupMessage( char *out, int size, qboolean added, qboolean used,
+	qboolean clipOnly, const char *name );
 void G_HintMessage( char *out, int size, pickupHint_t hint, const char *name,
 	const char *current );
 pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, int slot,

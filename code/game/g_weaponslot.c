@@ -64,6 +64,22 @@ pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, i
 	return drop ? HINT_SWAP : HINT_TAKE;
 }
 
+// the stock game's words for it; walking over what fits no more says nothing
+void G_PickupMessage( char *out, int size, qboolean added, qboolean used,
+	qboolean clipOnly, const char *name ) {
+	const char	*key = NULL;
+
+	out[0] = '\0';
+	if ( added ) {
+		key = clipOnly ? "GAME_PICKUP_CLIPONLY_AMMO" : "GAME_PICKUP_AMMO";
+	} else if ( used ) {
+		key = "GAME_PICKUP_CANTCARRYMOREAMMO";
+	}
+	if ( key ) {
+		Com_sprintf( out, size, "%s\x15%s", key, name );
+	}
+}
+
 // the localized-string message of a hint; current is what a swap gives up
 void G_HintMessage( char *out, int size, pickupHint_t hint, const char *name,
 	const char *current ) {

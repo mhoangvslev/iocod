@@ -129,6 +129,7 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     weaponDef_t  wd;
     qboolean     drop;
     int          i, slot = 0;
+    char         message[256];
 
     if ( !other || !other->client ) return;
     client = other->client;
@@ -160,6 +161,11 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
         int  max = wd.clipOnly && wd.clipSize > 0 ? wd.clipSize : wd.maxAmmo;
         int  now = G_TakeAmmo( *ammo, ent->count + ent->damage, max );
 
+        G_PickupMessage( message, sizeof( message ), now != *ammo, used,
+            wd.clipOnly, wd.displayName );
+        if ( message[0] ) {
+            trap_SendServerCommand( other->s.number, va( "f \"%s\"", message ) );
+        }
         if ( now == *ammo ) {
             return;		/* full: it stays */
         }

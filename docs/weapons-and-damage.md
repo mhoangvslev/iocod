@@ -168,6 +168,8 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 ## Picking up
 Looking at a weapon within use range shows what `+activate` would do, with the weapon's icon: "pick up" when its slot is free, "swap X for Y" when not, or its ammo when it is already carried and there is room. Stock picks this in `G_CheckForCursorHints` and carries it in the player state; iocod's server sends a `hint` command to the player when it changes, so the protocol is unchanged. Read from the game code; the icon's size and the text's place are not yet compared with stock, and stock's other hints (health, doors, ladders) and its fade are not done.
 
+Taking ammunition says "Picked up ammo for the …" ("Picked up … ammo" for grenades and other weapons that are their own ammunition), walking or by use. When none fits, only the use key is answered, with "Can't carry any more … ammo". A new weapon says nothing. The strings are the stock game's (`game.str`). Not done: the health message.
+
 A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
 
 
