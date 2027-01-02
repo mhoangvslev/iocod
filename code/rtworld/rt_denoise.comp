@@ -14,10 +14,11 @@ layout(set = 0, binding = 5, rgba32f) uniform image2D first;
 layout(set = 0, binding = 6, rgba32f) uniform image2D second;
 layout(set = 0, binding = 7, rgba8) uniform writeonly image2D picture;
 // Sum of log brightness over every 8th pixel each way, for the exposure
-layout(set = 0, binding = 8, std430) buffer Meter { int logSum; uint pixels; };
+layout(set = 0, binding = 8, rgba32f) uniform readonly image2D flash;	// not smoothed
+layout(set = 0, binding = 9, std430) buffer Meter { int logSum; uint pixels; };
 // w of origin and forward: tangent of half the field of view, across and down
 struct Camera { vec4 origin, forward, right, up; };
-layout(set = 0, binding = 9, std430) readonly buffer Cameras { Camera now, last; };
+layout(set = 0, binding = 10, std430) readonly buffer Cameras { Camera now, last; };
 
 layout(push_constant) uniform Push {
 	int pass;			// 0: earlier frames. 1 to 3: smoothing. 4: the picture
@@ -125,6 +126,7 @@ void makePicture(ivec2 p, ivec2 size) {
 		atomicAdd(logSum, int(log(max(luminance(c), 1e-4)) * 256.0));
 		atomicAdd(pixels, 1u);
 	}
+	c += imageLoad(flash, p).rgb;		// after the meter: a shot should not dim the view
 	if ((push.flags & TONE_MAP) != 0) {
 		c *= push.exposure;
 		c = c / (1.0 + c * 0.25);

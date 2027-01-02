@@ -115,6 +115,16 @@ no light) is traced at the same brightness. The map's fog,
 which the scripts set, is laid over the traced picture as GL lays it over what it draws, dimmed with
 the sky at other hours.
 
+## Gunfire and your own shadow
+The renderer's dynamic lights (explosions, effect lights) are traced as short lived lamps, with one
+shadow ray each and left out of the frame-to-frame smoothing, so they have no grain and do not
+linger. A shot from your own weapon adds one for 60 ms at the muzzle when ray tracing is on; the
+light of the weapon's pass is carried to the world's picture with the gun, a frame late.
+
+The player's own body is normally left out of the view. With ray tracing it is listed for tracing
+under its own mask: view rays pass through it, shadow and bounce rays hit it, and rays from the gun
+ignore it. GL never draws it.
+
 ## Grain
 A few rays per pixel leave grain, so `rt_denoise.comp` runs after the tracer. It finds where each
 surface was on the last frame and mixes in what it held, rejecting pixels that face another way or

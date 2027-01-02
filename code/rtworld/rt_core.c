@@ -537,11 +537,11 @@ static void Rebuild(const remade_t *r, VkAccelerationStructureTypeKHR type,
 // What the host writes for the moving triangles, and the structures made from it
 static struct {
 	int enabled;
-	uint32_t firstVert, firstTri, numVerts, count[3], numStatic;
+	uint32_t firstVert, firstTri, numVerts, count[4], numStatic;
 	buffer_t verts, indices, triangles, materials, instances;
 	unsigned char *vertData, *indexData, *triangleData, *materialData;
 	VkAccelerationStructureInstanceKHR *instanceData;
-	remade_t bottom[3], top;
+	remade_t bottom[4], top;
 } moving;
 
 typedef struct {
@@ -560,6 +560,7 @@ static int Group(const rtScene_t *s, uint32_t tri) {
 }
 
 static int32_t *meter;		// the shader's Meter block
+static unsigned char *lampData, *flashData;
 
 // Reads and clears the brightness of the picture just drawn
 float RT_TakeAverage(void) {
@@ -638,7 +639,16 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 	} else {
 		g->materials = Upload(s->materials, (VkDeviceSize)s->numMaterials * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 	}
-	g->lamps = Upload(s->lamps, (VkDeviceSize)s->numLamps * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+	{	// the map's lamps, then how many flashes there are, then the flashes
+		const size_t size = (size_t)(s->numLamps + 1 + RT_MAX_FLASHES) * 32;
+
+		g->lamps = CreateBuffer(size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 1);
+		VK(vkMapMemory(rtDevice, g->lamps.memory, 0, VK_WHOLE_SIZE, 0, (void **)&lampData));
+		memset(lampData, 0, size);
+		if (s->numLamps)
+			memcpy(lampData, s->lamps, (size_t)s->numLamps * 32);
+		flashData = lampData + (size_t)s->numLamps * 32;
+	}
 	free(indices);
 	free(triangles);
 	// read back by the host every frame
@@ -684,7 +694,7 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 		moving.verts = CreateBuffer((VkDeviceSize)RT_MOVING_VERTS * 32, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
 		moving.indices = CreateBuffer((VkDeviceSize)RT_MOVING_TRIS * 12, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
 		moving.triangles = CreateBuffer((VkDeviceSize)RT_MOVING_TRIS * 8, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1);
-		moving.instances = CreateBuffer(6 * sizeof(instances[0]), build, 1);
+		moving.instances = CreateBuffer(8 * sizeof(instances[0]), build, 1);
 		VK(vkMapMemory(rtDevice, moving.verts.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.vertData));
 		VK(vkMapMemory(rtDevice, moving.indices.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.indexData));
 		VK(vkMapMemory(rtDevice, moving.triangles.memory, 0, VK_WHOLE_SIZE, 0, (void **)&moving.triangleData));
@@ -692,13 +702,13 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 		moving.numStatic = numInstances;
 		memcpy(moving.instanceData, instances, numInstances * sizeof(instances[0]));
 
-		for (group = 0; group < 3; group++) {
+		for (group = 0; group < 4; group++) {
 			geometry = MovingGeometry(g, group);
 			Remade(&moving.bottom[group], VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
 				&geometry, RT_MOVING_TRIS);
 		}
 		geometry = InstanceGeometry(moving.instances.address);
-		Remade(&moving.top, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, 6);
+		Remade(&moving.top, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, 8);
 		g->top = moving.top.structure;
 		RT_Begin();
 		Rebuild(&moving.top, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, &geometry, numInstances);
@@ -766,7 +776,7 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 /* ------------------------------------------------------------------ pipeline */
 
 
-static rtImage_t depthTarget, noisy, albedo, geometry;
+static rtImage_t depthTarget, noisy, albedo, geometry, flash;
 static VkPipeline pipeline;
 static VkPipelineLayout pipelineLayout;
 static VkDescriptorSet set;
@@ -869,14 +879,14 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 		write.dstArrayElement = i < 13 ? 0 : i - 13;
 		write.descriptorCount = 1;
 		write.descriptorType = types[write.dstBinding];
-		if (i == 2 || i == 9)
+		if (i == 9)
 			continue;		// not used
 		if (i == 0) {
 			structureWrite.accelerationStructureCount = 1;
 			structureWrite.pAccelerationStructures = &g->top;
 			write.pNext = &structureWrite;
-		} else if (i == 1 || i == 11 || i == 12) {
-			imageInfo.imageView = i == 1 ? noisy.view : i == 11 ? albedo.view : geometry.view;
+		} else if (i == 1 || i == 2 || i == 11 || i == 12) {
+			imageInfo.imageView = i == 1 ? noisy.view : i == 2 ? flash.view : i == 11 ? albedo.view : geometry.view;
 			imageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 			write.pImageInfo = &imageInfo;
 		} else if (i <= 7) {
@@ -912,7 +922,7 @@ static void Between(void) {
 
 /* ------------------------------------------------------------------ denoiser */
 
-#define DENOISE_IMAGES 8
+#define DENOISE_IMAGES 9
 
 typedef struct {
 	float origin[4], forward[4], right[4], up[4];
@@ -1049,8 +1059,8 @@ uint32_t RT_AddMaterial(uint32_t texture, uint32_t flags) {
 }
 
 void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
-		const uint32_t *triangles, const uint32_t count[3]) {
-	const uint32_t numTris = count[0] + count[1] + count[2];
+		const uint32_t *triangles, const uint32_t count[4]) {
+	const uint32_t numTris = count[0] + count[1] + count[2] + count[3];
 	uint32_t *out = (uint32_t *)moving.indexData, i;
 
 	if (!moving.enabled || numVerts > RT_MOVING_VERTS || numTris > RT_MOVING_TRIS)
@@ -1063,9 +1073,19 @@ void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
 	memcpy(moving.count, count, sizeof(moving.count));
 }
 
+void RT_SetFlashes(const float *flashes, uint32_t count) {
+	const float header[8] = { (float)(count > RT_MAX_FLASHES ? RT_MAX_FLASHES : count) };
+
+	if (!flashData)
+		return;
+	memcpy(flashData, header, sizeof(header));
+	if (count)
+		memcpy(flashData + 32, flashes, (size_t)header[0] * 32);
+}
+
 // Copies the moving triangles in behind the scene's and builds what holds them
 static void RecordMoving(void) {
-	const uint32_t numTris = moving.count[0] + moving.count[1] + moving.count[2];
+	const uint32_t numTris = moving.count[0] + moving.count[1] + moving.count[2] + moving.count[3];
 	VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
 	VkAccelerationStructureGeometryKHR geometry;
 	uint32_t numInstances = moving.numStatic, first = moving.firstTri;
@@ -1089,7 +1109,7 @@ static void RecordMoving(void) {
 		vkCmdCopyBuffer(rtCmd, moving.triangles.buffer, loaded->triangles.buffer, 1, &copy);
 		WAIT();
 	}
-	for (group = 0; group < 3; group++) {
+	for (group = 0; group < 4; group++) {
 		VkAccelerationStructureInstanceKHR *in = &moving.instanceData[numInstances];
 
 		if (!moving.count[group])
@@ -1100,7 +1120,7 @@ static void RecordMoving(void) {
 		memset(in, 0, sizeof(*in));
 		in->transform.matrix[0][0] = in->transform.matrix[1][1] = in->transform.matrix[2][2] = 1;
 		in->instanceCustomIndex = first;
-		in->mask = group == 2 ? 4 : 1;
+		in->mask = group == 3 ? 8 : group == 2 ? 4 : 1;
 		in->flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
 		in->accelerationStructureReference = moving.bottom[group].address;
 		numInstances++;
@@ -1179,6 +1199,7 @@ void RT_Load(const rtScene_t *scene, uint32_t w, uint32_t h) {
 	noisy = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
 	albedo = CreateImage(VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
 	geometry = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
+	flash = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
 	depthTarget = depth;
 	traceWidth = w;
 	traceHeight = h;
@@ -1193,6 +1214,7 @@ void RT_Load(const rtScene_t *scene, uint32_t w, uint32_t h) {
 		for (i = 3; i < 7; i++)		// last geometry, history and the two the blur swaps
 			images[i] = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
 		images[7] = picture;
+		images[8] = flash;
 		CreateDenoiser(&gpu, images);
 	}
 	readColour = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 2);
@@ -1302,4 +1324,5 @@ void RT_Shutdown(void) {
 	denoiseModule = VK_NULL_HANDLE;
 	haveLast = 0;
 	memset(&moving, 0, sizeof(moving));
+	lampData = flashData = NULL;
 }

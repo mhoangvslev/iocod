@@ -43,6 +43,7 @@ typedef struct {
 // a moving triangle's lightmap says what it belongs to
 #define RT_KIND_MOVING 0xFFFFFFFFu
 #define RT_KIND_WEAPON 0xFFFFFFFEu		// the first person weapon: drawn over everything
+#define RT_MAX_FLASHES 32
 
 typedef struct {
 	float origin[4], forward[4], right[4], up[4];
@@ -94,9 +95,13 @@ uint32_t RT_AddTexture(const rtTexture_t *texture);
 uint32_t RT_AddMaterial(uint32_t texture, uint32_t flags);
 // The triangles that move, for the frames traced from now on. verts is laid out as the scene's,
 // indices count from its start, triangles holds a material and a kind for each. count is how many
-// are solid, with holes, and the weapon's, in that order.
+// are solid, with holes, the weapon's, and the player's own body (not seen, but it casts shadows
+// and bounces light), in that order.
 void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
-	const uint32_t *triangles, const uint32_t count[3]);
+	const uint32_t *triangles, const uint32_t count[4]);
+// The short lived lights of the frames traced from now on, laid out as the scene's lamps. Their
+// light has no grain and is not kept from frame to frame.
+void RT_SetFlashes(const float *flashes, uint32_t count);
 void RT_Begin(void);
 void RT_SubmitAndWait(VkSemaphore wait, VkSemaphore signal);
 void RT_Barrier(VkImage image, VkImageLayout from, VkImageLayout to);

@@ -2324,6 +2324,8 @@ void		R_RT_Register( void );
 void		R_RT_Unload( void );
 qboolean	RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs );
 qboolean RB_RT_Holds( const drawSurf_t *drawSurf, int i );
+qboolean R_RT_Active( void );
+qboolean RB_RT_Hidden( const drawSurf_t *drawSurf );
 
 void Vao_SetVertexPointers(vao_t *vao);
 

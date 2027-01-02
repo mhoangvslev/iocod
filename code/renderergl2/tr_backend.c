@@ -459,6 +459,9 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	backEnd.pc.c_surfaces += numDrawSurfs;
 
 	for (i = 0, drawSurf = drawSurfs ; i < numDrawSurfs ; i++, drawSurf++) {
+		// listed only to cast a ray-traced shadow
+		if ( RB_RT_Hidden( drawSurf ) && !( backEnd.rtWorld && RB_RT_Holds( drawSurf, i ) ) )
+			continue;
 		// the ray-traced picture already holds the world, its props and the models
 		if ( backEnd.rtWorld && RB_RT_Holds( drawSurf, i ) )
 			continue;

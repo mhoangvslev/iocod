@@ -14,6 +14,7 @@ layout(set = 0, binding = 0) uniform accelerationStructureEXT scene;
 // What rt_denoise.comp turns into the picture: light before the surface's colour, that colour,
 // and which way the surface faces with how far along the view it is (negative: sky)
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D noisy;
+layout(set = 0, binding = 2, rgba32f) uniform writeonly image2D flashImage;	// the short lived lights
 layout(set = 0, binding = 3, std430) readonly buffer Vertices { Vertex vertices[]; };
 layout(set = 0, binding = 4, std430) readonly buffer Indices { uint indices[]; };
 layout(set = 0, binding = 5, std430) readonly buffer Triangles { Triangle triangles[]; };
@@ -48,7 +49,11 @@ const int BOUNCES = 2;
 // Light from all around that reaches even where no ray finds the sky, as a share of the sky's.
 // Without it rooms are nearly black: two bounces bring far too little in through a window.
 const float FILL = 0.2;
-const uint RAY_SOLID = 1u, RAY_BLEND = 2u, RAY_WEAPON = 4u;
+const uint RAY_SOLID = 1u, RAY_BLEND = 2u, RAY_WEAPON = 4u, RAY_SELF = 8u;
+// what shadow and bounce rays can hit: also the player's own body, which no view ray sees
+uint shadowMask = RAY_SOLID | RAY_SELF;
+// what the short lived lights add to the surface shade() was last asked about
+vec3 lastFlash;
 
 uint seed;
 
@@ -107,7 +112,7 @@ bool cutOut(uint tri, vec2 bary) {
 
 bool occluded(vec3 from, vec3 dir, float far) {
 	rayQueryEXT q;
-	rayQueryInitializeEXT(q, scene, gl_RayFlagsTerminateOnFirstHitEXT, RAY_SOLID, from, 0.05, dir, far);
+	rayQueryInitializeEXT(q, scene, gl_RayFlagsTerminateOnFirstHitEXT, shadowMask, from, 0.05, dir, far);
 	TRAVERSE(q)
 	return rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT;
 }
@@ -206,7 +211,7 @@ vec3 indirect(vec3 p, vec3 n) {
 	for (int bounce = 0; bounce <= BOUNCES; bounce++) {
 		vec3 dir = hemisphere(n);
 		rayQueryEXT q;
-		rayQueryInitializeEXT(q, scene, 0u, RAY_SOLID, p, 0.05, dir, 100000.0);
+		rayQueryInitializeEXT(q, scene, 0u, shadowMask, p, 0.05, dir, 100000.0);
 		TRAVERSE(q)
 		if (rayQueryGetIntersectionTypeEXT(q, true) == gl_RayQueryCommittedIntersectionNoneEXT)
 			return light + through * skyLight;
@@ -224,7 +229,28 @@ vec3 indirect(vec3 p, vec3 n) {
 	return light;
 }
 
+// Muzzle flashes and explosions: one shadow ray each, from the middle, so no grain
+vec3 flashes(vec3 p, vec3 flatN, vec3 n) {
+	vec3 light = vec3(0.0);
+	uint count = uint(lamps[push.lampCount].posRadius.x);
+	for (uint i = 1u; i <= count; i++) {
+		Lamp lamp = lamps[push.lampCount + i];
+		vec3 to = lamp.posRadius.xyz - p;
+		float dist = length(to), radius = lamp.posRadius.w;
+		if (dist >= radius)
+			continue;
+		vec3 l = to / dist;
+		float f = dot(n, l);
+		if (f > 0.0 && dot(flatN, l) > 0.0 && !occluded(p, l, max(dist - 8.0, 0.1))) {
+			float fall = 1.0 - dist / radius;
+			light += linear(lamp.colour.rgb) * (fall * fall * f * 6.0);
+		}
+	}
+	return light;
+}
+
 vec3 shade(Surface s, vec3 p, vec3 dir) {
+	lastFlash = vec3(0.0);
 	if (push.mode == 1u) {		// the game's baked lightmaps, for comparison
 		int layers = textureSize(lightmaps, 0).z;
 		if (int(s.lightmap) >= layers)
@@ -254,6 +280,7 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 	p += flatN * 0.1;
 	vec3 shine = vec3(0.0);
 	vec3 diffuse = direct(p, flatN, n, -dir, gloss, shine) + indirect(p, n) * open;
+	lastFlash = linear(s.texel.rgb) * flashes(p, flatN, n);
 	return linear(s.texel.rgb) * diffuse + shine;
 }
 
@@ -261,7 +288,7 @@ int kindOf(vec3 normal) { return int(length(normal) + 0.5); }
 
 // of what trace() last found: distance (negative for sky), surface normal and surface colour
 float hit;
-vec3 hitNormal, hitAlbedo;
+vec3 hitNormal, hitAlbedo, hitFlash;
 
 // A triangle that moves says so where a still one has its lightmap: 1, or 2 for the weapon's
 float kindOfTriangle(uint tri) {
@@ -275,6 +302,8 @@ vec3 trace(vec3 origin, vec3 dir) {
 	rayQueryInitializeEXT(q, scene, 0u, RAY_WEAPON, origin, 0.1, dir, 100000.0);
 	TRAVERSE(q)
 	bool weapon = rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+	// the gun is held inside the body's reach, which would shadow it wrongly
+	shadowMask = weapon ? RAY_SOLID : RAY_SOLID | RAY_SELF;
 	if (!weapon) {
 		rayQueryInitializeEXT(q, scene, 0u, RAY_SOLID, origin, 1.0, dir, 100000.0);
 		TRAVERSE(q)
@@ -285,12 +314,14 @@ vec3 trace(vec3 origin, vec3 dir) {
 	hit = -1.0;
 	hitNormal = vec3(0.0);
 	hitAlbedo = vec3(1.0);
+	hitFlash = vec3(0.0);
 	if (rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT) {
 		dist = rayQueryGetIntersectionTEXT(q, true);
 		hit = dist;
 		uint tri = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(q, true) + rayQueryGetIntersectionPrimitiveIndexEXT(q, true));
 		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
 		colour = shade(s, origin + dir * dist, dir);
+		hitFlash = lastFlash;
 		// its length says what moves: see rt_denoise.comp
 		hitNormal = (dot(s.normal, dir) > 0.0 ? -s.normal : s.normal) * kindOfTriangle(tri);
 		hitAlbedo = linear(s.texel.rgb);
@@ -322,6 +353,7 @@ vec3 trace(vec3 origin, vec3 dir) {
 		float alpha = s.texel.a * s.vertexAlpha;
 		if (alpha > 0.01) {
 			colour = mix(colour, shade(s, origin + dir * at[i], dir), alpha);
+			hitFlash = mix(hitFlash, lastFlash, alpha);
 			hitAlbedo = mix(hitAlbedo, linear(s.texel.rgb), alpha);
 		}
 	}
@@ -335,12 +367,13 @@ void main() {
 	seed = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + push.frame * 26699u;
 
 	uint samples = max(push.flags >> 8, 1u);
-	vec3 sum = vec3(0.0), albedo = vec3(0.0);
+	vec3 sum = vec3(0.0), albedo = vec3(0.0), flash = vec3(0.0);
 	for (uint i = 0u; i < samples; i++) {
 		vec2 ndc = (vec2(pixel) + vec2(rnd(), rnd())) / vec2(size) * 2.0 - 1.0;
 		vec3 dir = normalize(push.forward.xyz + push.right.xyz * ndc.x * push.origin.w - push.up.xyz * ndc.y * push.forward.w);
 		sum += trace(push.origin.xyz, dir);
 		albedo += hitAlbedo;
+		flash += hitFlash;
 		if (i == 0u) {
 			float depth = hit < 0.0 ? -1.0 : hit * dot(dir, push.forward.xyz);
 			// the weapon's pixels are marked for the host: see rt_core.h
@@ -353,5 +386,6 @@ void main() {
 	// an 8 bit image: store the square root, and divide by exactly what will be read back
 	vec3 stored = floor(sqrt(albedo) * 255.0 + 0.5) / 255.0;
 	imageStore(albedoImage, pixel, vec4(stored, 1.0));
+	imageStore(flashImage, pixel, vec4(flash / float(samples), 1.0));
 	imageStore(noisy, pixel, vec4(sum / float(samples) / (stored * stored), 1.0));
 }

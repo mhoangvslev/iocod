@@ -42,8 +42,8 @@ static struct {
 	float exposure;
 	// the moving triangles, gathered each frame
 	unsigned char *movingVerts;
-	uint32_t *movingIndices[3], *movingTriangles[3], *allIndices, *allTriangles;
-	uint32_t numMovingVerts, count[3];
+	uint32_t *movingIndices[4], *movingTriangles[4], *allIndices, *allTriangles;
+	uint32_t numMovingVerts, count[4];
 	struct { const shader_t *shader; uint32_t material, holes; } seen[RT_MAX_MATERIALS];
 	int numSeen;
 	byte taken[MAX_DRAWSURFS];
@@ -52,6 +52,8 @@ static struct {
 	uint32_t *heldIndices, *heldTriangles, numHeldVerts, numHeldIndexes;
 	qboolean weaponTraced;		// this frame's picture has it
 	float tanX, tanY;			// of the world's view
+	float heldFlashes[RT_MAX_FLASHES][8];		// of the weapon's pass, as heldVerts
+	int numHeldFlashes;
 } rt;
 
 void RT_Fail( const char *what ) {
@@ -89,7 +91,7 @@ void R_RT_Unload( void ) {
 	free( rt.heldTriangles );
 	free( rt.allIndices );
 	free( rt.allTriangles );
-	for ( int i = 0; i < 3; i++ ) {
+	for ( int i = 0; i < 4; i++ ) {
 		free( rt.movingIndices[i] );
 		free( rt.movingTriangles[i] );
 	}
@@ -469,6 +471,14 @@ static void Composite( const float *projection, qboolean tracedSky, qboolean wea
 #define MAX_HELD_VERTS 65536
 #define MAX_HELD_INDEXES ( 65536 * 3 )
 
+// A light as the tracer takes it
+static void Flash( float *out, const vec3_t origin, float radius, const vec3_t colour ) {
+	VectorCopy( origin, out );
+	out[3] = radius;
+	VectorCopy( colour, out + 4 );
+	out[7] = 0;
+}
+
 /*
 The weapon is drawn in a pass of its own, with its own field of view and without the world. Its
 triangles are kept as seen from the eye, stretched to the world's field of view, and traced with
@@ -483,6 +493,16 @@ static qboolean HoldWeapon( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	int i, j;
 
 	Com_Memset( rt.taken, 0, sizeof( rt.taken ) );
+	for ( i = 0; i < backEnd.refdef.num_dlights && rt.numHeldFlashes < RT_MAX_FLASHES; i++ ) {
+		const dlight_t *light = &backEnd.refdef.dlights[i];
+		vec3_t point, local;
+
+		VectorSubtract( light->origin, view->or.origin, point );
+		local[0] = DotProduct( point, view->or.axis[0] );
+		local[1] = DotProduct( point, view->or.axis[1] ) * stretchX;
+		local[2] = DotProduct( point, view->or.axis[2] ) * stretchY;
+		Flash( rt.heldFlashes[rt.numHeldFlashes++], local, light->radius, light->color );
+	}
 	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
 		const trRefEntity_t *entity;
 		orientationr_t orientation;
@@ -541,7 +561,9 @@ drawn them, to the tracer, along with the weapon kept from the last frame.
 */
 static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	const viewParms_t *view = &backEnd.viewParms;
-	uint32_t numIndexes[3] = { 0 }, numTris = 0;
+	uint32_t numIndexes[4] = { 0 }, numTris = 0;
+	float flashes[RT_MAX_FLASHES][8];
+	int numFlashes = 0;
 	int i, j, group;
 
 	Com_Memset( rt.taken, 0, sizeof( rt.taken ) );
@@ -566,6 +588,24 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	rt.weaponTraced = rt.numHeldIndexes > 0;
 	rt.numHeldVerts = rt.numHeldIndexes = 0;		// no weapon pass, no weapon
 
+	// the weapon's lights, from the eye too, then the world's
+	for ( i = 0; i < rt.numHeldFlashes; i++ ) {
+		const float *local = rt.heldFlashes[i];
+		vec3_t point;
+
+		VectorMA( view->or.origin, local[0], view->or.axis[0], point );
+		VectorMA( point, local[1], view->or.axis[1], point );
+		VectorMA( point, local[2], view->or.axis[2], point );
+		Flash( flashes[numFlashes++], point, local[3], local + 4 );
+	}
+	rt.numHeldFlashes = 0;
+	for ( i = 0; i < backEnd.refdef.num_dlights && numFlashes < RT_MAX_FLASHES; i++ ) {
+		const dlight_t *light = &backEnd.refdef.dlights[i];
+
+		Flash( flashes[numFlashes++], light->origin, light->radius, light->color );
+	}
+	RT_SetFlashes( flashes[0], numFlashes );
+
 	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
 		const trRefEntity_t *entity;
 		orientationr_t orientation;
@@ -574,7 +614,7 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 		if ( material < 0 )
 			continue;
-		group = holes ? 1 : 0;
+		group = ( entity->e.renderfx & RF_THIRD_PERSON ) ? 3 : holes ? 1 : 0;
 
 		if ( rt.numMovingVerts + tess.numVertexes <= RT_MOVING_VERTS &&
 				numTris + tess.numIndexes / 3 <= RT_MOVING_TRIS ) {
@@ -601,7 +641,7 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		Posing_Done();
 	}
 
-	for ( group = 0, numTris = 0; group < 3; group++ ) {
+	for ( group = 0, numTris = 0; group < 4; group++ ) {
 		rt.count[group] = numIndexes[group] / 3;
 		Com_Memcpy( rt.allIndices + numTris * 3, rt.movingIndices[group], numIndexes[group] * 4 );
 		Com_Memcpy( rt.allTriangles + numTris * 2, rt.movingTriangles[group], rt.count[group] * 8 );
@@ -732,6 +772,26 @@ static void SceneFog( const float *skyColour ) {
 	}
 }
 
+qboolean R_RT_Active( void ) {
+	return r_rayTracing && r_rayTracing->integer;
+}
+
+/*
+The player's own body is handed to the renderer only for mirrors. With ray tracing it is listed in
+the view too, for its shadow: GL must go on leaving it out.
+*/
+qboolean RB_RT_Hidden( const drawSurf_t *drawSurf ) {
+	int entityNum, fogNum, dlighted, pshadowed;
+	shader_t *shader;
+
+	if ( !R_RT_Active() || backEnd.viewParms.isPortal || backEnd.viewParms.isMirror ||
+			( backEnd.viewParms.flags & ( VPF_SHADOWMAP | VPF_DEPTHSHADOW ) ) )
+		return qfalse;
+	R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
+	return entityNum != REFENTITYNUM_WORLD && shader != tr.shadowShader && shader != tr.projectionShadowShader &&
+		( backEnd.refdef.entities[entityNum].e.renderfx & RF_THIRD_PERSON );
+}
+
 // Puts the traced picture's colour and depth into the view, or only the weapon's depth
 static void Composite( const float *projection, qboolean tracedSky, qboolean weaponOnly ) {
 	GL_BindNullTextures();
@@ -774,7 +834,7 @@ static void Start( void ) {
 	rt.movingVerts = malloc( (size_t)RT_MOVING_VERTS * 32 );
 	rt.allIndices = malloc( (size_t)RT_MOVING_TRIS * 12 );
 	rt.allTriangles = malloc( (size_t)RT_MOVING_TRIS * 8 );
-	for ( int i = 0; i < 3; i++ ) {
+	for ( int i = 0; i < 4; i++ ) {
 		rt.movingIndices[i] = malloc( (size_t)RT_MOVING_TRIS * 12 );
 		rt.movingTriangles[i] = malloc( (size_t)RT_MOVING_TRIS * 8 );
 		if ( !rt.movingIndices[i] || !rt.movingTriangles[i] )
@@ -862,5 +922,7 @@ void R_RT_Register( void ) {}
 void R_RT_Unload( void ) {}
 qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) { return qfalse; }
 qboolean RB_RT_Holds( const drawSurf_t *drawSurf, int i ) { return qfalse; }
+qboolean R_RT_Active( void ) { return qfalse; }
+qboolean RB_RT_Hidden( const drawSurf_t *drawSurf ) { return qfalse; }
 
 #endif
