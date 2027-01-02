@@ -74,5 +74,12 @@ int main( void ) {
 	CHECK( s.mode == G_SCR_MODE_LEVEL );
 	CHECK( !strcmp( s.mapName, "training" ) );
 
+	// scripts read the gametype's name, whatever the cvar holds
+	CHECK(!strcmp(G_ScrCvarValue("g_gametype", "0", "dm"), "dm"));
+	CHECK(!strcmp(G_ScrCvarValue("G_GameType", "3", "tdm"), "tdm"));
+	// other cvars, and a level without a gametype, read as they are
+	CHECK(!strcmp(G_ScrCvarValue("g_speed", "190", "dm"), "190"));
+	CHECK(!strcmp(G_ScrCvarValue("g_gametype", "0", ""), "0"));
+
 	return TEST_RESULT();
 }

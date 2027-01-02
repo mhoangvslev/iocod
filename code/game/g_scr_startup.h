@@ -26,6 +26,10 @@ typedef qboolean (*g_scrScriptExists_t)( const char *script );
 
 void G_ScrNormalizeMapName( const char *rawMapName, char *out, int outSize );
 
+// What a script reads for a cvar holding value: g_gametype holds Q3's numbers
+// when nobody set a name, and scripts compare it with the script's name
+const char *G_ScrCvarValue( const char *name, const char *value, const char *gametype );
+
 // rawMapName is the server's mapname, gametypeCvar the value of g_gametype
 void G_ScrPlanStartup( const char *rawMapName, const char *gametypeCvar,
 		g_scrScriptExists_t exists, g_scrStartup_t *out );

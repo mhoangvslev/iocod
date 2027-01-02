@@ -79,6 +79,10 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - **Seen on `mp_foy` `dm` with no player:** `precachevehicle`, `precacheShellshock` and `settakedamage` are missing.
 - **Limits:** `mp_foy` needed more script threads and objects. With 64 player slots it also needs a larger `com_hunkMegs`.
 
+## Gametype name
+
+`g_gametype` keeps the engine's number unless a server sets a name, so `getCvar("g_gametype")` answers with the script's name (`g_scriptGametype`), which the stock checks compare with (`G_ScrCvarValue`, `tests/test_scr_startup.c`). With the number, a check such as the one for boarding an enemy tank took deathmatch for a team game.
+
 ## Respawning
 
 The stock gametype scripts respawn their players: they show a prompt, wait for the use key (or `scr_forcerespawn`), then call `self spawn()` and give the weapons. While a script runs the engine therefore never respawns anyone itself (`g_respawn.c`); Quake's `g_forcerespawn` (20 s by default) used to, which left the player with a pistol and the prompt still on screen.
