@@ -128,6 +128,23 @@ qboolean CG_VehicleGunView( void ) {
 	return qtrue;
 }
 
+// the vehicle's outline with a dot at your seat, where the stock game draws it
+static void CG_DrawSeatDiagram( int seat ) {
+	centity_t		*cent = &cg_entities[BG_TurretEntity( &cg.predictedPlayerState )];
+	orientation_t	passenger;
+	qboolean		tank;
+
+	if ( !cent->currentValid ) {
+		return;
+	}
+	tank = !trap_R_LerpTag( &passenger, cgs.gameModels[cent->currentState.modelindex],
+		0, 0, 1.0f, "tag_passenger" );
+	CG_DrawPic( 100, 434.375f, 40, 40, trap_R_RegisterShaderNoMip(
+		tank ? "gfx/hud/hud@tankbody" : "gfx/hud/hud@jeepbody" ) );
+	CG_DrawPic( 100, 434.375f, 40, 40,
+		trap_R_RegisterShaderNoMip( BG_VehicleSeatIcon( seat, tank ) ) );
+}
+
 void CG_DrawVehicleGunHud( void ) {
 	char	text[MAX_STRING_CHARS];
 	vec4_t	dark = { 0, 0, 0, 0.6f };
@@ -135,6 +152,10 @@ void CG_DrawVehicleGunHud( void ) {
 	int		i;
 	float	icon[4];
 
+	if ( BG_TurretSeat( &cg.predictedPlayerState ) ) {
+		CG_DrawSeatDiagram( BG_TurretSeat( &cg.predictedPlayerState ) );
+		return;
+	}
 	if ( CG_OnVehicleGun() ) {
 		// it belongs to the gunner's own view
 		if ( !cg.renderingThirdPerson ) {

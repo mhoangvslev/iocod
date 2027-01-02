@@ -1543,7 +1543,10 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 
 #ifdef STANDALONE
 	// no ammo counter or stance icon from the Flak 88 or a vehicle's controls,
-	// as in the stock game
+	// as in the stock game, and in any seat the seat diagram has the icon's place
+	if ( ownerDraw == 20 && BG_TurretSeat( &cg.predictedPlayerState ) ) {
+		return;
+	}
 	if ( ( ownerDraw == 5 || ownerDraw == 6 || ownerDraw == 20 || ownerDraw == 83 ) && ( CG_OnVehicleGun()
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_DRIVER
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER ) ) {

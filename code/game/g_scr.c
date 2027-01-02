@@ -3626,6 +3626,29 @@ static int GScr_Meth_Hud_MoveOverTime( gsc_Context *ctx )
     return 0;
 }
 
+/* elem scaleOverTime( seconds, width, height ): the client grows it there */
+static int GScr_Meth_Hud_ScaleOverTime( gsc_Context *ctx )
+{
+    int             selfObjIdx, i;
+    G_ScrHudElem_t *hud = G_Scr_Hud_FromSelf( ctx, &selfObjIdx );
+
+    if ( !hud || gsc_numargs( ctx ) < 3 ) {
+        return 0;
+    }
+
+    G_Scr_Hud_ReadCommonFields( ctx, selfObjIdx, hud );
+    for ( i = 0; i < level.maxclients; i++ ) {
+        if ( G_Scr_Hud_ClientMatches( hud, i ) ) {
+            trap_SendServerCommand( i, va( "scr_hud scale %d %d", hud->id,
+                (int)( gsc_get_float( ctx, 0 ) * 1000 ) ) );
+        }
+    }
+    hud->width = (int)gsc_get_float( ctx, 1 );
+    hud->height = (int)gsc_get_float( ctx, 2 );
+    G_Scr_Hud_SendUpdate( hud );
+    return 0;
+}
+
 static int GScr_Meth_Hud_Destroy( gsc_Context *ctx )
 {
     G_ScrHudElem_t *hud = G_Scr_Hud_FromSelf( ctx, NULL );
@@ -5127,7 +5150,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( hudMethodsObj, "setvalue",      GScr_Meth_Hud_SetValue );
     G_Scr_AddMethod( hudMethodsObj, "fadeovertime",  GScr_Meth_Hud_FadeOverTime );
     G_Scr_AddMethod( hudMethodsObj, "moveovertime",  GScr_Meth_Hud_MoveOverTime );
-    G_Scr_AddMethod( hudMethodsObj, "scaleovertime", GScr_Meth_Hud_MoveOverTime );
+    G_Scr_AddMethod( hudMethodsObj, "scaleovertime", GScr_Meth_Hud_ScaleOverTime );
     G_Scr_AddMethod( hudMethodsObj, "destroy",       GScr_Meth_Hud_Destroy );
     G_Scr_AddMethod( hudMethodsObj, "delete",        GScr_Meth_Hud_Destroy );
     gsc_object_set_field( g_scrCtx, hudProxyObj, "__call" );

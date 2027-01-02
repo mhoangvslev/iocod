@@ -48,6 +48,7 @@ iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(hud_handle)
+iocod_test(hud_scale)
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 iocod_test(vehicle_eye ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c)
 iocod_test(scrmsg ${SOURCE_DIR}/cgame/cg_scrmsg.c)

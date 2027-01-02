@@ -23,3 +23,11 @@ const char *BG_VehicleSeatEye( int seat, qboolean tank, vec3_t offset ) {
 	VectorSet( offset, -11, 0, 32 );
 	return seat == SEAT_PASSENGER ? "tag_passenger" : "tag_player";
 }
+
+const char *BG_VehicleSeatIcon( int seat, qboolean tank ) {
+	if ( tank ) {
+		return seat == SEAT_GUNNER ? "gfx/hud/hud@tank_machinegun" : "gfx/hud/hud@tank_maingun";
+	}
+	return seat == SEAT_GUNNER ? "gfx/hud/hud@jeep_gunner_1" :
+		seat == SEAT_PASSENGER ? "gfx/hud/hud@jeep_passenger_1" : "gfx/hud/hud@jeep_driver_1";
+}

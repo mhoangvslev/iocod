@@ -24,4 +24,7 @@ const char	*BG_VehicleHintString( int kind );
 // left and up.  tank: the model has no passenger's tag
 const char	*BG_VehicleSeatEye( int seat, qboolean tank, vec3_t offset );
 
+// the HUD's picture of which seat one is in, over the vehicle's outline
+const char	*BG_VehicleSeatIcon( int seat, qboolean tank );
+
 #endif

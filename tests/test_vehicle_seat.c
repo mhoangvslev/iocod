@@ -217,5 +217,11 @@ int main( void ) {
 	G_VehicleSeatEnter( jeep, d );
 	G_VehicleSeatEnter( jeep, b );
 	CHECK( BG_TurretSeat( &b->client->ps ) == SEAT_PASSENGER );
+	// the diagram of the seats, where the stance icon is on foot
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_DRIVER, qfalse ), "gfx/hud/hud@jeep_driver_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_GUNNER, qfalse ), "gfx/hud/hud@jeep_gunner_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_PASSENGER, qfalse ), "gfx/hud/hud@jeep_passenger_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_DRIVER, qtrue ), "gfx/hud/hud@tank_maingun" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_GUNNER, qtrue ), "gfx/hud/hud@tank_machinegun" ) );
 	return TEST_RESULT();
 }
