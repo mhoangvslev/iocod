@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "cg_shock.h"
 #endif
 #include "cg_blob.h"
 #include "cg_fx.h"
@@ -71,6 +72,93 @@ console doesn't pause the game.
 
 =============================================================================
 */
+
+#ifdef STANDALONE
+// the preset of the last shellshock this player was given
+static cgShock_t	shock;
+static qboolean		shockLoaded;
+
+void CG_LoadShock( const char *name ) {
+	char			text[4096];
+	fileHandle_t	f;
+	int				length;
+
+	memset( &shock, 0, sizeof( shock ) );
+	length = trap_FS_FOpenFile( va( "scripts/%s.shock", name ), &f, FS_READ );
+	if ( !f ) {
+		CG_Printf( "shellshock preset not found: %s\n", name );
+		return;
+	}
+	if ( length >= sizeof( text ) ) {
+		length = sizeof( text ) - 1;
+	}
+	trap_FS_Read( text, length, f );
+	text[length] = '\0';
+	trap_FS_FCloseFile( f );
+	CG_ShockParse( text, &shock );
+	shockLoaded = qtrue;
+}
+
+static int CG_ShockElapsed( const playerState_t *ps ) {
+	return cg.time - ( ps->shellshockTime - ps->shellshockDuration );
+}
+
+// The blur: the last frame drawn over this one. Called after the world and
+// the view weapon are drawn, before the HUD.
+void CG_ShockScreen( void ) {
+	static qboolean	saved;
+	const playerState_t	*ps = &cg.predictedPlayerState;
+	int				blend = CG_ShockBlend( &shock, CG_ShockElapsed( ps ), ps->shellshockDuration );
+
+	if ( !blend ) {
+		saved = qfalse;
+		return;
+	}
+	// with nothing saved yet, only save
+	trap_R_BlendSavedScreen( saved ? CG_ShockBlendAlpha( blend, cg.frametime ) : 0 );
+	saved = qtrue;
+}
+
+// the sway of the view and the ringing in the ears
+static void CG_ApplyShock( const playerState_t *ps ) {
+	static qboolean	ringing;
+	vec3_t			*axis = cg.refdef.viewaxis;
+	vec3_t			forward, up;
+	float			kick[2], volume[SA_NUM_CHANNELS];
+	int				elapsed = CG_ShockElapsed( ps );
+
+	// someone watching a shocked player was told no preset
+	if ( !shockLoaded && ps->shellshockDuration ) {
+		CG_LoadShock( "default_mp" );
+	}
+
+	if ( !cg.renderingThirdPerson ) {
+		CG_ShockKick( &shock, elapsed, ps->shellshockDuration, kick );
+		VectorMA( axis[0], kick[0], axis[1], forward );
+		VectorMA( forward, kick[1], axis[2], forward );
+		VectorNormalize( forward );
+		VectorCopy( axis[2], up );
+		VectorCopy( forward, axis[0] );
+		CrossProduct( up, axis[0], axis[1] );
+		VectorNormalize( axis[1] );
+		CrossProduct( axis[0], axis[1], axis[2] );
+	}
+
+	CG_ShockVolumes( &shock, elapsed, ps->shellshockDuration, volume );
+	trap_S_SetAliasVolumes( volume );
+
+	if ( CG_ShockLoop( &shock, elapsed, ps->shellshockDuration ) ) {
+		trap_S_AddLoopAlias( ps->clientNum, cg.refdef.vieworg, "shellshock_loop" );
+		ringing = qtrue;
+		return;
+	}
+	// not when the shock was cut off, by death for one
+	if ( ringing && ps->shellshockTime > cg.time ) {
+		trap_S_PlayAlias( "shellshock_end", NULL, ps->clientNum );
+	}
+	ringing = qfalse;
+}
+#endif
 
 /*
 =================
@@ -354,7 +442,9 @@ static void CG_OffsetFirstPersonView( void ) {
 	float			speed;
 	float			f;
 	vec3_t			predictedVelocity;
+#ifndef STANDALONE
 	int				timeDelta;
+#endif
 	
 	if ( cg.snap->ps.pm_type == PM_INTERMISSION ) {
 		return;
@@ -428,12 +518,14 @@ static void CG_OffsetFirstPersonView( void ) {
 	// add view height
 	origin[2] += cg.predictedPlayerState.viewheight;
 
-	// smooth out duck height changes
+#ifndef STANDALONE
+	// smooth out duck height changes; here pmove moves the eyes itself
 	timeDelta = cg.time - cg.duckTime;
 	if ( timeDelta < DUCK_TIME) {
 		cg.refdef.vieworg[2] -= cg.duckChange 
 			* (DUCK_TIME - timeDelta) / DUCK_TIME;
 	}
+#endif
 
 #ifdef STANDALONE
 	{
@@ -588,6 +680,7 @@ static int CG_CalcFov( void ) {
 		}
 	}
 	if ( BG_TurretEntity( &cg.predictedPlayerState ) && !CG_OnVehicleGun()
+			&& !BG_TurretSeat( &cg.predictedPlayerState )
 			&& !cg.renderingThirdPerson ) {
 		fov_x = TURRET_FOV;
 	}
@@ -777,7 +870,7 @@ static int CG_CalcViewValues( void ) {
 
 #ifdef STANDALONE
 	// behind a map's machine gun the camera is the gun's
-	if ( CG_TurretView() || CG_VehicleGunView() ) {
+	if ( CG_TurretView() || CG_VehicleGunView() || CG_VehicleSeatView() ) {
 		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
 		return CG_CalcFov();
 	}
@@ -814,6 +907,9 @@ static int CG_CalcViewValues( void ) {
 
 	// position eye relative to origin
 	AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
+#ifdef STANDALONE
+	CG_ApplyShock( ps );
+#endif
 
 	if ( cg.hyperspace ) {
 		cg.refdef.rdflags |= RDF_NOWORLDMODEL | RDF_HYPERSPACE;
@@ -922,7 +1018,12 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	}
 
 	// let the client system know what our weapon and zoom settings are
+#ifdef STANDALONE
+	trap_SetUserCmdValue( cg.weaponSelect, cg.zoomSensitivity * CG_ShockSensitivity( &shock,
+		CG_ShockElapsed( &cg.predictedPlayerState ), cg.predictedPlayerState.shellshockDuration ) );
+#else
 	trap_SetUserCmdValue( cg.weaponSelect, cg.zoomSensitivity );
+#endif
 
 	// this counter will be bumped for every valid scene we generate
 	cg.clientFrame++;
@@ -943,6 +1044,8 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	cg.renderingThirdPerson = cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR
 							&& (cg_thirdPerson.integer || (cg.snap->ps.stats[STAT_HEALTH] <= 0));
 
+	CG_SetFrameInterpolation();
+
 	// build cg.refdef
 	inwater = CG_CalcViewValues();
 #ifdef STANDALONE
@@ -960,6 +1063,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		CG_AddMarks();
 		CG_AddParticles ();
 		CG_AddLocalEntities();
+#ifdef STANDALONE
+		CG_AddFlyingTracers();
+#endif
 #ifdef STANDALONE
 		CG_AddFx();
 #endif

@@ -10,6 +10,9 @@
 
 #include "../game/bg_character.h"
 #include "../game/bg_playeranim.h"
+#include "cg_fxsim.h"
+#include "cg_fx.h"
+#include "../qcommon/bg_weapon_cod1.h"
 
 #define	ANIM_SCRIPT_SIZE	65536
 
@@ -33,6 +36,8 @@ typedef struct {
 	cgModels_t			live;
 	playerAnimTrack_t	track;
 	int					action, actionTime;	// from this frame's events
+	int					firedTime;			// of the last shot
+	float				drawnYaw;			// the way the body was last drawn
 } cgPlayer_t;
 
 static cgPlayer_t			players[MAX_CLIENTS];
@@ -222,13 +227,67 @@ static void CG_PosePart( const char *name, int start, qboolean loop, const char 
 	}
 }
 
+// what the held weapon shows others when it fires, read once per weapon
+typedef struct {
+	char	weapon[CHARACTER_MAX_TAG];
+	char	flash[MAX_QPATH], shell[MAX_QPATH];
+} cgFireEffects_t;
+
+static const cgFireEffects_t *CG_FireEffects( const char *weapon ) {
+	static cgFireEffects_t	cache[64];
+	static int				count;
+	static weaponDef_t		def;
+	cgFireEffects_t			*fire;
+	int						i;
+
+	for ( i = 0; i < count; i++ ) {
+		if ( !Q_stricmp( cache[i].weapon, weapon ) ) {
+			return &cache[i];
+		}
+	}
+	if ( count == ARRAY_LEN( cache ) || !BG_ParseWeaponDef( weapon, &def ) ) {
+		return NULL;
+	}
+	fire = &cache[count++];
+	Q_strncpyz( fire->weapon, weapon, sizeof( fire->weapon ) );
+	Q_strncpyz( fire->flash, def.worldFlashEffect, sizeof( fire->flash ) );
+	Q_strncpyz( fire->shell, def.shellEjectEffect, sizeof( fire->shell ) );
+	return fire;
+}
+
+// plays an effect at a bone of the weapon model, just posed on the body which stands at ent
+static void CG_PlayAtBone( const char *effect, qhandle_t gun, const refEntity_t *ent, const char *bone ) {
+	orientation_t	tag;
+	vec3_t			origin, axis[3], body[3];
+
+	if ( !effect[0] || !trap_R_LerpTag( &tag, gun, 0, 0, 0, bone ) ) {
+		return;
+	}
+	AxisCopy( (vec3_t *)ent->axis, body );
+	FX_TagPlace( ent->origin, body, tag.origin, tag.axis, origin, axis );
+	CG_PlayFxFile( effect, origin, axis );
+}
+
+static void CG_AddFireEffects( qhandle_t gun, const refEntity_t *ent, const char *weapon ) {
+	const cgFireEffects_t	*fire = CG_FireEffects( weapon );
+
+	if ( fire ) {
+		CG_PlayAtBone( fire->flash, gun, ent, "tag_flash" );
+		CG_PlayAtBone( fire->shell, gun, ent, "tag_brass" );
+	}
+}
+
 // the body and what hangs on it, as last posed, facing yaw; armed: with the
-// weapon in their hand
-static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, qboolean armed ) {
+// weapon in their hand; fired: it has just gone off
+static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, qboolean armed,
+		qboolean fired ) {
 	refEntity_t	ent;
 	vec3_t		angles;
 	int			i;
 
+	if ( cent->currentState.number < MAX_CLIENTS ) {
+		players[cent->currentState.number].drawnYaw = yaw;
+	}
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
 	ent.renderfx = RF_LIGHTING_ORIGIN;
@@ -252,12 +311,15 @@ static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, 
 		}
 		ent.hModel = m->models[i];
 		trap_R_AddRefEntityToScene( &ent );
+		if ( fired && !Q_stricmp( m->character.parts[i].tag, "tag_weapon_right" ) ) {
+			CG_AddFireEffects( m->models[i], &ent, m->character.weapon );
+		}
 	}
 }
 
 // yaw is the way the legs face; turn bends the bones from there to the aim
 static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
-		const playerAnimPose_t *pose, float yaw, const playerAnimBones_t *turn ) {
+		const playerAnimPose_t *pose, float yaw, const playerAnimBones_t *turn, qboolean fired ) {
 	xmPosePart_t	legs, torso;
 
 	if ( !m->character.numParts || !m->models[0] ) {
@@ -268,7 +330,7 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	CG_PosePart( pose->torso, pose->torsoStart, pose->torsoLoop, pose->fromTorso,
 		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
 	trap_R_UpdateXModelPose( m->models[0], &legs, &torso, turn );
-	CG_AddPosed( cent, m, yaw, qtrue );
+	CG_AddPosed( cent, m, yaw, qtrue, fired );
 }
 
 // a player on a fixed gun is posed by the gun, not by the script
@@ -283,7 +345,24 @@ static qboolean CG_AddGunner( const centity_t *cent, const cgModels_t *m ) {
 	}
 	trap_R_BlendPlayerPose( m->models[0], anims, frames, weights );
 	// their hands are on the gun: the weapon they carry is not drawn
-	CG_AddPosed( cent, m, yaw, qfalse );
+	CG_AddPosed( cent, m, yaw, qfalse, qfalse );
+	return qtrue;
+}
+
+// Where the head of a living player's body is, in the model, as it was last
+// drawn, and the way the model faced.  None for your own body in first person.
+qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw ) {
+	const entityState_t	*es = &cent->currentState;
+	orientation_t		tag;
+
+	if ( es->number >= MAX_CLIENTS
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson )
+		|| !players[es->number].live.models[0]
+		|| !trap_R_LerpTag( &tag, players[es->number].live.models[0], 0, 0, 1.0f, "Bip01 Head" ) ) {
+		return qfalse;
+	}
+	VectorCopy( tag.origin, head );
+	*yaw = players[es->number].drawnYaw;
 	return qtrue;
 }
 
@@ -301,6 +380,9 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	p = CG_CharacterForClient( es->clientNum );
 	p->action = BG_PlayerAnimEventAction( event );
 	p->actionTime = cg.time;
+	if ( event == EV_FIRE_WEAPON ) {
+		p->firedTime = cg.time;
+	}
 }
 
 void CG_DrawCharacter( centity_t *cent ) {
@@ -337,7 +419,7 @@ void CG_DrawCharacter( centity_t *cent ) {
 			pose.torso = body->choice.torso ? body->choice.torso : body->choice.legs;
 			pose.legsStart = pose.torsoStart = body->time;
 			pose.legsBlend = pose.torsoBlend = 1.0f;
-			CG_AddCharacter( cent, &body->body, &pose, cent->lerpAngles[YAW], NULL );
+			CG_AddCharacter( cent, &body->body, &pose, cent->lerpAngles[YAW], NULL, qfalse );
 		}
 		return;
 	}
@@ -361,7 +443,7 @@ void CG_DrawCharacter( centity_t *cent ) {
 		return;
 	}
 	BG_PlayerAnimBones( &p->track, in.eFlags, in.yaw, cent->lerpAngles[PITCH], &turn );
-	CG_AddCharacter( cent, &p->live, &pose, p->track.legsYaw, &turn );
+	CG_AddCharacter( cent, &p->live, &pose, p->track.legsYaw, &turn, p->firedTime == cg.time );
 }
 
 #endif // STANDALONE

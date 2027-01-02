@@ -34,6 +34,20 @@ gentity_t *G_TempEntity(vec3_t origin, int type) {
 	return &event;
 }
 
+// a floor of wood at height 3; a trace that starts in it hits no surface
+void trap_Trace( trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs,
+		const vec3_t end, int passEntityNum, int contentmask ) {
+	memset( results, 0, sizeof( *results ) );
+	results->fraction = 1;
+	if ( start[2] <= 3 ) {
+		results->startsolid = results->allsolid = qtrue;
+		results->fraction = 0;
+	} else if ( end[2] <= 3 ) {
+		results->fraction = ( start[2] - 3 ) / ( start[2] - end[2] );
+		results->surfaceFlags = 21 << 20;
+	}
+}
+
 int main(void) {
 	const vec3_t origin = { 1, 2, 3 }, forward = { 5, 0, 0 };
 	char name[MAX_QPATH];
@@ -87,6 +101,16 @@ int main(void) {
 		CHECK(events == 4);
 		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/wood.efx"));
 		G_FxExplode(&missile, forward, 0);
+		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/generic.efx"));
+		G_FxReset();
+
+		// one that goes off at rest takes the surface under it, also when
+		// snapping its origin has put it level with the floor
+		missile.r.currentOrigin[2] = 3;
+		G_FxExplodeAtRest(&missile, forward);
+		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/wood.efx"));
+		missile.r.currentOrigin[2] = 500;							// in the air
+		G_FxExplodeAtRest(&missile, forward);
 		CHECK(!strcmp(configstring[CS_EFFECTS + event.s.eventParm - 1], "fx/x/generic.efx"));
 		G_FxReset();
 

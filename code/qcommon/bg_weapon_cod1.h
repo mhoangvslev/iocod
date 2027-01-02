@@ -225,6 +225,8 @@ typedef struct {
 	/* HUD */
 	char  hudIcon[MAX_QPATH];
 	char  ammoIcon[MAX_QPATH];
+	char  killIcon[MAX_QPATH];
+	int   wideKillIcon;
 	int   wideListIcon;	/* hudIcon is drawn twice as wide */
 	char  modeIcon[MAX_QPATH];
 	char  modeName[64];
@@ -234,6 +236,7 @@ typedef struct {
 	/* Effects */
 	char  viewFlashEffect[MAX_QPATH];
 	char  worldFlashEffect[MAX_QPATH];
+	char  shellEjectEffect[MAX_QPATH];
     /* Sound aliases */
     char  fireSound[MAX_QPATH];
 	char  projectileSoundBlend1[MAX_QPATH];	/* a shell in flight */
@@ -299,6 +302,10 @@ float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps )
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );
 /* The weapon_t that cgame knows a grenade or rocket by, WP_NONE for others */
+// The shader between the names of a kill message, as retail picks it: one for
+// the means of death where that says more than the weapon, else the weapon's.
+// def may be NULL. wide is set for an icon twice as wide as high.
+const char *BG_KillIcon( const weaponDef_t *def, const char *mod, qboolean *wide );
 int BG_MissileWeapon( const char *weaponType );
 float BG_WeaponSpeedScale( const weaponDef_t *def, qboolean sprinting );
 int BG_WeaponDamageAt( const weaponDef_t *def, float dist );

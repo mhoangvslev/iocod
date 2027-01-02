@@ -21,6 +21,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#ifdef STANDALONE
+#include "g_vehicle_seat.h"
+#endif
 #include "g_place.h"
 #include "g_weaponslot.h"
 #include "g_scr.h"
@@ -2153,6 +2156,15 @@ void ClientCommand( int clientNum ) {
 		Cmd_FollowCycle_f (ent, 1);
 	else if (Q_stricmp (cmd, "followprev") == 0)
 		Cmd_FollowCycle_f (ent, -1);
+#ifdef STANDALONE
+	// the weapon keys in a vehicle change seat
+	else if (Q_stricmp (cmd, "vseat") == 0) {
+		char	dir[8];
+
+		trap_Argv( 1, dir, sizeof( dir ) );
+		G_VehicleSeatChange( ent, atoi( dir ) );
+	}
+#endif
 	else if (Q_stricmp (cmd, "team") == 0)
 		Cmd_Team_f (ent);
 	else if (Q_stricmp (cmd, "where") == 0)

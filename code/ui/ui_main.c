@@ -5260,8 +5260,9 @@ void _UI_KeyEvent( int key, qboolean down ) {
 			/* Always let Menu_HandleKey process ESC so onESC scripts run
 			   (CoD1 script menus are popups, not fullscreen). */
 			Menu_HandleKey(menu, key, down);
-			/* If ESC closed the last menu, release the UI key catcher */
-			if (key == K_ESCAPE && down && !Menu_GetFocused()) {
+			/* If the key closed the last menu, by ESC or by picking an
+			   entry, release the UI key catcher */
+			if (down && !Menu_GetFocused()) {
 				trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 				trap_Key_ClearStates();
 			}
