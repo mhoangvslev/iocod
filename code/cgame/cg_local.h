@@ -571,6 +571,9 @@ typedef struct {
 	int			centerPrintCharWidth;
 	int			centerPrintY;
 	char		centerPrint[1024];
+	char		pickupHint[256];	// "hint": what USE does with the weapon looked at
+	qhandle_t	pickupHintIcon;
+	qboolean	pickupHintWide;
 	int			centerPrintLines;
 
 	// low ammo warning state

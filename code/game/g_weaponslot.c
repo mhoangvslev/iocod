@@ -48,6 +48,22 @@ pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name
 	return used ? PICKUP_WEAPON : PICKUP_NONE;
 }
 
+pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, int slot,
+	const char *name, qboolean roomForAmmo, int *other ) {
+	qboolean	drop;
+	int			at;
+
+	if ( G_WeaponPickup( held, numSlots, name, qfalse, &at ) == PICKUP_AMMO ) {
+		return roomForAmmo ? HINT_AMMO : HINT_NONE;
+	}
+	at = G_PickupSlot( held, current, slot, &drop );
+	if ( at < 0 ) {
+		return HINT_NONE;
+	}
+	*other = at;
+	return drop ? HINT_SWAP : HINT_TAKE;
+}
+
 // the first weapon with ammunition, else the first one, else -1
 int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
 	int i, any = -1;

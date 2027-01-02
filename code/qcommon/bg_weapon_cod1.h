@@ -221,6 +221,7 @@ typedef struct {
 	/* HUD */
 	char  hudIcon[MAX_QPATH];
 	char  ammoIcon[MAX_QPATH];
+	int   wideListIcon;	/* hudIcon is drawn twice as wide */
 	char  modeIcon[MAX_QPATH];
 	char  modeName[64];
 	char  altWeapon[64];	/* the other fire mode, in the same slot */

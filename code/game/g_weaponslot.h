@@ -6,6 +6,16 @@ typedef enum {
 	PICKUP_WEAPON
 } pickup_t;
 
+typedef enum {
+	HINT_NONE,
+	HINT_TAKE,	// "pick up"
+	HINT_SWAP,	// for the weapon in the slot *other
+	HINT_AMMO
+} pickupHint_t;
+
+pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, int slot,
+	const char *name, qboolean roomForAmmo, int *other );
+
 pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name,
 	qboolean used, int *slot );
 int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots );

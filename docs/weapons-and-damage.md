@@ -166,6 +166,8 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
 ## Picking up
+Looking at a weapon within use range shows what `+activate` would do, with the weapon's icon: "pick up" when its slot is free, "swap X for Y" when not, or its ammo when it is already carried and there is room. Stock picks this in `G_CheckForCursorHints` and carries it in the player state; iocod's server sends a `hint` command to the player when it changes, so the protocol is unchanged. Read from the game code; the icon's size and the text's place are not yet compared with stock, and stock's other hints (health, doors, ladders) and its fade are not done.
+
 A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
 
 

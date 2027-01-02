@@ -51,7 +51,26 @@ static void PicksTheNextWeapon( void ) {
 	CHECK( G_NextWeaponSlot( empty, none, 7 ) == -1 );
 }
 
+// what looking at a weapon on the ground offers
+static void Hints( void ) {
+	const char	*held[7] = { "mp40_mp", "", "colt_mp", "", "", "", "" };
+	int			other = -1;
+
+	// a free primary slot
+	CHECK( G_PickupHint( held, 7, 0, 0, "kar98k_mp", qtrue, &other ) == HINT_TAKE );
+	// both taken: the one in hand is swapped
+	held[1] = "bar_mp";
+	CHECK( G_PickupHint( held, 7, 1, 0, "kar98k_mp", qtrue, &other ) == HINT_SWAP );
+	CHECK( other == 1 );
+	// already carried: its ammo, if there is room for it
+	CHECK( G_PickupHint( held, 7, 0, 0, "bar_mp", qtrue, &other ) == HINT_AMMO );
+	CHECK( G_PickupHint( held, 7, 0, 0, "bar_mp", qfalse, &other ) == HINT_NONE );
+	// neither primary in hand: nothing to swap it for
+	CHECK( G_PickupHint( held, 7, 2, 0, "kar98k_mp", qtrue, &other ) == HINT_NONE );
+}
+
 int main( void ) {
+	Hints();
 	PicksTheNextWeapon();
 	PicksUp();
 	Swaps();
