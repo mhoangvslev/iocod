@@ -42,6 +42,41 @@ python sandbox.py down one
 - `--data` defaults to `IOCOD_DATA`, or `IOCOD_RETAIL` for the retail mode.
   A retail folder with mods installed is not a stock comparison: use a clean copy.
 
+## Comparing with the stock game
+
+Only for work whose goal is parity with the stock game; nothing else needs it, and no check
+requires it. `parity.py` shoots both games at one spot and compares them one layer at a time, so
+that a difference or a moving part in one layer does not show up in the others.
+
+```sh
+python sandbox.py up stock --mode retail --data D:/Games/CoD --map mp_carentan \
+    --res 1040x808 +set r_customwidth 1024 +set r_customheight 768
+python sandbox.py up ours --data D:/Games/CoD --map mp_carentan --res 1024x768
+# join both with the same team and weapon (click and key), then:
+python parity.py stock ours out --at 671 -1128 16 90 --menu
+```
+
+| Layer | Switched on | Compared |
+|---|---|---|
+| `world` | nothing else | the whole picture |
+| `weapon` | the first-person weapon | what that added in either game |
+| `hud` | the HUD | what that added |
+| `menu` (`--menu`) | the in-game menu | what that changed |
+
+The stock game hides its weapon with `cg_drawGun 0` and iocod with `cl_drawGun 0`.
+
+Each `out/<layer>.png` holds stock, iocod and the difference, left to right, and
+`<layer>_stock.png` and `<layer>_iocod.png` the untouched shots. In the difference, yellow is an
+area whose mean colour differs, pink is single pixels (texture grain, edges) and blue moved between
+two shots of one game, so it was ignored. Judge the pictures; the percentages only rank them.
+
+- The clock is slowed to `timescale 0.001` while shooting. Sway stops wherever it happens to be,
+  so the weapon can sit a few pixels apart between the games.
+- The HUD clock differs: the games were not started at the same moment.
+- The stock window has a title bar. Its screen must be larger than the game, as above, or the top
+  20 rows of the picture are cut off.
+- Open menus after spawning. Before that the spectator camera is picked at random.
+
 ## When you finish
 
 Tear down every sandbox you started as soon as you no longer need it, also after

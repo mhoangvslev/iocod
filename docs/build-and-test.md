@@ -59,7 +59,7 @@ Loads `mp_carentan` and `mp_foy` on the dedicated server and fails on a crash, s
 `misc/testmap.py` writes and compiles small maps to run in retail and iocod; see [test-maps.md](test-maps.md).
 
 ## Sandbox
-`container/sandbox/sandbox.py` runs a client, a server or the stock game in Docker, off your desktop: scripted keys, mouse and screenshots. See [container/sandbox](../container/sandbox/README.md). It builds the Linux version only.
+`container/sandbox/sandbox.py` runs a client, a server or the stock game in Docker, off your desktop: scripted keys, mouse and screenshots. See [container/sandbox](../container/sandbox/README.md). It builds the Linux version only. For parity work, its `parity.py` compares the stock game and iocod on screen, layer by layer.
 
 ## Platforms
 Tested on Windows only. Linux looks for CoD in the Steam path; Linux and macOS are untested.
