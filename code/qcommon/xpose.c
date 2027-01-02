@@ -77,6 +77,64 @@ void XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, floa
 	XModel_ComputeWorldBones( bones, numBones );
 }
 
+// the rotation of Quake angles, in a model whose x is forward and y is left
+static void AnglesToQuat( const vec3_t angles, vec4_t out ) {
+	float	half = (float)( M_PI / 360.0 );
+	vec4_t	yaw = { 0, 0, 0, 0 }, pitch = { 0, 0, 0, 0 }, roll = { 0, 0, 0, 0 }, yp;
+
+	yaw[0] = (float)cos( angles[YAW] * half );
+	yaw[3] = (float)sin( angles[YAW] * half );
+	pitch[0] = (float)cos( angles[PITCH] * half );
+	pitch[2] = (float)sin( angles[PITCH] * half );
+	roll[0] = (float)cos( angles[ROLL] * half );
+	roll[1] = (float)sin( angles[ROLL] * half );
+	Quat_Mul( yaw, pitch, yp );
+	Quat_Mul( yp, roll, out );
+}
+
+void XModel_TurnBones( xmBone_t *bones, int numBones, const char *const *names,
+                       const vec3_t *angles, int numNames, const vec3_t offset ) {
+	int i, j;
+
+	for ( i = 0; i < numBones; i++ ) {
+		xmBone_t	*bone = &bones[i];
+		int			p = bone->parent;
+
+		if ( p >= 0 && p < i ) {
+			vec3_t turned;
+
+			Quat_Mul( bones[p].wRot, bone->lRot, bone->wRot );
+			Quat_RotVec( bones[p].wRot, bone->lTrans, turned );
+			VectorAdd( bones[p].wTrans, turned, bone->wTrans );
+		} else {
+			VectorCopy( bone->lTrans, bone->wTrans );
+			Vector4Copy( bone->lRot, bone->wRot );
+		}
+		for ( j = 0; j < numNames; j++ ) {
+			if ( !Q_stricmp( bone->name, names[j] ) ) {
+				vec4_t turn, rot;
+
+				AnglesToQuat( angles[j], turn );
+				Quat_Mul( turn, bone->wRot, rot );
+				Vector4Copy( rot, bone->wRot );
+				break;
+			}
+		}
+	}
+	for ( i = 0; i < numBones; i++ ) {
+		VectorAdd( bones[i].wTrans, offset, bones[i].wTrans );
+	}
+}
+
+void XModel_PlayerTurn( xmBone_t *bones, int numBones, const xmTurn_t *turn ) {
+	// the names the retail game module turns
+	static const char *const names[PAB_NUM] = {
+		"back_low", "back_mid", "back_up", "neck", "head", "pelvis"
+	};
+
+	XModel_TurnBones( bones, numBones, names, turn->angles, PAB_NUM, turn->offset );
+}
+
 static const xmBone_t *FindBone( const xmBone_t *bones, int numBones, const char *name ) {
 	int i;
 

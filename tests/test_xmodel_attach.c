@@ -49,6 +49,29 @@ static void BlendsTwoPoses( void ) {
 	CHECK( out[0].lTrans[2] == 40 && out[1].lTrans[2] == 15 );
 }
 
+// a bone turned takes all that hangs from it round its joint
+static void TurnsABone( void ) {
+	xmBone_t	bones[3];
+	vec3_t		angles = { 0, 90, 0 }, offset = { 1, 0, 0 };
+	const char	*names[1] = { "back_up" };
+
+	Bone( &bones[0], "pelvis", -1, 0, 0, 30 );
+	Bone( &bones[1], "back_up", 0, 0, 0, 10 );
+	Bone( &bones[2], "bip01 neck", 1, 5, 0, 0 );
+	XModel_ComputeWorldBones( bones, 3 );
+	XModel_TurnBones( bones, 3, names, (const vec3_t *)&angles, 1, vec3_origin );
+	CHECK( At( &bones[0], 0, 0, 30 ) );
+	CHECK( At( &bones[1], 0, 0, 40 ) );
+	CHECK( At( &bones[2], 0, 5, 40 ) );
+
+	// pitched down, what is ahead goes down; and the whole body can be moved
+	XModel_ComputeWorldBones( bones, 3 );
+	VectorSet( angles, 90, 0, 0 );
+	XModel_TurnBones( bones, 3, names, (const vec3_t *)&angles, 1, offset );
+	CHECK( At( &bones[0], 1, 0, 30 ) );
+	CHECK( At( &bones[2], 1, 0, 35 ) );
+}
+
 int main( void ) {
 	xmBone_t	body[3], head[3], gun[2];
 	const float	half = (float)sqrt( 0.5 );
@@ -110,6 +133,7 @@ int main( void ) {
 	CHECK( body[2].lTrans[2] == 8 && body[2].lRot[3] == half );
 
 	BlendsTwoPoses();
+	TurnsABone();
 
 	return TEST_RESULT();
 }

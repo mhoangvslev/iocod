@@ -258,6 +258,7 @@ void G_HitboxFrame( void ) {
 		in.weapon = p->character.weapon;
 		in.weaponClass = p->character.weaponClass;
 		BG_PlayerAnimTrack( &animScript, &p->track, &in, level.time );
+		BG_PlayerAnimTurn( &p->track, &in, ent->s.apos.trBase[PITCH], level.time );
 		if ( p->action != PAA_NONE ) {
 			BG_PlayerAnimAction( &animScript, &p->track, p->action, level.time );
 			p->action = PAA_NONE;
@@ -281,6 +282,7 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 	static char			name[64];
 	vec3_t				ends[2], angles, forward, right, up, offset;
 	xmPosePart_t		legs, torso;
+	playerAnimBones_t	turn;
 	int					i;
 
 	BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
@@ -291,9 +293,13 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 	PosePart( pose.torso, pose.torsoStart, pose.torsoLoop, pose.fromTorso, pose.fromTorsoTime,
 		pose.fromTorsoLoop, pose.torsoBlend, &torso );
 	XModel_BlendedPlayerPose( body->bones, body->numBones, EvalAnim, &legs, &torso, posed );
+	// bent toward the aim, as it is drawn
+	BG_PlayerAnimBones( &p->track, ent->s.eFlags, ent->s.apos.trBase[YAW],
+		ent->s.apos.trBase[PITCH], &turn );
+	XModel_PlayerTurn( posed, body->numBones, &turn );
 
 	VectorClear( angles );
-	angles[YAW] = ent->s.apos.trBase[YAW];
+	angles[YAW] = p->track.legsYaw;
 	AngleVectors( angles, forward, right, up );
 	for ( i = 0; i < 2; i++ ) {
 		VectorSubtract( i ? end : start, ent->r.currentOrigin, offset );

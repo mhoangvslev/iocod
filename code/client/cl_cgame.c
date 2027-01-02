@@ -639,7 +639,7 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_XANIMDISTANCE:
 		return FloatAsInt( re.XAnimDistance( args[1] ) );
 	case CG_R_UPDATEXMODELPOSE:
-		re.UpdatePlayerPose( args[1], VMA(2), VMA(3) );
+		re.UpdatePlayerPose( args[1], VMA(2), VMA(3), VMA(4) );
 		return 0;
 	case CG_R_ATTACHXMODELPOSE:
 		re.AttachXModelPose( args[1], args[2], VMA(3) );

@@ -121,7 +121,7 @@ typedef struct {
 	                                     const char *torsoRootBone );
 	/* pose a player body by pb_/pt_ animations: the torso over the legs */
 	void      (*UpdatePlayerPose)( qhandle_t model, const xmPosePart_t *legs,
-	                              const xmPosePart_t *torso );
+	                              const xmPosePart_t *torso, const xmTurn_t *turn );
 	/* skin a head, gear or weapon model on its parent's current pose */
 	void      (*AttachXModelPose)( qhandle_t model, qhandle_t parent, const char *tagName );
 	/* skin a gun's model as it is aimed */

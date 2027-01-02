@@ -96,6 +96,30 @@ void XModel_BlendedPlayerPose( const xmBone_t *bind, int numBones,
                         void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
                         const xmPosePart_t *legs, const xmPosePart_t *torso, xmBone_t *out );
 
+// how a player's bones turn with their aim: Quake angles about the model's axes,
+// and a shift of the whole body
+enum {
+	PAB_BACK_LOW,
+	PAB_BACK_MID,
+	PAB_BACK_UP,
+	PAB_NECK,
+	PAB_HEAD,
+	PAB_PELVIS,
+	PAB_NUM
+};
+
+typedef struct {
+	vec3_t	angles[PAB_NUM];
+	vec3_t	offset;
+} xmTurn_t;
+
+// turns each named bone, and all that hangs from it, about its joint
+void XModel_TurnBones( xmBone_t *bones, int numBones, const char *const *names,
+                       const vec3_t *angles, int numNames, const vec3_t offset );
+
+// the turn applied to a posed player's bones
+void XModel_PlayerTurn( xmBone_t *bones, int numBones, const xmTurn_t *turn );
+
 // a player's pose: the legs animation, with the spine and above from the torso
 // one, on the bind pose
 void XModel_PlayerPose( const xmBone_t *bind, int numBones,

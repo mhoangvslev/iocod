@@ -515,6 +515,106 @@ static void TestBlend( void ) {
 	CHECK( pose.legsBlend == 1.0f );
 }
 
+static qboolean Near( float a, float b ) {
+	return fabs( a - b ) < 0.01f;
+}
+
+static qboolean Bends( const float *angles, float pitch, float yaw ) {
+	return Near( angles[PITCH], pitch ) && Near( angles[YAW], yaw ) && angles[ROLL] == 0;
+}
+
+// how far each bone turns, from the retail game module's numbers
+static void TestBones( void ) {
+	playerAnimTrack_t	track;
+	playerAnimBones_t	bones;
+
+	memset( &track, 0, sizeof( track ) );
+	track.legsYaw = 10;
+	track.torsoYaw = 20;
+	track.torsoPitch = 15;
+	BG_PlayerAnimBones( &track, 0, 30, 40, &bones );
+	CHECK( Bends( bones.angles[PAB_BACK_LOW], 3, 4 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_MID], 4.5f, 4 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_UP], 7.5f, 2 ) );
+	CHECK( Bends( bones.angles[PAB_NECK], 7.5f, 3 ) );
+	CHECK( Bends( bones.angles[PAB_HEAD], 17.5f, 7 ) );
+	CHECK( bones.offset[0] == 0 && bones.offset[1] == 0 );
+
+	// lying down the chest takes the turn, and half the pitch
+	track.legsYaw = 30;
+	track.torsoYaw = 90;
+	BG_PlayerAnimBones( &track, EF_PRONE, 30, 40, &bones );
+	CHECK( Bends( bones.angles[PAB_BACK_LOW], 0, 0 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_MID], 0, 6 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_UP], 7.5f, 48 ) );
+	CHECK( Near( bones.offset[0], -12 ) && Near( bones.offset[1], -10.392f ) );
+}
+
+// one snapshot of a player turning and aiming
+static void Turn( playerAnimTrack_t *track, int time, int eFlags, float north, float east,
+		float yaw, float pitch ) {
+	playerAnimInput_t in;
+
+	memset( &in, 0, sizeof( in ) );
+	in.eFlags = eFlags;
+	in.velocity[0] = east;
+	in.velocity[1] = north;
+	in.yaw = yaw;
+	in.onGround = qtrue;
+	BG_PlayerAnimTrack( &parsed, track, &in, time );
+	BG_PlayerAnimTurn( track, &in, pitch, time );
+}
+
+// legs and chest swing after the view, each at their own pace
+static void TestTurn( void ) {
+	playerAnimTrack_t	track;
+	int					t;
+
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 0, 90, 0 );
+	CHECK( track.legsYaw == 90 && track.torsoYaw == 90 && track.torsoPitch == 0 );
+
+	// standing, a small turn leaves the feet where they are
+	for ( t = 1050; t <= 2000; t += 50 ) {
+		Turn( &track, t, 0, 0, 0, 120, 0 );
+	}
+	CHECK( track.legsYaw == 90 );
+	CHECK( Near( track.torsoYaw, 120 ) );
+	// a big one brings them round
+	for ( ; t <= 4000; t += 50 ) {
+		Turn( &track, t, 0, 0, 0, 170, 0 );
+	}
+	CHECK( Near( track.legsYaw, 170 ) );
+	// the step: the distance, a twentieth of it, at a fifth of that a msec
+	Turn( &track, t, 0, 0, 0, 270, 0 );
+	CHECK( Near( track.torsoYaw, 220 ) );
+	// never more than 90 behind
+	Turn( &track, t + 1, 0, 0, 0, 390, 0 );
+	CHECK( Near( track.torsoYaw, 300 ) );
+
+	// the chest takes three fifths of the pitch, 45 degrees at most
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 0, 90, 50 );
+	CHECK( Near( track.torsoPitch, 30 ) );
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 0, 90, -85 );
+	CHECK( Near( track.torsoPitch, -45 ) );
+
+	// running at an angle turns the legs that way and the chest a little
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 100, -100, 90, 0 );
+	CHECK( Near( track.legsYaw, 135 ) );
+	CHECK( Near( track.torsoYaw, 103.5f ) );
+	// backing away they face away from it
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, -100, 100, 90, 0 );
+	CHECK( Near( track.legsYaw, 135 ) );
+	// a strafe has its own animation
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 100, 90, 0 );
+	CHECK( Near( track.legsYaw, 90 ) );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -615,6 +715,8 @@ int main( void ) {
 	TestFrames();
 	TestPace();
 	TestBlend();
+	TestBones();
+	TestTurn();
 
 	return TEST_RESULT();
 }

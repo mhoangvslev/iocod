@@ -1741,7 +1741,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	/* CoD1 xanim + CPU skinning (defined in tr_model_xanim.c) */
 	{
 		extern void      R_UpdatePlayerPose( qhandle_t model, const xmPosePart_t *legs,
-		                                     const xmPosePart_t *torso );
+		                                     const xmPosePart_t *torso, const xmTurn_t *turn );
 		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 		extern void      R_AimXModelPose( qhandle_t model, const vec3_t angles );
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
