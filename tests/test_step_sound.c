@@ -21,6 +21,11 @@ int main(void) {
 	CG_StepAlias(name, sizeof(name), "step_run", 31 << 20);
 	CHECK(!strcmp(name, "step_run_dirt"));
 
+	// every step also rattles the gear, by how it was taken
+	CHECK(!strcmp(CG_RattleAlias("step_run"), "gear_rattle_run"));
+	CHECK(!strcmp(CG_RattleAlias("step_sprint"), "gear_rattle_sprint"));
+	CHECK(CG_RattleAlias("land") == NULL);
+
 	// the origin is at the feet: a box reaching below it starts inside the
 	// ground and finds no surface
 	CG_GroundProbe(origin, mins, maxs, end);

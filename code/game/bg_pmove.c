@@ -2171,6 +2171,34 @@ void PM_CheckFootstep( int old, qboolean footstep ) {
 	}
 }
 
+#ifdef STANDALONE
+// Retail's ladder steps: by the height climbed, not by time, every 27 units or
+// every 14 when walking, sounding of the ladder's surface, metal if it has none
+static void PM_LadderSteps( void ) {
+	trace_t		trace;
+	vec3_t		into;
+	float		rate;
+	int			old = pm->ps->bobCycle, surface;
+
+	if ( pm->cmd.buttons & BUTTON_WALKING ) {
+		rate = pm->ps->velocity[2] / ( 0.4f * 95.25f ) * 0.35f;
+	} else {
+		rate = pm->ps->velocity[2] / 95.25f * 0.45f;
+	}
+	pm->ps->bobCycle = (int)( old + rate * pml.msec ) & 255;
+
+	if ( pm->noFootsteps
+		|| !( ( ( old + 64 ) ^ ( pm->ps->bobCycle + 64 ) ) & 128 ) ) {
+		return;
+	}
+	VectorMA( pm->ps->origin, -31, pml.ladderNormal, into );
+	pm->trace( &trace, pm->ps->origin, pm->mins, pm->maxs, into, pm->ps->clientNum,
+		pm->tracemask );
+	surface = ( trace.surfaceFlags >> 20 ) & 31;
+	BG_AddPredictableEventToPlayerstate( EV_FOOTSTEP, surface ? surface : 13, pm->ps );
+}
+#endif
+
 /*
 ===============
 PM_Footsteps
@@ -2197,6 +2225,11 @@ static void PM_Footsteps( void ) {
 		if ( pm->waterlevel > 1 ) {
 			PM_ContinueLegsAnim( LEGS_SWIM );
 		}
+#ifdef STANDALONE
+		if ( pm->ps->pm_flags & PMF_ON_LADDER ) {
+			PM_LadderSteps();
+		}
+#endif
 		return;
 	}
 

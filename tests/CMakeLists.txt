@@ -160,3 +160,6 @@ iocod_test(mp3 ${CMAKE_CURRENT_SOURCE_DIR}/../code/client/snd_codec_mp3.c)
 target_compile_definitions(test_mp3 PRIVATE USE_CODEC_MP3)
 target_include_directories(test_mp3 PRIVATE ${MPG123_INCLUDE_DIRS})
 target_link_libraries(test_mp3 PRIVATE ${MPG123_LIBRARIES})
+
+iocod_test(ladder_steps ${PMOVE_SOURCES})
+target_compile_definitions(test_ladder_steps PRIVATE QAGAME)

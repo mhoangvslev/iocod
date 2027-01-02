@@ -536,12 +536,24 @@ static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
 	trace_t			trace;
 	char			name[MAX_QPATH];
 
-	CG_GroundProbe( cent->lerpOrigin, mins, maxs, end );
-	CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
+	const float		*origin;
+	const char		*rattle;
 
+	// a ladder's step says what the ladder is made of; the ground is looked up
+	if ( es->eventParm ) {
+		trace.surfaceFlags = es->eventParm << 20;
+	} else {
+		CG_GroundProbe( cent->lerpOrigin, mins, maxs, end );
+		CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
+	}
+
+	origin = es->number == cg.predictedPlayerState.clientNum ? NULL : cent->lerpOrigin;
 	CG_StepAlias( name, sizeof( name ), kind, trace.surfaceFlags );
-	trap_S_PlayAlias( name,
-		es->number == cg.predictedPlayerState.clientNum ? NULL : cent->lerpOrigin, es->number );
+	trap_S_PlayAlias( name, origin, es->number );
+	rattle = CG_RattleAlias( kind );
+	if ( rattle ) {
+		trap_S_PlayAlias( rattle, origin, es->number );
+	}
 }
 #endif
 
@@ -603,7 +615,6 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			if ( es->number == cg.predictedPlayerState.clientNum
 				&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ) ) {
 				CG_SurfaceSound( cent, "step_sprint" );
-				trap_S_PlayAlias( "gear_rattle_sprint", NULL, es->number );
 			} else {
 				CG_SurfaceSound( cent, "step_run" );
 			}

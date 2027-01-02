@@ -15,6 +15,13 @@ void CG_StepAlias( char *out, int size, const char *kind, int surfaceFlags ) {
 		type >= 1 && type <= ARRAY_LEN( surfaceNames ) ? surfaceNames[type - 1] : "dirt" );
 }
 
+const char *CG_RattleAlias( const char *kind ) {
+	if ( !strcmp( kind, "step_run" ) ) {
+		return "gear_rattle_run";
+	}
+	return !strcmp( kind, "step_sprint" ) ? "gear_rattle_sprint" : NULL;
+}
+
 void CG_GroundProbe( const vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t end ) {
 	VectorSet( mins, -PLAYER_WIDTH, -PLAYER_WIDTH, MINS_Z );
 	VectorSet( maxs, PLAYER_WIDTH, PLAYER_WIDTH, 16 );
