@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
 #include "cg_local.h"
+#include "../qcommon/bg_impacts.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
 #endif
@@ -1169,6 +1170,14 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 #ifdef STANDALONE
 	case EV_BULLET:
 		DEBUGNAME("EV_BULLET");
+		{
+			char	alias[64];
+
+			if ( BG_BulletImpactAlias( alias, sizeof( alias ), es->eventParm,
+					es->otherEntityNum2 == cg.predictedPlayerState.clientNum ) ) {
+				trap_S_PlayAlias( alias, es->pos.trBase, ENTITYNUM_WORLD );
+			}
+		}
 		CG_BulletTracer( es->origin2, es->pos.trBase, es->otherEntityNum, es->eventParm );
 		break;
 #endif

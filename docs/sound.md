@@ -78,7 +78,7 @@ On purpose: a reload or bolt sound stops when the reload or the bolt is interrup
 
 cgame turns the footstep and fall events into `step_run_<surface>` and `land_<surface>`, from what the player stands on. Bits 20 to 24 of a material's surface flags are the surface type, read from the retail executable's table:
 
-`bark brick carpet cloth concrete dirt flesh foliage glass grass gravel ice metal mud paper plaster rock sand snow water wood asphalt` are 1 to 22. The alias files spell the last one `asphault`. Surfaces with no type use `dirt`, which is a guess. Terrain and curved collision patches take the type from the material their header names.
+`bark brick carpet cloth concrete dirt flesh foliage glass grass gravel ice metal mud paper plaster rock sand snow water wood asphalt` are 1 to 22. The alias files spell the last one `asphault`, while the engine's surface table, maps and impact tables spell it `asphalt`: retail appears to ask for `..._asphalt` and find nothing, so asphalt is silent there. iocod asks every sound (footsteps, landings, bullet impacts, blasts) by the alias files' spelling, on purpose; do not "correct" it. Surfaces with no type use `dirt`, which is a guess. Terrain and curved collision patches take the type from the material their header names.
 
 The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
 
@@ -111,3 +111,7 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 - The menus' aliases are not loaded.
 - Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.
 - Subtitles and reverb presets (`eagle/*.eal`) are not read.
+
+## Bullet impacts
+The effect files of a hit have no sound; the client plays `bullet_small_<surface>` or `bullet_large_<surface>` where each bullet lands, its own shooter included. The weapon file's `ammoType` picks the size (`smg` and `pistol` are small). The surface is the map's, with asphalt spelled `asphault` as the stock tables have it. A player hit sounds `bullet_<size>_flesh`; the one hit takes the size from `rifleBullet` instead. World impacts are not heard past 700 units. Read from the retail modules and sound tables, not compared by ear. Not done: the one hit is still drawn the flesh effect, which retail leaves out.
+

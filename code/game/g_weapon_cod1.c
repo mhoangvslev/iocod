@@ -20,6 +20,7 @@ The weapon name is derived from the classname by stripping the leading
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "../qcommon/bg_impacts.h"
 #include "g_fx.h"
 #include "g_turret_impact.h"
 #include "g_hitloc.h"
@@ -661,8 +662,9 @@ static void CalcMuzzlePointCod1( gentity_t *ent, vec3_t forward, vec3_t muzzle )
  * players who can see neither end of it.
  */
 static void G_BulletEvent( const gentity_t *attacker, const vec3_t muzzle, const vec3_t end,
-                           const char *weaponClass, qboolean flesh )
+                           const weaponDef_t *wd, int surfaceFlags, int victim )
 {
+    const char      *weaponClass = wd->weaponClass;
     vec3_t    at;
     gentity_t *event;
 
@@ -674,9 +676,10 @@ static void G_BulletEvent( const gentity_t *attacker, const vec3_t muzzle, const
          !Q_stricmp( weaponClass, "hmg" ) || !Q_stricmp( weaponClass, "turret" ) ) {
         event->s.eventParm = BULLET_HEAVY;
     }
-    if ( flesh ) {
-        event->s.eventParm |= BULLET_FLESH;
-    }
+    event->s.eventParm |= BG_BulletImpactParm( wd->ammoType, wd->rifleBullet,
+        surfaceFlags, victim != ENTITYNUM_NONE );
+    // who was hit hears it their own way
+    event->s.otherEntityNum2 = victim;
     event->r.svFlags |= SVF_BROADCAST;
 }
 
@@ -718,7 +721,8 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
     weaponDef_t  shot = *wd;
     gentity_t   *passed[ BULLET_MAX_SEGMENTS ];
     int          numPassed = 0;
-    qboolean     hit = qfalse, flesh = qfalse, through = qtrue;
+    qboolean     hit = qfalse, through = qtrue;
+    int          surface = 0, victim = ENTITYNUM_NONE;
 
     if ( spreadDeg < 0.0f ) spreadDeg = 0.0f;
     spreadRad = (float)tan( (double)spreadDeg * M_PI / 180.0 ) * BULLET_RANGE;
@@ -760,6 +764,7 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
             break;
         }
         hit = qtrue;
+        surface = tr.surfaceFlags;
         VectorCopy( tr.endpos, last );
 
         traceEnt = &g_entities[ tr.entityNum ];
@@ -794,7 +799,7 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
         }
 
         if ( traceEnt->client ) {
-            flesh = qtrue;
+            victim = tr.entityNum;
         }
         walls = path.walls;
         VectorCopy( tr.endpos, entry );
@@ -821,7 +826,7 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
     }
 #ifdef STANDALONE
     if ( hit && inflictor == attacker ) {
-        G_BulletEvent( attacker, muzzle, last, wd->weaponClass, flesh );
+        G_BulletEvent( attacker, muzzle, last, wd, surface, victim );
     }
 #endif
 }
@@ -832,13 +837,13 @@ void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t muzzle,
 {
     weaponDef_t shot = *wd;
     vec3_t      forward, right, up, end;
-    qboolean    flesh;
+    int         surface, victim;
 
     shot.damage = damage;
     AngleVectors( angles, forward, right, up );
     G_FireBullet( gunner, turret, muzzle, forward, right, up, 0.0f, &shot, MOD_RIFLE_BULLET );
-    flesh = G_TurretImpact( gunner, shot.weaponClass, flash, angles, end );
-    G_BulletEvent( gunner, flash, end, shot.weaponClass, flesh );
+    victim = G_TurretImpact( gunner, shot.weaponClass, flash, angles, end, &surface );
+    G_BulletEvent( gunner, flash, end, &shot, surface, victim );
 }
 
 /* The def of the weapon in hand, parsed once per change of weapon. */
