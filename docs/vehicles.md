@@ -80,6 +80,7 @@ Types: W four wheels, T tank, A artillery, P plane, B boat. Retail's code has be
 - **Model tags.** Retail looks up `tag_player`, `tag_detach`, `tag_popout`, `tag_body`, `tag_turret`, `tag_barrel`, the coaxial, secondary player, gun and base tags, chase and aim cameras, four flash tags of each kind, six wheels and four passengers; the client also `tag_steeringwheel`. A driven vehicle needs `tag_player`, `tag_barrel` and `tag_flash`. Wheels and tracks need the wheel tags to follow the ground.
 - **A collision hull:** a `script_vehicle_collmap` brush entity named after the model.
 - **Script effects and HUD:** explosion, burning, smoke, water and fire effects; jeep and tank icons, health bar, shell-ready icon and tank reticles.
+- **The turret at rest.** A parts file saves `tag_turret` as it was modelled: the Flak 88 is saved turned 23 degrees. The stock game shows the gun straight ahead of the vehicle's angles, so iocod zeroes that saved turn for a `script_vehicle` (drawn as `xmodel/...?turret`). Aiming will set the angle there.
 
 ## Scripts
 `_jeepdrive_gmi`, `_tankdrive_gmi` and `_flak_gmi` run the HUD, capture timer, firing and respawn; `_jeepeffects_gmi` and `_tankeffects_gmi` the damaged models and explosions. They wait on `activated`, `deactivated`, `vehicle_deactivated`, `turret_fire`, `turret_alt_fire`, `turret_gunner_fire`, `damage`, `death` and `vehicle_collision`, and call `spawnVehicle`, `precacheVehicle`, `getVehicleOwner`, `radiusDamage` and `setModel`. They never read the definition's keys.

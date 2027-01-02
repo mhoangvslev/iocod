@@ -410,6 +410,17 @@ static void NamesItsExplosionEffect(void) {
 	CHECK(!strcmp(def.projExplosionType, "grenade"));
 }
 
+// what a thrown grenade looks like in flight, and its own blast sound
+static void NamesItsProjectile(void) {
+	weaponDef_t def;
+
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\projectileModel\\xmodel/test_nade"
+		"\\projExplosionSound\\test_explode");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.projectileModel, "xmodel/test_nade"));
+	CHECK(!strcmp(def.projExplosionSound, "test_explode"));
+}
+
 // the MG34 has no single shot sound: a loop while it fires, then another
 static void ReadsTheMachineGunSounds(void) {
 	Stub_SetFile("weapons/mp/test_mp",
@@ -460,12 +471,40 @@ static void InterruptsAReload(void) {
 	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qtrue));
 }
 
+// the stock client speeds a reload clip up or down to the weapon file's time
+static void FitsTheClipToTheWeaponsTime(void) {
+	// 121 frames at 30 a second is 4 s; the weapon reloads in 3
+	CHECK(fabs(BG_WeaponAnimFrame(1.5f, 3.0f, 121, 30) - 60) < 0.01f);
+	CHECK(fabs(BG_WeaponAnimFrame(3.0f, 3.0f, 121, 30) - 120) < 0.01f);
+	CHECK(fabs(BG_WeaponAnimFrame(9.0f, 3.0f, 121, 30) - 120) < 0.01f);
+	// no time in the file: the clip's own speed
+	CHECK(fabs(BG_WeaponAnimFrame(1.5f, 0.0f, 121, 30) - 45) < 0.01f);
+}
+
+// the hip reticle shrinks away over the first or last part of the sights' travel
+static void ShrinksTheReticle(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	def.adsCrosshairInFrac = 1.0f;
+	def.adsCrosshairOutFrac = 0.2f;
+	CHECK(fabs(BG_ReticleAdsFrac(&def, 0.25f, qtrue) - 0.25f) < 0.001f);
+	CHECK(BG_ReticleAdsFrac(&def, 0.5f, qfalse) == 0.0f);
+	CHECK(fabs(BG_ReticleAdsFrac(&def, 0.9f, qfalse) - 0.5f) < 0.001f);
+	def.adsCrosshairInFrac = 0.0f;
+	CHECK(BG_ReticleAdsFrac(&def, 0.9f, qtrue) == 0.0f);
+	CHECK(BG_ReticleAdsFrac(&def, 1.0f, qtrue) == 1.0f);
+}
+
 int main(void) {
 	BouncesAGrenadeAsTheStockGame();
+	ShrinksTheReticle();
+	FitsTheClipToTheWeaponsTime();
 	ReadsTheMachineGunSounds();
 	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
 	NamesItsExplosionEffect();
+	NamesItsProjectile();
 	ThrowsAndExplodesAsTheWeaponFileSays();
 	WeaponWeightSlowsThePlayer();
 	DamageFallsOffWithRange();

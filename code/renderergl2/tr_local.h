@@ -419,6 +419,7 @@ typedef struct {
 
 // tr_implicit.c
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex );
+void R_SkinStages( shaderStage_t *stages, const char *typeText );
 
 struct shaderCommands_s;
 
@@ -1760,6 +1761,7 @@ extern cvar_t	*r_ignore;				// used for debugging anything
 extern cvar_t	*r_verbose;				// used for verbose debug spew
 
 extern cvar_t	*r_znear;				// near Z clip plane
+extern cvar_t	*r_znear_depthhack;	// the same for the view model
 extern cvar_t	*r_zproj;				// z distance of projection plane
 extern cvar_t	*r_stereoSeparation;			// separation of cameras for stereo rendering
 

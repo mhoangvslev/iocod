@@ -27,6 +27,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_public.h"
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_gunsway_cod1.h"
+#include "../qcommon/bg_kick_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
 #endif
 
@@ -153,6 +155,7 @@ struct gentity_s {
 	int			damage;
 	int			explosionFx;	// missiles: G_FxRegister handle, 0 for none
 	char		explosionType[16];	// missiles: grenade, rocket, ... for the impact table
+	char		explosionSound[64];	// missiles: alias instead of the usual bang, or empty
 	int			splashDamage;	// quad will increase this without increasing radius
 	int			splashMinDamage;	// damage at the edge of splashRadius
 	int			splashRadius;
@@ -358,6 +361,10 @@ struct gclient_s {
 	// Cached weapon def to avoid re-parsing every shot
 	char		cachedWeaponName[64];
 	weaponDef_t	cachedWeaponDef;
+	float		adsFrac;		// how far up the sights are, 0 to 1
+	gunSway_t	gunSway;
+	weaponKick_t	gunKick;		// only the gun's part counts here
+	vec3_t		shotAngles;		// where this command's shot goes
 	float		aimSpreadScale;	// hip fire spread, 0..255
 	int			aimAngles[2];	// pitch and yaw of the last usercmd
 #endif

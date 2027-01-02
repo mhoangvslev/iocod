@@ -66,6 +66,10 @@ The rules above that treat a steep bank as a wall have no counterpart in what wa
 
 ## Gaps
 
+- Creeping out of a narrow steep spot depends on frame rate. On `mp_foy` at `setviewpos 4021 -973 45`, a player clip brush about 29 units wide holds the player until they have crept sideways past it. The creep is what one move's acceleration leaves after friction, so it is slower with shorter moves. A headless replay of iocod gave 12 units/s at 50 ms moves and 4 units/s at 16 ms (not free within 5 s). At 20 fps retail and iocod both creep at 13 to 15 units/s. At 56 fps retail crept at 9 units/s and got free after 3.3 to 3.6 s; iocod could not be run that fast in the same setup, so the difference at high frame rates is open. No movement rule was found to cause it.
+- Drift along a wall while pushing into it grows with the length of a move. It matches retail at like frame rates.
+- Retail slows friction's stop speed by 0.3 after a hard landing. iocod does so when prone instead.
+
 - A low steep lip (8 units high, 60 degrees) is not stepped over when moves are 16 ms or shorter. Retail was not checked.
 - Prone limits pitch but not yaw.
 - Fall damage heights are hard-coded.
