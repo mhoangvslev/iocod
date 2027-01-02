@@ -2,6 +2,7 @@
 // (CS_CHARACTERS): the body, posed as mp/playeranim.script says for what the
 // player is doing, and the head, gear and weapon skinned on that pose.
 #include "cg_local.h"
+#include "cg_turret.h"
 #include "cg_ownbody.h"
 
 #ifdef STANDALONE
@@ -220,22 +221,12 @@ static void CG_PosePart( const char *name, int start, qboolean loop, const char 
 	}
 }
 
-// yaw is the way the legs face; turn bends the bones from there to the aim
-static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
-		const playerAnimPose_t *pose, float yaw, const playerAnimBones_t *turn ) {
-	refEntity_t		ent;
-	vec3_t			angles;
-	xmPosePart_t	legs, torso;
-	int				i;
-
-	if ( !m->character.numParts || !m->models[0] ) {
-		return;
-	}
-	CG_PosePart( pose->legs, pose->legsStart, pose->legsLoop, pose->fromLegs,
-		pose->fromLegsTime, pose->fromLegsLoop, pose->legsBlend, &legs );
-	CG_PosePart( pose->torso, pose->torsoStart, pose->torsoLoop, pose->fromTorso,
-		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
-	trap_R_UpdateXModelPose( m->models[0], &legs, &torso, turn );
+// the body and what hangs on it, as last posed, facing yaw; armed: with the
+// weapon in their hand
+static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, qboolean armed ) {
+	refEntity_t	ent;
+	vec3_t		angles;
+	int			i;
 
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
@@ -251,7 +242,8 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	AnglesToAxis( angles, ent.axis );
 
 	for ( i = 0; i < m->character.numParts; i++ ) {
-		if ( !m->models[i] ) {
+		if ( !m->models[i]
+				|| ( !armed && !Q_stricmp( m->character.parts[i].tag, "tag_weapon_right" ) ) ) {
 			continue;
 		}
 		if ( i ) {
@@ -260,6 +252,37 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 		ent.hModel = m->models[i];
 		trap_R_AddRefEntityToScene( &ent );
 	}
+}
+
+// yaw is the way the legs face; turn bends the bones from there to the aim
+static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
+		const playerAnimPose_t *pose, float yaw, const playerAnimBones_t *turn ) {
+	xmPosePart_t	legs, torso;
+
+	if ( !m->character.numParts || !m->models[0] ) {
+		return;
+	}
+	CG_PosePart( pose->legs, pose->legsStart, pose->legsLoop, pose->fromLegs,
+		pose->fromLegsTime, pose->fromLegsLoop, pose->legsBlend, &legs );
+	CG_PosePart( pose->torso, pose->torsoStart, pose->torsoLoop, pose->fromTorso,
+		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
+	trap_R_UpdateXModelPose( m->models[0], &legs, &torso, turn );
+	CG_AddPosed( cent, m, yaw, qtrue );
+}
+
+// a player on a fixed gun is posed by the gun, not by the script
+static qboolean CG_AddGunner( const centity_t *cent, const cgModels_t *m ) {
+	qhandle_t	anims[GUNNER_CLIPS];
+	float		frames[GUNNER_CLIPS], weights[GUNNER_CLIPS], yaw;
+
+	if ( !m->character.numParts || !m->models[0]
+			|| !CG_TurretGunner( cent, anims, frames, weights, &yaw ) ) {
+		return qfalse;
+	}
+	trap_R_BlendPlayerPose( m->models[0], anims, frames, weights );
+	// their hands are on the gun: the weapon they carry is not drawn
+	CG_AddPosed( cent, m, yaw, qfalse );
+	return qtrue;
 }
 
 // An event about what another player does with their weapon.  Events are read
@@ -331,6 +354,10 @@ void CG_DrawCharacter( centity_t *cent ) {
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
 	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
 	BG_PlayerAnimBlend( &p->track, &pose, cg.time, CG_MoveSpeed );
+	// on a gun the script's pose is tracked but not shown
+	if ( CG_AddGunner( cent, &p->live ) ) {
+		return;
+	}
 	BG_PlayerAnimBones( &p->track, in.eFlags, in.yaw, cent->lerpAngles[PITCH], &turn );
 	CG_AddCharacter( cent, &p->live, &pose, p->track.legsYaw, &turn );
 }

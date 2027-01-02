@@ -163,6 +163,49 @@ static void ReadsAndEvaluatesAnAnimation( void ) {
 	CHECK( allocations == 0 );
 }
 
+// a gunner clip moves the whole body: the movement is kept, not applied
+static void KeepsTheWholeBodysMovement( void ) {
+	xaAnim_t	*anim;
+
+	len = 0;
+	U16( 0x0E );
+	U16( 1 );
+	U16( 1 );
+	U8( 2 );		// delta
+	U16( 30 );
+	U16( 1 ); U16( 12540 );		// turned 45 degrees: sin 22.5 * 32767
+	U16( 1 ); F32( -12 ); F32( 5 ); F32( -47 );
+	U8( 0 );
+	U8( 0 );
+	Str( "head" );
+	U16( 0 );
+	U16( 0 );
+	U8( 0 );
+	anim = XAnim_Read( file, len, Alloc, Release );
+	CHECK( anim != NULL );
+	CHECK( fabs( anim->deltaYaw - 45.0f ) < 0.1f );
+	CHECK( anim->deltaOffset[0] == -12 && anim->deltaOffset[1] == 5 && anim->deltaOffset[2] == -47 );
+	XAnim_Free( anim, Release );
+	CHECK( allocations == 0 );
+}
+
+// the gunner's body is a mix of four clips
+static void PoseHead( int anim, float frame, xmBone_t *bones, int numBones ) {
+	bones[0].lTrans[0] = (float)anim;
+}
+
+static void MixesClipsByWeight( void ) {
+	const int	anims[3] = { 4, 8, 100 };
+	const float	frames[3] = { 0, 0, 0 }, weights[3] = { 0.25f, 0.75f, 0 };
+	xmBone_t	bind[1], out[1];
+
+	memset( bind, 0, sizeof( bind ) );
+	bind[0].parent = -1;
+	bind[0].lRot[0] = 1;
+	XAnim_WeightedPose( bind, 1, PoseHead, anims, frames, weights, 3, out );
+	CHECK( fabs( out[0].wTrans[0] - 7.0f ) < 0.01f );
+}
+
 // how far tag_origin travels says what speed the animation was made for
 static void KeepsHowFarItTravels( void ) {
 	xaAnim_t	*anim;
@@ -251,6 +294,8 @@ int main( void ) {
 	RefusesAnotherVersionAndAShortFile();
 	ReadsTheLodNames();
 	ReadsAndEvaluatesAnAnimation();
+	KeepsTheWholeBodysMovement();
+	MixesClipsByWeight();
 	KeepsHowFarItTravels();
 	return TEST_RESULT();
 }

@@ -504,6 +504,15 @@ void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
 	syscall( CG_R_UPDATEXMODELPOSE, model, legs, torso, turn );
 }
 
+void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
+		const float *weights ) {
+	syscall( CG_R_BLENDPLAYERPOSE, model, anims, frames, weights );
+}
+
+qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw ) {
+	return syscall( CG_R_XANIMDELTA, anim, offset, yaw );
+}
+
 void trap_R_AimXModel( qhandle_t model, const vec3_t angles ) {
 	syscall( CG_R_AIMXMODELPOSE, model, angles );
 }

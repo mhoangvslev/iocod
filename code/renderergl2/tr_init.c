@@ -1746,6 +1746,9 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		                                     const xmPosePart_t *torso, const xmTurn_t *turn );
 		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 		extern void      R_AimXModelPose( qhandle_t model, const vec3_t angles );
+		extern void      R_BlendPlayerPose( qhandle_t model, const int *anims,
+		                                    const float *frames, const float *weights );
+		extern qboolean  R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
 		extern int       R_XAnimNumFrames  ( qhandle_t h );
 		extern int       R_XAnimFramerate  ( qhandle_t h );
@@ -1765,6 +1768,8 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		re.UpdatePlayerPose = R_UpdatePlayerPose;
 		re.AttachXModelPose = R_AttachXModelPose;
 		re.AimXModelPose    = R_AimXModelPose;
+		re.BlendPlayerPose  = R_BlendPlayerPose;
+		re.XAnimDelta       = R_XAnimDelta;
 		re.RegisterXAnim    = R_RegisterXAnim;
 		re.XAnimNumFrames   = R_XAnimNumFrames;
 		re.XAnimFramerate   = R_XAnimFramerate;

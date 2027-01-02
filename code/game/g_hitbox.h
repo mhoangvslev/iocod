@@ -12,6 +12,8 @@ void G_HitboxEvent( const gentity_t *ent, int event );
 void G_HitboxFrame( void );
 // a model's skeleton in its bind pose, NULL if it has none; index as CS_MODELS
 const xmBone_t *G_ModelBones( int modelindex, int *numBones );
+// the movement a player clip saves for the whole body
+qboolean G_AnimDelta( const char *name, vec3_t offset, float *yaw );
 void G_HitboxShutdown( void );
 
 // trap_Trace for a bullet: players are hit on their bones, not their boxes, and
