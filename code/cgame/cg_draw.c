@@ -142,18 +142,31 @@ void CG_ScrHud_Draw( void ) {}
 
 #if defined(MISSIONPACK) || defined(STANDALONE)
 
+// set while drawing text the stock game draws in its normal font at any scale
+static fontInfo_t	*textFont;
+
+void CG_UseNormalFont( qboolean use ) {
+	textFont = use ? &cgDC.Assets.textFont : NULL;
+}
+
+// the font for a text scale, as the menus choose it
+static fontInfo_t *CG_TextFont( float scale ) {
+	if ( textFont ) {
+		return textFont;
+	}
+	if ( scale <= cg_smallFont.value ) {
+		return &cgDC.Assets.smallFont;
+	}
+	return scale > cg_bigFont.value ? &cgDC.Assets.bigFont : &cgDC.Assets.textFont;
+}
+
 int CG_Text_Width(const char *text, float scale, int limit) {
   int count,len;
 	float out;
 	glyphInfo_t *glyph;
 	float useScale;
 	const char *s = text;
-	fontInfo_t *font = &cgDC.Assets.textFont;
-	if (scale <= cg_smallFont.value) {
-		font = &cgDC.Assets.smallFont;
-	} else if (scale > cg_bigFont.value) {
-		font = &cgDC.Assets.bigFont;
-	}
+	fontInfo_t *font = CG_TextFont( scale );
 	useScale = scale * font->glyphScale;
   out = 0;
   if (text) {
@@ -183,12 +196,7 @@ int CG_Text_Height(const char *text, float scale, int limit) {
 	glyphInfo_t *glyph;
 	float useScale;
 	const char *s = text;
-	fontInfo_t *font = &cgDC.Assets.textFont;
-	if (scale <= cg_smallFont.value) {
-		font = &cgDC.Assets.smallFont;
-	} else if (scale > cg_bigFont.value) {
-		font = &cgDC.Assets.bigFont;
-	}
+	fontInfo_t *font = CG_TextFont( scale );
 	useScale = scale * font->glyphScale;
   max = 0;
   if (text) {
@@ -227,12 +235,7 @@ void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text
 	vec4_t newColor;
 	glyphInfo_t *glyph;
 	float useScale;
-	fontInfo_t *font = &cgDC.Assets.textFont;
-	if (scale <= cg_smallFont.value) {
-		font = &cgDC.Assets.smallFont;
-	} else if (scale > cg_bigFont.value) {
-		font = &cgDC.Assets.bigFont;
-	}
+	fontInfo_t *font = CG_TextFont( scale );
 	useScale = scale * font->glyphScale;
   if (text) {
 		const char *s = text;

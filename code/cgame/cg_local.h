@@ -1533,6 +1533,7 @@ qboolean CG_DrawOldScoreboard( void );
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
 qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw );
+void CG_UseNormalFont( qboolean use );
 void CG_PlayerWeaponEvent( const centity_t *cent, int event );
 qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );

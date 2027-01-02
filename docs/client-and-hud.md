@@ -131,6 +131,7 @@ Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and
 
 - The 2D pass runs after the viewmodel (`CG_DRAW_2D_ONLY`), so the weapon never covers the HUD.
 - The ammo counts reach the HUD menu through the `cg_weaponClip` and `cg_weaponReserve` cvars.
+- The ammo counter is laid out as the retail cgame does it (`bg_ammo_hud.h`), inside the menu item's box, with the box's `y` as the text baseline: the magazine, two characters wide, from the left; `|` centred; the spare rounds against the right. A `clipOnly` weapon (grenades, Panzerfaust) shows one centred number. Both stop at 999. The numbers are in the 16 point font (`fontImage_16`), not the small one their scale would pick in a menu: in the 12 point font the `8` stands 3 pixels taller than stock's at 1280x720. The fire mode icon beside the counter is the weapon file's `modeIcon` (`cg_weaponModeIcon`). Retail also adds up the weapons of one `sharedAmmoCapName` group; iocod counts only the one in the hands.
 - UO's `menudef.h` numbers the health bar, shader and tank items differently from CoD's; `fs_game uo` selects its numbers.
 - Script HUD elements honour `alignX`, `alignY` and the `bigfixed` font, the match clock: the stock 30 point font (`fontImage_30`), each character centred in a 16 x 16 cell of the 640 x 480 screen, with a drop shadow.
 - Not like retail yet: the reticle does not widen with movement or fire, the clock uses the console font, the health bar's colour below full health is a guess, and no weapon name shows on switching.
