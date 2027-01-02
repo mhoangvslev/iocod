@@ -54,9 +54,9 @@ Who has each gap:
 
 | Gaps | Thread |
 |---|---|
-| Fire, reload, switch, fire mode, grenade and rocket, melee, pickups: weapon clips, sounds, brass, tracers, trails, whiz, weapon HUD | weapon handling |
-| Other players' animations: ladder, pain, `land`, `raiseweapon`, turning | third-person soldiers |
-| Muzzle flashes of others, water and foliage effects, objective modes and their HUD | effects and objective modes |
+| Fire, reload, switch, fire mode, grenade and rocket, melee, pickups: weapon clips, sounds, bullet whiz, weapon HUD | weapon handling |
+| Other players: pain, ladder, `land`, `jumpbk` and `raiseweapon` animations, turning, crossfades and speed (#181, #184), your own body in third person (#174), their tracers | third-person soldiers |
+| Muzzle flashes of others, shell ejection, projectile trails, water and foliage effects, objective modes and their HUD | effects and objective modes |
 | Vehicles, all columns | vehicles |
 | Map machine guns | machine guns |
 | Movement and body sounds (jump, fall, water, foliage, gear, pain and death voice, body fall); kill message icons, damage direction, compass pointers, use and pickup hints | asset survey |
