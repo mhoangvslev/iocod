@@ -1,87 +1,75 @@
 # Stock assets as entry points
 
-Each type of stock asset is a way into a gap: list its attributes, see how retail uses them, compare with iocod, then follow the code that depends on it. This page is the broad first pass. Detailed findings go on the page for each subsystem.
+Each type of stock asset is a way into a gap: list its attributes, see how retail reads them, compare with iocod, then follow the code that depends on it. Detailed findings go on the page for each subsystem.
 
-**How this was made (2027-01-01, main `ee97741`):** the stock CoD and UO packs were listed and their text formats, BSP entity strings and binary headers read with scripts. iocod was checked by searching the source. Nothing was run, in iocod or in retail, so "not drawn" or "silent" means no code for it was found. Counts are files or uses in the stock packs.
+**How this was made (2027-01-01, main `830e137`):**
 
-## Gaps, most serious first
+- The non-picture, non-sound files of the 28 stock packs were read with scripts, and the entity and material lumps of every map.
+- Retail's side comes from the tables of names in `uo_game_mp_x86.dll`, `uo_cgame_mp_x86.dll`, `uo_ui_mp_x86.dll` and the strings of `CoDUOMP.exe`. Addresses below are for the UO 1.51 files. Of the code behind those names only the footstep path was disassembled (gap 2), so elsewhere how retail uses a value is known only where a subsystem page says it was measured.
+- iocod was checked by reading its source. Neither retail nor iocod was run, except `misc/scoreboard.py --no-load` for the builtin counts.
 
-| # | Entry point | What iocod does not do | Player sees | Size | Owner |
-|---|---|---|---|---|---|
-| 1 | `mp/playeranim.script`, `character/`, `xmodelalias/`, `xmodel`, `xanim` | Only your own third-person body is drawn, from a local test path. `cg_players.c` asks for Quake 3 models and gives up | Other players are invisible | large | open |
-| 2 | `soundaliases/` (32 CSV), `soundloadspecs/`, `sound/` | No alias loader. Script sound builtins do nothing. No MP3 decoder, and 1107 sounds are MP3 | Silence | large | open |
-| 3 | `fx/*.efx` (1228), `fx/*impacts.csv` | No effect loader. `playfx`, `playfxontag` are empty; `loadfx` only returns a number | No muzzle flashes, impacts, smoke, fire or explosions | large | open |
-| 4 | `default_mp.cfg` | Never run: the engine runs `default.cfg`, whose binds are the single player ones. No `+sprint`, `weapalt`, `mp_QuickMessage` or `mp_quickmap` command was found | Wrong default keys, no sprint, no alternate fire mode, no quick chat | small for the config, medium with the commands | open (`weapalt`: weapons) |
-| 5 | gametype scripts, `.arena` | `ctf`, `dom`, `bas` run as `dm`. 46 builtins the stock scripts call are missing, and at least 28 more do nothing | Three of nine gametypes cannot be played | large | open |
-| 6 | weapon files (`weapons/`) | Many attributes unused or hard-coded, see [weapons-and-damage.md](weapons-and-damage.md) | Weapons handle unlike retail | large | weapons |
-| 7 | `vehicles/` (40), `script_vehicle`, `script_vehicle_collmap` | Vehicles are static models | No driving | large | vehicles |
-| 8 | `misc_mg42` (54 placed; `weaponinfo`, `leftarc`, `rightarc`) | Drawn as a model | Map machine guns cannot be used | medium | open |
-| 9 | `.menu`, `.str` | Several menu keywords ignored, see [client-and-hud.md](client-and-hud.md) | Menu and HUD differences | medium | HUD and scoreboard |
-| 10 | `shadertypes/*.stype` (159) | Not read. Most skin images are named `type@name`, and the type matches a template that gives blend, alpha test, culling and surface type. iocod guesses these from the name | Wrong transparency or culling on some models | small to medium | open |
-| 11 | material surface type (`surfaceparm bark`, `metal`, `snow`, ...) | No lookup of the surface type was found | Footsteps and hits cannot differ by surface (needed by 2 and 3) | medium | with 2 and 3 |
-| 12 | `trigger_lookat` (64), `trigger_damage`, `trigger_hurt` | `lookat` never fires, `damage` does not notify (a fix is in review), `hurt` keeps the Quake 3 rules | Map objectives and hazards may misbehave | small | map triggers |
-| 13 | `.shock` (8), `camerashake` in effects | `shellshock` ignores its preset | Explosions do not daze | medium | open |
-| 14 | shader files (912 materials) | `nextbundle` (330 uses), `requires`, `texEnvCombine`, `perlight`, `waterMap`, `cubemap` and vendor blocks ignored | Duller water, glass and detail | medium | open |
-| 15 | `.sun` (37), `corona` (453 placed) | Ignored | No sun glare, flare or lamp halos | small | open |
-| 16 | BSP lumps: portals, occluders, AABB trees, visibility | Not used; everything is frustum culled only | Lower frame rate | medium | open |
+So "present" means iocod has code for it, not that it behaves like retail. A name iocod's source never mentions is a strong sign of a gap, not proof.
 
-## Suggested pieces of work
+## Gaps nobody has in hand, most serious first
 
-1. **Default MP config and missing commands.** Cheapest large improvement. Sprint needs retail numbers first.
-2. **Other players.** Draw and animate them from the character scripts and `playeranim.script`.
-3. **Sound.** Alias CSVs, MP3 decoding, then script, weapon, footstep and ambient sounds.
-4. **Effects.** `.efx` loader, then the impact tables and script effects.
-5. **UO gametypes and builtins.** `ctf`, `dom`, `bas`, driven by the scripts.
-6. **Mounted machine guns.**
-7. **Material templates.** Read `.stype` instead of guessing from names.
+| # | Gap | Retail evidence | iocod | Player notices |
+|---|---|---|---|---|
+| 1 | Mounted machine guns: `misc_mg42` (54 placed; `weaponinfo`, `leftarc`, `rightarc`, `bottomarc`) | `HINT_MG42`, event `EV_FIRE_WEAPON_MG42`, stance `MG42` | spawned as a static model (`g_spawn.c`) | map machine guns cannot be used |
+| 2 | Ladder climbing sounds, and the quieter walking step while leaning | `PM_Footsteps` (game `0x2000B960`) steps by climbing speed on a ladder; `0x20009970` picks the walk sound when leaning | no sound on ladders; leaning players sound like runners | an enemy on a ladder cannot be heard |
+| 3 | Head icons: `self.headicon`, `headiconteam`, `precacheHeadIcon` | client fields (game `0x2006F750`), `iHeadIcon` and `iHeadIconTeam` network fields (`CoDUOMP.exe`) | the builtin does nothing and the fields are not read | no icons over team mates or chatting players. **Needs a protocol change** |
+| 4 | Quick messages: `mp_QuickMessage`, `mp_quickmap`, `sayteam`, `pingplayer` | command table (cgame `0x3008ADB8`) | commands missing, both builtins empty | the quick chat keys do nothing |
+| 5 | Shellshock presets `scripts/*.shock` (8, 27 keys) | cvar table (cgame `0x30085DC0`): screen blur, view kick, sound muffling, volumes, mouse slowdown | `shellshock` ignores the preset name and only slows movement | explosions do not daze |
+| 6 | Script methods on entities: `linkto`, `setContents`, `doDamage`, `setHintString`, `setCursorHint`, `playLocalAnnouncerSound` and others (39 builtins missing, 21 empty) | method tables (game `0x2006FC58`, `0x20087C98`) | not registered | falling trees, effects that follow vehicles, announcer lines, use hints |
+| 7 | Material templates `shadertypes/*.stype` (159) | `.stype` and `shadertypes/` strings in `CoDUOMP.exe` | not read; blend and culling are guessed from names | some models with wrong transparency or culling |
+| 8 | `corona` (453 placed; `scale`, `zcutoff`, `zfadeout`) | `zcutoff`, `zfadeout` in `CoDUOMP.exe` | ignored | no lamp halos |
+| 9 | Menu keywords `execOnCvarIntValue` (27 uses), `execOnCvarFloatValue` (8), `consoleFont`, `boldFont`, `extraBigFont`, `openForGameType`, `closeForGameType` | menu keyword tables (cgame `0x3008ACC0`, `0x3008B2E0`) | not parsed | some menu entries and fonts differ |
+| 10 | `trigger_lookat` (64) never fires; `trigger_hurt` (74) keeps Quake 3's rules and sound | not looked at | `g_spawn.c`, `g_trigger.c` | map objectives and hazards may differ |
+| 11 | Reverb `eagle/*.eal` (29) and the shock presets' room types | `eagle/%s.eal` in `CoDUOMP.exe` | not read | no room echo |
+| 12 | BSP portals, occluders, AABB trees | not looked at | defined, unused | lower frame rate |
 
-Surface types (11) come before footstep sounds and impact effects.
+## Gaps in hand
+
+| Area | Who | Found by this pass |
+|---|---|---|
+| `ctf` and `bas` run as `dm`; objective modes | game effects and objective modes | `map_restart` is not registered, and `sd`, `re`, `dom`, `ctf`, `bas` call it to start a round (reported to them) |
+| `weapons/` (293 fields, game `0x200853A8`) | weapon handling | see [weapon-files.md](weapon-files.md), which lists every field |
+| `vehicles/` (57 fields, game `0x20087EC4`), `script_vehicle`, vehicle methods | vehicles | iocod's source names none of the 57 fields |
+| `.efx` primitives, muzzle flashes, `playfxontag`, `CameraShake` | effects | see [effects.md](effects.md) |
+| `weapalt` (bound in `default_mp.cfg`) | weapon handling | no such command |
 
 ## Every asset type
 
-| Type | Count | State in iocod |
-|---|---|---|
-| `maps/*.bsp` v59 | 85 (35 multiplayer) | read; lumps 11 to 19 partly or not, 28 and 30 to 32 not (30 to 32 not identified) |
-| map entities | 37416 in MP maps | see below |
-| `.gsc` | 1138 | MP scripts run; builtins in row 5 |
-| `weapons/` | 224 | read, unknown keys ignored |
-| `vehicles/` | 40 | not read |
-| `xmodel`, `xmodelparts`, `xmodelsurfs` v14 | 5133 | read: first level of detail, one bone per vertex, fullbright |
-| `xanim` v14 | 4261 | read; root motion and note tracks dropped |
-| `animtrees/*.atr` | 134 | not read |
-| `animscripts/`, `aitype/`, `mptype/` | 239 | single player or unused by iocod |
-| `character/`, `xmodelalias/` | 506 | read by the local third-person body only |
-| `mp/playeranim.script` | 2 | only the jump animation is looked up. iocod also reads `mp/playeranimtypes.txt`, which the stock packs do not contain |
-| `info/mp_lochit_dmgtable` | 1 | read |
-| `skins/`, `textures/`, `gfx/` images | 5309 | DDS (DXT1, 3, 5), TGA, JPG read |
-| `scripts/*.shader` | 55 | read, gaps in row 14 |
-| `fxshaders/` | 14 | not read |
-| `shadertypes/` | 159 | not read |
-| `scripts/*.sun`, `*.shock` | 45 | not read |
-| `env/` skies | 408 | read through sky shaders |
-| `sound/` WAV | 3093 | PCM, decoder present |
-| `sound/` MP3 | 1107 | no decoder |
-| `soundaliases/`, `soundloadspecs/` | 50 | not read |
-| `eagle/*.eal` (reverb) | 29 | not read |
-| `fx/`, `lofx/` | 2203 | not read |
-| `localizedstrings/` (English) | 89 | read |
-| `ui/`, `ui_mp/` menus | 135 | read, some keywords ignored |
-| `fonts/` | 17 | read |
-| `radiant/*keys.txt` | 2 | read |
-| `collmaps/*.map` | 473 | not read; used by the map compiler |
-| `levelshots/` | 583 | images; loading screen not compared |
-| `video/`, `cameras/` | 19 | `.bik` unsupported; single player or intro use |
-| `*.cfg`, `configure*.csv`, `gl.csv` | about 110 | `default.cfg` run; the rest not |
-| `*_mp_x86.dll`, `game` / `cgame` / `ui` | 6 | retail code, never loaded; the place to measure behaviour that no asset states |
+| Type | Files | Attributes stock files use | State | Basis |
+|---|---|---|---|---|
+| `weapons/` | 152 | backslash key and value | partly, see above | read |
+| `vehicles/` | 39 | as above | missing | read |
+| map entities | 35 MP maps | 36 classnames used more than once or by scripts | gaps 1, 8, 10; `lightingPrecalc`, `overbrightShift`, `script_*` are for the compiler or scripts: not needed in the engine | read |
+| map materials | per map | surface type (bits 20 to 24) and content flags | surface type used by steps and impacts; other flags not checked | read |
+| `.gsc` | 1235 | 178 builtins called in MP | 118 have a body, 21 empty, 39 missing | scoreboard, source only |
+| `soundaliases/` | 27 | 18 columns | all parsed but `subtitle` (single player); `masterslave` parsed, no use found | read |
+| `soundloadspecs/` | 18 | alias file list | present | read |
+| `sound/` | 4200 | WAV and MP3 | present, see [sound.md](sound.md) | read |
+| `fx/`, `lofx/` | 2198 | 30 keys, all parsed | partly drawn | read |
+| `fx/*impacts.csv` | 2 | type, surface, effect | present | read |
+| `scripts/*.shader`, `fxshaders/` | 68 | about 200 keyword forms | present; not done: `deformvertexes flap` (19), `nolightscale` (46), vendor combiner blocks (not needed) | read |
+| `shadertypes/` | 159 | 18 stage keywords | missing (gap 7) | read |
+| `scripts/*.sun` | 37 | 20 `r_sun*` keys | present | read |
+| `scripts/*.shock` | 8 | 28 `cg_shock_*` keys | missing (gap 5) | read |
+| `.menu`, `.str` | 185, 127 | about 100 keywords | present but gap 9 | read |
+| `default_mp.cfg` | 1 | binds and cvars | run; `weapalt`, `mp_QuickMessage`, `mp_quickmap` have no command | read |
+| `configure*.csv`, `gl.csv`, player `.cfg` files | about 120 | hardware settings, developers' binds | not needed | read |
+| `mp/*.arena` | 9 | map, longname, gametype | present | read |
+| `mp/playeranim.script`, `character/`, `xmodelalias/`, `mptype/` | | | present, see [client-and-hud.md](client-and-hud.md) | read |
+| `animtrees/` | 131 | animation names | not needed: animations load by name | read |
+| `animscripts/`, `aitype/`, `cameras/`, `radiant/`, `video/` | | | single player or editor: not needed | read |
+| `xmodel`, `xanim` | 5133, 4215 | geometry, note tracks | partly: one level of detail; not checked again here | not checked |
+| images, fonts | | DDS, TGA, JPG | present | read |
+| `eagle/*.eal` | 29 | reverb | missing (gap 11) | read |
+| `info/mp_lochit_dmgtable` | 1 | damage by body part | present | read |
+| `localizedstrings/` | 87 | strings | present | read |
 
-## Map entities in multiplayer maps
+Server settings are a further entry point: retail's game module registers about 130 cvars (game `0x20086A5C`), among them per kind vote switches (`g_allowVote*`), timeouts (`g_timeout*`) and `g_weaponAmmoPools`, which iocod does not mention.
 
-- **Handled:** spawn points (`mp_*_spawn*`), weapon pickups (`mpweapon_*`), `misc_model` (21722), `script_model`, `script_brushmodel`, `script_origin`, `trigger_multiple`, `trigger_use`.
-- **Partly:** `trigger_damage`, `trigger_hurt`, `trigger_lookat`, `script_vehicle`, `misc_mg42` (rows 7, 8, 12).
-- **Ignored:** `corona`.
-- **Compile time only:** `light` and the sun keys on `worldspawn`.
-- **Worth checking:** `script_exploder`, `script_fxid` and `fxid` on `script_model` lead into destruction and map effects (row 3). The `wait`, `random` and `spawnflags` keys on pickups have not been compared with retail.
+## Next
 
-## Script builtin counts
-
-The 175 builtins here are names called under `maps/mp` in both games that no script defines. The [scoreboard](scoreboard.md) counts a builtin as having a body when it calls a shared no-op helper (`G_Scr_NoopReturn0` and friends), so sound, weapon enable and team chat builtins are counted as present there.
+Gaps 2 and 4 are small and need no protocol change, except the leaning step, which needs a walking footstep event. Gap 1 is large enough to be its own piece of work. Gap 3 changes the network protocol. Before porting any of them, read the retail code that uses the names above. The footstep aliases `step_walk_*` and `step_prone_*` looked like a gap from the tables alone, but retail makes no sound for a walking, crouched or prone player on the ground either, as iocod does.
