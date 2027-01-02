@@ -348,6 +348,7 @@ struct gclient_s {
 	grenade_t	grenade;		/* the one in hand, if the pin is out */
 	qboolean	discardWeapon;		/* the last shot of a clip-only weapon was made */
 	melee_t		melee;
+	int			dryFireTime;	/* until the next click of an empty weapon */
 
 #define COD1_WEAPON_SLOT_NUM 7
 	// Server-side weapon slots (CoD1: primary, primaryb, pistol, grenade, smokegrenade)

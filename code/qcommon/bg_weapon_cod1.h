@@ -241,6 +241,7 @@ typedef struct {
     char  raiseSound[MAX_QPATH];
     char  putawaySound[MAX_QPATH];
     char  pickupSound[MAX_QPATH];
+    char  pullbackSound[MAX_QPATH];
     char  ammoPickupSound[MAX_QPATH];
 	char  projExplosionEffect[MAX_QPATH];
 	char  projExplosionType[16];
@@ -287,6 +288,7 @@ static ID_INLINE float BG_AdsSensitivity( float adsFov, float baseFov ) {
 int BG_WeaponAltMsec( const weaponDef_t *old, const weaponDef_t *def );
 qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int meleeTime );
 void BG_PlacedWeaponName( const char *classname, char *out, int size );
+qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int reserveAmmo );
 float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );

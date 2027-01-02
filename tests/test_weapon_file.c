@@ -598,6 +598,9 @@ static void ReadsPickupSounds(void) {
 	CHECK(BG_ParseWeaponDef("test_mp", &def));
 	CHECK(!strcmp(def.pickupSound, "weap_pickup"));
 	CHECK(!strcmp(def.ammoPickupSound, "weap_ammo_pickup"));
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\pullbackSound\\weap_pin");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.pullbackSound, "weap_pin"));
 	// the stock game fills these in when a file leaves them out
 	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\damage\\1\\raiseSound\\");
 	CHECK(BG_ParseWeaponDef("test_mp", &def));
@@ -607,8 +610,25 @@ static void ReadsPickupSounds(void) {
 	CHECK(!strcmp(def.putawaySound, "weap_putaway"));
 }
 
+// pulled on a weapon with nothing left, the trigger clicks twice a second
+static void ClicksWhenDry(void) {
+	int timer = 0;
+
+	CHECK(BG_DryFireStep(&timer, 50, qtrue, 0, 0));
+	CHECK(!BG_DryFireStep(&timer, 499, qtrue, 0, 0));
+	CHECK(BG_DryFireStep(&timer, 1, qtrue, 0, 0));
+	// letting go and pulling again clicks at once
+	CHECK(!BG_DryFireStep(&timer, 50, qfalse, 0, 0));
+	CHECK(BG_DryFireStep(&timer, 50, qtrue, 0, 0));
+	timer = 0;
+	CHECK(!BG_DryFireStep(&timer, 50, qtrue, 1, 0));
+	// with rounds in reserve it reloads instead
+	CHECK(!BG_DryFireStep(&timer, 50, qtrue, 0, 5));
+}
+
 int main(void) {
 	ReadsAMapMachineGun();
+	ClicksWhenDry();
 	ReadsPickupSounds();
 	SoundsAMeleeSwing();
 	FindsThePlacedWeapon();

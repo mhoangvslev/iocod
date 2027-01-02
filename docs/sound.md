@@ -66,6 +66,8 @@ Melee sounds are in no weapon file: the stock client and server hold the alias n
 
 Picking a weapon up plays its `pickupSound`, and taking ammo from one its `ammoPickupSound`, heard by everyone from the player. A file that names none, or no raise or putaway sound, gets `weap_pickup`, `weap_ammo_pickup`, `weap_raise` or `weap_putaway`.
 
+Pulling a grenade's pin plays `pullbackSound`, starting to cook it `us_grenade_lever`, and holding the trigger on a weapon with no rounds left `player_out_of_ammo` every 500 ms (alias names held by the stock game code).
+
 On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end (for a machine gun whose sights are released it also cancels the reload; read from the retail game code, its sound left running is inferred, not heard). A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
 ## MP3

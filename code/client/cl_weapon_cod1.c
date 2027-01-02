@@ -108,6 +108,7 @@ typedef struct {
     /* Fire timing */
     int         weaponTime;     /* msec until the weapon can fire again  */
     melee_t     melee;
+    int         dryFireTime;    /* until the next click of an empty weapon */
     grenade_t   grenade;
 
     /* ADS */
@@ -494,6 +495,10 @@ static void CL_GrenadeThink( qboolean wantFire, qboolean canStart )
 
     if ( events & GRENADE_EV_PULL && cl_weapon.anims[WA_HOLDFIRE] )
         SetAnim( WA_HOLDFIRE );
+    if ( events & GRENADE_EV_PULL )
+        CL_PlaySoundAlias( cl_weapon.def.pullbackSound, NULL, 0 );
+    if ( events & GRENADE_EV_COOK )
+        CL_PlaySoundAlias( "us_grenade_lever", NULL, 0 );
     if ( cl_weapon.grenade.state == GRENADE_THROWING && was != GRENADE_THROWING )
         SetAnim( WA_FIRE );
     if ( events & ( GRENADE_EV_THROW | GRENADE_EV_COOKOFF ) ) {
@@ -597,6 +602,12 @@ static void CL_WeaponThink( void )
     } else {
         shot = BG_WeaponStep( &cl_weapon.def, &cl_weapon.weaponTime, cls.realFrametime,
                               wantFire, canFire );
+    }
+
+    if ( BG_DryFireStep( &cl_weapon.dryFireTime, cls.realFrametime,
+            wantFire && cl_weapon.currentAnim != WA_RAISE,
+            cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) {
+        CL_PlaySoundAlias( "player_out_of_ammo", NULL, 0 );
     }
 
     /* ---- Machine guns are heard as a loop, not shot by shot ---- */
