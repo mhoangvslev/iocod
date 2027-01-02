@@ -54,6 +54,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/cgame/cg_fx.c
         ${SOURCE_DIR}/cgame/cg_shake.c
     ${SOURCE_DIR}/cgame/cg_turret.c
+    ${SOURCE_DIR}/cgame/cg_guncamera.c
     ${SOURCE_DIR}/cgame/cg_vehicle_gun.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
         ${SOURCE_DIR}/cgame/cg_fxsound.c
