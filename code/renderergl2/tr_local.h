@@ -418,6 +418,7 @@ typedef struct {
 } shaderStage_t;
 
 // tr_implicit.c
+unsigned R_ImplicitCutoutTest( const char *name );
 void R_ImplicitLightmapStages( shaderStage_t *stages, image_t *image, image_t *lightmap );
 qboolean R_ImplicitNameIsBlend( const char *name );
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex );

@@ -57,6 +57,16 @@ int main( void ) {
 	R_SkinStages( &stage, "{ { map $texturename rgbGen identityLighting } }" );
 	CHECK( stage.rgbGen == CGEN_IDENTITY_LIGHTING );
 
+	// the car windows on mp_carentan are model skins with see-through glass
+	CHECK( R_ImplicitNameIsBlend( "skins/glass_blend_in_broken@civcar_windows" ) );
+	CHECK( R_ImplicitNameIsBlend( "skins/glass_blend_out@ford" ) );
+	// cut-out materials. Foliage keeps its mask inverted: leaves are alpha 0
+	CHECK( R_ImplicitCutoutTest( "skins/foliage_detail@grassblades" ) == GLS_ATEST_LT_80 );
+	CHECK( R_ImplicitCutoutTest( "skins/foliage_masked@pine" ) == GLS_ATEST_LT_80 );
+	CHECK( R_ImplicitCutoutTest( "textures/common/metal_masked@grate" ) == GLS_ATEST_GE_80 );
+	CHECK( R_ImplicitCutoutTest( "textures/france/fence_wood" ) == GLS_ATEST_GE_80 );
+	CHECK( R_ImplicitCutoutTest( "textures/ardennes/terrain/snow@road_bastogne2" ) == 0 );
+
 	// solid ground and walls: stock darkens them by the vertex colour too, or the
 	// snow at the south spawn of mp_foy ends in a step against its overlay
 	static shaderStage_t wall[2];

@@ -5,7 +5,23 @@
 qboolean R_ImplicitNameIsBlend( const char *name ) {
 	return Q_stristr( name, "decals/" ) || Q_stristr( name, "decal@" ) || Q_stristr( name, "transparents/" )
 		// terrain overlays: dirt_blend@riverbank, dirt_blend@roadgutter
-		|| Q_stristr( name, "_blend@" );
+		|| Q_stristr( name, "_blend@" )
+		// vehicle windows: glass_blend_in@, glass_blend_out_broken@
+		|| Q_stristr( name, "glass_blend" );
+}
+
+// The alpha test of a material cut out by its alpha, 0 if it is not one
+unsigned R_ImplicitCutoutTest( const char *name ) {
+	// the material type may carry options: foliage_masked_cullnone@...
+	if ( !Q_stristr( name, "_masked@" ) && !Q_stristr( name, "_masked_cullnone" )
+		&& !Q_stristr( name, "fence" ) && !Q_stristr( name, "wiremesh" ) && !Q_stristr( name, "barbed" )
+		&& !Q_stristr( name, "foliage_detail@" ) ) {
+		return 0;
+	}
+	// CoD foliage images store the mask inverted: leaves are alpha 0, the
+	// empty part of the card is about 0.86
+	return Q_stristr( name, "foliage_masked" ) || Q_stristr( name, "foliage_detail@" )
+		? GLS_ATEST_LT_80 : GLS_ATEST_GE_80;
 }
 
 // A blended overlay (decals, glass). lightmaps is indexed by lightmapIndex.

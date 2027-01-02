@@ -3696,16 +3696,9 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 	 * - masked/fence assets use hard alpha test
 	 * - decal/transparent overlays use soft alpha blending */
 	{
-		/* the material type may carry options: foliage_masked_cullnone@... */
-		qboolean nameCutout = ( Q_stristr( shader.name, "_masked@" ) != NULL ||
-		                        Q_stristr( shader.name, "_masked_cullnone" ) != NULL ||
-		                        Q_stristr( shader.name, "fence" ) != NULL ||
-		                        Q_stristr( shader.name, "wiremesh" ) != NULL ||
-		                        Q_stristr( shader.name, "barbed" ) != NULL );
+		unsigned cutoutTest = R_ImplicitCutoutTest( shader.name );
+		qboolean nameCutout = cutoutTest != 0;
 		qboolean nameBlend  = R_ImplicitNameIsBlend( shader.name );
-		/* CoD foliage images store the mask inverted: leaves are alpha 0, the
-		 * empty part of the card is about 0.86 */
-		unsigned cutoutTest = Q_stristr( shader.name, "foliage_masked" ) ? GLS_ATEST_LT_80 : GLS_ATEST_GE_80;
 		qboolean lmWorld    = ( shader.lightmapIndex >= 0 ||
 		                        shader.lightmapIndex == LIGHTMAP_BY_VERTEX ||
 		                        shader.lightmapIndex == LIGHTMAP_WHITEIMAGE );
