@@ -772,10 +772,13 @@ static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t
 static void DrawReticle( void )
 {
     const weaponDef_t *d = &cl_weapon.def;
-    float scale, spread, fov, fovY, ofs, ofsY, side;
+    float scale, spread, fov, fovY, ofs, ofsY, side, gone, size, drop;
     vec4_t color = { 1, 1, 1, 1 };
 
-    if ( cl_weapon.adsFrac > 0.0f ) return;
+    if ( cl_weapon.adsFrac >= 1.0f ) return;
+    /* shrunk to half as the sights rise, then the sights take over */
+    gone = BG_ReticleAdsFrac( d, cl_weapon.adsFrac, cl_weapon.adsRaising );
+    size = 1.0f - 0.5f * gone;
 
     scale = cl.snap.ps.stats[STAT_AIM_SPREAD];
     spread = BG_AimSpread( d, scale, ( cl.snap.ps.pm_flags & PMF_PRONE ) != 0,
@@ -795,22 +798,29 @@ static void DrawReticle( void )
     if ( ofsY < d->reticleMinOfs ) ofsY = d->reticleMinOfs;
     ofsY *= cls.glconfig.vidHeight / 480.0f;
 
-    /* it fades as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
+    ofs *= size;
+    ofsY *= size;
+    drop = d->adsAimPitch * 480.0f / fovY * gone * cls.glconfig.vidHeight / 480.0f;
+
+    /* the sides fade as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
     color[3] = 1.0f - scale / 255.0f;
     if ( color[3] < 0.7f ) color[3] = 0.7f;
 
     re.SetColor( color );
     if ( d->reticleSide[0] ) {
         qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
-        side = d->reticleSideSize;
+        side = d->reticleSideSize * size;
         /* the visible end of the picture points at the centre */
-        DrawReticlePic( 0, ofsY + side * 0.5f, side, 180, shader );
-        DrawReticlePic( -ofs - side * 0.5f, 0, side, 270, shader );
-        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 0, shader );
-        DrawReticlePic( ofs + side * 0.5f, 0, side, 90, shader );
+        DrawReticlePic( 0, drop + ofsY + side * 0.5f, side, 180, shader );
+        DrawReticlePic( -ofs - side * 0.5f, drop, side, 270, shader );
+        DrawReticlePic( 0, drop - ofsY - side * 0.5f, side, 0, shader );
+        DrawReticlePic( ofs + side * 0.5f, drop, side, 90, shader );
     }
     if ( d->reticleCenter[0] ) {
-        DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
+        color[3] = 1.0f;
+        re.SetColor( color );
+        DrawReticlePic( 0, drop, d->reticleCenterSize * size, 0,
+                        re.RegisterShaderNoMip( d->reticleCenter ) );
     }
     re.SetColor( NULL );
 }
