@@ -51,6 +51,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
+#include "g_scr_viewkick.h"
 #include "g_scr_startup.h"
 #include "g_scr_persist.h"
 #include "g_hitloc.h"
@@ -2637,6 +2638,16 @@ static int GScr_Meth_Shellshock( gsc_Context *ctx )
     G_ScrShock( G_Scr_GetSelf( ctx ), gsc_get_string( ctx, 0 ), gsc_get_float( ctx, 1 ) );
     return 0;
 }
+static int GScr_Meth_ViewKick( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+    vec3_t     source;
+
+    if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
+    gsc_get_vec3( ctx, 1, source );
+    G_ScrViewKick( ent, gsc_get_float( ctx, 0 ), source );
+    return 0;
+}
 static int GScr_Meth_DisableWeapon( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_EnableWeapon( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_SetEnterTime( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
@@ -5064,6 +5075,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( playerMethodsObj, "setclientdvar",         GScr_Meth_SetClientDvar );
     G_Scr_AddMethod( playerMethodsObj, "freezecontrols",        GScr_Meth_FreezeControls );
     G_Scr_AddMethod( playerMethodsObj, "shellshock",            GScr_Meth_Shellshock );
+    G_Scr_AddMethod( playerMethodsObj, "viewkick",              GScr_Meth_ViewKick );
     G_Scr_AddMethod( playerMethodsObj, "disableweapon",         GScr_Meth_DisableWeapon );
     G_Scr_AddMethod( playerMethodsObj, "enableweapon",          GScr_Meth_EnableWeapon );
     G_Scr_AddMethod( playerMethodsObj, "setentertime",          GScr_Meth_SetEnterTime );

@@ -53,6 +53,8 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - Suicide and telefrags skip the callback.
 - The script gets the `iDFLAGS_*` values of `_callbacksetup.gsc`, not the engine's `DAMAGE_*` bits.
 
+`self viewkick(force, source)` kicks the view as a hit from `source` would, without taking health; `force` is 0 to 127, read in the retail game module as a percentage of full health. Stock shellshock scripts call it.
+
 ## Entities, server, bots
 - `g_spawn.c` accepts CoD spawn points and class names; turrets and vehicles become static models or placeholders.
 - `sv_pure 0`, port 28960 and legacy protocol 6 in standalone builds.

@@ -98,6 +98,7 @@ iocod_test(corpse ${SOURCE_DIR}/game/g_corpse.c)
 iocod_test(default_cfg ${SOURCE_DIR}/qcommon/default_cfg.c)
 
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
+iocod_test(scr_viewkick ${SOURCE_DIR}/game/g_scr_viewkick.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
 target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/libgsc/include)
 iocod_test(impacts ${SOURCE_DIR}/qcommon/bg_impacts.c)

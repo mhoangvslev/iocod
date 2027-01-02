@@ -136,6 +136,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_scr.c
         ${SOURCE_DIR}/game/g_scr_persist.c
     ${SOURCE_DIR}/game/g_scr_level.c
+    ${SOURCE_DIR}/game/g_scr_viewkick.c
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_sound.c
