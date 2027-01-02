@@ -2,6 +2,7 @@
 // see docs/effects.md for what is left out.
 #include "cg_local.h"
 #include "cg_fx.h"
+#include "cg_shake.h"
 #include "cg_fxsim.h"
 #include "cg_fxsound.h"
 
@@ -33,6 +34,7 @@ static float FX_Random( void ) {
 void CG_InitFx( void ) {
 	memset( fxFiles, 0, sizeof( fxFiles ) );
 	memset( particles, 0, sizeof( particles ) );
+	CG_ShakeClear();
 	fxFileCount = 0;
 	cloudCount = 0;
 	nextParticle = 0;
@@ -122,6 +124,13 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			continue;
 		}
 
+		if ( prim->type == EFX_CAMERASHAKE ) {
+			// some files give the strength as "bounce"
+			delay = prim->delay.set ? (int)prim->delay.min : 0;
+			CG_ShakeAdd( origin, prim->intensity.set ? prim->intensity.min : prim->bounce.min,
+				prim->radius.min, prim->life.set ? (int)prim->life.min : 0, time + delay );
+			continue;
+		}
 #ifdef STANDALONE
 		if ( prim->type == EFX_SOUND ) {
 			for ( j = 0; j < count && j < 8; j++ ) {
