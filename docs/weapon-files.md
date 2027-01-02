@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 191 parsed, 132 used.
+Totals: 293 attributes, 199 parsed, 140 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -282,10 +282,10 @@ Totals: 293 attributes, 191 parsed, 132 used.
 | `hipViewKickYawMin` | yes | yes | weapon state, client |
 | `hipViewKickYawMax` | yes | yes | weapon state, game, client |
 | `hipViewKickCenterSpeed` | yes | yes | client |
-| `leftArc` |  |  | game |
-| `rightArc` |  |  | game |
-| `topArc` |  |  | game |
-| `bottomArc` |  |  | game |
+| `leftArc` | yes | yes | game |
+| `rightArc` | yes | yes | game |
+| `topArc` | yes | yes | game |
+| `bottomArc` | yes | yes | game |
 | `accuracy` |  |  | none found |
 | `vertTurnSpeed` |  |  | game |
 | `horTurnSpeed` |  |  | game, client |
@@ -293,14 +293,14 @@ Totals: 293 attributes, 191 parsed, 132 used.
 | `maxRange` |  |  | none found |
 | `animHorRotateInc` |  |  | game, client |
 | `playerPositionDist` |  |  | shared, client |
-| `stance` |  |  | shared, game, client |
-| `useHintString` |  |  | game |
+| `stance` | yes | yes | shared, game, client |
+| `useHintString` | yes | yes | game |
 | `turret_fov` |  |  | game, client |
 | `minSpread` |  |  | aim, game, client |
 | `maxSpread` |  |  | game, client |
 | `horizViewJitter` |  |  | client |
 | `vertViewJitter` |  |  | shared, client |
-| `fireHeat` |  |  | game |
-| `cooldownRate` |  |  | game |
+| `fireHeat` | yes | yes | game |
+| `cooldownRate` | yes | yes | game |
 | `aiEffectiveRange` |  |  | none found |
 | `aiMissRange` |  |  | shared, game, client |

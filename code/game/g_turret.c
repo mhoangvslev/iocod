@@ -91,31 +91,29 @@ static float RestPitch( gentity_t *ent ) {
 	return -90;
 }
 
-static void StanceBox( turretStance_t stance, vec3_t mins, vec3_t maxs ) {
-	VectorSet( mins, -PLAYER_WIDTH, -PLAYER_WIDTH, MINS_Z );
-	VectorSet( maxs, PLAYER_WIDTH, PLAYER_WIDTH, stance == TURRET_PRONE ? PRONE_HEIGHT :
-		stance == TURRET_CROUCH ? CROUCH_HEIGHT : DEFAULT_HEIGHT );
-}
-
-// the gunner stands behind the gun, and goes round with it
+// The gunner goes round with the gun, at tag_weapon, keeping their height unless
+// there is ground above it.  The stock game also adds the root movement of the
+// gunner's animation, which is not played yet (docs/map-guns.md).
 static void PlaceGunner( const turret_t *t, gentity_t *player ) {
 	gentity_t	*ent = t->ent;
-	vec3_t		mins, maxs, start, end;
+	vec3_t		start, end;
 	trace_t		tr;
 
 	if ( !TagOrigin( ent, ent->s.angles2, "tag_weapon", start ) ) {
 		return;
 	}
 	VectorCopy( start, end );
-	end[2] = ent->r.currentOrigin[2] - 100;
-	StanceBox( t->stance, mins, maxs );
-	trap_Trace( &tr, start, mins, maxs, end, player->s.number, MASK_PLAYERSOLID );
-	if ( tr.startsolid ) {
-		return;
+	start[2] = ent->r.currentOrigin[2];
+	end[2] = player->client->ps.origin[2];
+	if ( start[2] > end[2] ) {
+		trap_Trace( &tr, start, NULL, NULL, end, player->s.number, MASK_PLAYERSOLID );
+		if ( !tr.startsolid && tr.fraction < 1.0f ) {
+			end[2] = tr.endpos[2];
+		}
 	}
-	VectorCopy( tr.endpos, player->client->ps.origin );
+	VectorCopy( end, player->client->ps.origin );
 	VectorClear( player->client->ps.velocity );
-	VectorCopy( tr.endpos, player->r.currentOrigin );
+	VectorCopy( end, player->r.currentOrigin );
 	BG_PlayerStateToEntityState( &player->client->ps, &player->s, qfalse );
 	trap_LinkEntity( player );
 }
