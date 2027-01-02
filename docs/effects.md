@@ -89,14 +89,18 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - The stock puff pictures (`smk_p_*_wht_*`), middle half: alpha 0.82 to 0.90 (`top`) and 0.58 to 0.65 (`none`), grey 0.48 to 0.57. The grid takes 0.6 of a particle's alpha.
 - The grenade's effect (`grenadesmoke_generic.efx`): embers (no `useAlpha`), one sound and six `FxRunner`s whose 62 alpha blended particles are the puffs. The largest grow to 400 units and live 20 s.
 
-### Later: smoke that fills the space
+## Smoke that fills the space
 
-Noted for later, not built. Counter-Strike 2's smoke is the model: a grid of small cubes that spreads through the open space, so walls shape it and it flows through doorways, with billows that shade each other. Here the grid only shades the sprites, and neither it nor they know about walls.
+`g_smokeFill 1` on the server makes the cloud of a smoke grenade take up the open space around it, like the smoke of Counter-Strike 2: walls shape it, it flows through doorways and along corridors, and its billows shade each other. It is off by default, retail has nothing like it, and it changes what the smoke hides, so the setting travels in the server info and is the same for everyone in a match.
 
-- Shape: flood the grid outward from the grenade, stopped by the map's collision.
-- The server (for what bots and players can see) and each client would run the same fill on the same map from the grenade's position, which is already sent. That should need no protocol change, which is untested. Holes made by bullets and blasts, and moving doors, would need more.
-- Look: ray march the cubes with finer noise than the first attempt had.
-- It changes where smoke blocks sight compared with retail, so it would be a server setting, off by default, the same for everyone in a match.
+- The shape is `qcommon/bg_smokefill.c` (`tests/test_smoke_fill.c`): a grid of 24 unit cubes, filled from the grenade's cube outward, a cube at a time and nearest first, height counting 1.8 times. A step between two cubes needs a free line against the map's solid brushes. It stops at 900 cubes, a dome of about 220 radius in the open; a small room holds fewer. It spreads over 3.5 s, thins from 26 s and is gone at 34 s.
+- The shape needs no network message: each client runs the fill itself from the grenade's position, which the effect event already carries, on the map it has loaded. A game module could run the same function.
+- The client takes the place of the effect's alpha blended puffs with it; embers and sound stay. A ninth fill replaces the oldest.
+- The renderer marches a ray through the cubes at half the view's size (`renderergl2/tr_smoke.c`), cuts billows out of them with tiling noise (`SmokeNoise_Build`) and shades each step by the smoke between it and the sun. Billows are only cut inwards, so the cloud stays in the open cubes; the smoothing between cubes can reach up to half a cube into a thinner wall.
+- Needs what the lit smoke needs (OpenGL 3.0 and so on); otherwise the stock puffs are drawn.
+- Bullets open it. When a bullet's way crosses the box of a cloud the server sends `EV_SMOKE_SHOT` with its two ends, and each client clears the cubes whose middle is within 20 units of it (`BG_SmokeFillShoot`). They fill again after 1.5 s, over 0.8 s. Players' weapons, turrets and vehicle guns count.
+- `cg_smokeFillDebug` (cheat protected) draws the outside of the cubes that hold smoke: 1 over the smoke, 2 without the smoke, 0 off.
+- Not done: holes from blasts; a player who joins or first comes in range after the grenade went off does not see the cloud, as with the stock effect; moving doors and other brush models do not stop it; bots see through it as they do the stock one; no shadow from buildings, no light from lamps.
 
 ## Marks
 

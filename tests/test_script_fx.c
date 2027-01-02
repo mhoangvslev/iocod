@@ -10,6 +10,12 @@ static char models[8][MAX_QPATH];
 static int modelCount;
 static char serverCommand[MAX_STRING_CHARS];
 static int serverCommands;
+static int smokeFill;
+level_locals_t level;
+
+int trap_Cvar_VariableIntegerValue(const char *name) {
+	return !strcmp(name, "g_smokeFill") ? smokeFill : 0;
+}
 
 int G_ModelIndex(char *name) {
 	Q_strncpyz(models[++modelCount], name, MAX_QPATH);
@@ -189,5 +195,34 @@ int main(void) {
 
 	G_FxReset();
 	CHECK(G_FxRegister("fx/b.efx") == 1);
+
+	// bullets through smoke that fills the space are passed on to the clients
+	{
+		const vec3_t from = { 0, -600, 12 }, to = { 0, 600, 12 }, wide = { 900, 600, 12 };
+		const vec3_t ground = { 0, 0, 0 };
+		int smoke = G_FxRegister("fx/explosions/grenadesmoke_generic.efx");
+
+		level.time = 1000;
+		G_FxPlay(smoke, ground, NULL);					// g_smokeFill off
+		events = 0;
+		G_SmokeShot(from, to);
+		CHECK(events == 0);
+
+		smokeFill = 1;
+		G_FxPlay(smoke, ground, NULL);
+		events = 0;
+		G_SmokeShot(wide, wide);
+		CHECK(events == 0);
+		G_SmokeShot(from, to);
+		CHECK(events == 1);
+		CHECK(event.s.eType == ET_EVENTS + EV_SMOKE_SHOT);
+		CHECK(event.s.pos.trBase[1] == -600 && event.s.origin2[1] == 600);
+		CHECK(event.r.svFlags & SVF_BROADCAST);
+
+		level.time += 60000;							// it is long gone
+		G_SmokeShot(from, to);
+		CHECK(events == 1);
+		G_FxReset();
+	}
 	return TEST_RESULT();
 }

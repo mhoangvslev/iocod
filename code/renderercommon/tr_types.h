@@ -78,6 +78,18 @@ typedef struct {
 	float		rotation;	// degrees
 } smokeBlob_t;
 
+// a cloud that is a grid of cubes, each thick or thin
+#define SMOKE_VOLUME_XY		32
+#define SMOKE_VOLUME_Z		16
+#define SMOKE_VOLUME_VOXELS	( SMOKE_VOLUME_XY * SMOKE_VOLUME_XY * SMOKE_VOLUME_Z )
+
+typedef struct {
+	vec3_t		mins;
+	float		cellSize;
+	const byte	*density;	// SMOKE_VOLUME_VOXELS of them, x runs fastest
+	int			cubes;		// for debugging: 1 draws the cubes that hold smoke over it, 2 only them
+} smokeVolume_t;
+
 typedef struct poly_s {
 	qhandle_t			hShader;
 	int					numVerts;

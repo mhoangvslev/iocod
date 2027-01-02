@@ -735,6 +735,8 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
         trap_LinkEntity( passed[ --numPassed ] );
     }
 #ifdef STANDALONE
+    /* as far as the bullet got, whatever it passed through */
+    G_SmokeShot( muzzle, last );
     if ( hit && inflictor == attacker ) {
         G_BulletEvent( attacker, muzzle, last, wd->weaponClass, flesh );
     }

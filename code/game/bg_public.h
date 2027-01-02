@@ -514,6 +514,8 @@ typedef enum {
 	EV_RELOAD_END,
 	EV_MELEE,
 
+	EV_SMOKE_SHOT,			// a bullet through smoke that fills the space, to origin2
+
 } entity_event_t;
 
 

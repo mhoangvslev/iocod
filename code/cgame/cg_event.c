@@ -744,6 +744,11 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	}
 
 #ifdef STANDALONE
+	case EV_SMOKE_SHOT:
+		DEBUGNAME("EV_SMOKE_SHOT");
+		CG_SmokeShot( es->pos.trBase, es->origin2 );
+		break;
+
 	case EV_PLAY_FX:
 		DEBUGNAME("EV_PLAY_FX");
 		CG_PlayFx( es->eventParm, position, es->origin2 );

@@ -34,6 +34,7 @@ int			r_numpolys;
 int			r_firstScenePoly;
 
 static int	r_numsmoke, r_firstSceneSmoke;
+static int	r_numvolumes, r_firstSceneVolume;
 
 int			r_numpolyverts;
 
@@ -59,6 +60,8 @@ void R_InitNextFrame( void ) {
 	r_firstScenePoly = 0;
 	r_numsmoke = 0;
 	r_firstSceneSmoke = 0;
+	r_numvolumes = 0;
+	r_firstSceneVolume = 0;
 
 	r_numpolyverts = 0;
 }
@@ -75,6 +78,7 @@ void RE_ClearScene( void ) {
 	r_firstSceneEntity = r_numentities;
 	r_firstScenePoly = r_numpolys;
 	r_firstSceneSmoke = r_numsmoke;
+	r_firstSceneVolume = r_numvolumes;
 }
 
 /*
@@ -223,6 +227,17 @@ qboolean RE_AddSmokeToScene( const smokeBlob_t *blob ) {
 		return qfalse;
 	}
 	backEndData->smoke[r_numsmoke++] = *blob;
+	return qtrue;
+}
+
+qboolean RE_AddSmokeVolumeToScene( const smokeVolume_t *volume ) {
+	if ( !tr.registered || !R_SmokeSupported() || r_numvolumes >= MAX_SMOKE_CLOUDS ) {
+		return qfalse;
+	}
+	Com_Memcpy( backEndData->smokeDensity[r_numvolumes], volume->density, SMOKE_VOLUME_VOXELS );
+	backEndData->smokeVolumes[r_numvolumes] = *volume;
+	backEndData->smokeVolumes[r_numvolumes].density = backEndData->smokeDensity[r_numvolumes];
+	r_numvolumes++;
 	return qtrue;
 }
 
@@ -448,6 +463,8 @@ void RE_BeginScene(const refdef_t *fd)
 
 	tr.refdef.numSmoke = r_numsmoke - r_firstSceneSmoke;
 	tr.refdef.smoke = &backEndData->smoke[r_firstSceneSmoke];
+	tr.refdef.numSmokeVolumes = r_numvolumes - r_firstSceneVolume;
+	tr.refdef.smokeVolumes = &backEndData->smokeVolumes[r_firstSceneVolume];
 
 	tr.refdef.num_pshadows = 0;
 	tr.refdef.pshadows = &backEndData->pshadows[0];
@@ -476,6 +493,7 @@ void RE_EndScene(void)
 	r_firstSceneDrawSurf = tr.refdef.numDrawSurfs;
 	r_firstSceneEntity = r_numentities;
 	r_firstSceneDlight = r_numdlights;
+	r_firstSceneVolume = r_numvolumes;
 	r_firstSceneSmoke = r_numsmoke;
 	r_firstScenePoly = r_numpolys;
 }

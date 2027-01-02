@@ -74,6 +74,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
         ${SOURCE_DIR}/client/cl_flash.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
+        ${SOURCE_DIR}/qcommon/bg_smokefill.c
         ${SOURCE_DIR}/client/cl_weapon_cod1.c
         ${SOURCE_DIR}/client/cl_reloadsound.c
         ${SOURCE_DIR}/client/cl_soundalias.c

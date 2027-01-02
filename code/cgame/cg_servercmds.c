@@ -283,6 +283,7 @@ void CG_ParseServerinfo( void ) {
 
 	info = CG_ConfigString( CS_SERVERINFO );
 	cgs.northYaw = atof( Info_ValueForKey( info, "g_northYaw" ) );
+	cgs.smokeFill = atoi( Info_ValueForKey( info, "g_smokeFill" ) ) != 0;
 	cgs.gametype = atoi( Info_ValueForKey( info, "g_gametype" ) );
 	CG_SetGametypeCvar( cgs.gametype, cgs.localServer );
 	cgs.dmflags = atoi( Info_ValueForKey( info, "dmflags" ) );

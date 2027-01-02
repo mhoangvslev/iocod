@@ -25,7 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "tr_types.h"
 #include "../qcommon/xpose.h"
 
-#define	REF_API_VERSION		10
+#define	REF_API_VERSION		11
 
 //
 // these are the functions exported by the refresh module
@@ -103,6 +103,7 @@ typedef struct {
 
 	// false if this renderer cannot draw it
 	qboolean (*AddSmokeToScene)( const smokeBlob_t *blob );
+	qboolean (*AddSmokeVolumeToScene)( const smokeVolume_t *volume );
 
 	void (*TakeVideoFrame)( int h, int w, byte* captureBuffer, byte *encodeBuffer, qboolean motionJpeg );
 

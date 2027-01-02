@@ -1437,6 +1437,7 @@ char *eventnames[] = {
 	"EV_RELOAD_START",
 	"EV_RELOAD_END",
 	"EV_MELEE",
+	"EV_SMOKE_SHOT",
 };
 
 /*
