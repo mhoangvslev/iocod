@@ -26,6 +26,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #ifdef STANDALONE
+#include "../qcommon/bg_ammo_hud.h"
+#endif
+#ifdef STANDALONE
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_vehicle_seat.h"
 #endif
@@ -1541,7 +1544,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 #ifdef STANDALONE
 	// no ammo counter or stance icon from the Flak 88 or a vehicle's controls,
 	// as in the stock game
-	if ( ( ownerDraw == 5 || ownerDraw == 6 || ownerDraw == 20 ) && ( CG_OnVehicleGun()
+	if ( ( ownerDraw == 5 || ownerDraw == 6 || ownerDraw == 20 || ownerDraw == 83 ) && ( CG_OnVehicleGun()
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_DRIVER
 			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER ) ) {
 		return;
@@ -1565,17 +1568,27 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	switch ( ownerDraw ) {
 		case 5:
 		{
-			/* "clip | reserve": the counts come from the client's weapon code */
-			char num[16];
+			/* the counts come from the client's weapon code; y is the baseline */
+			hudState_t		hud;
+			ammoCounter_t	count;
 
-			trap_Cvar_VariableStringBuffer( "cg_weaponClip", num, sizeof( num ) );
-			if ( num[0] ) {
-				/* columns as the stock game places them in hud@ammocounterback */
-				CG_Text_Paint( x, y + h * 0.1f, scale, color, num, 0, 0, textStyle );
-				CG_Text_Paint( x + 28, y + h * 0.1f, scale, color, "|", 0, 0, textStyle );
-				trap_Cvar_VariableStringBuffer( "cg_weaponReserve", num, sizeof( num ) );
-				CG_Text_Paint( x + 44, y + h * 0.1f, scale, color, num, 0, 0, textStyle );
+			trap_GetHudState( &hud );
+			if ( !hud.hasAmmo ) {
+				return;
 			}
+			BG_AmmoCounter( hud.clipOnly, hud.clip, hud.reserve, &count );
+			// stock draws the counter in the 16 point font, not the small one
+			CG_UseNormalFont( qtrue );
+			if ( count.clip[0] ) {
+				CG_Text_Paint( BG_AmmoClipX( x, w ), y, scale, color, count.clip, 0, 0, textStyle );
+				CG_Text_Paint( BG_AmmoBarX( x, w, CG_Text_Width( "|", scale, 0 ) ), y,
+					scale, color, "|", 0, 0, textStyle );
+			}
+			if ( count.spare[0] ) {
+				CG_Text_Paint( BG_AmmoSpareX( x, w, CG_Text_Width( count.spare, scale, 0 ), count.clip[0] != 0 ),
+					y, scale, color, count.spare, 0, 0, textStyle );
+			}
+			CG_UseNormalFont( qfalse );
 			return;
 		}
 		case 6:
@@ -1795,6 +1808,12 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
   case 89: {
     int hp = cg.snap->ps.stats[STAT_HEALTH];
     float frac;
+#ifdef STANDALONE
+    hudState_t hud;
+
+    trap_GetHudState( &hud );
+    hp = hud.health;
+#endif
     if ( hp < 0 ) hp = 0;
     if ( hp > 100 ) hp = 100;
     frac = hp / 100.0f;
@@ -1843,13 +1862,18 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	    break;
 	  }
 
-  /* CG_PLAYER_WEAPON_MODE_ICON (83): fire mode icon — draw shader if available */
-  case 83:
-    if ( shader ) {
+  /* CG_PLAYER_WEAPON_MODE_ICON (83): the weapon file's modeIcon, named by the
+     client's weapon code */
+  case 83: {
+    hudState_t hud;
+
+    trap_GetHudState( &hud );
+    if ( hud.modeIcon[0] ) {
       trap_R_SetColor( color );
-      CG_DrawPic( x, y, w, h, shader );
+      CG_DrawPic( x, y, w, h, trap_R_RegisterShaderNoMip( hud.modeIcon ) );
       trap_R_SetColor( NULL );
     }
+  }
     break;
 
   /* CoD1 ownerdraw 20 collides with Q3 CG_PLAYER_SCORE; keep Q3 handler above. */

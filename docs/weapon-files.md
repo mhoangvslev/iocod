@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 237 parsed, 229 used.
+Totals: 293 attributes, 237 parsed, 230 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -128,7 +128,7 @@ Totals: 293 attributes, 237 parsed, 229 used.
 | `pickupModel` |  |  | game, client |
 | `attachModel` |  |  | game, client |
 | `hudIcon` | yes | yes | game, client |
-| `modeIcon` | yes |  | game, client |
+| `modeIcon` | yes | yes | game, client |
 | `ammoIcon` | yes | yes | game, client |
 | `startAmmo` | yes | yes | game, client |
 | `ammoName` | yes |  | game, client |
@@ -314,7 +314,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | Attributes | Stock behaviour |
 |---|---|
 | `viewFlashEffect`, `worldFlashEffect` | Muzzle flash in the view and in the world. |
-| `modeName`, `modeIcon` | The fire mode's name and icon on the HUD (the switch itself is ported, see `weapons-and-damage.md`). |
+| `modeName` | The fire mode's name on the HUD (the switch and the icon are ported, see `weapons-and-damage.md`). |
 | `shellEjectEffect` | Played at `tag_brass` on each shot. |
 | `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
