@@ -775,6 +775,59 @@ void SendPendingPredictableEvents( playerState_t *ps ) {
 	}
 }
 
+#ifdef STANDALONE
+/* CoD1 activate: the nearest usable entity the player faces.
+ * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
+ * Uses proximity box (128 units) + view angle check (dot >= 0.76),
+ * NOT a line-of-sight raycast. */
+static gentity_t *G_ActivateTarget( gentity_t *ent ) {
+	gclient_t	*client = ent->client;
+	vec3_t		forward, eyeOrg;
+	gentity_t	*best = NULL;
+	float		bestDist = 128.0f;
+	int			i;
+
+	AngleVectors( client->ps.viewangles, forward, NULL, NULL );
+	VectorCopy( client->ps.origin, eyeOrg );
+	eyeOrg[2] += client->ps.viewheight;
+
+	/* Find nearest usable entity within 128 units + facing check */
+	for ( i = 0; i < level.num_entities; i++ ) {
+		gentity_t *check = &g_entities[i];
+		vec3_t     delta, dir;
+		float      dist, dot;
+
+		if ( !check->inuse || !check->use ) continue;
+		if ( check == ent ) continue;
+		// walked into, not used
+		if ( check->touch == Touch_Multi ) continue;
+
+		VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
+		// a machine gun is aimed at by its receiver, and from behind
+		if ( BG_IsTurret( &check->s ) ) {
+			vec3_t	aimPoint;
+
+			if ( !G_TurretCanUse( check, ent, aimPoint ) ) continue;
+			VectorSubtract( aimPoint, eyeOrg, delta );
+		}
+		dist = VectorLength( delta );
+		if ( dist > 128.0f || dist < 1.0f ) continue;
+
+		VectorCopy( delta, dir );
+		VectorNormalize( dir );
+		dot = DotProduct( forward, dir );
+		if ( dot < 0.76f ) continue; /* must be roughly facing it */
+
+		if ( dist < bestDist ) {
+			bestDist = dist;
+			best = check;
+		}
+	}
+
+	return best;
+}
+#endif
+
 /*
 ==============
 ClientThink
@@ -1095,54 +1148,19 @@ void ClientThink_real( gentity_t *ent ) {
 		}
 	}
 
-	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
-	     client->ps.pm_type == PM_NORMAL ) {
-		vec3_t		forward, eyeOrg;
-		gentity_t	*best = NULL;
-		float		bestDist = 128.0f;
-		int			i;
+	{
+		gentity_t	*target = client->ps.pm_type == PM_NORMAL &&
+			!( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) &&
+			!BG_TurretEntity( &client->ps ) ? G_ActivateTarget( ent ) : NULL;
 
-		AngleVectors( client->ps.viewangles, forward, NULL, NULL );
-		VectorCopy( client->ps.origin, eyeOrg );
-		eyeOrg[2] += client->ps.viewheight;
-
-		/* Find nearest usable entity within 128 units + facing check */
-		for ( i = 0; i < level.num_entities; i++ ) {
-			gentity_t *check = &g_entities[i];
-			vec3_t     delta, dir;
-			float      dist, dot;
-
-			if ( !check->inuse || !check->use ) continue;
-			if ( check == ent ) continue;
-			// walked into, not used
-			if ( check->touch == Touch_Multi ) continue;
-
-			VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
-			// a machine gun is aimed at by its receiver, and from behind
-			if ( BG_IsTurret( &check->s ) ) {
-				vec3_t	aimPoint;
-
-				if ( !G_TurretCanUse( check, ent, aimPoint ) ) continue;
-				VectorSubtract( aimPoint, eyeOrg, delta );
+		G_UpdatePickupHint( ent, target );
+		if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
+		     client->ps.pm_type == PM_NORMAL ) {
+			if ( target ) {
+				target->use( target, ent, ent );
 			}
-			dist = VectorLength( delta );
-			if ( dist > 128.0f || dist < 1.0f ) continue;
-
-			VectorCopy( delta, dir );
-			VectorNormalize( dir );
-			dot = DotProduct( forward, dir );
-			if ( dot < 0.76f ) continue; /* must be roughly facing it */
-
-			if ( dist < bestDist ) {
-				bestDist = dist;
-				best = check;
-			}
+			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
 		}
-
-		if ( best ) {
-			best->use( best, ent, ent );
-		}
-		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
 	}
 #endif
 

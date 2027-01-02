@@ -413,6 +413,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* HUD */
     else if ( !Q_stricmp( key, "hudIcon"             ) ) WFSTR( hudIcon            );
     else if ( !Q_stricmp( key, "ammoIcon"            ) ) WFSTR( ammoIcon           );
+    else if ( !Q_stricmp( key, "wideListIcon"        ) ) WFINT( wideListIcon       );
     else if ( !Q_stricmp( key, "modeIcon"            ) ) WFSTR( modeIcon           );
 
     /* Effects */

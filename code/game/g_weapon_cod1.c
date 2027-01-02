@@ -207,6 +207,72 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     G_WeaponTaken( ent );
 }
 
+/* What the weapon the player is looking at offers, as a "hint" server command
+ * for cgame: <icon> <wide> <message>, or nothing */
+static void G_PickupHintCommand( gentity_t *ent, gentity_t *other, char *out, int size )
+{
+    gclient_t      *client = other->client;
+    const char     *held[COD1_WEAPON_SLOT_NUM];
+    const char     *weapName;
+    weaponDef_t     wd, cur;
+    char            message[256];
+    pickupHint_t    hint;
+    int             i, slot, at = 0;
+
+    Q_strncpyz( out, "hint", size );
+    if ( ent->touch != Touch_WeaponCod1 || ( ( ent->flags & FL_DROPPED_ITEM ) &&
+         other->s.number == ent->r.ownerNum &&
+         level.time - ent->timestamp < DROPPED_WEAPON_GRAB ) ) {
+        return;
+    }
+    weapName = WeaponNameFromClass( ent->classname );
+    Com_Memset( &wd, 0, sizeof( wd ) );
+    if ( !BG_ParseWeaponDef( weapName, &wd ) ) {
+        return;
+    }
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        held[i] = G_SlotHoldsWeapon( client->weaponSlots[i].name, weapName )
+            ? weapName : client->weaponSlots[i].name;
+    }
+    slot = G_WeaponSlotNumber( wd.weaponSlot );
+    if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM || slot == 1 ) {
+        slot = 0;
+    }
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM && held[i] != weapName; i++ ) {
+    }
+    hint = G_PickupHint( held, COD1_WEAPON_SLOT_NUM, client->currentWeaponSlot, slot, weapName,
+        i < COD1_WEAPON_SLOT_NUM &&
+        ( wd.clipOnly ? client->weaponSlots[i].clipAmmo < wd.clipSize
+                      : client->weaponSlots[i].reserveAmmo < wd.maxAmmo ), &at );
+
+    if ( hint == HINT_NONE ) {
+        return;
+    }
+    Com_Memset( &cur, 0, sizeof( cur ) );
+    if ( hint == HINT_SWAP ) {
+        BG_ParseWeaponDef( client->weaponSlots[at].name, &cur );
+    }
+    G_HintMessage( message, sizeof( message ), hint, wd.displayName, cur.displayName );
+    Com_sprintf( out, size, "hint \"%s\" %d \"%s\"",
+        hint == HINT_AMMO && wd.ammoIcon[0] ? wd.ammoIcon : wd.hudIcon,
+        hint != HINT_AMMO && wd.wideListIcon, message );
+}
+
+/* Tell the player's cgame when what they are looking at changes */
+void G_UpdatePickupHint( gentity_t *player, gentity_t *target )
+{
+    char command[MAX_STRING_CHARS];
+
+    Q_strncpyz( command, "hint", sizeof( command ) );
+    if ( target ) {
+        G_PickupHintCommand( target, player, command, sizeof( command ) );
+    }
+    if ( strcmp( command, player->client->pickupHint ) ) {
+        Q_strncpyz( player->client->pickupHint, command, sizeof( player->client->pickupHint ) );
+        trap_SendServerCommand( player->s.number, command );
+    }
+}
+
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
 {
     G_PickupWeapon( ent, other, qfalse );

@@ -51,7 +51,43 @@ static void PicksTheNextWeapon( void ) {
 	CHECK( G_NextWeaponSlot( empty, none, 7 ) == -1 );
 }
 
+// what looking at a weapon on the ground offers
+static void Hints( void ) {
+	const char	*held[7] = { "mp40_mp", "", "colt_mp", "", "", "", "" };
+	int			other = -1;
+
+	// a free primary slot
+	CHECK( G_PickupHint( held, 7, 0, 0, "kar98k_mp", qtrue, &other ) == HINT_TAKE );
+	// both taken: the one in hand is swapped
+	held[1] = "bar_mp";
+	CHECK( G_PickupHint( held, 7, 1, 0, "kar98k_mp", qtrue, &other ) == HINT_SWAP );
+	CHECK( other == 1 );
+	// already carried: its ammo, if there is room for it
+	CHECK( G_PickupHint( held, 7, 0, 0, "bar_mp", qtrue, &other ) == HINT_AMMO );
+	CHECK( G_PickupHint( held, 7, 0, 0, "bar_mp", qfalse, &other ) == HINT_NONE );
+	// neither primary in hand: nothing to swap it for
+	CHECK( G_PickupHint( held, 7, 2, 0, "kar98k_mp", qtrue, &other ) == HINT_NONE );
+}
+
+// the client reads every % of a server command as ".", so the places for the
+// names are written as the localized strings' &&1
+static void HintMessages( void ) {
+	char	out[256];
+
+	G_HintMessage( out, sizeof( out ), HINT_TAKE, "WEAPON_MP40", "" );
+	CHECK( !strchr( out, '%' ) );
+	CHECK( !strcmp( out, "Hold USE [{+activate}] to pick up the &&1\x15WEAPON_MP40" ) );
+	G_HintMessage( out, sizeof( out ), HINT_SWAP, "WEAPON_MP40", "WEAPON_BAR" );
+	CHECK( !strchr( out, '%' ) );
+	CHECK( !strcmp( out,
+		"Hold USE [{+activate}] to swap &&1 for &&2\x15WEAPON_BAR\x15WEAPON_MP40" ) );
+	G_HintMessage( out, sizeof( out ), HINT_AMMO, "WEAPON_MP40", "" );
+	CHECK( !strcmp( out, "Press USE [{+activate}] to pickup the &&1 ammo\x15WEAPON_MP40" ) );
+}
+
 int main( void ) {
+	HintMessages();
+	Hints();
 	PicksTheNextWeapon();
 	PicksUp();
 	Swaps();

@@ -48,6 +48,42 @@ pickup_t G_WeaponPickup( const char *const *held, int numSlots, const char *name
 	return used ? PICKUP_WEAPON : PICKUP_NONE;
 }
 
+pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, int slot,
+	const char *name, qboolean roomForAmmo, int *other ) {
+	qboolean	drop;
+	int			at;
+
+	if ( G_WeaponPickup( held, numSlots, name, qfalse, &at ) == PICKUP_AMMO ) {
+		return roomForAmmo ? HINT_AMMO : HINT_NONE;
+	}
+	at = G_PickupSlot( held, current, slot, &drop );
+	if ( at < 0 ) {
+		return HINT_NONE;
+	}
+	*other = at;
+	return drop ? HINT_SWAP : HINT_TAKE;
+}
+
+// the localized-string message of a hint; current is what a swap gives up
+void G_HintMessage( char *out, int size, pickupHint_t hint, const char *name,
+	const char *current ) {
+	out[0] = '\0';
+	switch ( hint ) {
+	case HINT_TAKE:
+		Com_sprintf( out, size, "Hold USE [{+activate}] to pick up the &&1\x15%s", name );
+		break;
+	case HINT_SWAP:
+		Com_sprintf( out, size, "Hold USE [{+activate}] to swap &&1 for &&2\x15%s\x15%s",
+			current, name );
+		break;
+	case HINT_AMMO:
+		Com_sprintf( out, size, "Press USE [{+activate}] to pickup the &&1 ammo\x15%s", name );
+		break;
+	default:
+		break;
+	}
+}
+
 // the first weapon with ammunition, else the first one, else -1
 int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
 	int i, any = -1;

@@ -342,6 +342,7 @@ struct gclient_s {
 	int		weaponTime;		/* msec until the weapon can fire again */
 	reload_t	reload;
 	int		reloadSlot;		/* the weapon slot being reloaded */
+	char	pickupHint[512];	/* the "hint" command last sent */
 	qboolean	weaponRaising;		/* a new weapon is not up yet */
 	float		deployFrac;		/* how far a machine gun is set down, 0 to 1 */
 	grenade_t	grenade;		/* the one in hand, if the pin is out */
@@ -637,6 +638,7 @@ void Weapon_HookThink (gentity_t *ent);
 //
 void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
+void G_UpdatePickupHint( gentity_t *player, gentity_t *target );
 float G_WeaponSpeedScale( gclient_t *client );
 void G_WeaponThink( gentity_t *ent, int msec );
 void Cmd_WeapAlt_f( gentity_t *ent );
