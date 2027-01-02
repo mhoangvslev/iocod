@@ -38,6 +38,12 @@ in-progress engine port rather than a finished drop-in replacement.
 This fork keeps ioquake3's CMake-based build system. The commands below assume
 the default standalone configuration.
 
+Third-party libraries are git submodules. Fetch them before the first build:
+
+```sh
+git submodule update --init
+```
+
 On Linux or other Unix-like systems, a typical build is:
 
 ```sh

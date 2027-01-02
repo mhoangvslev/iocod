@@ -631,6 +631,13 @@ qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t ou
 	return normal[2] > 0.7f && VectorLength( out ) < 20;
 }
 
+// as the stock client: a clip with a time in the weapon file is played to fit it
+float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps ) {
+	float frame = seconds > 0 ? elapsed / seconds * ( numFrames - 1 ) : elapsed * fps;
+
+	return Com_Clamp( 0, numFrames > 1 ? numFrames - 1 : 0, frame );
+}
+
 // a weapon has just come up: a trigger held through the raise counts as used
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld ) {

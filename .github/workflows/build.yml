@@ -22,6 +22,8 @@ jobs:
       version: ${{ steps.extract-version.outputs.result }}
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: CMake Configure
       id: extract-version
       run: |
@@ -37,6 +39,8 @@ jobs:
     needs: version
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Install Dependencies
       run: |
         sudo apt-get update
@@ -66,6 +70,8 @@ jobs:
     needs: version
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Compile
       run: |
         cmake -S . -B build -G "Visual Studio 17 2022"
@@ -94,6 +100,8 @@ jobs:
     needs: version
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Compile
       run: |
         cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -125,6 +133,8 @@ jobs:
   #   needs: version
   #   steps:
   #   - uses: actions/checkout@v4
+  #     with:
+  #       submodules: true
   #   - name: Import Code Signing Certificate
   #     if: github.ref_name == 'main' && !github.event.repository.fork
   #     run: |
@@ -182,6 +192,8 @@ jobs:
     needs: version
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Install emsdk
       uses: mymindstorm/setup-emsdk@v13
       with:
@@ -203,6 +215,8 @@ jobs:
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Install Dependencies
       run: |
         sudo apt-get update
@@ -220,6 +234,8 @@ jobs:
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Install Dependencies
       run: |
         sudo dpkg --add-architecture i386
@@ -236,6 +252,8 @@ jobs:
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Compile
       uses: vmactions/freebsd-vm@v1
       with:
@@ -251,6 +269,8 @@ jobs:
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Compile
       uses: vmactions/openbsd-vm@v1
       with:
@@ -271,6 +291,8 @@ jobs:
       is-release: ${{ steps.is-release-test.outputs.result }}
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     - name: Check Release Tag
       id: is-release-test
       run: |

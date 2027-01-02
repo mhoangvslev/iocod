@@ -48,7 +48,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "bg_character.h"
-#include "../thirdparty/gsc/include/gsc.h"
+#include "../thirdparty/libgsc/include/gsc.h"
 
 extern char *modNames[];
 

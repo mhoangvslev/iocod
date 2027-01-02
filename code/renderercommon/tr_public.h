@@ -110,7 +110,9 @@ typedef struct {
 	/* CoD1 xmodel CPU skinning: evaluate anim, re-skin verts, update tags */
 	void      (*UpdateXModelPose)( qhandle_t model, qhandle_t anim, float frame );
 	void      (*UpdateDObjPose) ( qhandle_t hand,  qhandle_t gun, qhandle_t anim, float frame,
-	                              qhandle_t overlay, float overlayFrame );
+	                              qhandle_t overlay, float overlayFrame , float fade );
+	// keeps the pose as last drawn, for UpdateDObjPose to fade from
+	void      (*HoldDObjPose) ( void );
 	void      (*UpdateXModelPoseBlend)( qhandle_t model,
 	                                     qhandle_t legsAnim, float legsFrame,
 	                                     qhandle_t torsoAnim, float torsoFrame,

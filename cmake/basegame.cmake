@@ -107,14 +107,14 @@ set(GAME_QVM_SOURCES ${SOURCE_DIR}/game/g_syscalls.asm)
 if(BUILD_STANDALONE)
     # GSC scripting sources — same set used by client.cmake for the client binary
     set(GAME_GSC_SOURCES
-        ${SOURCE_DIR}/thirdparty/gsc/visitor.c
-        ${SOURCE_DIR}/thirdparty/gsc/compiler.c
-        ${SOURCE_DIR}/thirdparty/gsc/traverse.c
-        ${SOURCE_DIR}/thirdparty/gsc/parse.c
-        ${SOURCE_DIR}/thirdparty/gsc/vm.c
-        ${SOURCE_DIR}/thirdparty/gsc/precedence.c
-        ${SOURCE_DIR}/thirdparty/gsc/library.c
-        ${SOURCE_DIR}/thirdparty/gsc/main.c
+        ${SOURCE_DIR}/thirdparty/libgsc/visitor.c
+        ${SOURCE_DIR}/thirdparty/libgsc/compiler.c
+        ${SOURCE_DIR}/thirdparty/libgsc/traverse.c
+        ${SOURCE_DIR}/thirdparty/libgsc/parse.c
+        ${SOURCE_DIR}/thirdparty/libgsc/vm.c
+        ${SOURCE_DIR}/thirdparty/libgsc/precedence.c
+        ${SOURCE_DIR}/thirdparty/libgsc/library.c
+        ${SOURCE_DIR}/thirdparty/libgsc/main.c
     )
 
     list(APPEND GAME_SOURCES

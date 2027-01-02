@@ -6,11 +6,14 @@ if(NOT BUILD_CLIENT)
     return()
 endif()
 
-set(INTERNAL_CURL_DIR ${SOURCE_DIR}/thirdparty/curl-8.15.0)
+include(utils/submodule)
+
+set(INTERNAL_CURL_DIR ${SOURCE_DIR}/thirdparty/curl)
 
 find_package(CURL QUIET)
 
 if(NOT CURL_FOUND)
+    require_submodule(${INTERNAL_CURL_DIR}/include)
     set(CURL_DEFINITIONS USE_INTERNAL_CURL_HEADERS)
     set(CURL_INCLUDE_DIRS ${INTERNAL_CURL_DIR}/include)
 endif()
