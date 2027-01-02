@@ -57,6 +57,7 @@ cvar_t  *r_displayRefresh;
 cvar_t	*r_detailTextures;
 
 cvar_t	*r_znear;
+cvar_t	*r_znear_depthhack;
 cvar_t	*r_zproj;
 cvar_t	*r_stereoSeparation;
 
@@ -74,6 +75,7 @@ cvar_t	*r_inGameVideo;
 cvar_t	*r_fastsky;
 cvar_t	*r_drawSun;
 cvar_t	*r_sunEffects;
+cvar_t	*r_modelLighting;
 cvar_t	*r_dynamiclight;
 cvar_t	*r_dlightBacks;
 
@@ -1374,6 +1376,8 @@ void R_Register( void )
 	r_flares = ri.Cvar_Get ("r_flares", "0", CVAR_ARCHIVE );
 	r_znear = ri.Cvar_Get( "r_znear", "4", CVAR_CHEAT );
 	ri.Cvar_CheckRange( r_znear, 0.001f, 200, qfalse );
+	r_znear_depthhack = ri.Cvar_Get( "r_znear_depthhack", "0.1", CVAR_CHEAT );	// the stock game's
+	ri.Cvar_CheckRange( r_znear_depthhack, 0.001f, 200, qfalse );
 	r_zproj = ri.Cvar_Get( "r_zproj", "64", CVAR_ARCHIVE );
 	r_stereoSeparation = ri.Cvar_Get( "r_stereoSeparation", "64", CVAR_ARCHIVE );
 	r_ignoreGLErrors = ri.Cvar_Get( "r_ignoreGLErrors", "1", CVAR_ARCHIVE );
@@ -1381,6 +1385,7 @@ void R_Register( void )
 	r_inGameVideo = ri.Cvar_Get( "r_inGameVideo", "1", CVAR_ARCHIVE );
 	r_drawSun = ri.Cvar_Get( "r_drawSun", "0", CVAR_ARCHIVE );
 	r_sunEffects = ri.Cvar_Get( "r_sunEffects", "1", CVAR_ARCHIVE );
+	r_modelLighting = ri.Cvar_Get( "r_modelLighting", "1", CVAR_ARCHIVE );
 	r_dynamiclight = ri.Cvar_Get( "r_dynamiclight", "1", CVAR_ARCHIVE );
 	r_dlightBacks = ri.Cvar_Get( "r_dlightBacks", "1", CVAR_ARCHIVE );
 	r_finish = ri.Cvar_Get ("r_finish", "0", CVAR_ARCHIVE);
@@ -1743,7 +1748,8 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		extern int       R_XAnimFramerate  ( qhandle_t h );
 		extern void      R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame );
 		extern void      R_UpdateDObjPose  ( qhandle_t hand, qhandle_t gun, qhandle_t anim, float frame,
-		                                    qhandle_t overlay, float overlayFrame );
+		                                    qhandle_t overlay, float overlayFrame, float fade );
+		extern void      R_HoldDObjPose    ( void );
 		extern void      R_UpdateXModelPoseBlend( qhandle_t model,
 		                                           qhandle_t legsAnim, float legsFrame,
 		                                           qhandle_t torsoAnim, float torsoFrame,
@@ -1759,6 +1765,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		re.XAnimFramerate   = R_XAnimFramerate;
 		re.UpdateXModelPose = R_UpdateXModelPose;
 		re.UpdateDObjPose   = R_UpdateDObjPose;
+		re.HoldDObjPose     = R_HoldDObjPose;
 		re.UpdateXModelPoseBlend = R_UpdateXModelPoseBlend;
 		re.UpdateDObjPoseBlend = R_UpdateDObjPoseBlend;
 	}

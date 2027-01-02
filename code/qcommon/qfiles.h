@@ -531,7 +531,7 @@ typedef struct {
 #define COD1_LUMP_AABBTREES        16
 #define COD1_LUMP_CELLS            17  /* cod1_cell_t */
 #define COD1_LUMP_PORTALS          18  /* cod1_portal_t */
-/* 19 = unknown extra slot (retail CoD1 only) */
+#define COD1_LUMP_LIGHTINDICES     19  /* s16, per leaf; -1: sees sky */
 #define COD1_LUMP_BSPNODES         20  /* dnode_t (36 bytes) */
 #define COD1_LUMP_BSPLEAFS         21  /* cod1_dleaf_t (36 bytes) */
 #define COD1_LUMP_LEAFBRUSHES      22  /* s32 brush indices (4 bytes each) */
@@ -545,6 +545,8 @@ typedef struct {
 #define COD1_LUMP_MODELS           27  /* cod1_dmodel_t */
 #define COD1_LUMP_VISIBILITY       28
 #define COD1_LUMP_ENTITIES         29
+#define COD1_LUMP_LIGHTS           30  /* 72 bytes each, tr_modellight.h */
+#define COD1_LUMP_LIGHTCACHE       32  /* visibility from the model lighting grid */
 
 /*
  * CoD1 material entry - 72 bytes total, same as Q3 dshader_t.

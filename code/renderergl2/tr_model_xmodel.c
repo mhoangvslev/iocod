@@ -334,9 +334,8 @@ static qboolean XModel_LoadSurfs(
 			 * CoD1 substitutes the correct faction skin at runtime (e.g. @hand, @vsleeve_waffen).
 			 * We try "@hand" first as the base skin texture, falling back to "@default".
 			 *
-			 * Use LIGHTMAP_WHITEIMAGE so surfaces render fullbright (unlit) in the
-			 * NOWORLDMODEL pass — CGEN_IDENTITY_LIGHTING in GL2 does not apply
-			 * entity ambient, so the texture colour is preserved without over-brightening.
+			 * LIGHTMAP_BY_VERTEX: the texture is multiplied by the vertex colours that
+			 * R_LightEntityVertexes and R_ColorStaticModel write, white without a map.
 			 */
 			const char *matName = lod->matNames[matIdx];
 			const char *defAt   = strstr( matName, "@default" );
@@ -347,13 +346,13 @@ static qboolean XModel_LoadSurfs(
 					char altPath[MAX_QPATH];
 					Com_sprintf( altPath, sizeof(altPath), "skins/%.*s@hand",
 					             (int)(defAt - matName), matName );
-					sh = R_FindShader( altPath, LIGHTMAP_WHITEIMAGE, qtrue );
+					sh = R_FindShader( altPath, LIGHTMAP_BY_VERTEX, qtrue );
 					if ( sh->defaultShader ) sh = NULL;
 				}
 			if ( !sh ) {
 				char skinPath[MAX_QPATH];
 				Com_sprintf( skinPath, sizeof(skinPath), "skins/%s", matName );
-				sh = R_FindShader( skinPath, LIGHTMAP_WHITEIMAGE, qtrue );
+				sh = R_FindShader( skinPath, LIGHTMAP_BY_VERTEX, qtrue );
 			}
 			shaderIdx[0] = sh->defaultShader ? 0 : sh->index;
 		} else {

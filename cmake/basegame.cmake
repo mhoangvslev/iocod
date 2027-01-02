@@ -73,6 +73,7 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/g_scr_startup.c
     ${SOURCE_DIR}/game/g_ai.c
     ${SOURCE_DIR}/game/g_vehicle_def.c
+    ${SOURCE_DIR}/game/g_vehicle_hull.c
     ${SOURCE_DIR}/game/g_spawnpoint.c
     ${SOURCE_DIR}/game/g_weaponslot.c
     ${SOURCE_DIR}/game/g_arenas.c
@@ -103,14 +104,14 @@ set(GAME_QVM_SOURCES ${SOURCE_DIR}/game/g_syscalls.asm)
 if(BUILD_STANDALONE)
     # GSC scripting sources — same set used by client.cmake for the client binary
     set(GAME_GSC_SOURCES
-        ${SOURCE_DIR}/thirdparty/gsc/visitor.c
-        ${SOURCE_DIR}/thirdparty/gsc/compiler.c
-        ${SOURCE_DIR}/thirdparty/gsc/traverse.c
-        ${SOURCE_DIR}/thirdparty/gsc/parse.c
-        ${SOURCE_DIR}/thirdparty/gsc/vm.c
-        ${SOURCE_DIR}/thirdparty/gsc/precedence.c
-        ${SOURCE_DIR}/thirdparty/gsc/library.c
-        ${SOURCE_DIR}/thirdparty/gsc/main.c
+        ${SOURCE_DIR}/thirdparty/libgsc/visitor.c
+        ${SOURCE_DIR}/thirdparty/libgsc/compiler.c
+        ${SOURCE_DIR}/thirdparty/libgsc/traverse.c
+        ${SOURCE_DIR}/thirdparty/libgsc/parse.c
+        ${SOURCE_DIR}/thirdparty/libgsc/vm.c
+        ${SOURCE_DIR}/thirdparty/libgsc/precedence.c
+        ${SOURCE_DIR}/thirdparty/libgsc/library.c
+        ${SOURCE_DIR}/thirdparty/libgsc/main.c
     )
 
     list(APPEND GAME_SOURCES
@@ -125,6 +126,8 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/game/g_hitbox.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_gunsway_cod1.c
+        ${SOURCE_DIR}/qcommon/bg_kick_cod1.c
         ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/qcommon/xpose.c
         ${SOURCE_DIR}/qcommon/xmodel_file.c

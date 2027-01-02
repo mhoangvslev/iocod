@@ -48,6 +48,8 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 
+iocod_test(vehicle_hull ${SOURCE_DIR}/game/g_vehicle_hull.c)
+target_compile_definitions(test_vehicle_hull PRIVATE QAGAME)
 iocod_test(patch_surface)
 iocod_test(weapon_kick ${SOURCE_DIR}/qcommon/bg_kick_cod1.c ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_kick PRIVATE QAGAME)
@@ -79,7 +81,7 @@ iocod_test(default_cfg ${SOURCE_DIR}/qcommon/default_cfg.c)
 
 iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
-target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/gsc/include)
+target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/libgsc/include)
 iocod_test(impacts ${SOURCE_DIR}/qcommon/bg_impacts.c)
 iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c ${SOURCE_DIR}/qcommon/bg_impacts.c
 	${SOURCE_DIR}/game/g_sound.c)
@@ -117,7 +119,7 @@ iocod_test(sprint ${PMOVE_SOURCES})
 target_compile_definitions(test_sprint PRIVATE QAGAME)
 
 # The script VM builds on its own, without the engine sources the others need
-set(GSC_DIR ${SOURCE_DIR}/thirdparty/gsc)
+set(GSC_DIR ${SOURCE_DIR}/thirdparty/libgsc)
 iocod_test(script_number ${GSC_DIR}/visitor.c ${GSC_DIR}/compiler.c ${GSC_DIR}/traverse.c
     ${GSC_DIR}/parse.c ${GSC_DIR}/vm.c ${GSC_DIR}/precedence.c ${GSC_DIR}/library.c ${GSC_DIR}/main.c)
 target_include_directories(test_script_number PRIVATE ${GSC_DIR}/include)

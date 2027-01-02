@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "tr_types.h"
 
-#define	REF_API_VERSION		8
+#define	REF_API_VERSION		9
 
 //
 // these are the functions exported by the refresh module
@@ -110,7 +110,9 @@ typedef struct {
 	/* CoD1 xmodel CPU skinning: evaluate anim, re-skin verts, update tags */
 	void      (*UpdateXModelPose)( qhandle_t model, qhandle_t anim, float frame );
 	void      (*UpdateDObjPose) ( qhandle_t hand,  qhandle_t gun, qhandle_t anim, float frame,
-	                              qhandle_t overlay, float overlayFrame );
+	                              qhandle_t overlay, float overlayFrame , float fade );
+	// keeps the pose as last drawn, for UpdateDObjPose to fade from
+	void      (*HoldDObjPose) ( void );
 	void      (*UpdateXModelPoseBlend)( qhandle_t model,
 	                                     qhandle_t legsAnim, float legsFrame,
 	                                     qhandle_t torsoAnim, float torsoFrame,
@@ -171,6 +173,8 @@ typedef struct {
 	void	(*Cmd_ExecuteText) (int exec_when, const char *text);
 
 	byte	*(*CM_ClusterPVS)(int cluster);
+	void	(*CM_BoxTrace)( trace_t *results, const vec3_t start, const vec3_t end,
+				vec3_t mins, vec3_t maxs, clipHandle_t model, int brushmask, int capsule );
 
 	// visualization for debugging collision detection
 	void	(*CM_DrawDebugSurface)( void (*drawPoly)(int color, int numPoints, float *points) );

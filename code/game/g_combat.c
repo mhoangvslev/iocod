@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #include "g_scr.h"
 #include "g_hitloc.h"
+#include "g_respawn.h"
 
 
 /*
@@ -542,7 +543,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	self->enemy = attacker;
 
-	self->client->ps.persistant[PERS_KILLED]++;
+	G_EngineCountDeath( &self->client->ps.persistant[PERS_KILLED] );
 
 #ifdef STANDALONE
 	/* CoD1: drop current weapon on death */
