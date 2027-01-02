@@ -21,6 +21,12 @@ void trap_Trace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_
 		const vec3_t end, int passEntityNum, int contentMask ) {
 	(void)passEntityNum;
 	memset( tr, 0, sizeof( *tr ) );
+	if ( !mins && Distance( start, end ) > 1000 ) {
+		// what the gunner's crosshair is on: nothing, far off
+		tr->fraction = 1.0f;
+		VectorCopy( end, tr->endpos );
+		return;
+	}
 	if ( !mins ) {
 		// the look: a short ray that clip brushes stop
 		CHECK( contentMask & CONTENTS_PLAYERCLIP );
@@ -44,7 +50,7 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 }
 int G_ModelIndex( char *name ) { (void)name; return 7; }
 const xmBone_t *G_ModelBones( int modelindex, int *numBones ) {
-	static xmBone_t	bones[3];
+	static xmBone_t	bones[4];
 	int				i;
 
 	CHECK( modelindex == 7 );
@@ -60,13 +66,38 @@ const xmBone_t *G_ModelBones( int modelindex, int *numBones ) {
 	bones[1].lRot[0] = 0.98f;
 	bones[1].lRot[3] = -0.199f;
 	VectorSet( bones[2].lTrans, -64, 27, 11.5f );
-	*numBones = 3;
+	strcpy( bones[3].name, "tag_barrel" );
+	bones[3].parent = 1;
+	bones[3].lRot[0] = 1;
+	VectorSet( bones[3].lTrans, -30, 0, 70 );
+	*numBones = 4;
 	return bones;
 }
 void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int s, gentity_t *player ) {
 	(void)vehicle; (void)player;
 	Q_strncpyz( notified, name, sizeof( notified ) );
 	seat = s;
+}
+
+int G_SoundIndex( char *name ) { return !strcmp( name, "tank_turret_spin" ) ? 3 : 0; }
+static int	stopSounds;
+qboolean G_SoundCommand( char *command, int size, const char *alias, int entityNum,
+		const vec3_t origin ) {
+	(void)entityNum; (void)origin; (void)command; (void)size;
+	if ( !strcmp( alias, "tank_turret_stop" ) ) {
+		stopSounds++;
+	}
+	return qfalse;
+}
+void trap_SendServerCommand( int clientNum, const char *text ) { (void)clientNum; (void)text; }
+
+// server frames of 50 ms
+static void Run( gentity_t *gun, int msec ) {
+	for ( ; msec > 0; msec -= 50 ) {
+		level.previousTime = level.time;
+		level.time += 50;
+		gun->think( gun );
+	}
 }
 
 static gentity_t *Player( int num ) {
@@ -84,6 +115,8 @@ static gentity_t *Player( int num ) {
 	return ent;
 }
 
+static float	placedArc;	// the map entity's harc
+
 static gentity_t *Vehicle( int num, const char *type, int hull ) {
 	gentity_t	*ent = &g_entities[num];
 
@@ -93,7 +126,7 @@ static gentity_t *Vehicle( int num, const char *type, int hull ) {
 	// facing +y
 	VectorSet( ent->s.angles, 0, 90, 0 );
 	VectorSet( ent->r.currentOrigin, 100, 200, 8 );
-	G_InitVehicleGun( ent, type );
+	G_InitVehicleGun( ent, type, placedArc );
 	ent->hull = &g_entities[hull];
 	g_entities[hull].inuse = qtrue;
 	g_entities[hull].s.number = hull;
@@ -102,7 +135,8 @@ static gentity_t *Vehicle( int num, const char *type, int hull ) {
 
 static const char	gunDef[] = "VEHICLEFILE\\type\\artillery\\turretWeapon\\shell_mp"
 	"\\turretHorizSpanLeft\\180\\turretHorizSpanRight\\180\\turretVertSpanUp\\60"
-	"\\turretVertSpanDown\\10";
+	"\\turretVertSpanDown\\10\\turretRotRate\\20"
+	"\\turretSpinSnd\\tank_turret_spin\\turretStopSnd\\tank_turret_stop";
 static const char	tankDef[] = "VEHICLEFILE\\type\\tank\\turretWeapon\\shell_mp";
 
 int main( void ) {
@@ -158,5 +192,35 @@ int main( void ) {
 	}
 	CHECK( !BG_TurretEntity( &player->client->ps ) );
 	CHECK( G_VehicleGunAimedAt( other ) == gun );
+	// the gun comes round to the view at 20 degrees a second, and up
+	player = Player( 0 );
+	gun->s.angles2[YAW] = 0;
+	G_VehicleGunMount( gun, player );
+	VectorSet( player->client->ps.viewangles, -30, 180, 0 );	// 90 to its left
+	Run( gun, 1000 );
+	CHECK( fabs( gun->s.angles2[YAW] - 20 ) < 0.1f );
+	CHECK( fabs( gun->s.angles2[PITCH] + 20 ) < 0.1f );
+	CHECK( gun->s.loopSound == 3 && !stopSounds );
+	// the gunner goes round with it: 64 behind and 3 left of a gun facing 110
+	CHECK( fabs( player->client->ps.origin[0] - ( 100 + 64 * 0.3420f - 3 * 0.9397f ) ) < 0.1f );
+	CHECK( fabs( player->client->ps.origin[1] - ( 200 - 64 * 0.9397f - 3 * 0.3420f ) ) < 0.1f );
+	Run( gun, 4000 );
+	CHECK( fabs( gun->s.angles2[YAW] - 90 ) < 0.5f );
+	CHECK( fabs( gun->s.angles2[PITCH] + 30 ) < 0.5f );
+	CHECK( !gun->s.loopSound && stopSounds == 1 );
+	G_VehicleGunDismount( player );
+
+	// a map can hold a gun to an arc either side of how it is placed, while
+	// the gunner still looks where they like
+	placedArc = 30;
+	gun = Vehicle( 74, "gun_mp", 75 );
+	G_VehicleGunMount( gun, player );
+	VectorSet( player->client->ps.viewangles, 0, 180, 0 );		// 90 to its left
+	Run( gun, 5000 );
+	CHECK( fabs( gun->s.angles2[YAW] - 30 ) < 0.1f );
+	CHECK( !gun->s.loopSound );
+	VectorSet( player->client->ps.viewangles, 0, -45, 0 );		// 135 to its right
+	Run( gun, 5000 );
+	CHECK( fabs( gun->s.angles2[YAW] + 30 ) < 0.1f );
 	return TEST_RESULT();
 }
