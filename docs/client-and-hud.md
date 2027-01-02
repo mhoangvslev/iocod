@@ -1,5 +1,33 @@
 # Client, HUD, menus and sound
 
+## Shellshock
+
+A script's `shellshock(preset, seconds)` slows the player (times in the player state) and sends that player the server command `shock <preset>`. The client reads `scripts/<preset>.shock` (`cg_shock.c`) and, while the shock lasts:
+
+- **View:** sways on a smooth curve through random points, one every `viewKickPeriod`, up to `viewKickRadius` (a slope, so 0.05 is about 3 degrees), dying down over the last `viewKickFadeTime` seconds. Only what is drawn moves, not the aim.
+- **Blur:** the last frame is drawn over the new one, under the HUD, and the result is kept for the next. A frame is down to a hundredth after `screenBlendTime` seconds, shortened over the last `screenBlendFadeTime`. The shortening follows retail; how its engine turns the time into opacity was not read.
+- **Mouse:** slowed to `mouse_sensitivityscale`, coming back over the last `mouse_fadeTime` seconds.
+- **Sound:** `shellshock_loop` until `soundLoopEndDelay` from the end, then `shellshock_end`.
+- **Muffling:** each alias channel drops to `volume_<channel>`, over `soundFadeInTime`, and comes back over `soundFadeOutTime` starting `soundModEndDelay` from the end. It applies to sounds started during the shock and to loops, not to sounds already playing or to music.
+
+Retail behaviour was read from its client module, not run: the view sway, the mouse scale and the sound timing follow it. Retail's random points come from a table of its own, so the exact path differs.
+
+Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the preset for someone watching the player (they get `default_mp`).
+
+## Head icons
+
+Scripts set `self.headicon` (a shader from `precacheHeadIcon`) and `self.headiconteam` (`allies`, `axis` or `none`). The server keeps the precached names in configstrings (`CS_HEADICONS`, up to 31) and packs the player's icon and team into `entityState_t.generic1` (`bg_headicon.h`), which the CoD gametypes do not otherwise use. The client floats the icon over the player; a team's icon is shown to that team and to spectators.
+
+As retail, the icon is a sprite of radius 6.66 drawn 18 units above the player's `Bip01 Head` bone, so it follows crouching and lying down; without that bone it is 72 above the feet (from the retail cgame's code, not yet compared side by side). Not done: retail stacks the talk, voice chat and connection icons 16 units above a head icon, and iocod does not draw those.
+
+## Quick chat
+
+`mp_QuickMessage` (bound to V in `default_mp.cfg`) opens `ui_mp/wm_quickmessage.menu`, whose entries open the five `quick*` script menus. A pick goes to the script as a `menuresponse` naming the menu the entry is in. The script plays the voice line and calls `sayAll` or `sayTeam` with a string key; the chat line carries it after `\x15` and each client translates it (`g_scr_say.c`, `CG_TranslateChat`).
+
+Not done: `pingPlayer` (the sender does not flash on the compass), `mp_quickmap`, and retail's letting the mouse keep turning while the menu is up (`cl_bypassMouseInput`). How retail draws the menu and the chat line has not been compared.
+
+These menus have no `onESC` script and their footer says "Esc. Exit", so Escape closes a menu that has number keys and no `onESC`.
+
 ## Client (`code/client`)
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, ammo counts, and the hip fire reticle from the weapon file's `reticle*` keys.
   - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.

@@ -2875,6 +2875,9 @@ void CG_Draw2DOnly( stereoFrame_t stereoView ) {
 	if ( !cg.snap ) {
 		return;
 	}
+#ifdef STANDALONE
+	CG_ShockScreen();
+#endif
 	// CG_DrawActive showed the tournament scoreboard instead of the view
 	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
 		( cg.snap->ps.pm_flags & PMF_SCOREBOARD ) ) {
