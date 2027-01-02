@@ -50,7 +50,7 @@ A feature is done when everything retail reaches from the player's action is por
 | Plant, defuse, capture | part (effects and objective modes) | ? | ? | ? | ? | ? |
 | Drive or crew a vehicle | no | no | no | no | no | no |
 
-Who has each gap:
+Who has each gap. Before starting one, check this table; a gap has one owner, and **sounds of your own and others' movement and body belong to the asset survey, whatever the animation that goes with them**:
 
 | Gaps | Thread |
 |---|---|
@@ -59,7 +59,7 @@ Who has each gap:
 | Muzzle flashes of others, shell ejection, projectile trails, water and foliage effects, objective modes and their HUD | effects and objective modes |
 | Vehicles, all columns | vehicles |
 | Map machine guns | machine guns |
-| Movement and body sounds (jump, fall, water, foliage, gear, pain and death voice, body fall); kill message icons, damage direction, compass pointers, use and pickup hints | asset survey |
+| Movement and body sounds (ladder #157; jump, fall, water and gear #191; foliage, pain and death voice, body fall); shellshock (#162 to #165, #198); quick chat and head icons (#160, #166); kill message icons, damage direction, compass pointers, use and pickup hints | asset survey |
 
 ## Gaps nobody has in hand, most serious first
 
