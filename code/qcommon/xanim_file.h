@@ -30,6 +30,7 @@ typedef struct {
 	int				framerate;
 	int				flags;			// 0x01 loop, 0x02 delta
 	xaPartAnim_t	*parts;
+	float			distance;		// tag_origin travels, start to end
 } xaAnim_t;
 
 typedef void *( *xaAlloc_t )( int size );

@@ -170,6 +170,13 @@ static int AnimTime( const char *name ) {
 		anims[handle - 1].anim->framerate );
 }
 
+static float MoveSpeed( const char *name ) {
+	int				handle = HitAnim( name );
+	const xaAnim_t	*anim = handle ? anims[handle - 1].anim : NULL;
+
+	return anim ? BG_PlayerAnimSpeed( anim->distance, anim->numFrames, anim->framerate ) : 0.0f;
+}
+
 static void EvalAnim( int handle, float frame, xmBone_t *bones, int numBones ) {
 	if ( handle > 0 && handle <= numAnims && anims[handle - 1].anim ) {
 		XAnim_Eval( anims[handle - 1].anim, frame, bones, numBones );
@@ -204,6 +211,7 @@ void G_HitboxEvent( const gentity_t *ent, int event ) {
 
 void G_HitboxFrame( void ) {
 	playerAnimInput_t	in;
+	playerAnimPose_t	pose;
 	int					i;
 
 	if ( !animScriptRead ) {
@@ -243,6 +251,9 @@ void G_HitboxFrame( void ) {
 			BG_PlayerAnimAction( &animScript, &p->track, p->action, level.time );
 			p->action = PAA_NONE;
 		}
+		// every frame, as the animations move on whether or not anyone shoots
+		BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
+		BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
 	}
 }
 
@@ -261,6 +272,7 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 	int					legs, torso, i;
 
 	BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
+	BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
 	legs = AnimFrame( pose.legs, pose.legsStart, pose.legsLoop, &legsFrame );
 	torso = AnimFrame( pose.torso, pose.torsoStart, pose.torsoLoop, &torsoFrame );
 	XModel_PlayerPose( body->bones, body->numBones, EvalAnim, legs, legsFrame, torso, torsoFrame,

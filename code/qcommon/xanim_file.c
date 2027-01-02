@@ -107,6 +107,7 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	xaAnim_t	*anim;
 	byte		flip[32], simple[32];
 	int			i, version, numFrames, numParts, flags, framerate, flagBytes;
+	float		distance = 0.0f;
 
 	if ( !buf || len < 9 ) {
 		return NULL;
@@ -122,12 +123,15 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	}
 
 	if ( flags & 0x2 ) {
-		// the movement of tag_origin, which nothing uses yet
+		// the movement of tag_origin: only its length is used
 		xaRotTrack_t	rot;
 		xaTransTrack_t	trans;
 
 		ReadRotTrack( &r, numFrames, &rot, qfalse, qtrue, alloc );
 		ReadTransTrack( &r, numFrames, &trans, alloc );
+		if ( trans.numKeys > 1 ) {
+			distance = Distance( trans.trans[0], trans.trans[trans.numKeys - 1] );
+		}
 		FreeTracks( &rot, &trans, release );
 	}
 	if ( flags & 0x1 ) {
@@ -147,6 +151,7 @@ xaAnim_t *XAnim_Read( const byte *buf, int len, xaAlloc_t alloc, xaRelease_t rel
 	anim->numParts = numParts;
 	anim->framerate = framerate;
 	anim->flags = flags;
+	anim->distance = distance;
 	anim->parts = (xaPartAnim_t *)alloc( sizeof( *anim->parts ) * numParts );
 	memset( anim->parts, 0, sizeof( *anim->parts ) * numParts );
 	for ( i = 0; i < numParts; i++ ) {

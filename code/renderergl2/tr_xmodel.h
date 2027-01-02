@@ -171,5 +171,6 @@ int  R_XAnimNumFrames( qhandle_t animHandle );
 
 /* Return frames-per-second for the animation (30 if handle invalid). */
 int  R_XAnimFramerate( qhandle_t animHandle );
+float R_XAnimDistance( qhandle_t animHandle );
 
 #endif /* TR_LOCAL_H */

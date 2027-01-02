@@ -427,6 +427,7 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 	playerAnimState_t	now;
 	vec3_t				angles, forward, right;
 
+	track->speed = VectorLength( in->velocity );
 	VectorClear( angles );
 	angles[YAW] = in->yaw;
 	AngleVectors( angles, forward, right, NULL );
@@ -605,6 +606,53 @@ int BG_PlayerStanceFlags( int pmFlags, int buttons ) {
 }
 
 #endif // STANDALONE
+
+float BG_PlayerAnimSpeed( float distance, int numFrames, int frameRate ) {
+	int length = numFrames > 1 && frameRate > 0 ? ( numFrames - 1 ) * 1000 / frameRate : 0;
+
+	return length ? (float)( (int)distance * 1000 / length ) : 0.0f;
+}
+
+// the constants both retail game and cgame modules use
+float BG_PlayerAnimRate( float speed, float animSpeed ) {
+	float rate, most;
+
+	if ( animSpeed <= 0.0f ) {
+		return 1.0f;
+	}
+	rate = speed / animSpeed;
+	if ( rate < 0.1f ) {
+		return 0.1f;
+	}
+	if ( animSpeed > 150.0f ) {
+		most = 2.0f;
+	} else if ( animSpeed < 20.0f ) {
+		most = 3.0f;
+	} else {
+		most = 3.0f - ( animSpeed - 20.0f ) / 130.0f;
+	}
+	return rate > most ? most : rate;
+}
+
+void BG_PlayerAnimPace( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
+		float (*moveSpeed)( const char *name ) ) {
+	int dt = time - track->paceTime;
+
+	// not seen for a while: as if the animations had run all along
+	if ( !track->paceTime || dt < 0 || dt > 1000 ) {
+		track->legsClock = track->torsoClock = time;
+		dt = 0;
+	}
+	track->paceTime = time;
+	if ( pose->legsLoop ) {
+		track->legsClock += dt * BG_PlayerAnimRate( track->speed, moveSpeed( pose->legs ) );
+		pose->legsStart = time - (int)( track->legsClock + 0.5 );
+	}
+	if ( pose->torsoLoop ) {
+		track->torsoClock += dt * BG_PlayerAnimRate( track->speed, moveSpeed( pose->torso ) );
+		pose->torsoStart = time - (int)( track->torsoClock + 0.5 );
+	}
+}
 
 int BG_PlayerAnimLength( int numFrames, int frameRate ) {
 	// a single frame is a pose, with no length of its own
