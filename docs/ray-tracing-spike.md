@@ -69,7 +69,7 @@ game's own menu file has none.
 |---|---|---|
 | `r_rayTracing` | 0 | on or off |
 | `r_rtHour` | -1 | time of day, 0 to 24; -1 keeps the map's own sun and sky |
-| `r_rtExposure` | 0.3 | brightness; 1 is the viewer's, about twice as light as the game |
+| `r_rtExposure` | 0.15 | brightness; 0.15 is close to the game's own, 1 is the viewer's |
 | `r_rtSamples` | 2 | rays per pixel and frame |
 | `r_rtScale` | 1 | traced resolution, 0.25 to 1 (needs `vid_restart`) |
 
@@ -77,7 +77,7 @@ It needs a card with Vulkan ray queries; without one, or without Vulkan, the con
 the game draws as usual. Building without the Vulkan headers submodule leaves it out.
 
 Measured on Linux with a GeForce RTX 5070 Ti, `mp_carentan` at 1920x1080, with the machine busy:
-200 to 300 fps off, 66 to 85 standing and 48 to 70 walking on, 137 with `r_rtScale 0.5`. Reading the
+200 to 300 fps off, 66 to 85 standing and 48 to 70 walking on (40 to 75 in a busier run), 137 with `r_rtScale 0.5`. Reading the
 picture back through uncached memory had held it to 14 fps. Sharing the image between Vulkan and
 OpenGL would avoid the copy altogether.
 
@@ -87,6 +87,7 @@ Known gaps in the game:
 - The picture is grainy while the view moves: there is no denoiser.
 - No material maps (Laigter) yet, and no fog.
 - Thin wires are fainter.
+- At night trees and bushes glow against the sky, and a wall beside a lamp can turn bright orange.
 
 ## Run it
 On Linux one command builds the viewer and Laigter, exports the map the first time and opens it.

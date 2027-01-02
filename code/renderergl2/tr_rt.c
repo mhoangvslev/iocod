@@ -56,8 +56,8 @@ void R_RT_Register( void ) {
 	r_rtHour = ri.Cvar_Get( "r_rtHour", "-1", CVAR_ARCHIVE );		// -1: the map's own sun
 	r_rtSamples = ri.Cvar_Get( "r_rtSamples", "2", CVAR_ARCHIVE );
 	r_rtScale = ri.Cvar_Get( "r_rtScale", "1", CVAR_ARCHIVE | CVAR_LATCH );
-	// brightness of the traced world; the viewer's own would be 1, about twice as light as the game
-	r_rtExposure = ri.Cvar_Get( "r_rtExposure", "0.3", CVAR_ARCHIVE );
+	// brightness of the traced world; 0.15 is about the game's own, 1 the viewer's
+	r_rtExposure = ri.Cvar_Get( "r_rtExposure", "0.15", CVAR_ARCHIVE );
 }
 
 void R_RT_Unload( void ) {
