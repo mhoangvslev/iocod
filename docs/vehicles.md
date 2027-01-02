@@ -84,7 +84,9 @@ The view is the stock one, 36 behind the gun, 33 to its left and 69 up (`bg_vehi
 
 Attack, once the gun is loaded, notifies `turret_fire` on the vehicle; the script answers with `FireTurret`, which sends the definition's `turretWeapon` shell from `tag_flash` along the barrel with that file's speed, damage, blast, muzzle effect and fire sound. `isTurretReady` and `get_fire_time` (milliseconds left) follow its `fireTime`; the script plays the reload sound and draws the reload reticles.
 
-Not yet: the hint on screen, the shell's whistle in flight, checking the impact sounds, and the gunner's pose.
+On foot, looking at a free gun, the server names it in the player stats (`BG_TurretHint`) and the client shows `GMI_VEHICLE_FLAK88_HINT` with the use key. On the gun the client draws the stock dark T at screen centre.
+
+Not yet: the hint's hand icon, the shell's whistle in flight and the gunner's pose.
 
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.

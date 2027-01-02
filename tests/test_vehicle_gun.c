@@ -211,6 +211,14 @@ int main( void ) {
 
 	aimedAt = gun->hull->s.number;
 	CHECK( G_VehicleGunAimedAt( player ) == gun );
+	// the client is told, so that it can show the hint; that is not being on it
+	G_VehicleGunHint( player );
+	CHECK( BG_TurretHinted( &player->client->ps ) == gun->s.number );
+	CHECK( !BG_TurretEntity( &player->client->ps ) );
+	aimedAt = ENTITYNUM_NONE;
+	G_VehicleGunHint( player );
+	CHECK( !BG_TurretHinted( &player->client->ps ) );
+	aimedAt = gun->hull->s.number;
 	G_VehicleGunMount( gun, player );
 	CHECK( BG_TurretEntity( &player->client->ps ) == gun->s.number );
 	// 64 behind the gun, 3 to its left and 11.5 up
@@ -218,6 +226,9 @@ int main( void ) {
 	CHECK( fabs( player->client->ps.origin[1] - 136 ) < 0.1f );
 	CHECK( fabs( player->client->ps.origin[2] - 19.5f ) < 0.1f );
 	CHECK( !strcmp( notified, "activated" ) && seat == 1 );
+	G_VehicleGunHint( player );		// leaves the mount alone
+	CHECK( BG_TurretEntity( &player->client->ps ) == gun->s.number );
+	CHECK( !BG_TurretHinted( &player->client->ps ) );
 	CHECK( !G_VehicleGunAimedAt( other ) );
 
 	CHECK( G_VehicleGunDismount( player ) );

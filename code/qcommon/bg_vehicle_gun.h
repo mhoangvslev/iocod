@@ -5,5 +5,7 @@
 
 // where the gunner's view is, from the gun's origin and the way it points
 void	BG_VehicleGunEye( const vec3_t gun, float yaw, vec3_t eye );
+// the gunner's mark: two bars as x, y, width, height on a 640x480 screen
+void	BG_VehicleGunMark( float rects[2][4] );
 
 #endif

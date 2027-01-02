@@ -1292,6 +1292,9 @@ void ClientEndFrame( gentity_t *ent ) {
 		SpectatorClientEndFrame( ent );
 		return;
 	}
+#ifdef STANDALONE
+	G_VehicleGunHint( ent );
+#endif
 
 	// turn off any expired powerups
 	for ( i = 0 ; i < MAX_POWERUPS ; i++ ) {
