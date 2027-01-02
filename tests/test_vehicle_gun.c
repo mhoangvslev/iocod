@@ -50,7 +50,7 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 }
 int G_ModelIndex( char *name ) { (void)name; return 7; }
 const xmBone_t *G_ModelBones( int modelindex, int *numBones ) {
-	static xmBone_t	bones[4];
+	static xmBone_t	bones[5];
 	int				i;
 
 	CHECK( modelindex == 7 );
@@ -70,7 +70,11 @@ const xmBone_t *G_ModelBones( int modelindex, int *numBones ) {
 	bones[3].parent = 1;
 	bones[3].lRot[0] = 1;
 	VectorSet( bones[3].lTrans, -30, 0, 70 );
-	*numBones = 4;
+	strcpy( bones[4].name, "tag_flash" );
+	bones[4].parent = 3;
+	bones[4].lRot[0] = 1;
+	VectorSet( bones[4].lTrans, 244, 0, 0 );
+	*numBones = 5;
 	return bones;
 }
 void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int s, gentity_t *player ) {
@@ -80,10 +84,13 @@ void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int s, gentity_t
 }
 
 int G_SoundIndex( char *name ) { return !strcmp( name, "tank_turret_spin" ) ? 3 : 0; }
-static int	stopSounds;
+static int	stopSounds, bangs;
 qboolean G_SoundCommand( char *command, int size, const char *alias, int entityNum,
 		const vec3_t origin ) {
 	(void)entityNum; (void)origin; (void)command; (void)size;
+	if ( !strcmp( alias, "flak88_fire" ) ) {
+		bangs++;
+	}
 	if ( !strcmp( alias, "tank_turret_stop" ) ) {
 		stopSounds++;
 	}
@@ -98,6 +105,52 @@ static void Run( gentity_t *gun, int msec ) {
 		level.time += 50;
 		gun->think( gun );
 	}
+}
+
+static int	fireNotifies, flashes;
+void G_Scr_EntityNotify( gentity_t *ent, const char *name, gentity_t *player ) {
+	(void)ent; (void)player;
+	if ( !strcmp( name, "turret_fire" ) ) {
+		fireNotifies++;
+	}
+}
+qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out ) {
+	if ( strcmp( name, "shell_mp" ) ) {
+		return qfalse;
+	}
+	memset( out, 0, sizeof( *out ) );
+	strcpy( out->weaponType, "projectile" );
+	strcpy( out->worldFlashEffect, "flash.efx" );
+	strcpy( out->fireSound, "flak88_fire" );
+	out->fireTime = 4;
+	out->projectileSpeed = 10000;
+	out->damage = 2500;
+	return qtrue;
+}
+void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
+		const vec3_t ownerVelocity, missile_t *missile ) {
+	(void)ownerVelocity;
+	VectorScale( forward, def->projectileSpeed, missile->velocity );
+	missile->fuseMsec = 30000;
+	missile->inner = 1000;
+	missile->outer = 0;
+	missile->radius = 512;
+}
+int BG_MissileWeapon( const char *weaponType ) { (void)weaponType; return 5; }
+static gentity_t	*shell;
+gentity_t *G_Spawn( void ) {
+	shell = &g_entities[80];
+	memset( shell, 0, sizeof( *shell ) );
+	shell->inuse = qtrue;
+	shell->s.number = 80;
+	return shell;
+}
+void G_ExplodeMissile( gentity_t *ent ) { (void)ent; }
+void G_FxMissile( gentity_t *missile, const weaponDef_t *weapon ) { (void)missile; (void)weapon; }
+int G_FxRegister( const char *name ) { return !strcmp( name, "flash.efx" ) ? 9 : 0; }
+void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward ) {
+	(void)origin; (void)forward;
+	flashes += handle == 9;
 }
 
 static gentity_t *Player( int num ) {
@@ -208,7 +261,37 @@ int main( void ) {
 	CHECK( fabs( gun->s.angles2[YAW] - 90 ) < 0.5f );
 	CHECK( fabs( gun->s.angles2[PITCH] + 30 ) < 0.5f );
 	CHECK( !gun->s.loopSound && stopSounds == 1 );
+
+	// attack asks the scripts to fire, which they do with FireTurret
+	CHECK( !fireNotifies && G_VehicleGunReady( gun ) && !G_VehicleGunFireTime( gun ) );
+	player->client->buttons = BUTTON_ATTACK;
+	Run( gun, 50 );
+	CHECK( fireNotifies == 1 && !shell );
+	CHECK( G_VehicleGunFire( gun ) );
+	CHECK( flashes == 1 && bangs == 1 );
+	// out of the muzzle, along the barrel: 90 left of a gun facing 90, 30 up
+	CHECK( shell && shell->s.eType == ET_MISSILE && shell->r.ownerNum == player->s.number );
+	CHECK( fabs( shell->s.pos.trBase[0] - ( gun->r.currentOrigin[0] - 181.3f ) ) < 1 );
+	CHECK( fabs( shell->s.pos.trBase[1] - gun->r.currentOrigin[1] ) < 2 );
+	CHECK( fabs( shell->s.pos.trBase[2] - ( gun->r.currentOrigin[2] + 192 ) ) < 2 );
+	CHECK( fabs( shell->s.pos.trDelta[0] + 8660 ) < 10 );
+	CHECK( fabs( shell->s.pos.trDelta[2] - 5000 ) < 60 );
+	CHECK( shell->damage == 2500 && shell->splashDamage == 1000 && shell->splashRadius == 512 );
+
+	// the gun's own fire time before the next
+	CHECK( !G_VehicleGunReady( gun ) && G_VehicleGunFireTime( gun ) == 3999 );
+	CHECK( !G_VehicleGunFire( gun ) );
+	Run( gun, 3950 );
+	CHECK( fireNotifies == 1 && G_VehicleGunFireTime( gun ) == 50 );
+	Run( gun, 50 );
+	CHECK( fireNotifies == 2 && G_VehicleGunReady( gun ) );
+	player->client->buttons = 0;
+	Run( gun, 100 );
+	CHECK( fireNotifies == 2 );
+
+	// nobody on it, nothing to fire
 	G_VehicleGunDismount( player );
+	CHECK( !G_VehicleGunFire( gun ) );
 
 	// a map can hold a gun to an arc either side of how it is placed, while
 	// the gunner still looks where they like
