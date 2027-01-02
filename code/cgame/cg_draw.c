@@ -2739,8 +2739,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	} else {
 #ifdef STANDALONE
 		// stock keeps the HUD up under the scoreboard
-		if ( cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg_drawStatus.integer
-				&& !trap_ShowScreen( "hud" ) ) {
+		if ( cg.showScores && cg.snap->ps.stats[STAT_HEALTH] > 0 && cg_drawStatus.integer ) {
 			Menu_PaintAll();
 		}
 #endif
@@ -2749,9 +2748,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 
 #if defined(STANDALONE) || defined(MISSIONPACK)
 			if ( cg_drawStatus.integer ) {
-#ifdef STANDALONE
-				if ( !trap_ShowScreen( "hud" ) )
-#endif
 				Menu_PaintAll();
 				CG_DrawTimedMenus();
 			}

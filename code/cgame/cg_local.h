@@ -1549,7 +1549,7 @@ void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *fra
 qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
 #ifdef STANDALONE
 void trap_GetHudState( hudState_t *state );
-qboolean trap_ShowScreen( const char *name );
+qboolean trap_DrawScreen( const char *name );
 #endif
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 

@@ -525,8 +525,8 @@ void trap_GetHudState( hudState_t *state ) {
 	syscall( CG_GETHUDSTATE, state );
 }
 
-qboolean trap_ShowScreen( const char *name ) {
-	return syscall( CG_SHOWSCREEN, name );
+qboolean trap_DrawScreen( const char *name ) {
+	return syscall( CG_DRAWSCREEN, name );
 }
 
 void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles ) {

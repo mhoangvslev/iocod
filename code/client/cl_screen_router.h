@@ -6,20 +6,21 @@
 
 #include "../qcommon/q_shared.h"
 
-#define MAX_SCREEN_OVERRIDES	32
+#define MAX_SCREEN_OVERRIDES	128
 
+// A screen is a stock menu, by the name in its menuDef, or "scoreboard".
+// Either member may be NULL, which leaves that part to stock.
 typedef struct {
-	// open the screen, or draw it for this frame.  qfalse leaves it to stock
-	qboolean	(*show)( const char *name );
-	// close it, if it is a screen that stays open.  May be NULL
-	void		(*hide)( const char *name );
+	// draw the screen for this frame
+	qboolean	(*draw)( const char *name );
+	// a key pressed or released while it has the keys
+	qboolean	(*key)( const char *name, int key, qboolean down );
 } screenOverride_t;
 
 // override must stay valid; qfalse if the name is taken or the table is full
 qboolean	CL_ScreenRegister( const char *name, const screenOverride_t *override );
 void		CL_ScreenClear( void );
-qboolean	CL_ScreenShow( const char *name );
-// the "openmenu" and "closemenu" console commands; qtrue if stock must not run
-qboolean	CL_ScreenCommand( const char *cmd, const char *arg );
+qboolean	CL_ScreenDraw( const char *name );
+qboolean	CL_ScreenKey( const char *name, int key, qboolean down );
 
 #endif

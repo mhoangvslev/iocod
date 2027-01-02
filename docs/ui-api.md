@@ -14,7 +14,7 @@ The API lives in the client, because that is the one place the `ui` module, the 
 | Lists | rows that change now and then, each with a revision number so a reader knows when to redraw | in `cgame` and `ui` globals |
 | Events | things that happen once, each with a sequence number | server commands parsed by `cgame` |
 | Actions | everything a UI may ask the game to do | `uiScript` names inside `ui_main.c`, console commands |
-| Screens | opening, closing and input | `client/cl_screen_router.c`: open, draw, close |
+| Screens | drawing and input | `client/cl_screen_router.c`: draw and keys, every stock menu |
 
 ### State
 
@@ -35,22 +35,27 @@ The API lives in the client, because that is the one place the `ui` module, the 
 
 ### Screens
 
-A screen has the stock menu's name (`team_americangerman`, `quickmessage`, ...) or `hud` or `scoreboard`. An override registers for a name. The router asks it first; if there is none, or it returns false, stock handles the screen.
+A screen is a stock menu, by the name in its `menuDef` (`main`, `ingame`, `team_americangerman`, `weaponinfo`, `Health`, ...), or `scoreboard`. It has no `.menu` ending. An override registers for a name, and the router asks it before stock does anything visible with that screen; if there is none, or it returns false, stock carries on. Nothing registers one yet.
 
-Still missing:
+The switch is in `ui/ui_shared.c`, which draws every menu and gives it its keys, in both the `ui` and `cgame` modules. So it covers menus however they are opened (a script, Esc, another menu, a mod), HUD menus included.
 
-- Key and mouse input, and who holds the key catcher, for an override that stays open.
-- The main and in-game menus, the connect and loading screens.
-- The parts of the HUD drawn outside the menus: reticle, scope, use prompt, timed menus, script HUD elements.
-- One screen per HUD element. `hud` replaces the whole menu-driven HUD.
+- **Draw:** asked each frame the menu would be painted. There are no open and close calls to keep in step: a screen is up while it is asked to draw.
+- **Keys:** asked for each key, mouse buttons included, that the menu would get.
+- Stock still keeps which menus are open and focused, and still runs their `onOpen`, `onClose` scripts.
+
+Not covered yet:
+
+- Mouse movement: stock hover still runs on the hidden items, so their sounds and `mouseEnter` scripts can fire.
+- Text fields and key binding that stock is already editing.
+- What is drawn outside menus: the scoreboard's keys, the text over the connect screen, the loading screen, console and chat input, reticle, scope, use prompt and script HUD elements.
 
 ## Order
 
 Each step leaves the stock screens as they were.
 
-1. Router and health and ammo.
+1. Router for every stock menu, health and ammo.
 2. The rest of the player state.
-3. Screen input, and the remaining screens.
+3. Mouse movement, and what is drawn outside menus.
 4. Actions, starting with script menu replies.
 5. Lists and events.
 6. A second UI. This adds a dependency, which needs the owner's approval ([merging.md](merging.md)).

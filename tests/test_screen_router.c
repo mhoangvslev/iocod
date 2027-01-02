@@ -1,61 +1,60 @@
 #include "test.h"
 #include "../code/client/cl_screen_router.h"
 
-static int	shown, hidden;
-static char	lastShown[64], lastHidden[64];
+static int	draws, keys;
+static char	lastDraw[64], lastKey[64];
 static qboolean	works = qtrue;
 
-static qboolean Show(const char *name) {
-	shown++;
-	Q_strncpyz(lastShown, name, sizeof(lastShown));
+static qboolean Draw(const char *name) {
+	draws++;
+	Q_strncpyz(lastDraw, name, sizeof(lastDraw));
 	return works;
 }
 
-static void Hide(const char *name) {
-	hidden++;
-	Q_strncpyz(lastHidden, name ? name : "(all)", sizeof(lastHidden));
+static qboolean Key(const char *name, int key, qboolean down) {
+	keys++;
+	Q_strncpyz(lastKey, name, sizeof(lastKey));
+	return key == 'a' && down;
 }
 
-static const screenOverride_t over = { Show, Hide };
-static const screenOverride_t drawOnly = { Show, NULL };
+static const screenOverride_t over = { Draw, Key };
+static const screenOverride_t drawOnly = { Draw, NULL };
 
 int main(void) {
 	int i;
 
 	// with nothing registered every screen is stock's
-	CHECK(!CL_ScreenShow("hud"));
-	CHECK(!CL_ScreenCommand("openmenu", "team_americangerman"));
-	CHECK(!CL_ScreenCommand("closemenu", ""));
+	CHECK(!CL_ScreenDraw("scoreboard"));
+	CHECK(!CL_ScreenKey("main", 'a', qtrue));
 
 	CHECK(CL_ScreenRegister("team_americangerman", &over));
 	CHECK(!CL_ScreenRegister("Team_AmericanGerman", &over));
 
-	CHECK(CL_ScreenCommand("OpenMenu", "TEAM_americangerman"));
-	CHECK(shown == 1 && !strcmp(lastShown, "TEAM_americangerman"));
-	CHECK(!CL_ScreenCommand("openmenu", "weapon_american"));
-	CHECK(!CL_ScreenCommand("say", "team_americangerman"));
-	CHECK(shown == 1);
+	CHECK(CL_ScreenDraw("TEAM_americangerman"));
+	CHECK(draws == 1 && !strcmp(lastDraw, "TEAM_americangerman"));
+	CHECK(!CL_ScreenDraw("weapon_american"));
+	CHECK(draws == 1);
 
-	// closing reaches the override, and stock still closes its own menus
-	CHECK(!CL_ScreenCommand("closemenu", "team_americangerman"));
-	CHECK(hidden == 1 && !strcmp(lastHidden, "team_americangerman"));
-	CHECK(!CL_ScreenCommand("closemenu", ""));
-	CHECK(hidden == 2 && !strcmp(lastHidden, "(all)"));
+	CHECK(CL_ScreenKey("team_americangerman", 'a', qtrue));
+	CHECK(!CL_ScreenKey("team_americangerman", 'b', qtrue));
+	CHECK(!CL_ScreenKey("main", 'a', qtrue));
+	CHECK(keys == 2 && !strcmp(lastKey, "team_americangerman"));
 
-	// an override that cannot show leaves the screen to stock
+	// an override that cannot draw leaves the screen to stock
 	works = qfalse;
-	CHECK(!CL_ScreenCommand("openmenu", "team_americangerman"));
-	CHECK(shown == 2);
+	CHECK(!CL_ScreenDraw("team_americangerman"));
 	works = qtrue;
 
 	CL_ScreenClear();
-	CHECK(!CL_ScreenShow("team_americangerman"));
+	CHECK(!CL_ScreenDraw("team_americangerman"));
 
 	CHECK(CL_ScreenRegister("hud", &drawOnly));
-	CHECK(CL_ScreenShow("hud"));
-	CHECK(!CL_ScreenCommand("closemenu", ""));
+	CHECK(CL_ScreenDraw("hud"));
+	CHECK(!CL_ScreenKey("hud", 'a', qtrue));
 
+	// there is room for every stock menu, which is under a hundred names
 	CL_ScreenClear();
+	CHECK(MAX_SCREEN_OVERRIDES >= 128);
 	for (i = 0; i < MAX_SCREEN_OVERRIDES; i++) {
 		CHECK(CL_ScreenRegister(va("screen%d", i), &over));
 	}

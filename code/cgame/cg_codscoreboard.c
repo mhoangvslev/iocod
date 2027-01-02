@@ -207,7 +207,7 @@ qboolean CG_DrawCodScoreboard( void ) {
 		return qfalse;
 	}
 #ifdef STANDALONE
-	if ( trap_ShowScreen( "scoreboard" ) ) {
+	if ( trap_DrawScreen( "scoreboard" ) ) {
 		return qtrue;
 	}
 #endif

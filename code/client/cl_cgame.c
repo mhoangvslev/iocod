@@ -670,8 +670,8 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_GETHUDSTATE:
 		CL_HudState( VMA(1) );
 		return 0;
-	case CG_SHOWSCREEN:
-		return CL_ScreenShow( VMA(1) );
+	case CG_DRAWSCREEN:
+		return CL_ScreenDraw( VMA(1) );
 #endif
 	case CG_R_MODELBOUNDS:
 		re.ModelBounds( args[1], VMA(2), VMA(3) );

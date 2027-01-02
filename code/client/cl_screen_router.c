@@ -31,29 +31,14 @@ void CL_ScreenClear( void ) {
 	numScreens = 0;
 }
 
-qboolean CL_ScreenShow( const char *name ) {
+qboolean CL_ScreenDraw( const char *name ) {
 	const screenOverride_t	*override = FindScreen( name );
 
-	return override && override->show( name );
+	return override && override->draw && override->draw( name );
 }
 
-// closemenu with no name closes everything
-static void HideScreens( const char *name ) {
-	int	i;
+qboolean CL_ScreenKey( const char *name, int key, qboolean down ) {
+	const screenOverride_t	*override = FindScreen( name );
 
-	for ( i = 0; i < numScreens; i++ ) {
-		if ( screens[i].override->hide && ( !name[0] || !Q_stricmp( screens[i].name, name ) ) ) {
-			screens[i].override->hide( name[0] ? name : NULL );
-		}
-	}
-}
-
-qboolean CL_ScreenCommand( const char *cmd, const char *arg ) {
-	if ( !Q_stricmp( cmd, "openmenu" ) ) {
-		return arg[0] && CL_ScreenShow( arg );
-	}
-	if ( !Q_stricmp( cmd, "closemenu" ) ) {
-		HideScreens( arg );
-	}
-	return qfalse;
+	return override && override->key && override->key( name, key, down );
 }

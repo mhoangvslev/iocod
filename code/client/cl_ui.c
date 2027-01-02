@@ -1070,6 +1070,12 @@ intptr_t CL_UISystemCalls( intptr_t *args ) {
 		re.RemapShader( VMA(1), VMA(2), VMA(3) );
 		return 0;
 
+	case UI_DRAWSCREEN:
+		return CL_ScreenDraw( VMA(1) );
+
+	case UI_SCREENKEY:
+		return CL_ScreenKey( VMA(1), args[2], args[3] );
+
 	case UI_VERIFY_CDKEY:
 		return CL_CDKeyValidate(VMA(1), VMA(2));
 		
@@ -1164,13 +1170,6 @@ qboolean UI_GameCommand( void ) {
 	if ( !uivm ) {
 		return qfalse;
 	}
-
-#ifdef STANDALONE
-	/* a screen with an override never reaches the stock menus */
-	if ( CL_ScreenCommand( Cmd_Argv( 0 ), Cmd_Argv( 1 ) ) ) {
-		return qtrue;
-	}
-#endif
 
 	return VM_Call( uivm, UI_CONSOLE_COMMAND, cls.realtime );
 }
