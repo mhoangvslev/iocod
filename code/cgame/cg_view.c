@@ -588,6 +588,7 @@ static int CG_CalcFov( void ) {
 		}
 	}
 	if ( BG_TurretEntity( &cg.predictedPlayerState ) && !CG_OnVehicleGun()
+			&& !BG_TurretSeat( &cg.predictedPlayerState )
 			&& !cg.renderingThirdPerson ) {
 		fov_x = TURRET_FOV;
 	}
@@ -777,7 +778,7 @@ static int CG_CalcViewValues( void ) {
 
 #ifdef STANDALONE
 	// behind a map's machine gun the camera is the gun's
-	if ( CG_TurretView() || CG_VehicleGunView() ) {
+	if ( CG_TurretView() || CG_VehicleGunView() || CG_VehicleSeatView() ) {
 		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
 		return CG_CalcFov();
 	}
