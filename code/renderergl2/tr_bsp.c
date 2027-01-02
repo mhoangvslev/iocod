@@ -2720,6 +2720,9 @@ void RE_LoadWorldMap( const char *name ) {
 	} buffer;
 	byte		*startMarker;
 
+	R_IssuePendingRenderCommands();
+	R_RT_Unload();		// the next view builds the new map
+
 	if ( tr.worldMapLoaded ) {
 		ri.Error( ERR_DROP, "ERROR: attempted to redundantly load world map" );
 	}

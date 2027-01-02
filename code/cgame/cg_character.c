@@ -279,6 +279,9 @@ static void CG_AddFireEffects( qhandle_t gun, const refEntity_t *ent, const char
 	}
 }
 
+// added to the parts of the body being drawn: your own, unseen, in first person
+static int	bodyRenderfx;
+
 // the body and what hangs on it, as last posed, facing yaw; armed: with the
 // weapon in their hand; fired: it has just gone off
 static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, qboolean armed,
@@ -292,7 +295,7 @@ static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, 
 	}
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
-	ent.renderfx = RF_LIGHTING_ORIGIN;
+	ent.renderfx = RF_LIGHTING_ORIGIN | bodyRenderfx;
 	VectorCopy( cent->lerpOrigin, ent.origin );
 	VectorCopy( cent->lerpOrigin, ent.oldorigin );
 	VectorCopy( cent->lerpOrigin, ent.lightingOrigin );
@@ -456,16 +459,24 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	}
 }
 
+static qboolean CG_RayTracing( void ) {
+	char	value[8];
+
+	trap_Cvar_VariableStringBuffer( "r_rayTracing", value, sizeof( value ) );
+	return atoi( value ) != 0;
+}
+
 void CG_DrawCharacter( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
-	// your own body is drawn only when seen from outside, but how you move is
-	// watched in first person too, for your death
+	// your own body is seen only from outside, but how you move is watched in
+	// first person too, for your death
 	qboolean			own = es->number == cg.snap->ps.clientNum;
 	playerAnimInput_t	in;
 	playerAnimPose_t	pose;
 	playerAnimBones_t	turn;
 	cgPlayer_t			*p;
 
+	bodyRenderfx = 0;
 	if ( es->eFlags & EF_NODRAW ) {
 		return;
 	}
@@ -498,7 +509,11 @@ void CG_DrawCharacter( centity_t *cent ) {
 	p = CG_CharacterForClient( es->clientNum );
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
-	if ( !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
+	// RF_THIRD_PERSON: the view does not show it
+	bodyRenderfx = CG_BodyShadowOnly( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson,
+		CG_RayTracing() ) ? RF_THIRD_PERSON : 0;
+	if ( !bodyRenderfx
+			&& !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	if ( p->action && p->actionTime == cg.time ) {
