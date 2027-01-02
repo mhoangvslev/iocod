@@ -2,17 +2,47 @@
 #include "g_fx.h"
 #include "g_sound.h"
 #include "../qcommon/bg_impacts.h"
+#include "../qcommon/bg_smokefill.h"
 
 static char	fxNames[MAX_SCRIPT_EFFECTS][MAX_QPATH];
 static int	fxCount;
 static impactTable_t	impacts;
 static qboolean			impactsLoaded;
 
+#define MAX_SMOKES	8
+
+static struct {
+	vec3_t	origin;
+	int		born;
+} smokes[MAX_SMOKES];
+static int	nextSmoke;
+
 void G_FxReset( void ) {
 	memset( fxNames, 0, sizeof( fxNames ) );
 	fxCount = 0;
 	impacts.count = 0;
 	impactsLoaded = qfalse;
+	memset( smokes, 0, sizeof( smokes ) );
+}
+
+void G_SmokeShot( const vec3_t from, const vec3_t to ) {
+	gentity_t	*event;
+	vec3_t		at;
+	int			i;
+
+	for ( i = 0; i < MAX_SMOKES; i++ ) {
+		if ( smokes[i].born && level.time - smokes[i].born < SMOKEFILL_LIFE
+			&& BG_SmokeShotNear( smokes[i].origin, from, to ) ) {
+			break;
+		}
+	}
+	if ( i == MAX_SMOKES ) {
+		return;
+	}
+	VectorCopy( from, at );
+	event = G_TempEntity( at, EV_SMOKE_SHOT );
+	VectorCopy( to, event->s.origin2 );
+	event->r.svFlags |= SVF_BROADCAST;
 }
 
 int G_FxRegister( const char *name ) {
@@ -50,6 +80,12 @@ void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward ) {
 		VectorNormalize( event->s.origin2 );
 	} else {
 		VectorSet( event->s.origin2, 0, 0, 1 );
+	}
+	// remember where clouds that fill the space are, for the bullets that go through them
+	if ( BG_IsSmokeGrenade( fxNames[handle - 1] ) && trap_Cvar_VariableIntegerValue( "g_smokeFill" ) ) {
+		VectorCopy( event->s.pos.trBase, smokes[nextSmoke].origin );
+		smokes[nextSmoke].born = level.time;
+		nextSmoke = ( nextSmoke + 1 ) % MAX_SMOKES;
 	}
 }
 

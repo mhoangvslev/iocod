@@ -216,7 +216,18 @@ static void CG_AddFills( void ) {
 		VectorCopy( f->fill.mins, volume.mins );
 		volume.cellSize = SMOKEFILL_CELL;
 		volume.density = density;
+		volume.cubes = cg_smokeFillDebug.integer;
 		f->drawn = trap_R_AddSmokeVolumeToScene( &volume );
+	}
+}
+
+void CG_SmokeShot( const vec3_t from, const vec3_t to ) {
+	int	i;
+
+	for ( i = 0; i < MAX_FILLS; i++ ) {
+		if ( fills[i].cloud ) {
+			BG_SmokeFillShoot( &fills[i].fill, from, to, cg.time - fills[i].born );
+		}
 	}
 }
 
@@ -257,7 +268,7 @@ void CG_PlayFx( int handle, const vec3_t origin, const vec3_t forward ) {
 	PerpendicularVector( axis[1], axis[0] );
 	CrossProduct( axis[0], axis[1], axis[2] );
 	CG_SpawnFx( name, origin, axis, cg.time, 0, name, ++cloudCount );
-	if ( cgs.smokeFill && FX_IsSmokeGrenade( name ) ) {
+	if ( cgs.smokeFill && BG_IsSmokeGrenade( name ) ) {
 		CG_StartFill( cloudCount, origin );
 	}
 }

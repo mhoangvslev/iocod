@@ -1,4 +1,5 @@
 #include "cg_fxsim.h"
+#include "../qcommon/bg_smokefill.h"
 
 static float Pick( const efxRange_t *range, float fallback, fxRandom_t rnd ) {
 	if ( !range->set ) {
@@ -230,14 +231,8 @@ void FX_EffectPath( const char *name, char *out, int outSize ) {
 // smaller ones are embers and sparks
 #define FX_SMALLEST_PUFF	16.0f
 
-qboolean FX_IsSmokeGrenade( const char *root ) {
-	const char	*file = strrchr( root, '/' );
-
-	return Q_stristr( file ? file + 1 : root, "grenadesmoke" ) != NULL;
-}
-
 qboolean FX_IsSmokeCloudPuff( const char *root, const efxPrim_t *prim ) {
-	return FX_IsSmokeGrenade( root )
+	return BG_IsSmokeGrenade( root )
 		&& ( prim->type == EFX_PARTICLE || prim->type == EFX_ORIENTEDPARTICLE )
 		&& ( prim->flags & EFXF_USEALPHA )
 		&& MAX( prim->size.start.max, prim->size.end.max ) >= FX_SMALLEST_PUFF;

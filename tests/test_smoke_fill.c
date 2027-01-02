@@ -119,7 +119,39 @@ static void test_it_spreads_and_goes( void ) {
 	CHECK( Cubes( SMOKEFILL_LIFE ) == 0 );
 }
 
+// a shot along y, through the middle of the cloud, at the height of the cube it started in
+static const vec3_t	shotFrom = { 0, -600, 12 }, shotTo = { 0, 600, 12 };
+
+static void test_a_bullet_clears_the_cubes_it_goes_through( void ) {
+	int	whole, holed, start;
+
+	Fill( 0, 0, 0, 0 );
+	start = fill.cells[0];
+	whole = Cubes( 5000 );
+	CHECK( BG_SmokeFillShoot( &fill, shotFrom, shotTo, 5000 ) > 10 );
+	holed = Cubes( 5000 );
+	CHECK( holed < whole - 10 && holed > whole - 60 );
+	CHECK( density[start] == 0 );
+	Cubes( 5000 + SMOKEFILL_HOLE_OPEN + SMOKEFILL_HOLE_CLOSE / 2 );
+	CHECK( density[start] > 0 && density[start] < 255 );
+	CHECK( Cubes( 5000 + SMOKEFILL_HOLE_OPEN + SMOKEFILL_HOLE_CLOSE ) == whole );
+	CHECK( density[start] == 255 );
+}
+
+static void test_a_bullet_that_misses_clears_nothing( void ) {
+	const vec3_t	from = { 600, -600, 12 }, to = { 600, 600, 12 }, shortOf = { 0, -400, 12 };
+
+	Fill( 0, 0, 0, 0 );
+	CHECK( BG_SmokeFillShoot( &fill, from, to, 5000 ) == 0 );
+	CHECK( BG_SmokeFillShoot( &fill, shotFrom, shortOf, 5000 ) == 0 );
+	CHECK( !BG_SmokeShotNear( ground, from, to ) );
+	CHECK( !BG_SmokeShotNear( ground, shotFrom, shortOf ) );
+	CHECK( BG_SmokeShotNear( ground, shotFrom, shotTo ) );
+}
+
 int main( void ) {
+	test_a_bullet_clears_the_cubes_it_goes_through();
+	test_a_bullet_that_misses_clears_nothing();
 	test_in_the_open_it_is_a_low_dome();
 	test_a_wall_stops_it();
 	test_it_goes_through_a_doorway();

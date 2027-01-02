@@ -59,9 +59,6 @@ void FX_EffectPath( const char *name, char *out, int outSize );
 // it, else the image of that name, "$b/" blended by its alpha or "$a/" added
 int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( const char *name ) );
 
-// Whether the effect of this file is the cloud of a smoke grenade
-qboolean FX_IsSmokeGrenade( const char *root );
-
 // Whether the primitive, played as part of the effect root, is a puff of a smoke
 // grenade's cloud, which may be drawn as a volume instead of as sprites
 qboolean FX_IsSmokeCloudPuff( const char *root, const efxPrim_t *prim );

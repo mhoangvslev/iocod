@@ -629,6 +629,9 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
     VectorMA( end, rndU, up, end );
 
     G_BulletTrace( &tr, muzzle, end, attacker );
+#ifdef STANDALONE
+    G_SmokeShot( muzzle, tr.endpos );
+#endif
 
     if ( tr.fraction >= 1.0f ) return;
 

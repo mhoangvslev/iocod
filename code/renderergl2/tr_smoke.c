@@ -41,7 +41,7 @@ static struct {
 	GLuint			volumeTexture, noiseTexture, halfTexture, halfFramebuffer;
 	int				halfWidth, halfHeight;
 	struct {
-		GLint		origin, forward, right, up, projection, mins, maxs, sun, time;
+		GLint		origin, forward, right, up, projection, mins, maxs, sun, time, cubes;
 	} m;
 } smoke;
 
@@ -113,6 +113,7 @@ static const char *marchFragment =
 	"uniform vec3 u_Origin, u_Forward, u_Right, u_Up, u_Mins, u_Maxs, u_Sun;\n"
 	"uniform vec4 u_Projection;\n"		// [0], [5], [10], [14] of the matrix
 	"uniform float u_Time;\n"
+	"uniform int u_Cubes;\n"
 	"in vec2 var_Ndc;\n"
 	"out vec4 out_Color;\n"
 	// 0 to 1: the cubes say where smoke is, and the billows are cut out of that. Nothing
@@ -127,6 +128,40 @@ static const char *marchFragment =
 	"	float billow = 0.65 * big + 0.35 * small;\n"
 	"	return clamp( ( base * 1.15 - ( 1.0 - billow ) * 1.25 ) * 5.0, 0.0, 1.0 );\n"
 	"}\n"
+	"float held( ivec3 at ) {\n"
+	"	if ( any( lessThan( at, ivec3( 0 ) ) ) || any( greaterThanEqual( at, textureSize( u_Volume, 0 ) ) ) )\n"
+	"		return 0.0;\n"
+	"	return texelFetch( u_Volume, at, 0 ).r;\n"
+	"}\n"
+	// the outside of the cubes that hold smoke, edges drawn and faces tinted, from cube to cube
+	"vec4 cubes( vec3 dir, float enter, float leave ) {\n"
+	"	float cell = ( u_Maxs.x - u_Mins.x ) / float( textureSize( u_Volume, 0 ).x );\n"
+	"	vec3 start = ( u_Origin - u_Mins ) / cell, speed = dir / cell;\n"
+	"	vec3 inside = start + speed * ( enter - 0.01 );\n"
+	"	ivec3 at = ivec3( floor( inside ) ), towards = ivec3( sign( speed ) );\n"
+	"	vec3 each = 1.0 / max( abs( speed ), vec3( 1e-6 ) );\n"
+	"	vec3 next = ( vec3( at ) + step( vec3( 0.0 ), speed ) - start ) / speed;\n"
+	"	vec3 colour = vec3( 0.0 );\n"
+	"	float through = 1.0;\n"
+	"	for ( int i = 0; i < 90; i++ ) {\n"
+	"		int axis = next.x < next.y ? ( next.x < next.z ? 0 : 2 ) : ( next.y < next.z ? 1 : 2 );\n"
+	"		float t = next[axis];\n"
+	"		if ( t > leave ) break;\n"
+	"		float before = held( at );\n"
+	"		at[axis] += towards[axis];\n"
+	"		next[axis] += each[axis];\n"
+	"		float after = held( at );\n"
+	"		if ( ( before > 0.0 ) == ( after > 0.0 ) || t < 0.0 ) continue;\n"
+	"		vec3 p = start + speed * t;\n"
+	"		vec3 line = abs( p - floor( p + 0.5 ) ) * cell;\n"
+	"		line[axis] = cell;\n"
+	"		bool edge = min( line.x, min( line.y, line.z ) ) < 0.9;\n"
+	"		float a = ( edge ? 0.75 : 0.12 ) * ( 0.3 + 0.7 * max( before, after ) );\n"
+	"		colour += through * a * ( edge ? vec3( 1.0 ) : vec3( 0.25, 0.65, 1.0 ) );\n"
+	"		through *= 1.0 - a;\n"
+	"	}\n"
+	"	return vec4( colour, 1.0 - through );\n"
+	"}\n"
 	"void main() {\n"
 	"	vec3 dir = u_Forward + u_Right * ( var_Ndc.x / u_Projection.x )\n"
 	"		+ u_Up * ( var_Ndc.y / u_Projection.y );\n"
@@ -139,6 +174,10 @@ static const char *marchFragment =
 	"	if ( depth < 1.0 )\n"
 	"		leave = min( leave, u_Projection.w / ( 2.0 * depth - 1.0 + u_Projection.z ) );\n"
 	"	if ( leave <= enter ) discard;\n"
+	"	if ( u_Cubes > 1 ) {\n"
+	"		out_Color = cubes( dir, enter, leave );\n"
+	"		return;\n"
+	"	}\n"
 	"	float size = length( dir );\n"
 	"	float dt = 6.0 / size;\n"
 	"	float jitter = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );\n"
@@ -161,6 +200,10 @@ static const char *marchFragment =
 	"	}\n"
 	"	float alpha = clamp( ( 1.0 - through ) / 0.98, 0.0, 1.0 );\n"
 	"	out_Color = vec4( light * alpha / max( 1.0 - through, 0.001 ), alpha );\n"
+	"	if ( u_Cubes == 1 ) {\n"
+	"		vec4 over = cubes( dir, enter, leave );\n"
+	"		out_Color = over + out_Color * ( 1.0 - over.a );\n"
+	"	}\n"
 	"}\n";
 
 static const char *compositeFragment =
@@ -246,6 +289,7 @@ static void R_InitSmokeMarch( void ) {
 	smoke.m.maxs = qglGetUniformLocation( program, "u_Maxs" );
 	smoke.m.sun = qglGetUniformLocation( program, "u_Sun" );
 	smoke.m.time = qglGetUniformLocation( program, "u_Time" );
+	smoke.m.cubes = qglGetUniformLocation( program, "u_Cubes" );
 
 	GLSL_BindProgram( &smoke.march );
 	qglUniform1i( qglGetUniformLocation( program, "u_Volume" ), 0 );
@@ -483,6 +527,7 @@ static void RB_MarchSmoke( void ) {
 		qglUniform3f( smoke.m.mins, v->mins[0], v->mins[1], v->mins[2] );
 		qglUniform3f( smoke.m.maxs, v->mins[0] + SMOKE_VOLUME_XY * v->cellSize,
 			v->mins[1] + SMOKE_VOLUME_XY * v->cellSize, v->mins[2] + SMOKE_VOLUME_Z * v->cellSize );
+		qglUniform1i( smoke.m.cubes, v->cubes );
 		RB_InstantQuad2( quad, coords );
 	}
 

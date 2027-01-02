@@ -15,6 +15,13 @@ void BG_SmokeFillCentre( const smokeFill_t *fill, int cell, vec3_t centre ) {
 	centre[2] = fill->mins[2] + ( cell / ( SMOKEFILL_XY * SMOKEFILL_XY ) + 0.5f ) * SMOKEFILL_CELL;
 }
 
+// the corner of the grid of a cloud at origin
+static void BG_SmokeFillMins( const vec3_t origin, vec3_t mins ) {
+	mins[0] = origin[0] - ( SMOKEFILL_XY / 2 + 0.5f ) * SMOKEFILL_CELL;
+	mins[1] = origin[1] - ( SMOKEFILL_XY / 2 + 0.5f ) * SMOKEFILL_CELL;
+	mins[2] = origin[2] - ( SMOKEFILL_START + 0.5f ) * SMOKEFILL_CELL + SMOKEFILL_LIFT;
+}
+
 void BG_SmokeFill( smokeFill_t *fill, const vec3_t origin, int budget, smokeOpen_t open ) {
 	static byte		taken[SMOKEFILL_VOXELS], waiting[SMOKEFILL_VOXELS];
 	static int		frontier[SMOKEFILL_VOXELS];
@@ -28,10 +35,8 @@ void BG_SmokeFill( smokeFill_t *fill, const vec3_t origin, int budget, smokeOpen
 	memset( waiting, 0, sizeof( waiting ) );
 	fill->count = 0;
 	budget = MIN( budget, SMOKEFILL_BUDGET );
-	for ( i = 0; i < 3; i++ ) {
-		fill->mins[i] = origin[i] - ( start[i] + 0.5f ) * SMOKEFILL_CELL;
-	}
-	fill->mins[2] += SMOKEFILL_LIFT;
+	memset( fill->shot, 0, sizeof( fill->shot ) );
+	BG_SmokeFillMins( origin, fill->mins );
 
 	cell = start[0] + SMOKEFILL_XY * ( start[1] + SMOKEFILL_XY * start[2] );
 	frontier[0] = cell;
@@ -102,7 +107,54 @@ qboolean BG_SmokeFillDensity( const smokeFill_t *fill, int elapsed, byte *densit
 		amount = spread >= 1 ? 1 : Com_Clamp( 0, 1, ( reached - i ) / 40.0f + 0.25f );
 		// thinner towards the outside, which is where the billows are cut
 		amount *= MIN( 1.0f, 0.55f + 0.45f * ( fill->count - i ) / ( 0.3f * fill->count ) );
+		if ( fill->shot[fill->cells[i]] ) {
+			amount *= Com_Clamp( 0, 1, (float)( elapsed - ( fill->shot[fill->cells[i]] - 1 )
+				- SMOKEFILL_HOLE_OPEN ) / SMOKEFILL_HOLE_CLOSE );
+		}
 		density[fill->cells[i]] = (byte)( 255 * amount * left );
 	}
 	return qtrue;
+}
+
+int BG_SmokeFillShoot( smokeFill_t *fill, const vec3_t from, const vec3_t to, int elapsed ) {
+	vec3_t	way, centre, offset;
+	float	length, along;
+	int		i, hit = 0;
+
+	VectorSubtract( to, from, way );
+	length = VectorNormalize( way );
+	for ( i = 0; i < fill->count; i++ ) {
+		BG_SmokeFillCentre( fill, fill->cells[i], centre );
+		VectorSubtract( centre, from, offset );
+		along = Com_Clamp( 0, length, DotProduct( offset, way ) );
+		VectorMA( offset, -along, way, offset );
+		if ( DotProduct( offset, offset ) <= SMOKEFILL_HOLE * SMOKEFILL_HOLE ) {
+			fill->shot[fill->cells[i]] = MAX( 0, elapsed ) + 1;
+			hit++;
+		}
+	}
+	return hit;
+}
+
+qboolean BG_SmokeShotNear( const vec3_t origin, const vec3_t from, const vec3_t to ) {
+	vec3_t	mins;
+	float	enter = 0, leave = 1, size, step, a, b;
+	int		i;
+
+	BG_SmokeFillMins( origin, mins );
+	for ( i = 0; i < 3; i++ ) {
+		size = ( i < 2 ? SMOKEFILL_XY : SMOKEFILL_Z ) * SMOKEFILL_CELL;
+		step = to[i] - from[i];
+		if ( fabs( step ) < 0.001f ) {
+			if ( from[i] < mins[i] || from[i] > mins[i] + size ) {
+				return qfalse;
+			}
+			continue;
+		}
+		a = ( mins[i] - from[i] ) / step;
+		b = ( mins[i] + size - from[i] ) / step;
+		enter = MAX( enter, MIN( a, b ) );
+		leave = MIN( leave, MAX( a, b ) );
+	}
+	return enter <= leave;
 }

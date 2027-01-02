@@ -6,6 +6,9 @@
 int G_FxRegister( const char *name );
 void G_FxReset( void );
 // forward may be NULL: up
+// tell clients of a bullet that goes through smoke that fills the space
+void G_SmokeShot( const vec3_t from, const vec3_t to );
+
 void G_FxPlay( int handle, const vec3_t origin, const vec3_t forward );
 // a missile's explosion effect, at the missile, facing away from what it hit:
 // its weapon file's, else the impact table's for its type and the surface

@@ -87,6 +87,7 @@ typedef struct {
 	vec3_t		mins;
 	float		cellSize;
 	const byte	*density;	// SMOKE_VOLUME_VOXELS of them, x runs fastest
+	int			cubes;		// for debugging: 1 draws the cubes that hold smoke over it, 2 only them
 } smokeVolume_t;
 
 typedef struct poly_s {
