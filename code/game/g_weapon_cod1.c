@@ -866,6 +866,23 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
     }
 }
 
+/* A weapon sound of the player's own hand, which their client plays itself */
+static void G_OthersSound( gentity_t *ent, const char *alias )
+{
+    char command[MAX_STRING_CHARS];
+    int  i;
+
+    if ( !G_SoundCommand( command, sizeof( command ), alias, ent->s.number,
+            ent->r.currentOrigin ) ) {
+        return;
+    }
+    for ( i = 0; i < level.maxclients; i++ ) {
+        if ( i != ent->s.number && level.clients[i].pers.connected == CON_CONNECTED ) {
+            trap_SendServerCommand( i, command );
+        }
+    }
+}
+
 /* Is this the weapon in the slot, in either of its fire modes? */
 qboolean G_SlotHoldsWeapon( const char *held, const char *name )
 {
@@ -966,6 +983,10 @@ void G_WeaponThink( gentity_t *ent, int msec )
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
     loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time
         && ready;
+    if ( BG_DryFireStep( &client->dryFireTime, msec, held && !client->weaponRaising,
+            *clip, client->weaponSlots[client->currentWeaponSlot].reserveAmmo ) ) {
+        G_OthersSound( ent, "player_out_of_ammo" );
+    }
     if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
         /* thrown when the trigger is let go, not when it is pulled */
         BG_WeaponStep( &wd, &client->weaponTime, msec, qfalse, qfalse );
@@ -973,6 +994,12 @@ void G_WeaponThink( gentity_t *ent, int msec )
             ( BUTTON_ADS | BUTTON_WALKING ) );
         events = BG_GrenadeStep( &wd, &client->grenade, msec, held, toggled,
             loaded && client->weaponTime == 0 );
+        if ( events & GRENADE_EV_PULL ) {
+            G_OthersSound( ent, wd.pullbackSound );
+        }
+        if ( events & GRENADE_EV_COOK ) {
+            G_OthersSound( ent, "us_grenade_lever" );
+        }
         shot = ( events & ( GRENADE_EV_THROW | GRENADE_EV_COOKOFF ) ) != 0;
         if ( shot ) {
             client->weaponTime = BG_WeaponFireMsec( &wd );

@@ -184,6 +184,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
     else if ( !Q_stricmp( key, "pickupSound"         ) ) WFSTR( pickupSound        );
+    else if ( !Q_stricmp( key, "pullbackSound"       ) ) WFSTR( pullbackSound      );
     else if ( !Q_stricmp( key, "ammoPickupSound"     ) ) WFSTR( ammoPickupSound    );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
     else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
@@ -564,6 +565,20 @@ void BG_PlacedWeaponName( const char *classname, char *out, int size ) {
 	}
 	Com_sprintf( full, sizeof( full ), "%s_mp", classname );
 	Q_strncpyz( out, BG_ParseWeaponDef( full, &def ) ? full : classname, size );
+}
+
+// the stock game's click of an empty weapon, every half second while held
+qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int reserveAmmo ) {
+	if ( !held || clipAmmo > 0 || reserveAmmo > 0 ) {
+		*timer = 0;
+		return qfalse;
+	}
+	if ( *timer > msec ) {
+		*timer -= msec;
+		return qfalse;
+	}
+	*timer = 500;
+	return qtrue;
 }
 
 int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {
