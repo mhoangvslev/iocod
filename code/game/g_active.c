@@ -1365,6 +1365,10 @@ void ClientEndFrame( gentity_t *ent ) {
 
 	G_SetClientSound (ent);
 
+#ifdef STANDALONE
+	ent->client->ps.generic1 = G_Scr_HeadIcon( ent - g_entities );
+#endif
+
 	// set the latest infor
 	if (g_smoothClients.integer) {
 		BG_PlayerStateToEntityStateExtraPolate( &ent->client->ps, &ent->s, ent->client->ps.commandTime, qtrue );
