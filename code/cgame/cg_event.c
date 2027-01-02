@@ -82,6 +82,7 @@ const char	*CG_PlaceString( int rank ) {
 	return str;
 }
 
+#ifndef STANDALONE
 /*
 =============
 CG_Obituary
@@ -354,6 +355,7 @@ static void CG_Obituary( entityState_t *ent ) {
 	// we don't know what it was
 	CG_Printf( "%s died.\n", targetName );
 }
+#endif
 
 //==========================================================================
 
@@ -1352,7 +1354,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_OBITUARY:
 		DEBUGNAME("EV_OBITUARY");
+#ifndef STANDALONE
+		// here the scripts report kills: see the "obit" server command
 		CG_Obituary( es );
+#endif
 		break;
 
 	//

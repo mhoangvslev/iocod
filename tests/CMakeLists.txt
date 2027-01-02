@@ -164,6 +164,7 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME testmap COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_testmap.py)
     add_test(NAME scoreboard COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_scoreboard.py)
     add_test(NAME renderer_sources COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_renderer_sources.py)
+    add_test(NAME view_interpolation COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_view_interpolation.py)
 endif()
 
 iocod_test(character ${SOURCE_DIR}/game/bg_character.c)
