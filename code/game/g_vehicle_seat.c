@@ -187,12 +187,20 @@ static void SeatPlace( const seats_t *v, int seat, vec3_t out ) {
 			local[2] -= 20;
 		}
 	} else if ( v->tank ) {
-		ModelTag( v->ent, "tag_secondary_view", local );
-		local[2] -= 55;
+		ModelTag( v->ent, "tag_secondary_player", local );
+		local[0] += 10;
+		local[1] += 5;
+		local[2] -= 39;
 	} else {
 		ModelTag( v->ent, "tag_secondary_player", local );
 	}
 	FromVehicle( v->ent, local, out );
+}
+
+// what others draw a seated body from
+static void ShowSeat( gentity_t *player, int vehicleNum, int seat ) {
+	player->s.otherEntityNum = vehicleNum;
+	player->s.otherEntityNum2 = seat;
 }
 
 static void PutPlayer( gentity_t *player, const vec3_t origin ) {
@@ -225,6 +233,7 @@ static void Sit( seats_t *v, int i, gentity_t *player ) {
 	v->changeTime[i] = level.time + SEAT_CHANGE_MSEC;
 	BG_TurretMount( ps, v->ent->s.number, TURRET_STAND, v->ent->s.angles[YAW], &arcs );
 	BG_TurretSetSeat( ps, seat );
+	ShowSeat( player, v->ent->s.number, seat );
 	SeatPlace( v, seat, origin );
 	PutPlayer( player, origin );
 	VectorSet( angles, 0, v->ent->s.angles[YAW], 0 );	// facing ahead
@@ -324,6 +333,7 @@ int G_VehicleSeatLeave( gentity_t *player ) {
 	}
 	v->occupant[i] = ENTITYNUM_NONE;
 	BG_TurretDismount( &player->client->ps );
+	ShowSeat( player, 0, 0 );
 	if ( player->health > 0 && player->client->ps.pm_type == PM_NORMAL ) {
 		StepOut( v, i, player );
 	}
@@ -347,6 +357,7 @@ static void G_VehicleSeatThink( gentity_t *ent ) {
 				|| BG_TurretEntity( &player->client->ps ) != ent->s.number ) {
 			// gone, or spawned anew
 			v->occupant[i] = ENTITYNUM_NONE;
+			ShowSeat( player, 0, 0 );
 			G_Scr_VehicleNotify( ent, "deactivated", 0, player );
 		} else if ( player->health <= 0 || player->client->ps.pm_type != PM_NORMAL ) {
 			G_VehicleSeatLeave( player );

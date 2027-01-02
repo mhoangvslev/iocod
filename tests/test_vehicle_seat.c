@@ -199,7 +199,7 @@ int main( void ) {
 	CHECK( BG_TurretSeat( ps ) == SEAT_DRIVER && AT( a, 100, 200, 77 ) );
 	level.time += 1000;
 	G_VehicleSeatChange( a, -1 );
-	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( a, 120, 213, 99 ) );
+	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( a, 94, 158, 1 ) );
 	G_VehicleSeatHint( a );
 	CHECK( !BG_TurretHinted( ps ) && BG_TurretSeat( ps ) == SEAT_GUNNER );
 

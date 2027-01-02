@@ -98,6 +98,8 @@ Use, looking at the collision of a `tank` or `4 wheel` vehicle within 128 units,
 
 The HUD draws the vehicle's outline with your seat in place of the stance icon (`gfx/hud/hud@jeepbody` or `hud@tankbody`, then the seat's picture); the picture turns as you look around, a passenger's ammo counter moves up above the vehicle's bars, and a tank also gets `hud@tankbarrel` (along the hull until turrets turn). Scripts' `getTime` is in milliseconds, as the stock capture bar needs, and `scaleOverTime` grows a HUD element.
 
+Seen from outside, the crew take the lines of `mp/playeranim.script` for their seat (`mounted`, `vehicle`, `vehicle_motion`), carried to other clients in the player entity (`otherEntityNum` the vehicle, `otherEntityNum2` the seat). A tank's driver is not drawn. The driver and gunner hold no weapon and play the level clip only (no steering or firing blends); the passenger keeps theirs, but can't use it yet.
+
 Nothing drives or fires yet. Also not done: a passenger using their own weapon, seated third-person animations, the chase and barrel views, and the script builtins for damage, capture and respawn (`doDamage`, `setContents`, `spawnDuplicate` and others).
 
 ## What a vehicle needs besides its definition
