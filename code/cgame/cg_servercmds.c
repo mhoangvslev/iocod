@@ -354,7 +354,9 @@ void CG_SetConfigValues( void ) {
 	}
 #endif
 	cg.warmup = atoi( CG_ConfigString( CS_WARMUP ) );
-	trap_Cvar_Set( "r_sceneFog", CG_ConfigString( CS_SCENEFOG ) );
+#ifdef STANDALONE
+	CG_ParseWeather();
+#endif
 }
 
 /*
@@ -431,8 +433,10 @@ static void CG_ConfigStringModified( void ) {
 		CG_StartMusic();
 	} else if ( num == CS_SERVERINFO ) {
 		CG_ParseServerinfo();
-	} else if ( num == CS_SCENEFOG ) {
-		trap_Cvar_Set( "r_sceneFog", str );
+#ifdef STANDALONE
+	} else if ( num == CS_WEATHER ) {
+		CG_ParseWeather();
+#endif
 	} else if ( num == CS_WARMUP ) {
 		CG_ParseWarmup();
 	} else if ( num == CS_SCORES1 ) {

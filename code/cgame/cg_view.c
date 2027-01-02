@@ -1068,6 +1068,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 #endif
 #ifdef STANDALONE
 		CG_AddFx();
+		CG_Weather();
 #endif
 	}
 	CG_AddViewWeapon( &cg.predictedPlayerState );

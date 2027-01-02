@@ -130,6 +130,7 @@ cvar_t  *r_forceAutoExposureMax;
 
 cvar_t  *r_depthPrepass;
 cvar_t  *r_sceneFog;
+cvar_t  *r_sceneSnow;
 cvar_t  *r_ssao;
 
 cvar_t  *r_normalMapping;
@@ -1313,6 +1314,7 @@ void R_Register( void )
 
 	r_depthPrepass = ri.Cvar_Get( "r_depthPrepass", "1", CVAR_ARCHIVE );
 	r_sceneFog = ri.Cvar_Get( "r_sceneFog", "", 0 );	// set by cgame, see g_fog.c
+	r_sceneSnow = ri.Cvar_Get( "r_sceneSnow", "0", 0 );		// set by cgame, see cg_weather.c
 	r_ssao = ri.Cvar_Get( "r_ssao", "0", CVAR_LATCH | CVAR_ARCHIVE );
 
 	r_normalMapping = ri.Cvar_Get( "r_normalMapping", "1", CVAR_ARCHIVE | CVAR_LATCH );

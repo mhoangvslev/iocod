@@ -18,6 +18,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [map-guns.md](map-guns.md) | the machine guns fixed to maps |
 | [weapon-actions.md](weapon-actions.md) | what stock does for each weapon action, and what iocod lacks |
 | [effects.md](effects.md) | effect files |
+| [weather.md](weather.md) | snow that comes and goes in a running map |
 | [weapon-files.md](weapon-files.md) | every weapon file attribute: parsed, used, read by the stock game |
 | [client-and-hud.md](client-and-hud.md) | viewmodel, characters, HUD, menus, sound |
 | [vehicles.md](vehicles.md) | UO vehicle definitions, what retail does with each key, what iocod lacks |

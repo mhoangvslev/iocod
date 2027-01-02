@@ -9,6 +9,7 @@ builds its acceleration structures and traces it with rt_world.comp.
 #include <string.h>
 
 #include "rt_core.h"
+#include "rt_weather.h"
 #include "rt_world_spv.h"
 #include "rt_denoise_spv.h"
 
@@ -1019,9 +1020,11 @@ static void CreateDenoiser(const gpuScene_t *g, const rtImage_t *images) {
 
 // Whether the last frame's light still holds: only the camera may have changed
 static int SameLight(const rtPush_t *a, const rtPush_t *b) {
+	const int snow = (int)((a->flags >> FLAG_SNOW_SHIFT) & 0xFF) - (int)((b->flags >> FLAG_SNOW_SHIFT) & 0xFF);
+
 	return !memcmp(a->sunDir, b->sunDir, 3 * sizeof(float)) &&
-		!memcmp(a->sunColour, b->sunColour, sizeof(a->sunColour)) &&
-		!memcmp(a->skyColour, b->skyColour, sizeof(a->skyColour)) &&
+		RT_NearLight(a->sunColour, b->sunColour, 3) &&
+		RT_NearLight(a->skyColour, b->skyColour, 3) && snow >= -4 && snow <= 4 &&
 		a->up[3] == b->up[3] && a->mode == b->mode && (a->flags & 0xFF) == (b->flags & 0xFF);
 }
 

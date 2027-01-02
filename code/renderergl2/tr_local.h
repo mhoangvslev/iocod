@@ -1894,6 +1894,7 @@ extern  cvar_t  *r_forceSunLightScale;
 extern  cvar_t  *r_forceSunAmbientScale;
 extern  cvar_t  *r_sunlightMode;
 extern  cvar_t  *r_sceneFog;
+extern  cvar_t  *r_sceneSnow;	// how far snow has come, 0 to 1
 extern  cvar_t  *r_drawSunRays;
 extern  cvar_t  *r_sunShadows;
 extern  cvar_t  *r_shadowFilter;
@@ -2605,8 +2606,8 @@ typedef enum {
 // these are sort of arbitrary limits.
 // the limits apply to the sum of all scenes in a frame --
 // the main view, all the 3D icons, etc
-#define	MAX_POLYS		600
-#define	MAX_POLYVERTS	4096
+#define	MAX_POLYS		4096		// falling snow is some 2000
+#define	MAX_POLYVERTS	16384
 
 // all of the information needed by the back end must be
 // contained in a backEndData_t

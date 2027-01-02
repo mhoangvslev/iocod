@@ -24,6 +24,7 @@ models, effects, marks, sky and HUD are drawn over it as before. See docs/ray-tr
 #include "../rtworld/rt_core.h"
 #include "../rtworld/rt_entities.h"
 #include "../rtworld/rt_moving.h"
+#include "../rtworld/rt_weather.h"
 
 #define MAX_RT_LAMPS 256
 
@@ -257,9 +258,9 @@ static void LoadWorld( void ) {
 		RT_Fail( "the map has no triangles" );
 
 	shaders = malloc( count * sizeof( *shaders ) );
-	images = malloc( ( count + 1 ) * sizeof( *images ) );
+	images = malloc( ( count + 2 ) * sizeof( *images ) );
 	materials = malloc( count * 2 * sizeof( *materials ) );
-	textures = malloc( ( count + 1 ) * sizeof( *textures ) );
+	textures = malloc( ( count + 2 ) * sizeof( *textures ) );
 	materialOf = malloc( count * sizeof( *materialOf ) );
 	vertexOf = malloc( count * sizeof( *vertexOf ) );
 	verts = malloc( (size_t)numVerts * 32 );
@@ -275,6 +276,20 @@ static void LoadWorld( void ) {
 	textures[0].size = 4;
 	textures[0].data = grey;
 	images[0] = NULL;
+
+	// the snow's picture is always textures[1], as rt_world.comp expects
+	{
+		const image_t *snow = R_FindImageFile( "textures/belgium/ground/snow@1024lightfill.dds",
+			IMGTYPE_COLORALPHA, IMGFLAG_MIPMAP );
+		static const unsigned char white[4] = { 235, 238, 242, 255 };
+
+		textures[1] = textures[0];
+		textures[1].data = white;
+		images[1] = snow;
+		if ( snow )
+			ReadImage( snow, &textures[1] );
+		numTextures = 2;
+	}
 
 	vert = verts;
 	numVerts = 0;
@@ -388,6 +403,8 @@ static void LoadWorld( void ) {
 	ri.Printf( PRINT_ALL, "ray tracing: %d triangles, %u textures, %u lamps at %dx%d\n",
 		numTriangles[0] + numTriangles[1], numTextures, scene.numLamps, rt.width, rt.height );
 
+	if ( textures[1].data[0] == 235 && textures[1].width == 1 )
+		textures[1].data = NULL;		// the stand-in is not to be freed
 	for ( i = 1; i < numTextures; i++ )
 		free( (void *)textures[i].data );
 	free( shaders );
@@ -1049,6 +1066,17 @@ qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	RT_View( &push, &rt.sun, hour, view->or.origin, view->or.axis[0], right, view->or.axis[2],
 		tanf( DEG2RAD( view->fovX ) * 0.5f ), tanf( DEG2RAD( view->fovY ) * 0.5f ) );
 	push.flags = FLAG_BOUNCE | ( (uint32_t)Com_Clamp( 1, 64, r_rtSamples->integer ) << 8 );
+	if ( r_sceneSnow->value > 0 ) {
+		const float snow = Com_Clamp( 0, 1, r_sceneSnow->value );
+		rtLighting_t light;
+
+		VectorCopy( push.sunColour, light.sunColour );
+		VectorCopy( push.skyColour, light.skyColour );
+		RT_Overcast( &light, snow );
+		VectorCopy( light.sunColour, push.sunColour );
+		VectorCopy( light.skyColour, push.skyColour );
+		push.flags |= (uint32_t)( snow * 255 ) << FLAG_SNOW_SHIFT;
+	}
 
 	if ( !r_rtDenoise->integer )
 		push.flags |= FLAG_NO_DENOISE;

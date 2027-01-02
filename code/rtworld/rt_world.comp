@@ -135,6 +135,32 @@ bool occluded(vec3 from, vec3 dir, float far) {
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
+// Of push.flags: how far the snow has come, 0 to 255. Its picture is textures[1] when any has.
+float snowAmount() { return float((push.flags >> 16) & 0xFFu) / 255.0; }
+const float SNOW_REPEAT = 256.0;	// world units across the snow's picture
+
+float noiseAt(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)),
+		dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+// Lays snow on what faces up and has nothing over it: roofs and the ground, not floors indoors.
+// It comes in patches that grow until they meet.
+void snowOn(inout Surface s, vec3 p, vec3 up) {
+	float amount = snowAmount(), slope = smoothstep(0.35, 0.75, up.z);
+	if (amount <= 0.0 || slope <= 0.0)
+		return;
+	float patches = noiseAt(p.xy / 96.0) * 0.7 + noiseAt(p.xy / 17.0) * 0.3;
+	float cover = clamp((amount * 1.4 - patches) * 2.5, 0.0, 1.0) * slope;
+	if (cover <= 0.0 || occluded(p + vec3(0, 0, 0.5), vec3(0, 0, 1), 100000.0))
+		return;
+	vec3 white = textureLod(textures[1], p.xy / SNOW_REPEAT, 0.0).rgb;
+	s.texel.rgb = mix(s.texel.rgb, white, cover);
+}
+
 vec3 sky(vec3 dir) {
 	vec3 c = push.skyColour.rgb * mix(1.8, 0.9, clamp(dir.z * 2.0, 0.0, 1.0));
 	float sun = dot(dir, push.sunDir.xyz);
@@ -279,7 +305,7 @@ vec3 flashes(vec3 p, vec3 flatN, vec3 n) {
 	return light;
 }
 
-vec3 shade(Surface s, vec3 p, vec3 dir) {
+vec3 shade(inout Surface s, vec3 p, vec3 dir, bool still) {
 	lastFlash = lastDirect = vec3(0.0);
 	if (push.mode == 1u) {		// the game's baked lightmaps, for comparison
 		int layers = textureSize(lightmaps, 0).z;
@@ -310,6 +336,15 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 	if (mapped && (push.flags & FLAG_OCCLUSION) != 0u)
 		open = mapAt(s, MAP_OCCLUSION, s.uv).r;		// for light from all around, not the sun's
 	p += flatN * 0.1;
+	if (still) {		// what moves carries none
+		vec3 before = s.texel.rgb;
+		snowOn(s, p, side);
+		if (s.texel.rgb != before) {		// snow hides what is under it
+			n = side;
+			gloss = 0.0;
+			open = 1.0;
+		}
+	}
 	vec3 shine = vec3(0.0);
 	vec3 fromLights = linear(s.texel.rgb) * direct(p, side, n, -dir, gloss, 2, shine) + shine;
 	vec3 fromAround = linear(s.texel.rgb) * indirect(p, n) * open;
@@ -356,7 +391,7 @@ vec3 trace(vec3 origin, vec3 dir) {
 		hit = dist;
 		uint tri = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(q, true) + rayQueryGetIntersectionPrimitiveIndexEXT(q, true));
 		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
-		colour = shade(s, origin + dir * dist, dir);
+		colour = shade(s, origin + dir * dist, dir, kindOfTriangle(tri) < 1.5);
 		hitFlash = lastFlash;
 		hitDirect = lastDirect;
 		// its length says what moves: see rt_denoise.comp
@@ -392,7 +427,7 @@ vec3 trace(vec3 origin, vec3 dir) {
 			s.texel.rgb *= s.tint;
 		float alpha = s.texel.a * s.vertexAlpha;
 		if (alpha > 0.01) {
-			colour = mix(colour, shade(s, origin + dir * at[i], dir), alpha);
+			colour = mix(colour, shade(s, origin + dir * at[i], dir, kindOfTriangle(hits[i]) < 1.5), alpha);
 			hitFlash = mix(hitFlash, lastFlash, alpha);
 			hitDirect = mix(hitDirect, lastDirect, alpha);
 			hitAlbedo = mix(hitAlbedo, linear(s.texel.rgb), alpha);
@@ -407,7 +442,7 @@ void main() {
 		return;
 	seed = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + push.frame * 26699u;
 
-	uint samples = max(push.flags >> 8, 1u);
+	uint samples = max((push.flags >> 8) & 0xFFu, 1u);
 	vec3 sum = vec3(0.0), albedo = vec3(0.0), flash = vec3(0.0), lit = vec3(0.0);
 	for (uint i = 0u; i < samples; i++) {
 		sampleIndex = i;

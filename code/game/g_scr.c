@@ -4620,6 +4620,16 @@ static int GScr_Fn_AmbientStop( gsc_Context *ctx )
     return 0;
 }
 
+/* setWeather( "snow" | "clear", seconds ), see g_weather.c */
+static int GScr_Fn_SetWeather( gsc_Context *ctx )
+{
+    if ( gsc_numargs( ctx ) >= 1 ) {
+        G_SetWeather( G_Scr_GetOptionalStringArg( ctx, 0, "" ),
+                      gsc_numargs( ctx ) >= 2 ? gsc_get_float( ctx, 1 ) : 0 );
+    }
+    return 0;
+}
+
 /* setCullFog / setExpFog — the client draws it, see g_fog.c */
 void G_FogString( qboolean exponential, const float *args, int numArgs, char *out, int outSize );
 
@@ -4925,6 +4935,7 @@ static void G_Scr_RegisterFunctions( void )
     gsc_register_function( g_scrCtx, NULL, "ambientstop",  GScr_Fn_AmbientStop );
     gsc_register_function( g_scrCtx, NULL, "setcullfog",   GScr_Fn_SetCullFog );
     gsc_register_function( g_scrCtx, NULL, "setexpfog",    GScr_Fn_SetExpFog );
+    gsc_register_function( g_scrCtx, NULL, "setweather",   GScr_Fn_SetWeather );
     gsc_register_function( g_scrCtx, NULL, "loadfx",       GScr_Fn_LoadFx );
     gsc_register_function( g_scrCtx, NULL, "playfx",       GScr_Fn_PlayFx );
     gsc_register_function( g_scrCtx, NULL, "playfxontag",  GScr_Fn_PlayFxOnTag );

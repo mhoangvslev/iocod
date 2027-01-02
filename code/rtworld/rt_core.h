@@ -17,6 +17,8 @@
 #define FLAG_OCCLUSION 8
 #define FLAG_PARALLAX 16
 #define FLAG_NO_DENOISE 32		// off: frames only add up while nothing moves
+// bits 8 to 15 of the flags are samples per pixel, 16 to 23 how far snow has come
+#define FLAG_SNOW_SHIFT 16
 
 // Must not return
 void RT_Fail(const char *what);

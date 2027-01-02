@@ -57,7 +57,8 @@ if(VULKAN_HEADERS)
         ${SOURCE_DIR}/rtworld/rt_core.c
         ${SOURCE_DIR}/rtworld/rt_entities.c
         ${SOURCE_DIR}/rtworld/rt_moving.c
-        ${SOURCE_DIR}/rtworld/rt_sun.c)
+        ${SOURCE_DIR}/rtworld/rt_sun.c
+        ${SOURCE_DIR}/rtworld/rt_weather.c)
 else()
     message(STATUS "No Vulkan headers: building without ray tracing")
 endif()
