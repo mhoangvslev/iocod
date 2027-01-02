@@ -245,7 +245,51 @@ static void SprintStepsFallBackToRunning(void) {
 	CHECK(SA_Pick("gear_rattle_sprint", 0, Random) == NULL);
 }
 
+// Call of Duty's own rows, and one of United Offensive's files beneath them
+static char underlayOwn[] = HEADER "step_run_dirt,1,run.wav,1,1,1,1,10,100,auto,,,,,,,,\n";
+static char underlayUO[] = HEADER
+	"step_sprint_dirt,1,uosprint.wav,1,1,1,1,10,100,auto,,,,,,,,\n"
+	"gear_rattle_sprint,1,rattle.wav,1,1,1,1,10,100,auto,,,,,,,,\n"
+	"fatigue_breath,1,breath.wav,1,1,1,1,10,100,auto,,,,,,,,\n"
+	"step_run_dirt,2,uorun.wav,1,1,1,1,10,100,auto,,,,,,,,\n"
+	"weap_uo_only,1,gun.wav,1,1,1,1,10,100,auto,,,,,,,,\n";
+
+static char *UnderlayRead(const char *path) {
+	if (!strcmp(path, "soundaliases/iw_sound.csv")) return underlayOwn;
+	if (!strcmp(path, "soundaliases/generic_mp_sound.csv")) return underlayUO;
+	return NULL;
+}
+
+static void UnderlayRelease(char *text) {
+	(void)text;
+}
+
+static char **UnderlayList(const char *dir, const char *ext, int *count) {
+	static char *names[] = { "iw_sound.csv" };
+	(void)dir;
+	(void)ext;
+	*count = 1;
+	return names;
+}
+
+static void UnderlayFreeList(char **names) {
+	(void)names;
+}
+
+static const saFiles_t underlayFiles = { UnderlayRead, UnderlayRelease, UnderlayList, UnderlayFreeList };
+
+// under Call of Duty, United Offensive's files give only what it lacks
+static void TakesTheSprintSoundsOnly(void) {
+	SA_LoadMap("mp_carentan", "main", &underlayFiles);
+	CHECK(!strcmp(SA_Find("step_sprint_dirt", NULL)->file, "uosprint.wav"));
+	CHECK(SA_Find("gear_rattle_sprint", NULL) != NULL);
+	CHECK(SA_Find("fatigue_breath", NULL) != NULL);
+	CHECK(!strcmp(SA_Find("step_run_dirt", NULL)->file, "run.wav"));
+	CHECK(SA_Find("weap_uo_only", NULL) == NULL);
+}
+
 int main(void) {
+	TakesTheSprintSoundsOnly();
 	SprintStepsFallBackToRunning();
 	FadesLinearlyWithDistance();
 	DrawsVolumeAndPitch();
