@@ -22,6 +22,7 @@ CONTAINER = HERE.parent
 BUILDER = "iocod/builder.24_04"
 SANDBOX = "iocod/sandbox"
 RETAIL = "iocod/sandbox-retail"
+TRACE = "iocod/sandbox-trace"
 LABEL = "iocod.sandbox"
 DATA_LABEL = "iocod.sandbox.data"
 BUILD_LABEL = "iocod.sandbox.build"
@@ -169,6 +170,8 @@ def up(args, extra):
     if args.gpu:
         options += GPU
 
+    if args.trace and args.mode == "server":
+        sys.exit("sandbox: --trace records drawing, which a server does not do")
     width, height = args.res.split("x")
     if args.mode == "retail":
         image = f"{RETAIL}:{base.rsplit(':', 1)[1]}"
@@ -191,6 +194,14 @@ def up(args, extra):
                        "+set", "in_nograb", "1", "+set", "com_maxfps", "60"]
         else:
             engine += ["+set", "dedicated", "1"]
+
+    if args.trace:
+        recorded, image = image, f"{TRACE}:{args.mode}-{image_tag(HERE / 'trace').rsplit(':', 1)[1]}"
+        docker("build", "-q", "--build-arg", f"BASE={recorded}", "-t", image, str(HERE / "trace"),
+               stdout=subprocess.DEVNULL)
+        options += ["-e", "SANDBOX_TRACE=1"]
+        # the recording grows with every frame, and iocod's by megabytes
+        engine += ["+set", "com_maxfps", "10" if args.mode == "retail" else "2"]
 
     if args.game != "main":
         engine += ["+set", "fs_game", args.game]
@@ -272,6 +283,8 @@ def main():
     sub.add_argument("--gpu", action="store_true", help="draw on the host GPU (Docker Desktop with WSL2)")
     sub.add_argument("--still", action="store_true",
                      help="stop the weapon's idle sway, for comparing pictures (see parity.py)")
+    sub.add_argument("--trace", action="store_true",
+                     help="record every drawing call with apitrace (see layers.py)")
     sub.add_argument("--settle", type=float, default=5, help="seconds to wait before checking it runs")
 
     add("down", "remove the sandbox and everything it wrote")
