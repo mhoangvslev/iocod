@@ -3,6 +3,7 @@
 // player is doing, and the head, gear and weapon skinned on that pose.
 #include "cg_local.h"
 #include "cg_turret.h"
+#include "cg_vehicle_gun.h"
 #include "cg_ownbody.h"
 
 #ifdef STANDALONE
@@ -276,7 +277,8 @@ static qboolean CG_AddGunner( const centity_t *cent, const cgModels_t *m ) {
 	float		frames[GUNNER_CLIPS], weights[GUNNER_CLIPS], yaw;
 
 	if ( !m->character.numParts || !m->models[0]
-			|| !CG_TurretGunner( cent, anims, frames, weights, &yaw ) ) {
+			|| ( !CG_TurretGunner( cent, anims, frames, weights, &yaw )
+				&& !CG_VehicleGunner( cent, anims, frames, weights, &yaw ) ) ) {
 		return qfalse;
 	}
 	trap_R_BlendPlayerPose( m->models[0], anims, frames, weights );

@@ -236,6 +236,7 @@ typedef struct {
 	char  worldFlashEffect[MAX_QPATH];
     /* Sound aliases */
     char  fireSound[MAX_QPATH];
+	char  projectileSoundBlend1[MAX_QPATH];	/* a shell in flight */
     char  lastShotSound[MAX_QPATH];
     char  rechamberSound[MAX_QPATH];
     char  reloadSound[MAX_QPATH];

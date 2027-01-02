@@ -86,7 +86,9 @@ Attack, once the gun is loaded, notifies `turret_fire` on the vehicle; the scrip
 
 On foot, looking at a free gun, the server names it in the player stats (`BG_TurretHint`) and the client shows `GMI_VEHICLE_FLAK88_HINT` with the use key. On the gun the client draws the stock dark T at screen centre.
 
-Not yet: the hint's hand icon, the shell's whistle in flight and the gunner's pose.
+The stock hand icon (`hintActivate`) is drawn under the hint.
+
+A shell in flight plays its weapon file's `projectileSoundBlend1`; stock mixes in `projectileSoundBlend2`, which is not done. Other players see the gunner behind the breech in `pb_standMG42gunner_aim_forward_level`, facing along the barrel (the entity's `otherEntityNum` names them).
 
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.

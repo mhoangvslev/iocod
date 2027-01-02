@@ -53,6 +53,32 @@ qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
 	return aimed[num].handle;
 }
 
+qboolean CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
+		float frames[GUNNER_CLIPS], float weights[GUNNER_CLIPS], float *bodyYaw ) {
+	int		i, j;
+
+	for ( i = 0; i < cg.snap->numEntities; i++ ) {
+		const entityState_t	*es = &cg.snap->entities[i];
+		vec3_t				aim;
+
+		if ( es->eType != ET_GENERAL || BG_IsTurret( es )
+				|| es->otherEntityNum != cent->currentState.number
+				|| !strstr( CG_ConfigString( CS_MODELS + es->modelindex ), "?turret" ) ) {
+			continue;
+		}
+		// behind the breech, facing along the barrel: one pose, firing or not
+		for ( j = 0; j < GUNNER_CLIPS; j++ ) {
+			anims[j] = trap_R_RegisterXAnim( "pb_standMG42gunner_aim_forward_level" );
+			frames[j] = 0;
+			weights[j] = j ? 0 : 1;
+		}
+		Aim( &cg_entities[es->number], aim );
+		*bodyYaw = cg_entities[es->number].currentState.angles[YAW] + aim[YAW];
+		return qtrue;
+	}
+	return qfalse;
+}
+
 qboolean CG_OnVehicleGun( void ) {
 	return VehicleGun() != NULL;
 }
@@ -79,11 +105,15 @@ void CG_DrawVehicleGunHud( void ) {
 	vec4_t	dark = { 0, 0, 0, 0.6f };
 	float	mark[2][4];
 	int		i;
+	float	icon[4];
 
 	if ( CG_OnVehicleGun() ) {
-		BG_VehicleGunMark( mark );
-		for ( i = 0; i < 2; i++ ) {
-			CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
+		// it belongs to the gunner's own view
+		if ( !cg.renderingThirdPerson ) {
+			BG_VehicleGunMark( mark );
+			for ( i = 0; i < 2; i++ ) {
+				CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
+			}
 		}
 		return;
 	}
@@ -94,6 +124,8 @@ void CG_DrawVehicleGunHud( void ) {
 	CG_FormatScriptMessage( HINT_STRING, text, sizeof( text ) );
 	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
 		colorWhite );
+	BG_VehicleGunHintIcon( icon );
+	CG_DrawPic( icon[0], icon[1], icon[2], icon[3], trap_R_RegisterShaderNoMip( "hintActivate" ) );
 }
 
 #endif

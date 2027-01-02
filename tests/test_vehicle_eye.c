@@ -16,5 +16,8 @@ int main( void ) {
 	BG_VehicleGunMark( mark );
 	CHECK( mark[0][0] == 300 && mark[0][1] == 240 && mark[0][2] == 40 && mark[0][3] == 2 );
 	CHECK( mark[1][0] == 319 && mark[1][1] == 242 && mark[1][2] == 2 && mark[1][3] == 16 );
+	// the hand under the use hint, as x, y, width, height
+	BG_VehicleGunHintIcon( mark[0] );
+	CHECK( mark[0][0] == 300 && mark[0][1] == 324 && mark[0][2] == 40 && mark[0][3] == 40 );
 	return TEST_RESULT();
 }

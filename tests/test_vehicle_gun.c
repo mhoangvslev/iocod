@@ -83,7 +83,9 @@ void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int s, gentity_t
 	seat = s;
 }
 
-int G_SoundIndex( char *name ) { return !strcmp( name, "tank_turret_spin" ) ? 3 : 0; }
+int G_SoundIndex( char *name ) {
+	return !strcmp( name, "tank_turret_spin" ) ? 3 : !strcmp( name, "shell_whiz" ) ? 4 : 0;
+}
 static int	stopSounds, bangs;
 qboolean G_SoundCommand( char *command, int size, const char *alias, int entityNum,
 		const vec3_t origin ) {
@@ -122,6 +124,7 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out ) {
 	strcpy( out->weaponType, "projectile" );
 	strcpy( out->worldFlashEffect, "flash.efx" );
 	strcpy( out->fireSound, "flak88_fire" );
+	strcpy( out->projectileSoundBlend1, "shell_whiz" );
 	out->fireTime = 4;
 	out->projectileSpeed = 10000;
 	out->damage = 2500;
@@ -204,6 +207,7 @@ int main( void ) {
 	other = Player( 1 );
 
 	// a tank is not got on like this, and a look elsewhere finds nothing
+	CHECK( gun->s.otherEntityNum == ENTITYNUM_NONE && tank->s.otherEntityNum == ENTITYNUM_NONE );
 	aimedAt = tank->hull->s.number;
 	CHECK( !G_VehicleGunAimedAt( player ) );
 	aimedAt = ENTITYNUM_NONE;
@@ -226,6 +230,7 @@ int main( void ) {
 	CHECK( fabs( player->client->ps.origin[1] - 136 ) < 0.1f );
 	CHECK( fabs( player->client->ps.origin[2] - 19.5f ) < 0.1f );
 	CHECK( !strcmp( notified, "activated" ) && seat == 1 );
+	CHECK( gun->s.otherEntityNum == player->s.number );
 	G_VehicleGunHint( player );		// leaves the mount alone
 	CHECK( BG_TurretEntity( &player->client->ps ) == gun->s.number );
 	CHECK( !BG_TurretHinted( &player->client->ps ) );
@@ -237,6 +242,7 @@ int main( void ) {
 	CHECK( fabs( player->client->ps.origin[0] - 109 ) < 0.1f );
 	CHECK( fabs( player->client->ps.origin[1] - 131 ) < 0.1f );
 	CHECK( !strcmp( notified, "deactivated" ) );
+	CHECK( gun->s.otherEntityNum == ENTITYNUM_NONE );
 	CHECK( !G_VehicleGunDismount( player ) );
 
 	// with no room there, back to where they got on from
@@ -287,6 +293,7 @@ int main( void ) {
 	CHECK( fabs( shell->s.pos.trBase[2] - ( gun->r.currentOrigin[2] + 192 ) ) < 2 );
 	CHECK( fabs( shell->s.pos.trDelta[0] + 8660 ) < 10 );
 	CHECK( fabs( shell->s.pos.trDelta[2] - 5000 ) < 60 );
+	CHECK( shell->s.loopSound == 4 && ( shell->r.svFlags & SVF_BROADCAST ) );	// it whistles
 	CHECK( shell->damage == 2500 && shell->splashDamage == 1000 && shell->splashRadius == 512 );
 
 	// the gun's own fire time before the next
