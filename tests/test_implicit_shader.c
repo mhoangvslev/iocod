@@ -7,8 +7,8 @@ int main( void ) {
 	static image_t *lightmaps[2] = { NULL, &lightmap };
 	static shaderStage_t stage;
 
-	// on a lightmapped wall: lit by the lightmap like the wall, not by the
-	// vertex colour, which is full white there
+	// on a lightmapped wall: lit by the lightmap like the wall, and tinted by the
+	// vertex colour like it
 	R_ImplicitBlendStage( &stage, &image, lightmaps, 1 );
 	CHECK( stage.active );
 	CHECK( stage.bundle[TB_DIFFUSEMAP].image[0] == &image );
@@ -16,7 +16,7 @@ int main( void ) {
 	CHECK( stage.bundle[TB_LIGHTMAP].isLightmap );
 	CHECK( stage.bundle[TB_LIGHTMAP].tcGen == TCGEN_LIGHTMAP );
 	CHECK( stage.bundle[TB_DIFFUSEMAP].tcGen == TCGEN_TEXTURE );
-	CHECK( stage.rgbGen == CGEN_IDENTITY );
+	CHECK( stage.rgbGen == CGEN_EXACT_VERTEX );
 	// the vertex alpha still fades overlays, as before
 	CHECK( stage.alphaGen == AGEN_VERTEX );
 	CHECK( stage.stateBits == ( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA ) );
@@ -56,5 +56,17 @@ int main( void ) {
 	// unless its material type is a lamp: those are full bright
 	R_SkinStages( &stage, "{ { map $texturename rgbGen identityLighting } }" );
 	CHECK( stage.rgbGen == CGEN_IDENTITY_LIGHTING );
+
+	// solid ground and walls: stock darkens them by the vertex colour too, or the
+	// snow at the south spawn of mp_foy ends in a step against its overlay
+	static shaderStage_t wall[2];
+	R_ImplicitLightmapStages( wall, &image, &lightmap );
+	CHECK( wall[0].active && wall[0].bundle[TB_DIFFUSEMAP].image[0] == &lightmap );
+	CHECK( wall[0].bundle[TB_DIFFUSEMAP].isLightmap );
+	CHECK( wall[0].rgbGen == CGEN_IDENTITY );
+	CHECK( wall[1].active && wall[1].bundle[TB_DIFFUSEMAP].image[0] == &image );
+	CHECK( wall[1].rgbGen == CGEN_EXACT_VERTEX );
+	CHECK( wall[1].alphaGen == AGEN_SKIP );
+	CHECK( wall[1].stateBits == ( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO ) );
 	return TEST_RESULT();
 }

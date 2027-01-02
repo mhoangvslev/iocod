@@ -18,18 +18,32 @@ void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **light
 	stage->bundle[TB_DIFFUSEMAP].tcGen = TCGEN_TEXTURE;
 
 	if ( lightmapIndex >= 0 ) {
-		// Lit like the wall underneath. The vertex colour of a lightmapped surface
-		// carries no light; its alpha still fades the overlay.
+		// Lit and tinted like the wall underneath; the vertex alpha fades the overlay
 		stage->bundle[TB_LIGHTMAP].image[0] = lightmaps[lightmapIndex];
 		stage->bundle[TB_LIGHTMAP].isLightmap = qtrue;
 		stage->bundle[TB_LIGHTMAP].tcGen = TCGEN_LIGHTMAP;
-		stage->rgbGen = CGEN_IDENTITY;
+		stage->rgbGen = CGEN_EXACT_VERTEX;
 		stage->alphaGen = AGEN_VERTEX;
 	} else if ( lightmapIndex == LIGHTMAP_BY_VERTEX ) {
 		stage->rgbGen = CGEN_EXACT_VERTEX;
 	} else {
 		stage->rgbGen = CGEN_IDENTITY_LIGHTING;
 	}
+}
+
+// A solid lightmapped surface: the lightmap, then the texture on top of it
+void R_ImplicitLightmapStages( shaderStage_t *stages, image_t *image, image_t *lightmap ) {
+	stages[0].bundle[TB_DIFFUSEMAP].image[0] = lightmap;
+	stages[0].bundle[TB_DIFFUSEMAP].isLightmap = qtrue;
+	stages[0].active = qtrue;
+	stages[0].rgbGen = CGEN_IDENTITY;	// lightmaps are scaled on creation for identitylight
+	stages[0].stateBits = GLS_DEFAULT;
+
+	stages[1].bundle[TB_DIFFUSEMAP].image[0] = image;
+	stages[1].active = qtrue;
+	stages[1].rgbGen = CGEN_EXACT_VERTEX;	// the map's tint, as in stock
+	stages[1].alphaGen = AGEN_SKIP;
+	stages[1].stateBits |= GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO;
 }
 
 // A model skin is lit per vertex whatever its script asks for, as in stock. The
