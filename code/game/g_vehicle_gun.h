@@ -16,4 +16,8 @@ void	G_VehicleGunMount( struct gentity_s *vehicle, struct gentity_s *player );
 // off the gun if on one of these, and then returns qtrue
 int		G_VehicleGunDismount( struct gentity_s *player );
 
+// the scripts' FireTurret, isTurretReady and get_fire_time (msec left to reload)
+qboolean G_VehicleGunFire( struct gentity_s *vehicle );
+qboolean G_VehicleGunReady( struct gentity_s *vehicle );
+int G_VehicleGunFireTime( struct gentity_s *vehicle );
 #endif

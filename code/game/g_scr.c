@@ -44,6 +44,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
+#include "g_vehicle_gun.h"
 #include "g_scr_level.h"
 #include "g_scr_startup.h"
 #include "g_hitloc.h"
@@ -2855,6 +2856,32 @@ static int GScr_Meth_PlayLoopSound( gsc_Context *ctx )
     return 0;
 }
 
+/* a vehicle's gun: FireTurret, isTurretReady and get_fire_time (msec) */
+static int GScr_Meth_FireTurret( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    if ( ent )
+        G_VehicleGunFire( ent );
+    return 0;
+}
+
+static int GScr_Meth_IsTurretReady( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_bool( ctx, ent && G_VehicleGunReady( ent ) );
+    return 1;
+}
+
+static int GScr_Meth_GetFireTime( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_int( ctx, ent ? G_VehicleGunFireTime( ent ) : 0 );
+    return 1;
+}
+
 static int GScr_Meth_StopLoopSound( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
@@ -4846,6 +4873,9 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "playlocalsound",  GScr_Meth_PlayLocalSound );
     G_Scr_AddMethod( entMethodsObj, "playloopsound",   GScr_Meth_PlayLoopSound );
     G_Scr_AddMethod( entMethodsObj, "stoploopsound",   GScr_Meth_StopLoopSound );
+    G_Scr_AddMethod( entMethodsObj, "fireturret",      GScr_Meth_FireTurret );
+    G_Scr_AddMethod( entMethodsObj, "isturretready",   GScr_Meth_IsTurretReady );
+    G_Scr_AddMethod( entMethodsObj, "get_fire_time",   GScr_Meth_GetFireTime );
     G_Scr_AddMethod( entMethodsObj, "settakedamage",   GScr_Meth_SetTakeDamage );
     gsc_object_set_field( g_scrCtx, entProxyObj, "__call" );
 

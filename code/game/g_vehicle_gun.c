@@ -15,7 +15,9 @@ weapon.  The places to stand are what was measured in the stock game.
 #include "g_vehicle_def.h"
 #include "g_vehicle_gun.h"
 #include "g_sound.h"
+#include "g_fx.h"
 #include "../qcommon/bg_vehicle_gun.h"
+#include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/xmodel_file.h"
 
@@ -33,6 +35,8 @@ typedef struct {
 	int				spinSound;
 	char			stopSound[MAX_QPATH];
 	qboolean		turning;
+	weaponDef_t		wd;				// what it fires
+	int				readyTime;		// when it is loaded again
 } vehicleGun_t;
 
 static vehicleGun_t	guns[MAX_VEHICLE_GUNS];
@@ -51,8 +55,9 @@ static vehicleGun_t *GunOf( const gentity_t *ent ) {
 	return NULL;
 }
 
-// a tag of the gun's model with the turret at rest, or nothing if it has none
-static void ModelTag( gentity_t *ent, const char *name, vec3_t out ) {
+// a tag of the gun's model with the turret at rest and then aimed by aim,
+// or nothing if it has none
+static void ModelTag( gentity_t *ent, const char *name, const vec3_t aim, vec3_t out ) {
 	static xmBone_t	bones[XMODEL_MAX_BONES];
 	const xmBone_t	*bind;
 	int				i, numBones;
@@ -64,6 +69,9 @@ static void ModelTag( gentity_t *ent, const char *name, vec3_t out ) {
 	}
 	memcpy( bones, bind, sizeof( *bones ) * numBones );
 	XModel_RestTurret( bones, numBones );
+	if ( aim ) {
+		XModel_AimGun( bones, numBones, aim );
+	}
 	for ( i = 0; i < numBones; i++ ) {
 		if ( !Q_stricmp( bones[i].name, name ) ) {
 			VectorCopy( bones[i].wTrans, out );
@@ -100,7 +108,11 @@ void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType, float harc )
 	gun->spinSound = def.turretSpinSnd[0] ? G_SoundIndex( def.turretSpinSnd ) : 0;
 	Q_strncpyz( gun->stopSound, def.turretStopSnd, sizeof( gun->stopSound ) );
 	gun->turning = qfalse;
-	ModelTag( vehicle, "tag_barrel", gun->pivot );
+	gun->readyTime = 0;
+	if ( !BG_ParseWeaponDef( def.turretWeapon, &gun->wd ) ) {
+		memset( &gun->wd, 0, sizeof( gun->wd ) );
+	}
+	ModelTag( vehicle, "tag_barrel", NULL, gun->pivot );
 	VectorClear( vehicle->s.angles2 );	// the aim, from the way it was placed
 	vehicle->r.ownerNum = ENTITYNUM_NONE;	// the gunner
 	vehicle->think = G_VehicleGunThink;
@@ -170,7 +182,7 @@ static void PutPlayer( gentity_t *player, const vec3_t origin ) {
 static void GunnerPlace( gentity_t *ent, vec3_t out ) {
 	vec3_t	tag;
 
-	ModelTag( ent, "tag_player", tag );
+	ModelTag( ent, "tag_player", NULL, tag );
 	FromGun( ent, tag[0], tag[1] - 24, tag[2], out );
 }
 
@@ -209,7 +221,7 @@ int G_VehicleGunDismount( gentity_t *player ) {
 	Leave( gun->ent );
 	if ( player->health > 0 && client->ps.pm_type == PM_NORMAL ) {
 		// behind the gun and to its right, on what is under that
-		ModelTag( gun->ent, "tag_player", tag );
+		ModelTag( gun->ent, "tag_player", NULL, tag );
 		FromGun( gun->ent, tag[0] - 5, tag[1] - 36, 48, start );
 		VectorCopy( start, end );
 		end[2] -= 128;
@@ -301,8 +313,87 @@ static void G_VehicleGunThink( gentity_t *ent ) {
 	} else if ( player->health <= 0 || player->client->ps.pm_type != PM_NORMAL ) {
 		G_VehicleGunDismount( player );
 	} else {
-		Turn( GunOf( ent ), player );
+		vehicleGun_t	*gun = GunOf( ent );
+
+		Turn( gun, player );
+		// the scripts answer with FireTurret
+		if ( ( player->client->buttons & BUTTON_ATTACK ) && level.time >= gun->readyTime ) {
+			G_Scr_EntityNotify( ent, "turret_fire", NULL );
+		}
 	}
+}
+
+qboolean G_VehicleGunReady( gentity_t *vehicle ) {
+	vehicleGun_t	*gun = GunOf( vehicle );
+
+	return gun && level.time >= gun->readyTime;
+}
+
+int G_VehicleGunFireTime( gentity_t *vehicle ) {
+	vehicleGun_t	*gun = GunOf( vehicle );
+	int				left = gun ? gun->readyTime - level.time : 0;
+
+	// short of the whole fire time, which the scripts' reload HUD has no picture for
+	return left <= 0 ? 0 : MIN( left, (int)( gun->wd.fireTime * 1000 ) - 1 );
+}
+
+qboolean G_VehicleGunFire( gentity_t *vehicle ) {
+	vehicleGun_t	*gun = GunOf( vehicle );
+	gentity_t		*player, *shell;
+	vec3_t			tag, muzzle, angles, forward, still = { 0, 0, 0 };
+	vec3_t			axis[3];
+	char			command[MAX_STRING_CHARS];
+	missile_t		m;
+
+	if ( !gun || vehicle->r.ownerNum == ENTITYNUM_NONE || level.time < gun->readyTime
+			|| !gun->wd.weaponType[0] ) {
+		return qfalse;
+	}
+	player = &g_entities[vehicle->r.ownerNum];
+	gun->readyTime = level.time + (int)( gun->wd.fireTime * 1000 );
+
+	// the tag is turned already, so it goes by the way the gun was placed
+	ModelTag( vehicle, "tag_flash", vehicle->s.angles2, tag );
+	AnglesToAxis( vehicle->s.angles, axis );
+	VectorMA( vehicle->r.currentOrigin, tag[0], axis[0], muzzle );
+	VectorMA( muzzle, tag[1], axis[1], muzzle );
+	VectorMA( muzzle, tag[2], axis[2], muzzle );
+	VectorSet( angles, vehicle->s.angles2[PITCH],
+		vehicle->s.angles[YAW] + vehicle->s.angles2[YAW], 0 );
+	AngleVectors( angles, forward, NULL, NULL );
+
+	BG_WeaponMissile( &gun->wd, forward, still, &m );
+	shell = G_Spawn();
+	shell->classname = "rocket_projectile";
+	shell->nextthink = level.time + m.fuseMsec;
+	shell->think = G_ExplodeMissile;
+	shell->s.eType = ET_MISSILE;
+	shell->r.svFlags = SVF_USE_CURRENT_ORIGIN;
+	shell->s.weapon = BG_MissileWeapon( gun->wd.weaponType );
+	G_FxMissile( shell, &gun->wd );
+	shell->r.ownerNum = player->s.number;
+	shell->parent = player;
+	shell->damage = gun->wd.damage;
+	shell->splashDamage = m.inner;
+	shell->splashMinDamage = m.outer;
+	shell->splashRadius = m.radius;
+	shell->methodOfDeath = MOD_PROJECTILE;
+	shell->splashMethodOfDeath = MOD_PROJECTILE_SPLASH;
+	shell->clipmask = MASK_SHOT;
+	shell->s.pos.trType = TR_LINEAR;
+	shell->s.pos.trTime = level.time;
+	VectorCopy( muzzle, shell->s.pos.trBase );
+	VectorCopy( m.velocity, shell->s.pos.trDelta );
+	SnapVector( shell->s.pos.trDelta );
+	VectorCopy( muzzle, shell->r.currentOrigin );
+	trap_LinkEntity( shell );
+
+	G_FxPlay( G_FxRegister( gun->wd.worldFlashEffect ), muzzle, forward );
+	if ( G_SoundCommand( command, sizeof( command ), gun->wd.fireSound, vehicle->s.number,
+			muzzle ) ) {
+		trap_SendServerCommand( -1, command );
+	}
+	return qtrue;
 }
 
 #endif

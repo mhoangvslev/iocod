@@ -82,7 +82,9 @@ The gun turns and elevates toward the point under the gunner's crosshair at the 
 
 The view is the stock one, 36 behind the gun, 33 to its left and 69 up (`bg_vehicle_gun.c`), and the ammo counter and stance icon are hidden.
 
-Not yet: the hint on screen, firing (`turret_fire`, `FireTurret`, `isTurretReady`, `get_fire_time`), the gunner's pose, sounds and effects.
+Attack, once the gun is loaded, notifies `turret_fire` on the vehicle; the script answers with `FireTurret`, which sends the definition's `turretWeapon` shell from `tag_flash` along the barrel with that file's speed, damage, blast, muzzle effect and fire sound. `isTurretReady` and `get_fire_time` (milliseconds left) follow its `fireTime`; the script plays the reload sound and draws the reload reticles.
+
+Not yet: the hint on screen, the shell's whistle in flight, checking the impact sounds, and the gunner's pose.
 
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.
