@@ -28,6 +28,9 @@ static char			shellPath[MAX_QPATH];
 static int			shellTime;
 static vec3_t		*shellAxis;		// of the walk under way
 static vec3_t		shellOrigin;
+static int			firedTime;		// of the last shot
+
+#define FLASH_LIGHT_MSEC	60
 
 static float CL_FlashRandom( void ) {
 	return ( rand() & 0x7fff ) / (float)0x7fff;
@@ -43,6 +46,7 @@ void CL_FlashClear( void ) {
 	memset( particles, 0, sizeof( particles ) );
 	memset( casings, 0, sizeof( casings ) );
 	shellPath[0] = 0;
+	firedTime = 0;
 }
 
 // A file is read once. When the cache is full the later ones are not drawn.
@@ -117,6 +121,7 @@ void CL_FlashFire( const char *path, int time ) {
 	if ( !path[0] ) {
 		return;
 	}
+	firedTime = time;
 	FX_EffectPath( path, full, sizeof( full ) );
 	FX_Walk( full, time, CL_FlashLoad, CL_FlashSpawn, CL_FlashRandom );
 }
@@ -139,6 +144,12 @@ static void CL_FlashQuad( qhandle_t shader, vec3_t corner[4], const fxState_t *s
 
 void CL_FlashAdd( const vec3_t origin, vec3_t axis[3], vec3_t viewAxis[3], int time ) {
 	int	i, k;
+
+	// ray tracing lights the surroundings with the shot
+	if ( time >= firedTime && time - firedTime < FLASH_LIGHT_MSEC && firedTime &&
+			Cvar_VariableIntegerValue( "r_rayTracing" ) ) {
+		re.AddLightToScene( origin, 350, 1.0f, 0.7f, 0.35f );
+	}
 
 	for ( i = 0; i < MAX_FLASH_PARTICLES; i++ ) {
 		fxState_t	state;

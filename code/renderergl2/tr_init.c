@@ -1564,6 +1564,7 @@ void R_Init( void ) {
 	R_NoiseInit();
 
 	R_Register();
+	R_RT_Register();
 
 	max_polys = r_maxpolys->integer;
 	if (max_polys < MAX_POLYS)
@@ -1639,6 +1640,7 @@ void RE_Shutdown( qboolean destroyWindow ) {
 		if (glRefConfig.framebufferObject)
 			FBO_Shutdown();
 		R_DeleteTextures();
+		R_RT_Unload();
 		R_ShutdownVaos();
 		GLSL_ShutdownGPUShaders();
 	}

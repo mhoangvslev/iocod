@@ -15,6 +15,7 @@ and animations cgame draws them with, and only those a bullet comes near.
 #include "g_local.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
+#include "g_penetrate.h"
 #include "g_turret.h"
 #include "bg_character.h"
 #include "bg_playeranim.h"
@@ -408,7 +409,8 @@ void G_BulletTrace( trace_t *tr, vec3_t start, vec3_t end, gentity_t *attacker )
 			trap_UnlinkEntity( ent );
 		}
 	}
-	trap_Trace( tr, start, NULL, NULL, end, attacker->s.number, MASK_SHOT );
+	trap_Trace( tr, start, NULL, NULL, end, attacker->s.number,
+		MASK_SHOT | CONTENTS_COD_GLASS );
 
 	XModel_ClearHit( &nearest );
 	nearest.fraction = tr->fraction;

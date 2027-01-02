@@ -1,3 +1,9 @@
+[submodule "code/thirdparty/laigter"]
+	path = code/thirdparty/laigter
+	url = https://github.com/azagaya/laigter
+[submodule "code/thirdparty/vulkan-headers"]
+	path = code/thirdparty/vulkan-headers
+	url = https://github.com/KhronosGroup/Vulkan-Headers
 [submodule "code/thirdparty/zlib"]
 	path = code/thirdparty/zlib
 	url = https://github.com/madler/zlib.git

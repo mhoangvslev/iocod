@@ -290,11 +290,13 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 	int				lod;
 	int				fogNum;
 	int             cubemapIndex;
-	qboolean		personalModel;
+	qboolean		personalModel, ownShadow;
 
 	// don't add third_person objects if not in a portal
 	personalModel = (ent->e.renderfx & RF_THIRD_PERSON) && !(tr.viewParms.isPortal 
 	                 || (tr.viewParms.flags & (VPF_SHADOWMAP | VPF_DEPTHSHADOW)));
+	// ray tracing casts the player's own shadow, so the body is listed in the view as well
+	ownShadow = personalModel && R_RT_Active();
 
 	if ( ent->e.renderfx & RF_WRAP_FRAMES ) {
 		ent->e.frame %= tr.currentModel->mdv[0]->numFrames;
@@ -330,14 +332,14 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 	// is outside the view frustum.
 	//
 	cull = R_CullModel ( model, ent );
-	if ( cull == CULL_OUT ) {
+	if ( cull == CULL_OUT && !ownShadow ) {		// its shadow can be in view
 		return;
 	}
 
 	//
 	// set up lighting now that we know we aren't culled
 	//
-	if ( !personalModel || r_shadows->integer > 1 ) {
+	if ( !personalModel || r_shadows->integer > 1 || ownShadow ) {
 		R_SetupEntityLighting( &tr.refdef, ent );
 	}
 
@@ -409,7 +411,7 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 		}
 
 		// don't add third_person objects if not viewing through a portal
-		if ( !personalModel ) {
+		if ( !personalModel || ownShadow ) {
 			R_AddDrawSurf( drawSurf, shader, fogNum, qfalse, qfalse, cubemapIndex );
 		}
 

@@ -6072,12 +6072,53 @@ qboolean Menu_Parse(int handle, menuDef_t *menu) {
 Menu_New
 ===============
 */
+/*
+The game's video menu has no entry for ray tracing: add one under its other rows, looking like
+the fullscreen switch. It takes effect at once, so it writes r_rayTracing itself.
+*/
+static void Menu_AddRayTracing(menuDef_t *menu) {
+	itemDef_t *item, *like = NULL;
+	int i;
+
+	if (!menu->window.name || Q_stricmp(menu->window.name, "options_graphics") || menu->itemCount >= MAX_MENUITEMS) {
+		return;
+	}
+	for (i = 0; i < menu->itemCount; i++) {
+		if (menu->items[i]->cvar && !Q_stricmp(menu->items[i]->cvar, "r_rayTracing")) {
+			return;
+		}
+		if (menu->items[i]->cvar && !Q_stricmp(menu->items[i]->cvar, "ui_r_fullscreen")) {
+			like = menu->items[i];
+		}
+	}
+	if (!like) {
+		return;
+	}
+	item = UI_Alloc(sizeof(*item));
+	*item = *like;
+	item->window.name = NULL;
+	item->window.rectClient.y += 120;		// the first free row of the retail menu
+	item->window.flags &= ~WINDOW_HASFOCUS;
+	item->text = String_Alloc("Ray Tracing:");
+	item->cvar = String_Alloc("r_rayTracing");
+	item->action = item->onFocus = item->leaveFocus = NULL;
+	item->mouseEnter = item->mouseExit = item->mouseEnterText = item->mouseExitText = NULL;
+	item->enableCvar = item->cvarTest = NULL;
+	item->cvarFlags = 0;
+	item->typeData = NULL;
+	memset(&item->textRect, 0, sizeof(item->textRect));
+	Item_ValidateTypeData(item);
+	menu->items[menu->itemCount++] = item;
+	Menu_UpdatePosition(menu);
+}
+
 void Menu_New(int handle) {
 	menuDef_t *menu = &Menus[menuCount];
 
 	if (menuCount < MAX_MENUS) {
 		Menu_Init(menu);
 		if (Menu_Parse(handle, menu)) {
+			Menu_AddRayTracing(menu);
 			Menu_PostParse(menu);
 			menuCount++;
 		}
