@@ -173,7 +173,7 @@ int main( void ) {
 	CHECK( !G_VehicleSeatLeave( b ) );
 
 	// on to the free gun, and not again for a moment
-	level.time += 1000;
+	level.time += 2000;
 	deactivations = 0;
 	G_VehicleSeatChange( a, 1 );
 	CHECK( deactivations == 1 );	// off the old seat's HUD first
@@ -181,7 +181,7 @@ int main( void ) {
 	CHECK( notifiedSeat == SEAT_GUNNER );
 	G_VehicleSeatChange( a, 1 );
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER );
-	level.time += 600;		// a wheel spun gives one change, not several
+	level.time += 1600;		// a wheel spun gives one change, not several
 	G_VehicleSeatChange( a, -1 );
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER );
 	level.time += 150;
@@ -197,7 +197,7 @@ int main( void ) {
 	// a tank has a driver, low in the hull, and a gunner on top
 	G_VehicleSeatEnter( tank, a );
 	CHECK( BG_TurretSeat( ps ) == SEAT_DRIVER && AT( a, 100, 200, 77 ) );
-	level.time += 1000;
+	level.time += 2000;
 	G_VehicleSeatChange( a, -1 );
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( a, 94, 158, 1 ) );
 	G_VehicleSeatHint( a );

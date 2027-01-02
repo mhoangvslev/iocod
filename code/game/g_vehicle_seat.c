@@ -20,7 +20,7 @@ and server agree that its sitter neither walks nor uses their own weapon.
 #define MAX_SEATED_VEHICLES	32
 #define MAX_SEATS			6
 #define SEAT_RANGE			128.0f	// from the eye to the vehicle's collision
-#define SEAT_CHANGE_MSEC	750		// stock ignores a repeat for 0.6 to 2.5 s
+#define SEAT_CHANGE_MSEC	1750	// stock's lockout in a jeep
 
 typedef struct {
 	gentity_t	*ent;
