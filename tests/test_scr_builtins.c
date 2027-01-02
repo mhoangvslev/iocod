@@ -59,6 +59,25 @@ static void Run( const char *script )
 
 int main( void )
 {
+	gsc_CreateOptions game;
+	gsc_Context *ctx;
+
+	// the VM starts with the memory the game gives it
+	memset( &game, 0, sizeof( game ) );
+	game.allocate_memory = Allocate;
+	game.free_memory = Free;
+	game.read_file = ReadFile;
+	game.main_memory_size = G_SCR_MAIN_MEMORY;
+	game.temp_memory_size = G_SCR_TEMP_MEMORY;
+	game.string_table_memory_size = G_SCR_STRING_MEMORY;
+	game.default_self = "self";
+	game.max_threads = G_SCR_MAX_THREADS;
+	ctx = gsc_create( game );
+	CHECK( ctx != NULL );
+	if ( ctx ) {
+		gsc_destroy( ctx );
+	}
+
 	// angles are in degrees
 	Run( "main() { record(sin(30)); record(cos(60)); record(asin(0.5));\n"
 		 "  record(vectordot((1,2,3), (4,5,6)));\n"

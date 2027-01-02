@@ -29,7 +29,7 @@ Read on 2027-01-02.
 - One game source for all modes. Movement, weapons, damage, vehicles and the script VM are the parts SP would reuse.
 - A map outside `maps/mp/` with its own `maps/<name>.gsc` starts without a gametype or the MP callbacks ([scripting.md](scripting.md#level-startup)).
 - `training`, the first mission, loads. Its level script waits for the first player, as missions read `level.player` in their first lines.
-- Of 766 stock CoD1 scripts outside `maps/mp/`, all compile except the two Stalingrad ones, which needed more than 16 MB of compile memory (the limit is now 128 MB). Files were compiled one by one, so calls between them are unchecked. UO scripts are not measured.
+- Of 766 stock CoD1 scripts outside `maps/mp/`, all compile except the two Stalingrad ones, which needed more than 16 MB of compile memory (the limit is now 64 MB). Files were compiled one by one, so calls between them are unchecked. UO scripts are not measured.
 - UO's `bastogne1` stopped while loading with `G_Alloc: failed on allocation` (tried 2027-01-01, not since).
 - The UI refuses `startSinglePlayer`. `GT_SINGLE_PLAYER` and `ui_singlePlayerActive` are left over from Quake 3 and are not CoD SP.
 - `BG_ParseWeaponDef` reads `weapons/sp` before `weapons/mp` in every mode. Stock names do not collide, but a mod's could.

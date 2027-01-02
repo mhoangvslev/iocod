@@ -5276,11 +5276,11 @@ void G_Scr_Init( int restart )
     opts.read_file                = G_Scr_ReadFile;
     opts.unknown_builtin          = G_Scr_UnknownBuiltin;
     opts.verbose                  = 0;
-    opts.main_memory_size         = 192 * 1024 * 1024; /* mostly script threads */
-    opts.temp_memory_size         = 128 * 1024 * 1024; /* the largest stock level scripts need more than 16 MB */
-    opts.string_table_memory_size = 8  * 1024 * 1024; /*  8 MB */
+    opts.main_memory_size         = G_SCR_MAIN_MEMORY; /* mostly script threads */
+    opts.temp_memory_size         = G_SCR_TEMP_MEMORY;
+    opts.string_table_memory_size = G_SCR_STRING_MEMORY;
     opts.default_self             = "self";
-    opts.max_threads              = 1024; /* ~70 KB each; mp_foy needs over 128 */
+    opts.max_threads              = G_SCR_MAX_THREADS;
 
     g_scrCtx = gsc_create( opts );
     if ( !g_scrCtx ) {
