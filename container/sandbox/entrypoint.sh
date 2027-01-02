@@ -44,6 +44,15 @@ if [ "$mode" = retail ]; then
         done
         export MESA_EXTENSION_OVERRIDE="${override# }"
     fi
+    # --still: a pack that stops weapon sway, see still.py
+    for name in main uo; do
+        dir=$(find "$game" -maxdepth 1 -iname "$name" | head -n1)
+        [ -z "$dir" ] || rm -f "$dir/zz_parity_still.pk3"
+    done
+    if [ -n "$SANDBOX_STILL" ]; then
+        dir=$(find "$game" -maxdepth 1 -iname "$SANDBOX_STILL" | head -n1)
+        python3 -B /usr/local/bin/still.py /data "$SANDBOX_STILL" "$dir/zz_parity_still.pk3"
+    fi
     cd "$game"
     exec wine "${SANDBOX_EXE:-CoDUOMP.exe}" "$@"
 fi
@@ -54,6 +63,11 @@ for game in main uo; do
     # the engine loads the game modules from fs_homepath/<game folder>
     cp /build/Release/main/*.so "/session/home/$game/"
 done
+rm -f /session/home/*/zz_parity_still.pk3
+if [ -n "$SANDBOX_STILL" ]; then
+    python3 -B /usr/local/bin/still.py /data "$SANDBOX_STILL" \
+        "/session/home/$SANDBOX_STILL/zz_parity_still.pk3"
+fi
 exe=iocod
 [ "$mode" = server ] && exe=iocod-ded
 cd /build/Release

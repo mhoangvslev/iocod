@@ -148,6 +148,9 @@ def up(args, extra):
                *mount(data, "/data", True),
                *mount(session_volume(args.name), "/session")]
 
+    if args.still:
+        options += ["-e", f"SANDBOX_STILL={args.game}"]
+
     if args.watch:
         options += ["-p", "127.0.0.1::6080", "-e", "SANDBOX_WATCH=1"]
     else:
@@ -256,6 +259,8 @@ def main():
     sub.add_argument("--res", default="1280x720")
     sub.add_argument("--watch", action="store_true", help="view it in a browser (noVNC on localhost)")
     sub.add_argument("--gpu", action="store_true", help="draw on the host GPU (Docker Desktop with WSL2)")
+    sub.add_argument("--still", action="store_true",
+                     help="stop the weapon's idle sway, for comparing pictures (see parity.py)")
     sub.add_argument("--settle", type=float, default=5, help="seconds to wait before checking it runs")
 
     add("down", "remove the sandbox and everything it wrote")

@@ -50,8 +50,8 @@ that a difference or a moving part in one layer does not show up in the others.
 
 ```sh
 python sandbox.py up stock --mode retail --data D:/Games/CoD --map mp_carentan \
-    --res 1040x808 +set r_customwidth 1024 +set r_customheight 768
-python sandbox.py up ours --data D:/Games/CoD --map mp_carentan --res 1024x768
+    --res 1040x808 --still +set r_customwidth 1024 +set r_customheight 768
+python sandbox.py up ours --data D:/Games/CoD --map mp_carentan --res 1024x768 --still
 # join both with the same team and weapon (click and key), then:
 python parity.py stock ours out --at 671 -1128 16 90 --menu
 ```
@@ -70,8 +70,11 @@ Each `out/<layer>.png` holds stock, iocod and the difference, left to right, and
 area whose mean colour differs, pink is single pixels (texture grain, edges) and blue moved between
 two shots of one game, so it was ignored. Judge the pictures; the percentages only rank them.
 
-- The clock is slowed to `timescale 0.001` while shooting. Sway stops wherever it happens to be,
-  so the weapon can sit a few pixels apart between the games.
+- Give both sandboxes `--still`. It adds a pack, made at start from your game data and kept in
+  the sandbox, that sets each weapon's `hipIdleAmount` and `adsIdleAmount` to almost nothing, so
+  the weapon rests in the same place in both games. Leave it off when sway is what you are judging.
+- The clock is slowed to `timescale 0.001` while shooting. Idle animations, leaves and clouds
+  stop wherever they are; what still moves is ignored.
 - The HUD clock differs: the games were not started at the same moment.
 - The stock window has a title bar. Its screen must be larger than the game, as above, or the top
   20 rows of the picture are cut off.
