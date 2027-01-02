@@ -129,7 +129,7 @@ void XModel_TurnBones( xmBone_t *bones, int numBones, const char *const *names,
 void XModel_PlayerTurn( xmBone_t *bones, int numBones, const xmTurn_t *turn ) {
 	// the names the retail game module turns
 	static const char *const names[PAB_NUM] = {
-		"back_low", "back_mid", "back_up", "neck", "head", "pelvis"
+		"back_low", "back_mid", "back_up", "neck", "head", "pelvis", "tag_origin"
 	};
 
 	XModel_TurnBones( bones, numBones, names, turn->angles, PAB_NUM, turn->offset );

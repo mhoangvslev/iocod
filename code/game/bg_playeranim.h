@@ -220,7 +220,7 @@ void		BG_PlayerAnimTurn( playerAnimTrack_t *track, const playerAnimInput_t *in,
 
 // how far each bone of the posed player turns from the legs' yaw to the aim
 void		BG_PlayerAnimBones( const playerAnimTrack_t *track, int eFlags, float yaw,
-				float pitch, playerAnimBones_t *bones );
+				float pitch, float lean, playerAnimBones_t *bones );
 
 // an animation's length in msec, 0 for a single pose
 int			BG_PlayerAnimLength( int numFrames, int frameRate );

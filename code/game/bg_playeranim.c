@@ -884,9 +884,41 @@ static void PA_Bone( playerAnimBones_t *bones, int bone, float pitch, float yaw 
 	bones->angles[bone][YAW] = yaw;
 }
 
+// how the retail game module shares a lean out: positive is to the right
+static void PA_Lean( playerAnimBones_t *bones, int eFlags, float lean, float twist ) {
+	float c = ( 2.0f - (float)fabs( lean ) ) * lean;
+	float most = 46.25f * c, roll;
+
+	if ( eFlags & EF_PRONE ) {
+		bones->angles[PAB_BACK_LOW][YAW] -= 1.2f * most;
+		bones->angles[PAB_BACK_LOW][ROLL] = 0.3f * most;
+		bones->angles[PAB_BACK_MID][YAW] -= 0.2f * most;
+		bones->angles[PAB_BACK_MID][ROLL] = 0.2f * most;
+		bones->angles[PAB_BACK_UP][YAW] += most;
+		bones->angles[PAB_BACK_UP][ROLL] = -0.2f * most;
+		bones->angles[PAB_HEAD][ROLL] = -0.15f * most;
+		bones->offset[1] -= 2.5f * c;
+		if ( c * sin( twist * M_PI / 180.0 ) > 0 ) {
+			bones->offset[1] -= 16.0f * c * ( 1.0f - (float)cos( twist * M_PI / 180.0 ) );
+		}
+		return;
+	}
+	if ( lean < 0 ) {
+		roll = 1.25f * most;
+	} else {
+		roll = ( ( eFlags & EF_CROUCHING ) ? 1.5f : 0.8f ) * most;
+	}
+	bones->angles[PAB_BACK_LOW][ROLL] = 0.5f * roll;
+	bones->angles[PAB_BACK_MID][ROLL] = 0.5f * roll;
+	bones->angles[PAB_BACK_UP][ROLL] = -0.6f * roll;
+	bones->angles[PAB_HEAD][ROLL] = -0.3f * roll;
+	bones->angles[PAB_ORIGIN][ROLL] = 3.75f * c;
+	bones->offset[1] -= 2.5f * c;
+}
+
 // the shares the retail game module gives each bone
 void BG_PlayerAnimBones( const playerAnimTrack_t *track, int eFlags, float yaw, float pitch,
-		playerAnimBones_t *bones ) {
+		float lean, playerAnimBones_t *bones ) {
 	float	twist = PA_Wrap( track->torsoYaw - track->legsYaw );
 	float	look = PA_Wrap( yaw - track->torsoYaw );
 	float	tilt = track->torsoPitch;
@@ -908,6 +940,7 @@ void BG_PlayerAnimBones( const playerAnimTrack_t *track, int eFlags, float yaw, 
 	}
 	PA_Bone( bones, PAB_NECK, 0.3f * ( pitch - tilt ), 0.3f * look );
 	PA_Bone( bones, PAB_HEAD, 0.7f * ( pitch - tilt ), 0.7f * look );
+	PA_Lean( bones, eFlags, lean, twist );
 }
 
 #endif // STANDALONE

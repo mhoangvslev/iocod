@@ -1545,6 +1545,9 @@ void BG_PlayerStateToEntityState( playerState_t *ps, entityState_t *s, qboolean 
 	}
 
 	s->angles2[YAW] = ps->movementDir;
+#ifdef STANDALONE
+	s->angles2[ROLL] = ps->leanf;	// for others to draw and hit
+#endif
 	s->legsAnim = ps->legsAnim;
 	s->torsoAnim = ps->torsoAnim;
 	s->clientNum = ps->clientNum;		// ET_PLAYER looks here instead of at number
@@ -1625,6 +1628,9 @@ void BG_PlayerStateToEntityStateExtraPolate( playerState_t *ps, entityState_t *s
 	}
 
 	s->angles2[YAW] = ps->movementDir;
+#ifdef STANDALONE
+	s->angles2[ROLL] = ps->leanf;	// for others to draw and hit
+#endif
 	s->legsAnim = ps->legsAnim;
 	s->torsoAnim = ps->torsoAnim;
 	s->clientNum = ps->clientNum;		// ET_PLAYER looks here instead of at number

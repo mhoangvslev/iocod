@@ -395,7 +395,7 @@ static qboolean CG_AddSeated( const centity_t *cent, const cgModels_t *m,
 		sitting.legsYaw = yaw;
 		sitting.torsoYaw = cent->lerpAngles[YAW];
 		BG_PlayerAnimBones( &sitting, in->eFlags, cent->lerpAngles[YAW],
-			cent->lerpAngles[PITCH], &turn );
+			cent->lerpAngles[PITCH], 0, &turn );
 	}
 	trap_R_UpdateXModelPose( m->models[0], &legs, &torso,
 		seat == SEAT_PASSENGER ? &turn : NULL );
@@ -516,7 +516,8 @@ void CG_DrawCharacter( centity_t *cent ) {
 	if ( CG_AddGunner( cent, &p->live ) ) {
 		return;
 	}
-	BG_PlayerAnimBones( &p->track, in.eFlags, in.yaw, cent->lerpAngles[PITCH], &turn );
+	BG_PlayerAnimBones( &p->track, in.eFlags, in.yaw, cent->lerpAngles[PITCH],
+		cent->currentState.angles2[ROLL], &turn );
 	CG_AddCharacter( cent, &p->live, &pose, p->track.legsYaw, &turn, p->firedTime == cg.time );
 }
 

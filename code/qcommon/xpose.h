@@ -108,6 +108,7 @@ enum {
 	PAB_NECK,
 	PAB_HEAD,
 	PAB_PELVIS,
+	PAB_ORIGIN,
 	PAB_NUM
 };
 
