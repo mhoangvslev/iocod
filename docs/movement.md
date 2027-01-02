@@ -66,7 +66,7 @@ The rules above that treat a steep bank as a wall have no counterpart in what wa
 
 ## Gaps
 
-- Creeping out of a narrow steep spot is slower than in retail. On `mp_foy` at `setviewpos 4021 -973 45`, holding forward, retail gets free after 1.3 to 3.1 s (run to run, at 40 to 55 fps). iocod with 16 ms moves takes 2.6 s at yaw -82 and is still there after 5 s at yaw -97. Both are silent. Removing any one of iocod's own steep-bank rules, or starting the ground trace 0.25 higher as retail does (`uo_game_mp_x86.dll` `0x2000a230`), did not change it.
+- Creeping out of a narrow steep spot depends on frame rate. On `mp_foy` at `setviewpos 4021 -973 45`, a player clip brush about 29 units wide holds the player until they have crept sideways past it. The creep is what one move's acceleration leaves after friction, so it is slower with shorter moves. A headless replay of iocod gave 12 units/s at 50 ms moves and 4 units/s at 16 ms (not free within 5 s). At 20 fps retail and iocod both creep at 13 to 15 units/s. At 56 fps retail crept at 9 units/s and got free after 3.3 to 3.6 s; iocod could not be run that fast in the same setup, so the difference at high frame rates is open. No movement rule was found to cause it.
 - Drift along a wall while pushing into it grows with the length of a move. It matches retail at like frame rates.
 - Retail slows friction's stop speed by 0.3 after a hard landing. iocod does so when prone instead.
 
