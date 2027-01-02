@@ -34,6 +34,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_place.h"
 #include "g_weaponslot.h"
 #include "g_vehicle_def.h"
 #include "g_sound.h"
@@ -1807,7 +1808,7 @@ static int GScr_Meth_Spawn( gsc_Context *ctx )
              gsc_get_type( ctx, 1 ) == GSC_TYPE_VECTOR ) {
             gsc_get_vec3( ctx, 0, spawnOrigin );
             gsc_get_vec3( ctx, 1, spawnAngles );
-            TeleportPlayer( ent, spawnOrigin, spawnAngles );
+            G_PlacePlayer( ent, spawnOrigin, spawnAngles );
         }
     }
     return 0;
