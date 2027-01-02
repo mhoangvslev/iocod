@@ -74,6 +74,12 @@ Types: W four wheels, T tank, A artillery, P plane, B boat. Retail's code has be
 | `turretSpinSnd`, `turretStopSnd` | aliases while a turret turns and stops | A T W B | jeeps use them for the horn |
 | `impactSnd` MP | collision sound | T W | |
 
+## Manning the Flak 88
+
+Use, looking at the gun's collision within 128 units of the eye, mounts a free one (`g_vehicle_gun.c`, any `script_vehicle` whose definition is `artillery`); use again gets off. As in the stock game the gunner stands 64 behind the gun and gets off 69 behind and 9 to its right. The mount travels in the same player stats as a map's machine gun ([map-guns.md](map-guns.md)), so movement and the gunner's own weapon are stopped on both sides without a protocol change. The scripts are told `activated` (seat 1, player) and `deactivated` (player).
+
+Not yet: the hint on screen, the camera at the stock place, turning and elevating the gun (20 degrees a second), firing (`turret_fire`, `FireTurret`, `isTurretReady`, `get_fire_time`), the gunner's pose, sounds and effects.
+
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.
 - **A model**, named by the map or script, not the definition, with damaged, destroyed and snow variants.

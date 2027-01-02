@@ -5540,6 +5540,38 @@ void G_Scr_EntityNotify( gentity_t *trigger, const char *name, gentity_t *player
     gsc_pop( g_scrCtx, 1 );
 }
 
+/* A vehicle's "activated" and "deactivated": the entity is told who (and, on
+ * activation, which seat), the player which way round. */
+void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int seat, gentity_t *player )
+{
+    int clientNum, entNum, top, numArgs = 0;
+
+    if ( !g_scrActive || !g_scrCtx ) {
+        return;
+    }
+    if ( G_Scr_GetClientNumForEntity( player, &clientNum ) &&
+         g_scrPlayerRefs[ clientNum ] != GSC_NOREF ) {
+        G_Scr_NotifyPlayer( clientNum, seat ? "vehicle_activated" : "vehicle_deactivated", 0 );
+    } else {
+        player = NULL;
+    }
+    if ( !G_Scr_GetEntityNum( vehicle, &entNum ) || !g_scrEntityObjAlive[ entNum ] ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, vehicle );
+    if ( seat ) {
+        gsc_add_int( g_scrCtx, seat );
+        numArgs++;
+    }
+    if ( player ) {
+        gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
+        numArgs++;
+    }
+    gsc_notify( g_scrCtx, top, name, numArgs );
+    gsc_pop( g_scrCtx, 1 );
+}
+
 void G_Scr_PlayerConnect( int clientNum )
 {
     if ( !g_scrActive || !g_scrCtx ) {
