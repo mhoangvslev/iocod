@@ -23,6 +23,7 @@ Cvars:
 ===========================================================================
 */
 #include "client.h"
+#include "../qcommon/bg_hud_state.h"
 #include "../qcommon/bg_turret.h"
 #include "cl_flash.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -957,13 +958,16 @@ static void DrawReticle( void )
     re.SetColor( NULL );
 }
 
+void CL_HudState( hudState_t *state )
+{
+    BG_HudState( state, cl.snap.valid ? &cl.snap.ps : NULL, cl_weapon.active,
+                 cl_weapon.def.clipOnly, cl_weapon.clipAmmo, cl_weapon.reserveAmmo,
+                 cl_weapon.def.modeIcon );
+}
+
 void CL_DrawWeaponHud( void )
 {
     qboolean show = cl.snap.valid && cl.snap.ps.pm_type == PM_NORMAL && cl_weapon.active;
-
-    /* cgame's ammo ownerdraw reads these; empty means nothing to show */
-    Cvar_Set( "cg_weaponClip",    show ? va( "%d", cl_weapon.clipAmmo )    : "" );
-    Cvar_Set( "cg_weaponReserve", show ? va( "%d", cl_weapon.reserveAmmo ) : "" );
 
     if ( show && !BG_TurretEntity( &cl.snap.ps ) ) DrawReticle();
 }
@@ -1229,6 +1233,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
             VectorMA( flashOrigin, tag.origin[2], entityAxis[2], flashOrigin );
             MatrixMultiply( tag.axis, entityAxis, flashAxis );
             CL_FlashAdd( flashOrigin, flashAxis, refdef.viewaxis, cl.serverTime );
+            CL_FlashMuzzle( flashOrigin, flashAxis, cameraOrigin, refdef.viewaxis, cl.serverTime );
         }
         if ( cl_weapon.gunModel && re.LerpTag( &tag, cl_weapon.gunModel, 0, 0, 0.0f, "tag_brass" ) ) {
             VectorCopy( modelOrigin, flashOrigin );
@@ -1241,6 +1246,9 @@ void CL_DrawViewModel( stereoFrame_t stereo )
             CL_ShellAdd( NULL, entityAxis, cameraOrigin, cl.serverTime );
         }
     }
+
+    /* the flash lights the gun and hands too */
+    CL_FlashLights( cameraOrigin, refdef.viewaxis, cl.serverTime );
 
     re.RenderScene( &refdef );
 }

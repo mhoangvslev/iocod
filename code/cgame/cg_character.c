@@ -5,6 +5,8 @@
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
 #include "cg_ownbody.h"
+#include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_vehicle_seat.h"
 
 #ifdef STANDALONE
 
@@ -277,6 +279,9 @@ static void CG_AddFireEffects( qhandle_t gun, const refEntity_t *ent, const char
 	}
 }
 
+// added to the parts of the body being drawn: your own, unseen, in first person
+static int	bodyRenderfx;
+
 // the body and what hangs on it, as last posed, facing yaw; armed: with the
 // weapon in their hand; fired: it has just gone off
 static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, qboolean armed,
@@ -290,7 +295,7 @@ static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, 
 	}
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
-	ent.renderfx = RF_LIGHTING_ORIGIN;
+	ent.renderfx = RF_LIGHTING_ORIGIN | bodyRenderfx;
 	VectorCopy( cent->lerpOrigin, ent.origin );
 	VectorCopy( cent->lerpOrigin, ent.oldorigin );
 	VectorCopy( cent->lerpOrigin, ent.lightingOrigin );
@@ -331,6 +336,75 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
 	trap_R_UpdateXModelPose( m->models[0], &legs, &torso, turn );
 	CG_AddPosed( cent, m, yaw, qtrue, fired );
+}
+
+// One in a jeep or tank is posed by the script's line for the seat, and stays
+// with the vehicle rather than the view.  False on foot.
+static qboolean CG_AddSeated( const centity_t *cent, const cgModels_t *m,
+		const playerAnimTrack_t *track, const playerAnimInput_t *in ) {
+	const entityState_t	*es = &cent->currentState;
+	int					num, seat;
+	centity_t			*vehicle;
+	orientation_t		tag;
+	playerAnimState_t	state;
+	playerAnimChoice_t	choice;
+	playerAnimTrack_t	sitting;
+	playerAnimBones_t	turn;
+	xmPosePart_t		legs, torso;
+	const char			*legsName, *torsoName;
+	qboolean			tank;
+	float				yaw;
+
+	if ( es->number == cg.snap->ps.clientNum ) {
+		seat = BG_TurretSeat( &cg.predictedPlayerState );
+		num = seat ? BG_TurretEntity( &cg.predictedPlayerState ) : 0;
+	} else {
+		seat = es->otherEntityNum2;
+		num = es->otherEntityNum;
+	}
+	vehicle = &cg_entities[num];
+	if ( !seat || !num || !vehicle->currentValid ) {
+		return qfalse;
+	}
+	tank = !trap_R_LerpTag( &tag, cgs.gameModels[vehicle->currentState.modelindex],
+		0, 0, 1.0f, "tag_passenger" );
+	// a tank's driver is inside
+	if ( ( tank && seat == SEAT_DRIVER ) || !m->character.numParts || !m->models[0] ) {
+		return qtrue;
+	}
+	state = track->state;
+	state.moveType = PAL_IDLE;
+	BG_PlayerAnimSeat( seat, tank, &state );
+	if ( !BG_PlayerAnimSelect( &animScript, PAL_IDLE, &state, 0, &choice ) ) {
+		return qtrue;
+	}
+	legsName = choice.legs;
+	torsoName = choice.torso ? choice.torso : choice.legs;
+	// the script names a set of turning clips for the crew; the level one is played
+	if ( seat != SEAT_PASSENGER ) {
+		legsName = torsoName = tank ? "pb_standMG42gunner_aim_forward_level"
+			: seat == SEAT_DRIVER ? "c_mp_jeep_driver_idle" : "c_mp_jeep_gunner_idle";
+	} else if ( !legsName ) {
+		return qtrue;
+	}
+	CG_PosePart( legsName, 0, qtrue, NULL, 0, qfalse, 1.0f, &legs );
+	CG_PosePart( torsoName, 0, qtrue, NULL, 0, qfalse, 1.0f, &torso );
+
+	// a gunner swings with the view; the others face the vehicle's front
+	yaw = seat == SEAT_GUNNER ? cent->lerpAngles[YAW] : vehicle->lerpAngles[YAW];
+	if ( seat == SEAT_PASSENGER ) {
+		// the chest and head turn after the view
+		sitting = *track;
+		sitting.legsYaw = yaw;
+		sitting.torsoYaw = cent->lerpAngles[YAW];
+		BG_PlayerAnimBones( &sitting, in->eFlags, cent->lerpAngles[YAW],
+			cent->lerpAngles[PITCH], &turn );
+	}
+	trap_R_UpdateXModelPose( m->models[0], &legs, &torso,
+		seat == SEAT_PASSENGER ? &turn : NULL );
+	// the crew's hands are on the controls
+	CG_AddPosed( cent, m, yaw, seat == SEAT_PASSENGER, qfalse );
+	return qtrue;
 }
 
 // a player on a fixed gun is posed by the gun, not by the script
@@ -385,16 +459,24 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	}
 }
 
+qboolean CG_RayTracing( void ) {
+	char	value[8];
+
+	trap_Cvar_VariableStringBuffer( "r_rayTracing", value, sizeof( value ) );
+	return atoi( value ) != 0;
+}
+
 void CG_DrawCharacter( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
-	// your own body is drawn only when seen from outside, but how you move is
-	// watched in first person too, for your death
+	// your own body is seen only from outside, but how you move is watched in
+	// first person too, for your death
 	qboolean			own = es->number == cg.snap->ps.clientNum;
 	playerAnimInput_t	in;
 	playerAnimPose_t	pose;
 	playerAnimBones_t	turn;
 	cgPlayer_t			*p;
 
+	bodyRenderfx = 0;
 	if ( es->eFlags & EF_NODRAW ) {
 		return;
 	}
@@ -427,7 +509,11 @@ void CG_DrawCharacter( centity_t *cent ) {
 	p = CG_CharacterForClient( es->clientNum );
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
-	if ( !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
+	// RF_THIRD_PERSON: the view does not show it
+	bodyRenderfx = CG_BodyShadowOnly( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson,
+		CG_RayTracing() ) ? RF_THIRD_PERSON : 0;
+	if ( !bodyRenderfx
+			&& !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	if ( p->action && p->actionTime == cg.time ) {
@@ -438,7 +524,10 @@ void CG_DrawCharacter( centity_t *cent ) {
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
 	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
 	BG_PlayerAnimBlend( &p->track, &pose, cg.time, CG_MoveSpeed );
-	// on a gun the script's pose is tracked but not shown
+	// in a seat or on a gun the walking pose is tracked but not shown
+	if ( CG_AddSeated( cent, &p->live, &p->track, &in ) ) {
+		return;
+	}
 	if ( CG_AddGunner( cent, &p->live ) ) {
 		return;
 	}

@@ -173,7 +173,7 @@ int main( void ) {
 	CHECK( !G_VehicleSeatLeave( b ) );
 
 	// on to the free gun, and not again for a moment
-	level.time += 1000;
+	level.time += 2000;
 	deactivations = 0;
 	G_VehicleSeatChange( a, 1 );
 	CHECK( deactivations == 1 );	// off the old seat's HUD first
@@ -181,7 +181,7 @@ int main( void ) {
 	CHECK( notifiedSeat == SEAT_GUNNER );
 	G_VehicleSeatChange( a, 1 );
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER );
-	level.time += 600;		// a wheel spun gives one change, not several
+	level.time += 1600;		// a wheel spun gives one change, not several
 	G_VehicleSeatChange( a, -1 );
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER );
 	level.time += 150;
@@ -197,9 +197,9 @@ int main( void ) {
 	// a tank has a driver, low in the hull, and a gunner on top
 	G_VehicleSeatEnter( tank, a );
 	CHECK( BG_TurretSeat( ps ) == SEAT_DRIVER && AT( a, 100, 200, 77 ) );
-	level.time += 1000;
+	level.time += 2000;
 	G_VehicleSeatChange( a, -1 );
-	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( a, 120, 213, 99 ) );
+	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( a, 94, 158, 1 ) );
 	G_VehicleSeatHint( a );
 	CHECK( !BG_TurretHinted( ps ) && BG_TurretSeat( ps ) == SEAT_GUNNER );
 
@@ -217,5 +217,17 @@ int main( void ) {
 	G_VehicleSeatEnter( jeep, d );
 	G_VehicleSeatEnter( jeep, b );
 	CHECK( BG_TurretSeat( &b->client->ps ) == SEAT_PASSENGER );
+	// the diagram of the seats, where the stance icon is on foot
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_DRIVER, qfalse ), "gfx/hud/hud@jeep_driver_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_GUNNER, qfalse ), "gfx/hud/hud@jeep_gunner_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_PASSENGER, qfalse ), "gfx/hud/hud@jeep_passenger_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_DRIVER, qtrue ), "gfx/hud/hud@tank_maingun" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_GUNNER, qtrue ), "gfx/hud/hud@tank_machinegun" ) );
+	// a passenger's ammo counter sits above the vehicle's bars
+	CHECK( BG_VehicleAmmoRaise( 6, SEAT_PASSENGER ) == 21 );	// backdrop
+	CHECK( BG_VehicleAmmoRaise( 5, SEAT_PASSENGER ) == 20 );	// counts
+	CHECK( BG_VehicleAmmoRaise( 83, SEAT_PASSENGER ) == 20 );	// fire mode
+	CHECK( BG_VehicleAmmoRaise( 20, SEAT_PASSENGER ) == 0 );
+	CHECK( BG_VehicleAmmoRaise( 6, 0 ) == 0 );
 	return TEST_RESULT();
 }

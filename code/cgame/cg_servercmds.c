@@ -25,6 +25,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // be a valid snapshot this frame
 
 #include "cg_local.h"
+#include "cg_gametype.h"
+#include "../qcommon/bg_hud.h"
 #include "cg_fx.h"
 #include "cg_scrcvar.h"
 #include "cg_scoredeaths.h"
@@ -108,6 +110,21 @@ static void CG_ScrHud_ServerCommand( void )
 
 	if ( !Q_stricmp( op, "reset" ) ) {
 		CG_ScrHud_Reset();
+		return;
+	}
+
+	// sent before the "set" that gives the size to grow to
+	if ( !Q_stricmp( op, "scale" ) ) {
+		id = atoi( CG_Argv( 2 ) );
+		if ( trap_Argc() >= 4 && id >= 1 && id <= MAX_SCR_HUD_ELEMS ) {
+			cgScrHudElem_t	*elem = &cgs.scrHudElems[ id - 1 ];
+			int				elapsed = cg.time - elem->scaleStart;
+
+			elem->fromWidth = BG_HudScale( elem->fromWidth, elem->width, elapsed, elem->scaleMsec );
+			elem->fromHeight = BG_HudScale( elem->fromHeight, elem->height, elapsed, elem->scaleMsec );
+			elem->scaleStart = cg.time;
+			elem->scaleMsec = atoi( CG_Argv( 3 ) );
+		}
 		return;
 	}
 
@@ -267,7 +284,7 @@ void CG_ParseServerinfo( void ) {
 	info = CG_ConfigString( CS_SERVERINFO );
 	cgs.northYaw = atof( Info_ValueForKey( info, "g_northYaw" ) );
 	cgs.gametype = atoi( Info_ValueForKey( info, "g_gametype" ) );
-	trap_Cvar_Set("g_gametype", va("%i", cgs.gametype));
+	CG_SetGametypeCvar( cgs.gametype, cgs.localServer );
 	cgs.dmflags = atoi( Info_ValueForKey( info, "dmflags" ) );
 	cgs.teamflags = atoi( Info_ValueForKey( info, "teamflags" ) );
 	cgs.fraglimit = atoi( Info_ValueForKey( info, "fraglimit" ) );

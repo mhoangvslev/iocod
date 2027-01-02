@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // active (after loading) gameplay
 
 #include "cg_local.h"
+#include "../qcommon/bg_hud.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
@@ -103,7 +104,7 @@ static void CG_ScrHud_DrawText( const cgScrHudElem_t *elem, vec4_t color )
 
 void CG_ScrHud_Draw( void )
 {
-	int i;
+	int i, width, height;
 	vec4_t color;
 
 	for ( i = 0; i < MAX_SCR_HUD_ELEMS; i++ ) {
@@ -118,15 +119,19 @@ void CG_ScrHud_Draw( void )
 		color[2] = elem->color[2];
 		color[3] = elem->color[3];
 
-		if ( elem->shader[0] && elem->width > 0 && elem->height > 0 ) {
+		width = BG_HudScale( elem->fromWidth, elem->width, cg.time - elem->scaleStart,
+			elem->scaleMsec );
+		height = BG_HudScale( elem->fromHeight, elem->height, cg.time - elem->scaleStart,
+			elem->scaleMsec );
+		if ( elem->shader[0] && width > 0 && height > 0 ) {
 			if ( !elem->shaderHandle ) {
 				elem->shaderHandle = trap_R_RegisterShaderNoMip( elem->shader );
 			}
 			if ( elem->shaderHandle ) {
 				trap_R_SetColor( color );
-				CG_DrawPic( elem->x - elem->width * 0.5f * ( elem->align & 3 ),
-					elem->y - elem->height * 0.5f * ( elem->align >> 2 & 3 ),
-					(float)elem->width, (float)elem->height, elem->shaderHandle );
+				CG_DrawPic( elem->x - width * 0.5f * ( elem->align & 3 ),
+					elem->y - height * 0.5f * ( elem->align >> 2 & 3 ),
+					(float)width, (float)height, elem->shaderHandle );
 				trap_R_SetColor( NULL );
 			}
 		}
@@ -142,18 +147,31 @@ void CG_ScrHud_Draw( void ) {}
 
 #if defined(MISSIONPACK) || defined(STANDALONE)
 
+// set while drawing text the stock game draws in its normal font at any scale
+static fontInfo_t	*textFont;
+
+void CG_UseNormalFont( qboolean use ) {
+	textFont = use ? &cgDC.Assets.textFont : NULL;
+}
+
+// the font for a text scale, as the menus choose it
+static fontInfo_t *CG_TextFont( float scale ) {
+	if ( textFont ) {
+		return textFont;
+	}
+	if ( scale <= cg_smallFont.value ) {
+		return &cgDC.Assets.smallFont;
+	}
+	return scale > cg_bigFont.value ? &cgDC.Assets.bigFont : &cgDC.Assets.textFont;
+}
+
 int CG_Text_Width(const char *text, float scale, int limit) {
   int count,len;
 	float out;
 	glyphInfo_t *glyph;
 	float useScale;
 	const char *s = text;
-	fontInfo_t *font = &cgDC.Assets.textFont;
-	if (scale <= cg_smallFont.value) {
-		font = &cgDC.Assets.smallFont;
-	} else if (scale > cg_bigFont.value) {
-		font = &cgDC.Assets.bigFont;
-	}
+	fontInfo_t *font = CG_TextFont( scale );
 	useScale = scale * font->glyphScale;
   out = 0;
   if (text) {
@@ -183,12 +201,7 @@ int CG_Text_Height(const char *text, float scale, int limit) {
 	glyphInfo_t *glyph;
 	float useScale;
 	const char *s = text;
-	fontInfo_t *font = &cgDC.Assets.textFont;
-	if (scale <= cg_smallFont.value) {
-		font = &cgDC.Assets.smallFont;
-	} else if (scale > cg_bigFont.value) {
-		font = &cgDC.Assets.bigFont;
-	}
+	fontInfo_t *font = CG_TextFont( scale );
 	useScale = scale * font->glyphScale;
   max = 0;
   if (text) {
@@ -227,12 +240,7 @@ void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text
 	vec4_t newColor;
 	glyphInfo_t *glyph;
 	float useScale;
-	fontInfo_t *font = &cgDC.Assets.textFont;
-	if (scale <= cg_smallFont.value) {
-		font = &cgDC.Assets.smallFont;
-	} else if (scale > cg_bigFont.value) {
-		font = &cgDC.Assets.bigFont;
-	}
+	fontInfo_t *font = CG_TextFont( scale );
 	useScale = scale * font->glyphScale;
   if (text) {
 		const char *s = text;

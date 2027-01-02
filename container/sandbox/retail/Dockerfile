@@ -1,5 +1,6 @@
 # The sandbox image plus 32-bit Wine, to run the stock game.
-FROM iocod/sandbox
+ARG BASE=iocod/sandbox
+FROM ${BASE}
 
 ENV WINEARCH=win32 WINEPREFIX=/wine WINEDEBUG=-all
 RUN dpkg --add-architecture i386 && apt-get update && apt-get install -y --no-install-recommends \
