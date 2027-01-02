@@ -359,6 +359,22 @@ static void TurnBone( xmBone_t *bone, const vec4_t turn ) {
 	Vector4Copy( local, bone->lRot );
 }
 
+void XModel_AimCrewGun( xmBone_t *bones, int numBones, const vec3_t angles ) {
+	float	pitch = DEG2RAD( angles[PITCH] ) * 0.5f, yaw = DEG2RAD( angles[YAW] ) * 0.5f;
+	vec4_t	qPitch = { cos( pitch ), 0, sin( pitch ), 0 };
+	vec4_t	qYaw = { cos( yaw ), 0, 0, sin( yaw ) };
+	int		i;
+
+	for ( i = 0; i < numBones; i++ ) {
+		if ( !Q_stricmp( bones[i].name, "tag_secondary_base" ) ) {
+			TurnBone( &bones[i], qYaw );
+		} else if ( !Q_stricmp( bones[i].name, "tag_secondary_gun" ) ) {
+			TurnBone( &bones[i], qPitch );
+		}
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}
+
 // turn a gun's model by pitch and yaw in the model's space, as it is aimed;
 // what hangs from the turned bones goes along.  World transforms must be computed.
 void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles ) {

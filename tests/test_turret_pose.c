@@ -36,7 +36,28 @@ static void Aim(float pitch, float yaw) {
 	XModel_AimGun(bones, 5, angles);
 }
 
+// a jeep's machine gun: the base turns, the gun on it elevates, and the
+// gunner's place under the base goes round too
+static void CrewGun(float pitch, float yaw) {
+	vec3_t angles;
+
+	Bone(0, -1, "tag_origin", 0, 0);
+	Bone(1, 0, "tag_secondary_base", -50, 40);
+	Bone(2, 1, "tag_secondary_gun", 0, 20);
+	Bone(3, 2, "tag_secondary_flash", 30, 0);
+	Bone(4, 1, "tag_secondary_player", -20, -10);
+	XModel_ComputeWorldBones(bones, 5);
+	VectorSet(angles, pitch, yaw, 0);
+	XModel_AimCrewGun(bones, 5, angles);
+}
+
 int main(void) {
+	CrewGun(0, 0);
+	CHECK(At(3, -20, 0, 60) && At(4, -70, 0, 30));
+	CrewGun(0, 90);
+	CHECK(At(1, -50, 0, 40) && At(3, -50, 30, 60) && At(4, -50, -20, 30));
+	CrewGun(90, 0);		// straight down: the gunner stays where they are
+	CHECK(At(3, -50, 0, 30) && At(4, -70, 0, 30));
 	Aim(0, 0);
 	CHECK(At(2, 30, 0, 40) && At(4, 20, 0, 40));
 	Aim(0, 90);

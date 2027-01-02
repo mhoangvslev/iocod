@@ -529,8 +529,9 @@ qboolean trap_DrawScreen( const char *name ) {
 	return syscall( CG_DRAWSCREEN, name );
 }
 
-void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles ) {
-	syscall( CG_R_AIMXMODELPOSE, model, anim, PASSFLOAT( frame ), angles );
+void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles,
+		const float *gunAngles ) {
+	syscall( CG_R_AIMXMODELPOSE, model, anim, PASSFLOAT( frame ), angles, gunAngles );
 }
 
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName ) {

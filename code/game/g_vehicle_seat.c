@@ -13,6 +13,7 @@ and server agree that its sitter neither walks nor uses their own weapon.
 #include "g_hitbox.h"
 #include "g_vehicle_def.h"
 #include "g_vehicle_seat.h"
+#include "g_vehicle_mg.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_vehicle_seat.h"
 #include "../qcommon/xmodel_file.h"
@@ -91,6 +92,7 @@ void G_InitVehicleSeats( gentity_t *vehicle, const char *vehicleType ) {
 	for ( i = 0; i < def.numPassengers; i++ ) {
 		AddSeat( v, SEAT_PASSENGER );
 	}
+	G_InitVehicleMG( vehicle, &def );
 	vehicle->think = G_VehicleSeatThink;
 	vehicle->nextthink = level.time + 1;
 }
@@ -168,6 +170,7 @@ static void ModelTag( gentity_t *ent, const char *name, vec3_t out ) {
 	}
 	memcpy( bones, bind, sizeof( *bones ) * numBones );
 	XModel_RestTurret( bones, numBones );
+	G_VehicleMGAim( ent, bones, numBones );		// a jeep's gunner goes round with the gun
 	for ( i = 0; i < numBones; i++ ) {
 		if ( !Q_stricmp( bones[i].name, name ) ) {
 			VectorCopy( bones[i].wTrans, out );
@@ -343,7 +346,8 @@ int G_VehicleSeatLeave( gentity_t *player ) {
 
 static void G_VehicleSeatThink( gentity_t *ent ) {
 	seats_t	*v = SeatsOf( ent );
-	int		i;
+	int			i;
+	gentity_t	*gunner = NULL;
 
 	ent->nextthink = level.time + 1;
 	for ( i = 0; v && i < v->numSeats; i++ ) {
@@ -361,7 +365,21 @@ static void G_VehicleSeatThink( gentity_t *ent ) {
 			G_Scr_VehicleNotify( ent, "deactivated", 0, player );
 		} else if ( player->health <= 0 || player->client->ps.pm_type != PM_NORMAL ) {
 			G_VehicleSeatLeave( player );
+		} else if ( v->seat[i] == SEAT_GUNNER ) {
+			gunner = player;
 		}
+	}
+	G_VehicleMGThink( ent, gunner );
+	if ( gunner ) {
+		vec3_t	origin;
+
+		// where the gun has swung their place, sliding rather than jumping
+		SeatPlace( v, SEAT_GUNNER, origin );
+		VectorCopy( origin, gunner->client->ps.origin );
+		VectorClear( gunner->client->ps.velocity );
+		BG_PlayerStateToEntityState( &gunner->client->ps, &gunner->s, qfalse );
+		VectorCopy( origin, gunner->r.currentOrigin );
+		trap_LinkEntity( gunner );
 	}
 }
 

@@ -41,6 +41,9 @@ void XModel_KeepTranslations( xmBone_t *bones, const xmBone_t *bind, int numBone
 
 // aim a gun's model: pitch and yaw it about tag_aim
 void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles );
+// the machine gun of a jeep's or tank's gunner (tag_secondary_*), by pitch and
+// yaw in the model's space.  World transforms must be computed.
+void		XModel_AimCrewGun( xmBone_t *bones, int numBones, const vec3_t angles );
 
 // world transforms from the local ones; parents come before their children
 void XModel_ComputeWorldBones( xmBone_t *bones, int numBones );

@@ -323,5 +323,14 @@ int main( void ) {
 	VectorSet( player->client->ps.viewangles, 0, -45, 0 );		// 135 to its right
 	Run( gun, 5000 );
 	CHECK( fabs( gun->s.angles2[YAW] + 30 ) < 0.1f );
+	{
+		float	mg[2][4];
+
+		// a jeep's machine gun has a T half the Flak's: 32 by 16 pixels at 1024x768
+		BG_VehicleMGMark( mg );
+		CHECK( mg[0][0] == 310 && mg[0][1] == 240 && mg[0][2] == 20 && mg[0][3] == 1 );
+		CHECK( mg[1][0] == 319.5f && mg[1][1] == 241 && mg[1][2] == 1 && mg[1][3] == 9 );
+	}
+
 	return TEST_RESULT();
 }

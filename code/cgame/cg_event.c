@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "cg_local.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
+#include "cg_vehicle_gun.h"
 #endif
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
@@ -953,6 +954,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 #ifdef STANDALONE
 		if ( BG_IsTurret( es ) ) {
 			CG_TurretFire( cent );
+			break;
+		}
+		if ( CG_VehicleGunFire( cent ) ) {
 			break;
 		}
 		CG_PlayerWeaponEvent( cent, EV_FIRE_WEAPON );
