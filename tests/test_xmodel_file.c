@@ -245,17 +245,18 @@ static void KeepsHowFarItTravels( void ) {
 static void MixesTwoAnimations( void ) {
 	int				zero = 0;
 	vec3_t			t1 = { 4, -2, -2 }, t2 = { 2, 4, 2 }, t3 = { 6, 0, 0 };
-	xaPartAnim_t	baseParts[2] = { { "tag_torso" }, { "bolt" } };
-	xaPartAnim_t	overParts[2] = { { "tag_torso" }, { "sight" } };
-	xaAnim_t		base = { 1, 2, 30, 0, baseParts }, over = { 1, 2, 30, 0, overParts };
-	xmBone_t		bones[3];
+	xaPartAnim_t	baseParts[3] = { { "tag_torso" }, { "bolt" }, { "grip" } };
+	xaPartAnim_t	overParts[3] = { { "tag_torso" }, { "sight" }, { "grip" } };
+	xaAnim_t		base = { 1, 3, 30, 0, baseParts }, over = { 1, 3, 30, 0, overParts };
+	xmBone_t		bones[4];
 	int				i;
 
 	memset( bones, 0, sizeof( bones ) );
 	strcpy( bones[0].name, "tag_torso" );
 	strcpy( bones[1].name, "bolt" );
 	strcpy( bones[2].name, "sight" );
-	for ( i = 0; i < 3; i++ ) {
+	strcpy( bones[3].name, "grip" );
+	for ( i = 0; i < 4; i++ ) {
 		bones[i].parent = -1;
 		bones[i].lRot[0] = 1;
 	}
@@ -264,11 +265,15 @@ static void MixesTwoAnimations( void ) {
 	overParts[0].transTrack = (xaTransTrack_t){ 1, &zero, &t2 };
 	overParts[1].transTrack = (xaTransTrack_t){ 1, &zero, &t3 };
 
-	XAnim_EvalMixed( &base, 0, &over, 0, bones, 3 );
+	baseParts[2].transTrack = (xaTransTrack_t){ 1, &zero, &t3 };
+
+	XAnim_EvalMixed( &base, 0, &over, 0, bones, 4 );
 	CHECK( fabs( bones[0].wTrans[0] - 3 ) < 0.01f && fabs( bones[0].wTrans[1] - 1 ) < 0.01f
 		&& fabs( bones[0].wTrans[2] ) < 0.01f );
 	CHECK( fabs( bones[1].wTrans[0] - 6 ) < 0.01f );
 	CHECK( fabs( bones[2].wTrans[0] - 6 ) < 0.01f );
+	// one that only turns a bone still counts, as no movement
+	CHECK( fabs( bones[3].wTrans[0] - 3 ) < 0.01f );
 }
 
 // into the idle pose the view model crossfades from where it was
