@@ -155,6 +155,7 @@ struct gentity_s {
 	int			damage;
 	int			explosionFx;	// missiles: G_FxRegister handle, 0 for none
 	char		explosionType[16];	// missiles: grenade, rocket, ... for the impact table
+	char		explosionSound[64];	// missiles: alias instead of the usual bang, or empty
 	int			splashDamage;	// quad will increase this without increasing radius
 	int			splashMinDamage;	// damage at the edge of splashRadius
 	int			splashRadius;

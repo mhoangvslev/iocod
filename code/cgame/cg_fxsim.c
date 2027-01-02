@@ -171,3 +171,51 @@ void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, in
 	}
 	particle->born = time + (int)( prim->delay.min + ( prim->delay.max - prim->delay.min ) * index / count );
 }
+
+void FX_Place( fxState_t *state, const vec3_t origin, vec3_t axis[3] ) {
+	vec3_t	local;
+
+	VectorCopy( state->origin, local );
+	ToWorld( local, axis, state->origin );
+	VectorAdd( state->origin, origin, state->origin );
+	VectorCopy( state->velocity, local );
+	ToWorld( local, axis, state->velocity );
+}
+
+static void Walk( const char *path, int time, int depth, fxLoad_t load, fxSpawn_t spawn, fxRandom_t rnd ) {
+	const efxEffect_t	*effect = load( path );
+	char				child[MAX_QPATH];
+	int					i, j, count;
+
+	if ( !effect ) {
+		return;
+	}
+	for ( i = 0; i < effect->numPrims; i++ ) {
+		const efxPrim_t	*prim = &effect->prims[i];
+		const efxList_t	*list = &prim->lists[EFXL_PLAYFX];
+		int				delay;
+
+		if ( prim->type != EFX_FXRUNNER ) {
+			spawn( effect, prim, time );
+			continue;
+		}
+		if ( depth >= 4 || !list->count ) {
+			continue;
+		}
+		delay = prim->delay.set ? (int)prim->delay.min : 0;
+		count = FX_SpawnCount( prim, rnd );
+		for ( j = 0; j < count && j < 8; j++ ) {
+			int	item = list->first + (int)( rnd() * list->count );
+
+			if ( item >= list->first + list->count ) {
+				item = list->first + list->count - 1;
+			}
+			FX_EffectPath( effect->items[item], child, sizeof( child ) );
+			Walk( child, time + delay, depth + 1, load, spawn, rnd );
+		}
+	}
+}
+
+void FX_Walk( const char *path, int time, fxLoad_t load, fxSpawn_t spawn, fxRandom_t rnd ) {
+	Walk( path, time, 0, load, spawn, rnd );
+}

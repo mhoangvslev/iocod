@@ -234,6 +234,8 @@ typedef struct {
     char  putawaySound[MAX_QPATH];
 	char  projExplosionEffect[MAX_QPATH];
 	char  projExplosionType[16];
+	char  projExplosionSound[64];
+	char  projectileModel[MAX_QPATH];
     char  loopFireSound[MAX_QPATH];   /* while a machine gun fires */
     char  stopFireSound[MAX_QPATH];   /* when it stops */
     char  deploySound[MAX_QPATH];

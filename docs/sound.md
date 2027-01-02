@@ -84,7 +84,7 @@ Retail on the ground makes footstep events only for a standing player who is not
 
 ## Explosions
 
-A grenade or rocket that ends (`EV_MISSILE_HIT`, `MISS`, `MISS_METAL`) plays `grenade_explode_default` or `rocket_explode_default`, and a bounce plays `grenade_bounce_default`. Retail picks `grenade_explode_<surface>`, with the same surface names as footsteps; the events here do not carry the surface yet.
+A grenade or rocket that ends (`EV_MISSILE_HIT`, `MISS`, `MISS_METAL`) plays `grenade_explode_default` or `rocket_explode_default` (a weapon file with a `projExplosionSound`, such as the smoke grenade's `smokegrenade_explode`, plays that instead: the server sends it and sets the missile's `generic1`), and a bounce plays `grenade_bounce_default`. Retail picks `grenade_explode_<surface>`, with the same surface names as footsteps; the events here do not carry the surface yet.
 
 ## Script sounds
 

@@ -1,5 +1,6 @@
 #include "g_local.h"
 #include "g_fx.h"
+#include "g_sound.h"
 #include "../qcommon/bg_impacts.h"
 
 static char	fxNames[MAX_SCRIPT_EFFECTS][MAX_QPATH];
@@ -94,11 +95,29 @@ void G_FxBulletImpact( const char *weaponClass, const vec3_t origin, const vec3_
 	G_FxPlay( TableEffect( va( "bullet_%s_normal", weaponClass ), surfaceFlags ), origin, normal );
 }
 
-void G_FxExplode( const struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {
+void G_FxMissile( struct gentity_s *missile, const weaponDef_t *weapon ) {
+	missile->explosionFx = G_FxRegister( weapon->projExplosionEffect );
+	Q_strncpyz( missile->explosionType, weapon->projExplosionType, sizeof( missile->explosionType ) );
+	Q_strncpyz( missile->explosionSound, weapon->projExplosionSound, sizeof( missile->explosionSound ) );
+	missile->s.modelindex = weapon->projectileModel[0] ?
+		G_ModelIndex( (char *)weapon->projectileModel ) : 0;
+}
+
+void G_FxExplode( struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {
 	int		handle = missile->explosionFx;
+	char	type[32], command[MAX_STRING_CHARS];
 
 	if ( !handle && missile->explosionType[0] ) {
-		handle = TableEffect( va( "%s_explode", missile->explosionType ), surfaceFlags );
+		BG_ImpactExplodeType( type, sizeof( type ), missile->explosionType );
+		handle = TableEffect( type, surfaceFlags );
 	}
 	G_FxPlay( handle, missile->r.currentOrigin, normal );
+
+	// generic1 tells the clients not to play the usual bang
+	if ( G_SoundCommand( command, sizeof( command ), missile->explosionSound,
+			missile->s.number, missile->r.currentOrigin ) ) {
+		trap_SendServerCommand( -1, command );
+		missile->s.generic1 = 1;
+	}
+	missile->s.modelindex = 0;
 }

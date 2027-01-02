@@ -656,8 +656,7 @@ static void G_FireWeapon( gentity_t *attacker )
         ent->s.eFlags      = thrown ? EF_BOUNCE_HALF : 0;
         ent->r.svFlags     = SVF_USE_CURRENT_ORIGIN;
         ent->s.weapon      = BG_MissileWeapon( wd.weaponType );
-        ent->explosionFx   = G_FxRegister( wd.projExplosionEffect );
-        Q_strncpyz( ent->explosionType, wd.projExplosionType, sizeof( ent->explosionType ) );
+        G_FxMissile( ent, &wd );
         ent->r.ownerNum    = attacker->s.number;
         ent->parent        = attacker;
         ent->damage        = thrown ? 0 : damage;	/* from a direct hit */
