@@ -64,7 +64,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - Damage passes the weapon the attacker holds, not the one that did the damage (a grenade may name the rifle).
 - The killed callback runs on the next script frame, after the damage callback has finished, so the stock damage log also records the killing hit as a hit on a live player.
 - Deaths are counted by the gametype script (`self.deaths++` in its killed callback), not by the engine. A server with no gametype script counts none.
-- Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` ignores its preset.
+- Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` ignores its preset, see [client-and-hud.md](client-and-hud.md#shellshock).
 - A debug workaround for `game["menu_team"]` is still in the code.
 
 ## Tested

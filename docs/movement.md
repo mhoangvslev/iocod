@@ -88,5 +88,4 @@ Retail also takes the walking rate and walk sound while leaning. iocod does not 
 
 ## UO needs
 
-- **To do:** shellshock that honours its preset.
 - **Unchecked:** whether UO's stance, jump and fall values differ from the CoD1 ones used here.
