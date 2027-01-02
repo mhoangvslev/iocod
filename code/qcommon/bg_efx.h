@@ -1,4 +1,7 @@
 // Reader for the effect files (fx/*.efx) of Call of Duty. Format: docs/effects.md
+#ifndef BG_EFX_H
+#define BG_EFX_H
+
 #include "q_shared.h"
 
 #define EFX_MAX_PRIMS	32
@@ -103,3 +106,5 @@ typedef struct {
 
 // Fills effect from the text of an .efx file. False if the file holds no primitive.
 qboolean BG_ParseEfx( const char *text, efxEffect_t *effect );
+
+#endif

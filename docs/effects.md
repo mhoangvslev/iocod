@@ -36,7 +36,7 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 
 1. `loadfx` puts the file's name in a configstring (`CS_EFFECTS`, 128 names) and returns its handle (`code/game/g_fx.c`).
 2. `playfx(handle, origin [, forward])` raises the event `EV_PLAY_FX`, with the handle and the direction (up if none). The position is rounded to whole units.
-3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files.
+3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files. `Sound` plays one alias of its `sounds` list where the effect is, after its `delay` (`code/cgame/cg_fxsound.c`, `tests/test_fxsound.c`). Of the stock effects, 46 have one; none is reached by a grenade, rocket or bullet impact row, so those blasts and hits are not heard twice.
 
 A shader name is the name of a shader script in `fxshaders/*.shader`, which may draw an image of another name (`debree/debree_gib_brick_a` draws the concrete chunk). Every name in the stock impact and grenade effects has one (153 names over 37 effects). For a name without a script the client takes the image, relative to `gfx/efx_assets/` unless it starts with `gfx/`, as `$b/<image>` (blended by alpha, for `useAlpha`) or `$a/<image>` (added).
 
@@ -54,7 +54,7 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 
 ## Not done
 
-- `Line`, `Cylinder`, `Emitter` (and `emitfx`), `Sound`, `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
+- `Line`, `Cylinder`, `Emitter` (and `emitfx`), `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
 - `playfxontag` and `playloopedfx`.
 - Muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).
 
@@ -63,7 +63,7 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - Stock grenade and rocket weapon files leave `projExplosionEffect` empty. The effect comes from `fx/iw_impacts.csv`: lines of `type,surface,effect`, no header, `#` lines are comments (often quoted), a blank effect plays nothing. UO adds `fx/gmi_impacts.csv` with the same columns for mortars, smoke grenades and its own bullet types.
 - The row is `<projExplosionType>_explode` for the surface hit, or `default` when there is none. Two types are named differently: `smoke` plays `smoke_grenade_explode` (so UO's smoke grenade, whose rows are only in `gmi_impacts.csv`) and `molotov` plays `molotov_explode_normal`. The pairing follows the order of the two name lists in the retail modules. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
 - A weapon file that does name a `projExplosionEffect` uses it instead.
-- The smoke grenade's effect is `grenadesmoke_generic.efx`: embers, a `Sound` primitive 2.2 s in (not played yet, so the hiss is missing) and six `FxRunner`s whose particles keep the cloud up for about 30 s. It has not been compared with retail.
+- The smoke grenade's effect is `grenadesmoke_generic.efx`: embers, a `Sound` primitive 2.2 s in (the hiss) and six `FxRunner`s whose particles keep the cloud up for about 30 s. It has not been compared with retail.
 - The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
 - Gaps: camera shake is not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
 - Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
