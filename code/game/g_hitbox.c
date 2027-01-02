@@ -131,6 +131,13 @@ static const hitModel_t *HitModel( int index ) {
 	return m;
 }
 
+const xmBone_t *G_ModelBones( int modelindex, int *numBones ) {
+	const hitModel_t	*m = HitModel( modelindex );
+
+	*numBones = m ? m->numBones : 0;
+	return m ? m->bones : NULL;
+}
+
 static int HitAnim( const char *name ) {
 	byte	*buf;
 	int		i, len;

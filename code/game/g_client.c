@@ -21,6 +21,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_weapon_cod1.h"
+#include "g_turret.h"
+#endif
 #include "g_corpse.h"
 #include "g_scr.h"
 
@@ -1379,6 +1383,10 @@ void ClientDisconnect( int clientNum ) {
 	if (!ent->client || ent->client->pers.connected == CON_DISCONNECTED) {
 		return;
 	}
+
+#ifdef STANDALONE
+	G_TurretDismount( ent );
+#endif
 
 	// stop any following clients
 	for ( i = 0 ; i < level.maxclients ; i++ ) {

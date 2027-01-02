@@ -49,6 +49,9 @@ target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 iocod_test(place ${SOURCE_DIR}/game/g_place.c)
 target_compile_definitions(test_place PRIVATE QAGAME)
+iocod_test(vehicle_ground ${SOURCE_DIR}/game/g_vehicle_ground.c ${SOURCE_DIR}/qcommon/xmodel_file.c
+    ${SOURCE_DIR}/qcommon/xpose.c)
+target_compile_definitions(test_vehicle_ground PRIVATE QAGAME)
 
 iocod_test(vehicle_hull ${SOURCE_DIR}/game/g_vehicle_hull.c)
 target_compile_definitions(test_vehicle_hull PRIVATE QAGAME)
@@ -110,7 +113,8 @@ target_include_directories(test_fxsim PRIVATE ${SOURCE_DIR}/cgame)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
-set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c)
+set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c)
 iocod_test(stairs ${PMOVE_SOURCES})
 target_compile_definitions(test_stairs PRIVATE QAGAME)
 

@@ -1,6 +1,29 @@
 // Stages for stock materials that have no shader script
 #include "tr_local.h"
 
+// Materials blended by their texture's alpha, told apart by name alone
+qboolean R_ImplicitNameIsBlend( const char *name ) {
+	return Q_stristr( name, "decals/" ) || Q_stristr( name, "decal@" ) || Q_stristr( name, "transparents/" )
+		// terrain overlays: dirt_blend@riverbank, dirt_blend@roadgutter
+		|| Q_stristr( name, "_blend@" )
+		// vehicle windows: glass_blend_in@, glass_blend_out_broken@
+		|| Q_stristr( name, "glass_blend" );
+}
+
+// The alpha test of a material cut out by its alpha, 0 if it is not one
+unsigned R_ImplicitCutoutTest( const char *name ) {
+	// the material type may carry options: foliage_masked_cullnone@...
+	if ( !Q_stristr( name, "_masked@" ) && !Q_stristr( name, "_masked_cullnone" )
+		&& !Q_stristr( name, "fence" ) && !Q_stristr( name, "wiremesh" ) && !Q_stristr( name, "barbed" )
+		&& !Q_stristr( name, "foliage_detail@" ) ) {
+		return 0;
+	}
+	// CoD foliage images store the mask inverted: leaves are alpha 0, the
+	// empty part of the card is about 0.86
+	return Q_stristr( name, "foliage_masked" ) || Q_stristr( name, "foliage_detail@" )
+		? GLS_ATEST_LT_80 : GLS_ATEST_GE_80;
+}
+
 // A blended overlay (decals, glass). lightmaps is indexed by lightmapIndex.
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex ) {
 	stage->bundle[TB_DIFFUSEMAP].image[0] = image;
@@ -11,18 +34,32 @@ void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **light
 	stage->bundle[TB_DIFFUSEMAP].tcGen = TCGEN_TEXTURE;
 
 	if ( lightmapIndex >= 0 ) {
-		// Lit like the wall underneath. The vertex colour of a lightmapped surface
-		// carries no light; its alpha still fades the overlay.
+		// Lit and tinted like the wall underneath; the vertex alpha fades the overlay
 		stage->bundle[TB_LIGHTMAP].image[0] = lightmaps[lightmapIndex];
 		stage->bundle[TB_LIGHTMAP].isLightmap = qtrue;
 		stage->bundle[TB_LIGHTMAP].tcGen = TCGEN_LIGHTMAP;
-		stage->rgbGen = CGEN_IDENTITY;
+		stage->rgbGen = CGEN_EXACT_VERTEX;
 		stage->alphaGen = AGEN_VERTEX;
 	} else if ( lightmapIndex == LIGHTMAP_BY_VERTEX ) {
 		stage->rgbGen = CGEN_EXACT_VERTEX;
 	} else {
 		stage->rgbGen = CGEN_IDENTITY_LIGHTING;
 	}
+}
+
+// A solid lightmapped surface: the lightmap, then the texture on top of it
+void R_ImplicitLightmapStages( shaderStage_t *stages, image_t *image, image_t *lightmap ) {
+	stages[0].bundle[TB_DIFFUSEMAP].image[0] = lightmap;
+	stages[0].bundle[TB_DIFFUSEMAP].isLightmap = qtrue;
+	stages[0].active = qtrue;
+	stages[0].rgbGen = CGEN_IDENTITY;	// lightmaps are scaled on creation for identitylight
+	stages[0].stateBits = GLS_DEFAULT;
+
+	stages[1].bundle[TB_DIFFUSEMAP].image[0] = image;
+	stages[1].active = qtrue;
+	stages[1].rgbGen = CGEN_EXACT_VERTEX;	// the map's tint, as in stock
+	stages[1].alphaGen = AGEN_SKIP;
+	stages[1].stateBits |= GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO;
 }
 
 // A model skin is lit per vertex whatever its script asks for, as in stock. The

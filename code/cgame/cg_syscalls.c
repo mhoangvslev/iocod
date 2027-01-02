@@ -495,6 +495,10 @@ void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFra
 		PASSFLOAT( torsoFrame ) );
 }
 
+void trap_R_AimXModel( qhandle_t model, const vec3_t angles ) {
+	syscall( CG_R_AIMXMODELPOSE, model, angles );
+}
+
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName ) {
 	syscall( CG_R_ATTACHXMODELPOSE, model, parent, tagName );
 }

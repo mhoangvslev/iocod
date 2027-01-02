@@ -1,0 +1,32 @@
+# Machine guns on maps
+
+`misc_mg42` and `misc_turret` are machine guns fixed to a map. The stock multiplayer maps place 54, all `misc_mg42`: 44 standing, 9 prone and 1 crouched.
+
+## How retail behaves
+Read from the stock UO game and client modules and the stock assets. Nothing was watched in the running game.
+
+**Map keys.** `weaponinfo` (required), `leftarc`, `rightarc`, `toparc`, `bottomarc` and `damage` (each defaults to the weapon file's), `health` (100). Arcs are degrees from the way the gun was placed. `yawconvergencetime` is not read. No gametype removes the guns.
+
+**Weapon file** (`weapons/mp/mg42_bipod_stand_mp` and friends, `weaponClass turret`): `stance` (`stand`, `duck`, `prone`), the four arcs, `damage` with its falloff, `fireTime`, `fireHeat`, `cooldownRate`, `loopFireSound`, `stopFireSound`, `worldFlashEffect`, `viewFlashEffect`, `reticleCenter` and its size, `useHintString`, `animHorRotateInc`, `killIcon`. Spread, turn speeds, accuracy and convergence do not apply to a player.
+
+**Getting on.** Use within 128 units of the eye, looking at the gun's `tag_aim` (dot at least 0.76) with nothing in the way, on the ground, behind the gun, and not while cooking a grenade. There is no team check. The use key again gets off, back to where and how the player stood. Damage alone does not; death does. The held weapon is not changed.
+
+**On the gun.** No movement, jumping, stance change, weapon, grenade or melee. The view stops at the arcs and the gun follows it at once. The camera is the gun's `tag_player`, at a field of view of 55 degrees, with no view model, and shakes back along the gun by up to half a unit while firing.
+
+**Firing.** Bullets start on the line of sight, as far out as `tag_flash`, with no spread and no limit of ammunition. Each adds `fireHeat`; `cooldownRate` comes off every 50 ms. At 1 the gun is overheated and fires again at 0.5: about 5 seconds of fire and 2.5 of waiting for the MG42. The heat stays with the gun. Kills and damage name the gun's weapon.
+
+**Empty gun.** It swings back at 200 degrees a second and tilts muzzle up, in 3 degree steps, until the butt rests on something.
+
+**Script.** `getturretheat`, `getturretoverheating`, `setleftarc`, `setrightarc`, `setbottomarc`, `useby`; notifies `activated`, `deactivated`, `overheating`, `damage`, `death`. The overheating bar is drawn by `maps/mp/_turret_gmi.gsc`, and only updated while `isalive()` is true for the gun, so the gun has health.
+
+**Gunner.** `playeranim.script` condition `mounted mg42` plays `standMG42_aim` or `_fire` (also crouched) or `proneMG42_aim` or `_fire`. Each is a node of `animtrees/multiplayer.atr` blending clips `pb_{stand|prone}MG42gunner_{aim|fire}_{column}_{row}`: rows 15up, level, 15down; columns 45right to 45left in 15s standing, 40right to 40left in 20s prone. The engine numbers a node's children from the last line of the file. The server puts the gunner at the gun's `tag_weapon` plus the root (delta) movement of the clips, blended by yaw and by the player's height against the gun.
+
+## iocod
+- `bg_turret.c` holds what server and client share: the arcs, who may get on, and heat. The state travels in four player stats, so pmove predicts the gunner and the network protocol is unchanged.
+- `g_turret.c` runs the guns. Their muzzle effects are registered at spawn, in the same list as the scripts' `loadfx`, so that list is cleared before the map's entities spawn and not when the scripts start, or a gun's flash handle comes to name a map effect. `cg_turret.c` draws them, posed by turning `tag_aim`, and does the camera, crosshair and hint. `CS_TURRETS` tells the client each gun's weapon and arcs.
+
+## Not done
+- The gunner's animation, and with it the clips' root movement: other players see them standing with their own weapon, and hit tests follow that pose.
+- The gun's own idle and fire animations, tracers, and bullets going through things.
+- `setleftarc`, `setrightarc`, `setbottomarc`, `useby`, and damage to the gun (`damage`, `death`).
+- The gun is not solid.

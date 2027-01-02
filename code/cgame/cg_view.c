@@ -23,6 +23,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_view.c -- setup all the parameters (position, angle, etc)
 // for a 3D rendering
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "cg_turret.h"
+#include "../qcommon/bg_turret.h"
+#endif
 #include "cg_blob.h"
 #include "cg_fx.h"
 
@@ -564,6 +568,9 @@ static int CG_CalcFov( void ) {
 			fov_x = atof( ads );
 		}
 	}
+	if ( BG_TurretEntity( &cg.predictedPlayerState ) && !cg.renderingThirdPerson ) {
+		fov_x = TURRET_FOV;
+	}
 #endif
 
 	x = cg.refdef.width / tan( fov_x / 360 * M_PI );
@@ -719,6 +726,13 @@ static int CG_CalcViewValues( void ) {
 		}
 	}
 
+#ifdef STANDALONE
+	// behind a map's machine gun the camera is the gun's
+	if ( CG_TurretView() ) {
+		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
+		return CG_CalcFov();
+	}
+#endif
 	if ( cg.renderingThirdPerson ) {
 		// back away from character
 		CG_OffsetThirdPersonView();
