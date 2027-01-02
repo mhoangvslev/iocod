@@ -23,6 +23,7 @@ The weapon name is derived from the classname by stripping the leading
 #include "g_fx.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
+#include "g_penetrate.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "g_sound.h"
 #include "g_weaponslot.h"
@@ -593,22 +594,45 @@ static void G_BulletEvent( const gentity_t *attacker, const vec3_t muzzle, const
     event->r.svFlags |= SVF_BROADCAST;
 }
 
+static qboolean G_BulletSolid( const vec3_t point )
+{
+    return ( trap_PointContents( point, -1 ) & CONTENTS_SOLID ) != 0;
+}
+
+#ifdef STANDALONE
+/* the mark where a bullet leaves the far side of a wall */
+static void G_BulletExitImpact( const char *weaponClass, const vec3_t entry, const vec3_t beyond )
+{
+    trace_t back;
+
+    trap_Trace( &back, beyond, NULL, NULL, entry, ENTITYNUM_NONE, CONTENTS_SOLID );
+    if ( !back.startsolid && back.fraction < 1.0f ) {
+        G_FxBulletImpact( weaponClass, back.endpos, back.plane.normal, back.surfaceFlags );
+    }
+}
+#endif
+
 /*
  * G_FireBullet -- trace a single hitscan bullet with spread.
  *
  * Reference: GAME_MP_.c Bullet_Fire_Extended
  *   spread = tan(spreadDeg * PI/180) * BULLET_RANGE
  *   end = muzzle + forward * RANGE + right * rnd * spread + up * rnd * spread
+ *
+ * It goes on through glass, and a rifle's through players (g_penetrate.c).
  */
 static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzzle,
                            vec3_t forward, vec3_t right, vec3_t up,
                            float spreadDeg, const weaponDef_t *wd, int mod )
 {
-    vec3_t    end;
-    trace_t   tr;
-    gentity_t *traceEnt;
-    float     spreadRad, rndR, rndU;
-    int       hitLoc, damage;
+    vec3_t       end, last;
+    trace_t      tr;
+    float        spreadRad, rndR, rndU;
+    bulletPath_t path;
+    weaponDef_t  shot = *wd;
+    gentity_t   *passed[ BULLET_MAX_SEGMENTS ];
+    int          numPassed = 0;
+    qboolean     hit = qfalse, flesh = qfalse, through = qtrue;
 
     if ( spreadDeg < 0.0f ) spreadDeg = 0.0f;
     spreadRad = (float)tan( (double)spreadDeg * M_PI / 180.0 ) * BULLET_RANGE;
@@ -628,33 +652,89 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
     VectorMA( end, rndR, right, end );
     VectorMA( end, rndU, up, end );
 
-    G_BulletTrace( &tr, muzzle, end, attacker );
-
-    if ( tr.fraction >= 1.0f ) return;
-
-    traceEnt = &g_entities[ tr.entityNum ];
-#ifdef STANDALONE
-    /* 7 is flesh */
-    G_FxBulletImpact( wd->weaponClass, tr.endpos, tr.plane.normal,
-        traceEnt->client ? 7 << 20 : tr.surfaceFlags );
-    G_BulletEvent( attacker, muzzle, tr.endpos, wd->weaponClass, traceEnt->client != NULL );
-#endif
-    if ( !traceEnt->takedamage ) return;
-
-    damage = BG_WeaponDamageAt( wd, Distance( muzzle, tr.endpos ) );
-
-    /* Hit location damage multiplier (CoD1 body-region system) */
-    hitLoc = G_CalcHitLocFromPoint( tr.endpos, traceEnt );
-    if ( hitLoc >= 0 && hitLoc < HITLOC_NUM ) {
-        damage = (int)( (float)damage * g_fHitLocDamageMult[hitLoc] );
-        /* Head shot: override MOD for kill feed */
-        if ( hitLoc == HITLOC_HEAD || hitLoc == HITLOC_HELMET )
-            mod = MOD_HEAD_SHOT;
+    memset( &path, 0, sizeof( path ) );
+    VectorCopy( muzzle, path.start );
+    VectorSubtract( end, muzzle, path.dir );
+    VectorNormalize( path.dir );
+    path.damage = wd->damage;
+    path.rifle = wd->rifleBullet != 0;
+    if ( g_wallPenetration.integer ) {
+        path.power = G_BulletPower( wd->weaponType, wd->weaponClass, path.rifle,
+            wd->adsOverlayShader[0] != 0 );
     }
-    if ( damage < 1 ) damage = 1;
 
-    G_Damage( traceEnt, inflictor, attacker, forward, tr.endpos,
-              damage, DAMAGE_NO_HITLOC, mod );
+    while ( through ) {
+        gentity_t *traceEnt;
+        vec3_t     entry;
+        int        dealt, walls;
+
+        G_BulletTrace( &tr, path.start, end, attacker );
+        if ( tr.fraction >= 1.0f ) {
+            VectorCopy( end, last );
+            break;
+        }
+        hit = qtrue;
+        VectorCopy( tr.endpos, last );
+
+        traceEnt = &g_entities[ tr.entityNum ];
+#ifdef STANDALONE
+        /* 7 is flesh */
+        G_FxBulletImpact( wd->weaponClass, tr.endpos, tr.plane.normal,
+            traceEnt->client ? 7 << 20 : tr.surfaceFlags );
+#endif
+        /* range falloff counts from the gun, however much is in the way */
+        shot.damage = path.damage;
+        dealt = BG_WeaponDamageAt( &shot, Distance( muzzle, tr.endpos ) );
+
+        if ( traceEnt->takedamage ) {
+            int hitLoc = G_CalcHitLocFromPoint( tr.endpos, traceEnt );
+            int hitMod = mod;
+            int damage = dealt;
+
+            /* Hit location damage multiplier (CoD1 body-region system) */
+            if ( hitLoc >= 0 && hitLoc < HITLOC_NUM ) {
+                damage = (int)( (float)damage * g_fHitLocDamageMult[hitLoc] );
+                /* Head shot: override MOD for kill feed */
+                if ( hitLoc == HITLOC_HEAD || hitLoc == HITLOC_HELMET )
+                    hitMod = MOD_HEAD_SHOT;
+            }
+            if ( damage < 1 ) damage = 1;
+
+            G_Damage( traceEnt, inflictor, attacker, path.dir, tr.endpos,
+                      damage, DAMAGE_NO_HITLOC, hitMod );
+        }
+
+        if ( traceEnt->client ) {
+            flesh = qtrue;
+        }
+        walls = path.walls;
+        VectorCopy( tr.endpos, entry );
+        through = G_BulletThrough( &path, &tr, traceEnt->client != NULL, dealt, G_BulletSolid );
+        if ( through && g_debugDamage.integer ) {
+            G_Printf( "bullet: through %s at %.0f %.0f %.0f, carrying %i\n",
+                traceEnt->client ? "a player" : path.walls > walls ? "a wall" : "glass",
+                tr.endpos[0], tr.endpos[1], tr.endpos[2], path.damage );
+        }
+        /* the rest of the bullet is past this player */
+        if ( through && traceEnt->client && traceEnt->r.linked ) {
+            trap_UnlinkEntity( traceEnt );
+            passed[ numPassed++ ] = traceEnt;
+        }
+#ifdef STANDALONE
+        if ( through && path.walls > walls ) {
+            G_BulletExitImpact( wd->weaponClass, entry, path.start );
+        }
+#endif
+    }
+
+    while ( numPassed > 0 ) {
+        trap_LinkEntity( passed[ --numPassed ] );
+    }
+#ifdef STANDALONE
+    if ( hit ) {
+        G_BulletEvent( attacker, muzzle, last, wd->weaponClass, flesh );
+    }
+#endif
 }
 
 void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t muzzle,
