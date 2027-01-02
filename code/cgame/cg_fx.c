@@ -25,6 +25,7 @@ static vec3_t		particleNormal[MAX_FX_PARTICLES];	// of a decal's surface
 static int			particleCloud[MAX_FX_PARTICLES];	// smoke volume it is part of, 0 for none
 static int			cloudCount;
 static int			nextParticle;
+static vec3_t		particleLast[MAX_FX_PARTICLES];	// where a casing was a frame ago
 static fxSounds_t	fxSounds;
 
 static float FX_Random( void ) {
@@ -71,6 +72,11 @@ static void CG_LoadFx( fxFile_t *file ) {
 		for ( j = list->first; j < list->first + list->count; j++ ) {
 			file->shaders[j] = FX_RegisterShader( file->effect.items[j],
 				file->effect.prims[i].flags, CG_RegisterFxShader );
+		}
+		// an emitter's handles are models
+		list = &file->effect.prims[i].lists[EFXL_MODELS];
+		for ( j = list->first; j < list->first + list->count; j++ ) {
+			file->shaders[j] = trap_R_RegisterModel( file->effect.items[j] );
 		}
 	}
 }
@@ -124,6 +130,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			continue;
 		}
 
+		// of the emitters, those that throw a model, as shell casings are
 		if ( prim->type == EFX_CAMERASHAKE ) {
 			// some files give the strength as "bounce"
 			delay = prim->delay.set ? (int)prim->delay.min : 0;
@@ -141,15 +148,17 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 #endif
 
 		if ( prim->type != EFX_PARTICLE && prim->type != EFX_ORIENTEDPARTICLE &&
-			prim->type != EFX_TAIL && prim->type != EFX_LIGHT && prim->type != EFX_DECAL ) {
+			prim->type != EFX_TAIL && prim->type != EFX_LIGHT && prim->type != EFX_DECAL &&
+			!( prim->type == EFX_EMITTER && ( prim->flags & EFXF_USEMODEL ) ) ) {
 			continue;
 		}
 		for ( j = 0; j < count && j < 64; j++ ) {
 			particle = &particles[nextParticle];
 			FX_SpawnParticle( particle, prim, origin, axis, time, FX_Random );
 			FX_SpreadDelay( particle, prim, time, j, count < 64 ? count : 64 );
-			particleShader[nextParticle] = prim->lists[EFXL_SHADERS].count ?
-				file->shaders[prim->lists[EFXL_SHADERS].first + particle->item] : 0;
+			list = &prim->lists[prim->type == EFX_EMITTER ? EFXL_MODELS : EFXL_SHADERS];
+			particleShader[nextParticle] = list->count ? file->shaders[list->first + particle->item] : 0;
+			VectorCopy( particle->origin, particleLast[nextParticle] );
 			VectorCopy( axis[0], particleNormal[nextParticle] );
 			particleCloud[nextParticle] = FX_IsSmokeCloudPuff( root, prim ) ? cloud : 0;
 			// when full, the oldest is replaced
@@ -247,6 +256,35 @@ static void CG_AddTail( qhandle_t shader, const fxState_t *state ) {
 	CG_AddQuad( shader, corner[0], corner[1], corner[2], corner[3], state );
 }
 
+// A casing: a model that falls, and with physics bounces off the world
+static void CG_AddFxModel( int i, fxState_t *state ) {
+	refEntity_t	ent;
+	trace_t		trace;
+	vec3_t		hit;
+
+	if ( particles[i].prim->flags & EFXF_USEPHYSICS ) {
+		CG_Trace( &trace, particleLast[i], NULL, NULL, state->origin, -1, CONTENTS_SOLID );
+		if ( trace.fraction < 1.0f && !trace.startsolid ) {
+			VectorMA( trace.endpos, 0.5f, trace.plane.normal, hit );
+			FX_Bounce( &particles[i], cg.time, hit, trace.plane.normal );
+			FX_Evaluate( &particles[i], cg.time, state );
+		}
+		VectorCopy( state->origin, particleLast[i] );
+	}
+	memset( &ent, 0, sizeof( ent ) );
+	ent.reType = RT_MODEL;
+	ent.hModel = particleShader[i];
+	VectorCopy( state->origin, ent.origin );
+	VectorCopy( state->origin, ent.oldorigin );
+	FX_ModelAxis( state, ent.axis );
+	ent.nonNormalizedAxes = qtrue;
+	// lit from just above: a casing at rest has its origin on the ground
+	ent.renderfx = RF_LIGHTING_ORIGIN;
+	VectorCopy( state->origin, ent.lightingOrigin );
+	ent.lightingOrigin[2] += 8.0f;
+	trap_R_AddRefEntityToScene( &ent );
+}
+
 void CG_AddFx( void ) {
 	fxState_t	state;
 	int			i;
@@ -266,6 +304,8 @@ void CG_AddFx( void ) {
 			trap_R_AddLightToScene( state.origin, state.size, state.rgb[0], state.rgb[1], state.rgb[2] );
 		} else if ( !particleShader[i] ) {
 			continue;
+		} else if ( particles[i].prim->type == EFX_EMITTER ) {
+			CG_AddFxModel( i, &state );
 		} else if ( particles[i].prim->type == EFX_DECAL ) {
 			// left on the surface once; cg_marks draws it from now on
 			CG_ImpactMarkFor( particleShader[i], state.origin, particleNormal[i], state.rotation,

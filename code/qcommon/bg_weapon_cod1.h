@@ -234,6 +234,7 @@ typedef struct {
 	/* Effects */
 	char  viewFlashEffect[MAX_QPATH];
 	char  worldFlashEffect[MAX_QPATH];
+	char  shellEjectEffect[MAX_QPATH];
     /* Sound aliases */
     char  fireSound[MAX_QPATH];
 	char  projectileSoundBlend1[MAX_QPATH];	/* a shell in flight */

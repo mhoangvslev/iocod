@@ -10,17 +10,20 @@ typedef struct {
 typedef struct {
 	const efxPrim_t	*prim;
 	int			born, life;		// ms
+	int			moved;			// since when origin and velocity hold: born, or the last bounce
 	vec3_t		origin, velocity, acceleration;
 	vec3_t		rgbStart, rgbEnd;
 	float		rgbParm;
 	fxCurve_t	alpha, size, length;
 	float		rotation, rotationDelta;
-	int			item;			// which shader of the list
+	vec3_t		angles, angleDelta;	// of a model, degrees and degrees a second
+	int			item;			// which shader of the list, or which model of an emitter
 } fxParticle_t;
 
 typedef struct {
 	vec3_t	origin, velocity, rgb;
 	float	alpha, size, length, rotation;
+	vec3_t	angles;
 } fxState_t;
 
 typedef float (*fxRandom_t)( void );	// 0 to 1
@@ -37,6 +40,13 @@ void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, in
 
 // Where and how it is at time. False before it is born and after it has died.
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state );
+
+// A particle with physics that hit a surface of the given normal at hit: it leaves with
+// what the primitive's bounce keeps of its speed, and lies still once that is little
+void FX_Bounce( fxParticle_t *particle, int time, const vec3_t hit, const vec3_t normal );
+
+// The axes to draw a particle's model with: turned by its angles, scaled by its size
+void FX_ModelAxis( const fxState_t *state, vec3_t axis[3] );
 
 // The corners of a Tail's strip, from where the particle is back along its movement,
 // turned to face an eye at vieworg
