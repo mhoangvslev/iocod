@@ -1233,6 +1233,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
             VectorMA( flashOrigin, tag.origin[2], entityAxis[2], flashOrigin );
             MatrixMultiply( tag.axis, entityAxis, flashAxis );
             CL_FlashAdd( flashOrigin, flashAxis, refdef.viewaxis, cl.serverTime );
+            CL_FlashMuzzle( flashOrigin, flashAxis, cameraOrigin, refdef.viewaxis, cl.serverTime );
         }
         if ( cl_weapon.gunModel && re.LerpTag( &tag, cl_weapon.gunModel, 0, 0, 0.0f, "tag_brass" ) ) {
             VectorCopy( modelOrigin, flashOrigin );
@@ -1245,6 +1246,9 @@ void CL_DrawViewModel( stereoFrame_t stereo )
             CL_ShellAdd( NULL, entityAxis, cameraOrigin, cl.serverTime );
         }
     }
+
+    /* the flash lights the gun and hands too */
+    CL_FlashLights( cameraOrigin, refdef.viewaxis, cl.serverTime );
 
     re.RenderScene( &refdef );
 }

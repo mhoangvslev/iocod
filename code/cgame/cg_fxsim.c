@@ -119,12 +119,14 @@ static float Progress( int flags, float parm, float age ) {
 	return flags & ( EFXC_LINEAR | EFXC_WAVE | EFXC_RANDOM ) ? age : 0.0f;
 }
 
-// our dynamic lights add far more than retail's do: measured on the MG42's flash
-// over snow, where this brought it near
-#define LIGHT_SCALE		0.25f
-
 static float Value( const fxCurve_t *curve, float age ) {
 	return curve->start + ( curve->end - curve->start ) * Progress( curve->flags, curve->parm, age );
+}
+
+void FX_LightColour( vec3_t rgb, qboolean rayTracing ) {
+	if ( rayTracing ) {
+		VectorScale( rgb, 0.25f, rgb );
+	}
 }
 
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state ) {
@@ -160,9 +162,6 @@ qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state )
 		if ( !( particle->prim->flags & EFXF_USEALPHA ) ) {
 			VectorScale( state->rgb, Com_Clamp( 0, 1, state->alpha ), state->rgb );
 		}
-		break;
-	case EFX_LIGHT:
-		VectorScale( state->rgb, LIGHT_SCALE, state->rgb );
 		break;
 	default:
 		break;

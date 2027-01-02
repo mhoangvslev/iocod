@@ -21,7 +21,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 // tr_shade.c
 
-#include "tr_local.h" 
+#include "tr_local.h"
+#include "../renderercommon/tr_dlight.h" 
 
 /*
 
@@ -1790,22 +1791,25 @@ void RB_StageIteratorGeneric( void )
 	//
 	// call shader function
 	//
-	RB_IterateStagesGeneric( input );
+	if ( !backEnd.lightPass )
+		RB_IterateStagesGeneric( input );
 
 	//
 	// pshadows!
 	//
-	if (glRefConfig.framebufferObject && r_shadows->integer == 4 && tess.pshadowBits
+	if (!backEnd.lightPass && glRefConfig.framebufferObject && r_shadows->integer == 4 && tess.pshadowBits
 		&& tess.shader->sort <= SS_OPAQUE && !(tess.shader->surfaceFlags & (SURF_NODLIGHT | SURF_SKY) ) ) {
 		ProjectPshadowVBOGLSL();
 	}
 
 
 	// 
-	// now do any dynamic lighting needed
+	// now do any dynamic lighting needed, in the pass that comes once the
+	// layers lying on the surfaces are drawn
 	//
-	if ( tess.dlightBits && tess.shader->sort <= SS_OPAQUE && r_lightmap->integer == 0
-		&& !(tess.shader->surfaceFlags & (SURF_NODLIGHT | SURF_SKY) ) ) {
+	if ( backEnd.lightPass && tess.dlightBits && r_lightmap->integer == 0
+		&& R_SurfaceTakesLights( tess.shader->sort, tess.shader->surfaceFlags,
+			( tess.xstages[0]->stateBits & GLS_DEPTHMASK_TRUE ) != 0 ) ) {
 		if (tess.shader->numUnfoggedPasses == 1 && tess.xstages[0]->glslShaderGroup == tr.lightallShader
 			&& (tess.xstages[0]->glslShaderIndex & LIGHTDEF_LIGHTTYPE_MASK) && r_dlightMode->integer)
 		{
@@ -1820,7 +1824,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	// now do fog
 	//
-	if ( tess.fogNum && tess.shader->fogPass ) {
+	if ( !backEnd.lightPass && tess.fogNum && tess.shader->fogPass ) {
 		RB_FogPass();
 	}
 

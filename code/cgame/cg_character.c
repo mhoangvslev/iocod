@@ -459,7 +459,7 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	}
 }
 
-static qboolean CG_RayTracing( void ) {
+qboolean CG_RayTracing( void ) {
 	char	value[8];
 
 	trap_Cvar_VariableStringBuffer( "r_rayTracing", value, sizeof( value ) );
