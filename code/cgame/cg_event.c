@@ -943,7 +943,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
 #ifdef STANDALONE
-		if ( es->eType == ET_TURRET ) {
+		if ( BG_IsTurret( es ) ) {
 			CG_TurretFire( cent );
 			break;
 		}

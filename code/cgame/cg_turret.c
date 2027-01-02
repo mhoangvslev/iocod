@@ -20,10 +20,10 @@ static struct {
 } models[MAX_TURRETS];
 
 static const char *TurretInfo( const entityState_t *es, const char *key ) {
-	if ( es->generic1 < 0 || es->generic1 >= MAX_TURRETS ) {
+	if ( es->generic1 < 1 || es->generic1 > MAX_TURRETS ) {
 		return "";
 	}
-	return Info_ValueForKey( CG_ConfigString( CS_TURRETS + es->generic1 ), key );
+	return Info_ValueForKey( CG_ConfigString( CS_TURRETS + es->generic1 - 1 ), key );
 }
 
 static qboolean OnThisGun( const centity_t *cent ) {
@@ -53,7 +53,7 @@ static void Aim( const centity_t *cent, vec3_t aim ) {
 static qhandle_t Pose( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
 	const char			*name = CG_ConfigString( CS_MODELS + es->modelindex );
-	int					i = es->generic1;
+	int					i = es->generic1 - 1;
 	vec3_t				aim;
 
 	if ( i < 0 || i >= MAX_TURRETS || !es->modelindex ) {
@@ -111,7 +111,7 @@ qboolean CG_TurretView( void ) {
 		return qfalse;
 	}
 	cent = &cg_entities[num];
-	if ( !cent->currentValid || cent->currentState.eType != ET_TURRET ) {
+	if ( !cent->currentValid || !BG_IsTurret( &cent->currentState ) ) {
 		return qfalse;
 	}
 	TagOrigin( cent, Pose( cent ), "tag_player", cg.refdef.vieworg );
@@ -159,7 +159,7 @@ static centity_t *UsableTurret( void ) {
 		entityState_t	*es = &cent->currentState;
 		turretArcs_t	arcs;
 
-		if ( es->eType != ET_TURRET || es->otherEntityNum != ENTITYNUM_NONE
+		if ( !BG_IsTurret( es ) || es->otherEntityNum != ENTITYNUM_NONE
 				|| Distance( eye, cent->lerpOrigin ) > TURRET_USE_RANGE * 2 ) {
 			continue;
 		}

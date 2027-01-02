@@ -1025,13 +1025,14 @@ static void CG_AddCEntity( centity_t *cent ) {
 	case ET_TELEPORT_TRIGGER:
 		break;
 	case ET_GENERAL:
+#ifdef STANDALONE
+		if ( BG_IsTurret( &cent->currentState ) ) {
+			CG_Turret( cent );
+			break;
+		}
+#endif
 		CG_General( cent );
 		break;
-#ifdef STANDALONE
-	case ET_TURRET:
-		CG_Turret( cent );
-		break;
-#endif
 	case ET_PLAYER:
 		CG_Player( cent );
 		break;

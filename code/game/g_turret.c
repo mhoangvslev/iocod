@@ -40,10 +40,10 @@ static void G_TurretThink( gentity_t *ent );
 static turret_t *TurretOf( const gentity_t *ent ) {
 	int	i;
 
-	if ( !ent || !ent->inuse || ent->s.eType != ET_TURRET ) {
+	if ( !ent || !ent->inuse || !BG_IsTurret( &ent->s ) ) {
 		return NULL;
 	}
-	i = ent->s.generic1;
+	i = ent->s.generic1 - 1;
 	return i >= 0 && i < MAX_TURRETS && turrets[i].ent == ent ? &turrets[i] : NULL;
 }
 
@@ -341,9 +341,9 @@ void SP_turret( gentity_t *ent ) {
 		t->damage = t->wd.damage;
 	}
 
-	ent->s.eType = ET_TURRET;
+	ent->s.eType = ET_GENERAL;
 	ent->s.modelindex = G_ModelIndex( ent->model );
-	ent->s.generic1 = t - turrets;
+	ent->s.generic1 = t - turrets + 1;
 	ent->s.otherEntityNum = ENTITYNUM_NONE;
 	ent->r.ownerNum = ENTITYNUM_NONE;
 	VectorSet( ent->r.mins, -32, -32, 0 );
@@ -352,7 +352,7 @@ void SP_turret( gentity_t *ent ) {
 	VectorCopy( ent->s.angles, ent->s.apos.trBase );
 	VectorCopy( ent->s.angles, ent->r.currentAngles );
 	// what cgame needs to draw it: weapon, reticle, its size, hint and arcs
-	trap_SetConfigstring( CS_TURRETS + ent->s.generic1, va( "w\\%s\\r\\%s\\s\\%g\\h\\%s\\a\\%g %g %g %g",
+	trap_SetConfigstring( CS_TURRETS + (int)( t - turrets ), va( "w\\%s\\r\\%s\\s\\%g\\h\\%s\\a\\%g %g %g %g",
 		t->weapon, t->wd.reticleCenter, t->wd.reticleCenterSize, t->wd.useHintString,
 		t->arcs.left, t->arcs.right, t->arcs.top, t->arcs.bottom ) );
 	// what cgame plays at the muzzle with each shot

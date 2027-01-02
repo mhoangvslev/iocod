@@ -1103,7 +1103,7 @@ void ClientThink_real( gentity_t *ent ) {
 
 			VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
 			// a machine gun is aimed at by its receiver, and from behind
-			if ( check->s.eType == ET_TURRET ) {
+			if ( BG_IsTurret( &check->s ) ) {
 				vec3_t	aimPoint;
 
 				if ( !G_TurretCanUse( check, ent, aimPoint ) ) continue;

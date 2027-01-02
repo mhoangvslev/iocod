@@ -101,7 +101,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
 #define MAX_SCRIPT_EFFECTS		128
 #define CS_EFFECTS				(CS_CHARACTERS+MAX_CLIENTS)	// effects scripts have loaded
+// A machine gun fixed to the map is an ET_GENERAL with its number, from 1, in
+// generic1.  A new entity type would renumber the events.
 #define MAX_TURRETS				32
+#define BG_IsTurret( es )		( (es)->eType == ET_GENERAL && (es)->generic1 > 0 )
 #define CS_TURRETS				(CS_EFFECTS+MAX_SCRIPT_EFFECTS)	// each map machine gun's weapon file
 #define CS_MAX					(CS_TURRETS+MAX_TURRETS)
 
@@ -766,7 +769,6 @@ typedef enum {
 	ET_INVISIBLE,
 	ET_GRAPPLE,				// grapple hooked on wall
 	ET_TEAM,
-	ET_TURRET,				// a machine gun fixed to the map
 
 	ET_EVENTS				// any of the EV_* events can be added freestanding
 							// by setting eType to ET_EVENTS + eventNum
