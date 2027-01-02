@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_ents.c -- present snapshot entities, happens every single frame
 
 #include "cg_local.h"
+#include "cg_fx.h"
 #include "cg_vehicle_gun.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
@@ -441,6 +442,7 @@ static void CG_Projectile( const centity_t *cent ) {
 	}
 	RotateAroundDirection( ent.axis, s1->pos.trType != TR_STATIONARY ? cg.time / 4 : s1->time );
 	trap_R_AddRefEntityToScene( &ent );
+	CG_FxTrail( s1->number, s1->modelindex2, cent->lerpOrigin, s1->pos.trDelta );
 }
 #endif
 

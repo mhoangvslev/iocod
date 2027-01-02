@@ -101,6 +101,8 @@ void G_FxMissile( struct gentity_s *missile, const weaponDef_t *weapon ) {
 	Q_strncpyz( missile->explosionSound, weapon->projExplosionSound, sizeof( missile->explosionSound ) );
 	missile->s.modelindex = weapon->projectileModel[0] ?
 		G_ModelIndex( (char *)weapon->projectileModel ) : 0;
+	// the effect the client makes follow it
+	missile->s.modelindex2 = G_FxRegister( weapon->projTrailEffect );
 }
 
 void G_FxExplode( struct gentity_s *missile, const vec3_t normal, int surfaceFlags ) {

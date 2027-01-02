@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 235 parsed, 227 used.
+Totals: 293 attributes, 236 parsed, 228 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -213,7 +213,7 @@ Totals: 293 attributes, 235 parsed, 227 used.
 | `projExplosionEffect` | yes | yes | game, client |
 | `projExplosionSound` | yes | yes | game, client |
 | `projImpactExplode` |  |  | game, client |
-| `projTrailEffect` |  |  | shared, client |
+| `projTrailEffect` | yes | yes | game, client |
 | `projectileDLight` |  |  | shared, client |
 | `projectileRed` |  |  | shared, game, client |
 | `projectileGreen` |  |  | shared, client |
@@ -316,7 +316,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | `viewFlashEffect`, `worldFlashEffect` | Muzzle flash in the view and in the world. |
 | `modeName`, `modeIcon` | The fire mode's name and icon on the HUD (the switch itself is ported, see `weapons-and-damage.md`). |
 | `shellEjectEffect` | Played at `tag_brass` on each shot. |
-| `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
+| `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail ([effects.md](effects.md#rocket-trails)), sounds and light; `cloth` gives the satchel a soft bounce sound. |
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
 | `displayName`, `hudIcon`, `wideListIcon`, `killIcon`, `wideKillIcon` | Names and icons on the HUD and in obituaries; `wide*` doubles the width. |
 | `ammoName`, `clipName` | Weapons of one name share reserve or magazine. |

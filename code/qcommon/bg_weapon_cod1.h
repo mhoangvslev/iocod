@@ -253,6 +253,7 @@ typedef struct {
 	char  projExplosionType[16];
 	char  projExplosionSound[64];
 	char  projectileModel[MAX_QPATH];
+	char  projTrailEffect[MAX_QPATH];	/* smoke that follows a rocket */
     char  loopFireSound[MAX_QPATH];   /* while a machine gun fires */
     char  stopFireSound[MAX_QPATH];   /* when it stops */
     /* A machine gun fixed to the map (bg_turret.c) */

@@ -28,6 +28,15 @@ static int			nextParticle;
 static vec3_t		particleLast[MAX_FX_PARTICLES];	// where a casing was a frame ago
 static fxSounds_t	fxSounds;
 
+// an effect following an entity, as a rocket's smoke does
+typedef struct {
+	int		frame;		// the last it was drawn in
+	int		last;		// when the latest child was made
+	vec3_t	forward;	// as it set out
+} fxTrail_t;
+
+static fxTrail_t	trails[MAX_GENTITIES];
+
 static float FX_Random( void ) {
 	return random();
 }
@@ -35,6 +44,7 @@ static float FX_Random( void ) {
 void CG_InitFx( void ) {
 	memset( fxFiles, 0, sizeof( fxFiles ) );
 	memset( particles, 0, sizeof( particles ) );
+	memset( trails, 0, sizeof( trails ) );
 	CG_ShakeClear();
 	fxFileCount = 0;
 	cloudCount = 0;
@@ -192,6 +202,55 @@ void CG_PlayFx( int handle, const vec3_t origin, const vec3_t forward ) {
 	PerpendicularVector( axis[1], axis[0] );
 	CrossProduct( axis[0], axis[1], axis[2] );
 	CG_SpawnFx( name, origin, axis, cg.time, 0, name, ++cloudCount );
+}
+
+// Its file is played once where the entity appears; its emitter then plays a child
+// effect along the way
+void CG_FxTrail( int number, int handle, const vec3_t origin, const vec3_t forward ) {
+	fxTrail_t		*trail = &trails[number];
+	fxFile_t		*file;
+	const efxList_t	*list;
+	const char		*name;
+	char			child[MAX_QPATH];
+	vec3_t			axis[3];
+	qboolean		start = qfalse;
+	int				i, j, due;
+
+	if ( number < 0 || number >= MAX_GENTITIES || handle < 1 || handle > MAX_SCRIPT_EFFECTS ) {
+		return;
+	}
+	name = CG_ConfigString( CS_EFFECTS + handle - 1 );
+	file = name[0] ? CG_FindFx( name ) : NULL;
+	if ( !file || !file->loaded ) {
+		return;
+	}
+	if ( !trail->frame || trail->frame < cg.clientFrame - 1 ) {
+		VectorCopy( forward, trail->forward );
+		if ( !VectorNormalize( trail->forward ) ) {
+			VectorSet( trail->forward, 0, 0, 1 );
+		}
+		trail->last = cg.time;
+		start = qtrue;
+	}
+	trail->frame = cg.clientFrame;
+	VectorCopy( trail->forward, axis[0] );
+	PerpendicularVector( axis[1], axis[0] );
+	CrossProduct( axis[0], axis[1], axis[2] );
+	if ( start ) {
+		CG_SpawnFx( name, origin, axis, cg.time, 0, name, 0 );
+	}
+
+	due = FX_TrailDue( &trail->last, cg.time );
+	for ( i = 0; i < file->effect.numPrims; i++ ) {
+		list = &file->effect.prims[i].lists[EFXL_EMITFX];
+		if ( file->effect.prims[i].type != EFX_EMITTER || !list->count ) {
+			continue;
+		}
+		FX_EffectPath( file->effect.items[list->first], child, sizeof( child ) );
+		for ( j = 0; j < due; j++ ) {
+			CG_SpawnFx( child, origin, axis, cg.time, 1, child, 0 );
+		}
+	}
 }
 
 // False if the renderer cannot draw it as part of a cloud, and a plain sprite is wanted
