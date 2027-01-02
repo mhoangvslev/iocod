@@ -67,6 +67,11 @@ int main( void ) {
 	CHECK( R_ImplicitCutoutTest( "textures/france/fence_wood" ) == GLS_ATEST_GE_80 );
 	CHECK( R_ImplicitCutoutTest( "textures/ardennes/terrain/snow@road_bastogne2" ) == 0 );
 
+	// shadow models stand inside the visible tree and are only there to cast its
+	// shadow into the lightmap
+	CHECK( R_IsShadowCasterModel( "xmodel/shadow_tree_wintertree2" ) );
+	CHECK( !R_IsShadowCasterModel( "xmodel/tree_wintertree2" ) );
+
 	// solid ground and walls: stock darkens them by the vertex colour too, or the
 	// snow at the south spawn of mp_foy ends in a step against its overlay
 	static shaderStage_t wall[2];

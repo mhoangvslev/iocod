@@ -492,7 +492,7 @@ static int R_AddCod1StaticModels( msurface_t *out, int *numProps, int *numMissin
 
 		// the same rule as SP_static_model: named props are server entities
 		if ( ( Q_stricmp( classname, "misc_model" ) && Q_stricmp( classname, "misc_gamemodel" ) )
-			|| targetname[0] || !name[0] ) {
+			|| targetname[0] || !name[0] || R_IsShadowCasterModel( name ) ) {
 			continue;
 		}
 		if ( scaleVec[0] && scaleVec[1] && scaleVec[2] ) {
