@@ -616,6 +616,8 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_ADDPOLYTOSCENE:
 		re.AddPolyToScene( args[1], args[2], VMA(3), 1 );
 		return 0;
+	case CG_R_ADDSMOKEVOLUMETOSCENE:
+		return re.AddSmokeVolumeToScene( VMA(1) );
 	case CG_R_ADDSMOKETOSCENE:
 		return re.AddSmokeToScene( VMA(1) );
 	case CG_R_ADDPOLYSTOSCENE:

@@ -1742,6 +1742,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.GetEntityToken = R_GetEntityToken;
 	re.inPVS = R_inPVS;
 	re.AddSmokeToScene = RE_AddSmokeToScene;
+	re.AddSmokeVolumeToScene = RE_AddSmokeVolumeToScene;
 
 	re.TakeVideoFrame = RE_TakeVideoFrame;
 

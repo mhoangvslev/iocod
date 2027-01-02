@@ -165,3 +165,48 @@ float SmokeGrid_Opacity( const smokeGrid_t *grid, const vec3_t from, const vec3_
 	}
 	return 1 - exp( -depth );
 }
+
+// where the lump of a lattice cell has its heart, 0 to 1 in each direction
+static float SmokeNoise_Heart( int x, int y, int z, int axis ) {
+	unsigned	h = x * 73856093u ^ y * 19349663u ^ z * 83492791u ^ ( axis + 1 ) * 2654435761u;
+
+	h = ( h ^ ( h >> 13 ) ) * 1274126177u;
+	return ( ( h >> 8 ) & 1023 ) / 1023.0f;
+}
+
+// how near a point is to the heart of a lump, with so many lumps along the texture
+static float SmokeNoise_Lumps( const vec3_t point, int lumps ) {
+	float	nearest = 4, d, sum;
+	int		cell[3], at[3], i, j;
+
+	for ( i = 0; i < 3; i++ ) {
+		cell[i] = (int)( point[i] * lumps );
+	}
+	for ( j = 0; j < 27; j++ ) {
+		at[0] = cell[0] + j % 3 - 1;
+		at[1] = cell[1] + j / 3 % 3 - 1;
+		at[2] = cell[2] + j / 9 - 1;
+		sum = 0;
+		for ( i = 0; i < 3; i++ ) {
+			d = at[i] + SmokeNoise_Heart( ( at[0] + lumps ) % lumps, ( at[1] + lumps ) % lumps,
+				( at[2] + lumps ) % lumps, i ) - point[i] * lumps;
+			sum += d * d;
+		}
+		nearest = MIN( nearest, sum );
+	}
+	return Com_Clamp( 0, 1, 1 - sqrt( nearest ) );
+}
+
+void SmokeNoise_Build( byte (*noise)[4] ) {
+	vec3_t	point;
+	int		i;
+
+	for ( i = 0; i < SMOKE_NOISE_SIZE * SMOKE_NOISE_SIZE * SMOKE_NOISE_SIZE; i++ ) {
+		VectorSet( point, ( i % SMOKE_NOISE_SIZE + 0.5f ) / SMOKE_NOISE_SIZE,
+			( i / SMOKE_NOISE_SIZE % SMOKE_NOISE_SIZE + 0.5f ) / SMOKE_NOISE_SIZE,
+			( i / ( SMOKE_NOISE_SIZE * SMOKE_NOISE_SIZE ) + 0.5f ) / SMOKE_NOISE_SIZE );
+		noise[i][0] = (byte)( 255 * SmokeNoise_Lumps( point, 4 ) );
+		noise[i][1] = (byte)( 255 * SmokeNoise_Lumps( point, 8 ) );
+		noise[i][2] = noise[i][3] = 0;
+	}
+}

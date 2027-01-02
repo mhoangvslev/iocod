@@ -5,6 +5,7 @@
 #include "cg_shake.h"
 #include "cg_fxsim.h"
 #include "cg_fxsound.h"
+#include "../qcommon/bg_smokefill.h"
 
 #define MAX_FX_FILES		128
 #define MAX_FX_PARTICLES	1024
@@ -28,6 +29,19 @@ static int			nextParticle;
 static vec3_t		particleLast[MAX_FX_PARTICLES];	// where a casing was a frame ago
 static fxSounds_t	fxSounds;
 
+// clouds that fill the space, in place of their effect's puffs (g_smokeFill)
+#define MAX_FILLS	8
+
+typedef struct {
+	int			cloud;		// as particleCloud has it, 0 for a free one
+	int			born;
+	qboolean	drawn;		// the renderer took it this frame
+	smokeFill_t	fill;
+} fxFill_t;
+
+static fxFill_t	fills[MAX_FILLS];
+static int		nextFill;
+
 static float FX_Random( void ) {
 	return random();
 }
@@ -38,6 +52,8 @@ void CG_InitFx( void ) {
 	CG_ShakeClear();
 	fxFileCount = 0;
 	cloudCount = 0;
+	memset( fills, 0, sizeof( fills ) );
+	nextFill = 0;
 	nextParticle = 0;
 	FX_ClearSounds( &fxSounds );
 }
@@ -167,6 +183,55 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 	}
 }
 
+// nothing solid of the map between the two
+static qboolean CG_SmokeOpen( const vec3_t from, const vec3_t to ) {
+	trace_t	trace;
+
+	trap_CM_BoxTrace( &trace, from, to, NULL, NULL, 0, CONTENTS_SOLID );
+	return trace.fraction == 1.0f && !trace.startsolid;
+}
+
+static void CG_StartFill( int cloud, const vec3_t origin ) {
+	fxFill_t	*f = &fills[nextFill];
+
+	nextFill = ( nextFill + 1 ) % MAX_FILLS;
+	f->cloud = cloud;
+	f->born = cg.time;
+	f->drawn = qfalse;
+	BG_SmokeFill( &f->fill, origin, SMOKEFILL_BUDGET, CG_SmokeOpen );
+}
+
+static void CG_AddFills( void ) {
+	static byte		density[SMOKEFILL_VOXELS];
+	smokeVolume_t	volume;
+	int				i;
+
+	for ( i = 0; i < MAX_FILLS; i++ ) {
+		fxFill_t	*f = &fills[i];
+
+		// one that has run out stays, so that no stray puff of its effect shows
+		if ( !f->cloud || !BG_SmokeFillDensity( &f->fill, cg.time - f->born, density ) ) {
+			continue;
+		}
+		VectorCopy( f->fill.mins, volume.mins );
+		volume.cellSize = SMOKEFILL_CELL;
+		volume.density = density;
+		f->drawn = trap_R_AddSmokeVolumeToScene( &volume );
+	}
+}
+
+// whether the puffs of the cloud are stood in for by a fill
+static qboolean CG_CloudIsFilled( int cloud ) {
+	int	i;
+
+	for ( i = 0; i < MAX_FILLS; i++ ) {
+		if ( fills[i].cloud == cloud ) {
+			return fills[i].drawn;
+		}
+	}
+	return qfalse;
+}
+
 void CG_PlayFxFile( const char *path, const vec3_t origin, vec3_t axis[3] ) {
 	char	full[MAX_QPATH];
 
@@ -192,6 +257,9 @@ void CG_PlayFx( int handle, const vec3_t origin, const vec3_t forward ) {
 	PerpendicularVector( axis[1], axis[0] );
 	CrossProduct( axis[0], axis[1], axis[2] );
 	CG_SpawnFx( name, origin, axis, cg.time, 0, name, ++cloudCount );
+	if ( cgs.smokeFill && FX_IsSmokeGrenade( name ) ) {
+		CG_StartFill( cloudCount, origin );
+	}
 }
 
 // False if the renderer cannot draw it as part of a cloud, and a plain sprite is wanted
@@ -296,6 +364,8 @@ void CG_AddFx( void ) {
 	}
 #endif
 
+	CG_AddFills();
+
 	for ( i = 0; i < MAX_FX_PARTICLES; i++ ) {
 		if ( !particles[i].prim || !FX_Evaluate( &particles[i], cg.time, &state ) ) {
 			continue;
@@ -314,6 +384,8 @@ void CG_AddFx( void ) {
 			particles[i].prim = NULL;
 		} else if ( particles[i].prim->type == EFX_TAIL ) {
 			CG_AddTail( particleShader[i], &state );
+		} else if ( particleCloud[i] && CG_CloudIsFilled( particleCloud[i] ) ) {
+			continue;
 		} else if ( particleCloud[i] && cg_volumetricSmoke.integer
 			&& CG_AddSmoke( particleCloud[i], particleShader[i], &state ) ) {
 			continue;

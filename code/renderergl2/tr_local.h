@@ -779,6 +779,9 @@ typedef struct {
 	int			numSmoke;
 	const smokeBlob_t	*smoke;
 
+	int			numSmokeVolumes;
+	const smokeVolume_t	*smokeVolumes;
+
 	int			numDrawSurfs;
 	struct drawSurf_s	*drawSurfs;
 
@@ -2194,6 +2197,7 @@ void RB_SunFx( void );
 qboolean R_SmokeSupported( void );
 image_t *R_SmokePicture( qhandle_t shader );
 qboolean RE_AddSmokeToScene( const smokeBlob_t *blob );
+qboolean RE_AddSmokeVolumeToScene( const smokeVolume_t *volume );
 void RB_DrawSmoke( void );
 void R_ShutdownSmoke( void );
 //void RB_InstantQuad2(vec4_t quadVerts[4], vec2_t texCoords[4], vec4_t color, shaderProgram_t *sp, vec2_t invTexRes);
@@ -2603,6 +2607,8 @@ typedef struct {
 	dlight_t	dlights[MAX_DLIGHTS];
 	trRefEntity_t	entities[MAX_REFENTITIES];
 	smokeBlob_t	smoke[MAX_SMOKE_BLOBS];
+	smokeVolume_t	smokeVolumes[MAX_SMOKE_CLOUDS];
+	byte	smokeDensity[MAX_SMOKE_CLOUDS][SMOKE_VOLUME_VOXELS];
 	srfPoly_t	*polys;//[MAX_POLYS];
 	polyVert_t	*polyVerts;//[MAX_POLYVERTS];
 	pshadow_t pshadows[MAX_CALC_PSHADOWS];

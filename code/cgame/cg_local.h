@@ -1043,6 +1043,7 @@ typedef struct {
 	qboolean		localServer;		// detected on startup by checking sv_running
 
 	// parsed from serverinfo
+	qboolean		smokeFill;		// g_smokeFill of the server
 	float			northYaw;		// CoD maps: yaw of the map's north, for the compass
 	gametype_t		gametype;
 	int				dmflags;
@@ -1713,6 +1714,7 @@ void		trap_R_AddRefEntityToScene( const refEntity_t *re );
 // polys are intended for simple wall marks, not really for doing
 // significant construction
 qboolean	trap_R_AddSmokeToScene( const smokeBlob_t *blob );
+qboolean	trap_R_AddSmokeVolumeToScene( const smokeVolume_t *volume );
 void		trap_R_AddPolyToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts );
 void		trap_R_AddPolysToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts, int numPolys );
 void		trap_R_AddLightToScene( const vec3_t org, float intensity, float r, float g, float b );

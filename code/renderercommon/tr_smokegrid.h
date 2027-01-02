@@ -22,4 +22,9 @@ qboolean SmokeGrid_Build( smokeGrid_t *grid, const smokeBlob_t *blobs, int count
 // How much of what is behind is hidden along the straight line, 0 to 1
 float SmokeGrid_Opacity( const smokeGrid_t *grid, const vec3_t from, const vec3_t to );
 
+#define SMOKE_NOISE_SIZE	64
+
+// Billows that tile: round lumps 16 texels across in [0], 8 in [1], 255 at a lump's heart
+void SmokeNoise_Build( byte (*noise)[4] );
+
 #endif

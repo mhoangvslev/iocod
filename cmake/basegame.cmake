@@ -56,6 +56,7 @@ if(BUILD_STANDALONE)
     ${SOURCE_DIR}/cgame/cg_turret.c
     ${SOURCE_DIR}/cgame/cg_vehicle_gun.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
+        ${SOURCE_DIR}/qcommon/bg_smokefill.c
         ${SOURCE_DIR}/cgame/cg_fxsound.c
         ${SOURCE_DIR}/qcommon/bg_efx.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
