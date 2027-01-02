@@ -852,6 +852,29 @@ void RB_DrawSun( float scale, shader_t *shader ) {
 
 
 /*
+Snow clouds over the map's own sky: a flat grey, as thick as the snow has come. Only sky is left
+at the far plane, so the world keeps its picture.
+*/
+static void DrawOvercast( float amount ) {
+	vec4_t quad[4], colour = { 0.62f, 0.66f, 0.72f, 0 };
+	vec2_t uv[4] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+	mat4_t identity;
+	int i;
+
+	colour[3] = Com_Clamp( 0, 1, amount );
+	for ( i = 0; i < 4; i++ )
+		VectorSet4( quad[i], i == 1 || i == 2 ? 1 : -1, i < 2 ? -1 : 1, 0, 1 );
+	Mat4Identity( identity );
+	GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+	GL_Cull( CT_TWO_SIDED );
+	GL_BindToTMU( tr.whiteImage, TB_COLORMAP );
+	GLSL_BindProgram( &tr.textureColorShader );
+	GLSL_SetUniformMat4( &tr.textureColorShader, UNIFORM_MODELVIEWPROJECTIONMATRIX, identity );
+	GLSL_SetUniformVec4( &tr.textureColorShader, UNIFORM_COLOR, colour );
+	RB_InstantQuad2( quad, uv );
+}
+
+/*
 ================
 RB_StageIteratorSky
 
@@ -912,11 +935,14 @@ void RB_StageIteratorSky( void ) {
 	// draw the inner skybox
 
 
+	if ( r_sceneSnow->value > 0 )
+		DrawOvercast( r_sceneSnow->value );
+
 	// back to normal depth range
 	qglDepthRange( 0.0, 1.0 );
 
 	// note that sky was drawn so we will draw a sun later
-	backEnd.skyRenderedThisView = qtrue;
+	backEnd.skyRenderedThisView = r_sceneSnow->value < 0.5f;		// no sun through snow cloud
 }
 
 

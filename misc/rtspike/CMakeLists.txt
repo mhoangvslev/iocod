@@ -20,7 +20,7 @@ if(NOT VULKAN_HEADERS)
 endif()
 
 file(GLOB JPEG_SOURCES ${THIRDPARTY}/jpeg-9f/j*.c)
-add_executable(rtspike rtspike.c ${RTWORLD}/rt_core.c ${RTWORLD}/rt_sun.c ${JPEG_SOURCES})
+add_executable(rtspike rtspike.c ${RTWORLD}/rt_core.c ${RTWORLD}/rt_sun.c ${RTWORLD}/rt_weather.c ${JPEG_SOURCES})
 target_include_directories(rtspike PRIVATE ${VULKAN_HEADERS} ${RTWORLD} ${THIRDPARTY}/jpeg-9f)
 if(MSVC)
     # MSVC doesn't understand __inline__, which libjpeg uses

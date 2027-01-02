@@ -57,6 +57,8 @@ if(BUILD_STANDALONE)
     ${SOURCE_DIR}/cgame/cg_vehicle_gun.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
         ${SOURCE_DIR}/cgame/cg_fxsound.c
+        ${SOURCE_DIR}/cgame/cg_weather.c
+        ${SOURCE_DIR}/qcommon/bg_weather.c
         ${SOURCE_DIR}/qcommon/bg_efx.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
@@ -140,6 +142,8 @@ if(BUILD_STANDALONE)
     ${SOURCE_DIR}/game/g_scr_level.c
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
+        ${SOURCE_DIR}/game/g_weather.c
+        ${SOURCE_DIR}/qcommon/bg_weather.c
         ${SOURCE_DIR}/game/g_sound.c
         ${SOURCE_DIR}/game/g_fx.c
         ${SOURCE_DIR}/game/g_scr_say.c

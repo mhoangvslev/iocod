@@ -744,7 +744,12 @@ qboolean OnSameTeam( gentity_t *ent1, gentity_t *ent2 );
 void Team_CheckDroppedItem( gentity_t *dropped );
 qboolean CheckObeliskAttack( gentity_t *obelisk, gentity_t *attacker );
 
-//
+// g_weather.c
+void G_InitWeather( void );
+void G_WeatherFrame( void );		// follows the g_weather cvar
+// "snow" or "clear", coming over so many seconds
+void G_SetWeather( const char *name, float seconds );
+
 // g_mem.c
 //
 void *G_Alloc( int size );

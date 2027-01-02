@@ -458,6 +458,9 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// set some level globals
 	memset( &level, 0, sizeof( level ) );
 	level.time = levelTime;
+#ifdef STANDALONE
+	G_InitWeather();
+#endif
 	level.startTime = levelTime;
 
 	level.snd_fry = G_SoundIndex("sound/player/fry.wav");	// FIXME standing in lava / slime
@@ -1880,6 +1883,9 @@ void G_RunFrame( int levelTime ) {
 
 	// get any cvar changes
 	G_UpdateCvars();
+#ifdef STANDALONE
+	G_WeatherFrame();
+#endif
 
 	//
 	// go through all allocated objects
