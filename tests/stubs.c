@@ -8,12 +8,29 @@
 
 static const char *filePath;
 static const char *fileContents;
+static const char *otherPath;
+static const char *otherContents;
+static const char *openContents;	/* of the file last opened */
 
 cvar_t *cl_shownet;
 
 void Stub_SetFile(const char *path, const char *contents) {
 	filePath = path;
 	fileContents = contents;
+}
+
+// a second file beside the one of Stub_SetFile; NULL contents take it away
+void Stub_SetOtherFile(const char *path, const char *contents) {
+	otherPath = path;
+	otherContents = contents;
+}
+
+static const char *Stub_Contents(const char *qpath) {
+	if (fileContents && !strcmp(qpath, filePath))
+		return fileContents;
+	if (otherContents && !strcmp(qpath, otherPath))
+		return otherContents;
+	return NULL;
 }
 
 void QDECL Com_Printf(const char *fmt, ...) {
@@ -65,24 +82,25 @@ int trap_FS_FOpenFile(const char *qpath, fileHandle_t *f, fsMode_t mode) {
 			return extras[i].len;
 		}
 	}
-	if (!fileContents || strcmp(qpath, filePath)) {
+	openContents = Stub_Contents(qpath);
+	if (!openContents) {
 		*f = 0;
 		return -1;
 	}
 	*f = 1;
-	return (int)strlen(fileContents);
+	return (int)strlen(openContents);
 }
 
 void trap_FS_Read(void *buffer, int len, fileHandle_t f) {
-	memcpy(buffer, f >= 2 ? extras[f - 2].data : fileContents, len);
+	memcpy(buffer, f >= 2 ? extras[f - 2].data : openContents, len);
 }
 
 long FS_ReadFile(const char *qpath, void **buffer) {
 	(void)buffer;
-	if (!fileContents || strcmp(qpath, filePath)) {
+	if (!Stub_Contents(qpath)) {
 		return -1;
 	}
-	return (long)strlen(fileContents);
+	return (long)strlen(Stub_Contents(qpath));
 }
 
 void trap_FS_FCloseFile(fileHandle_t f) {

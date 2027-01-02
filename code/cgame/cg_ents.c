@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_ents.c -- present snapshot entities, happens every single frame
 
 #include "cg_local.h"
+#include "cg_vehicle_gun.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
 #endif
@@ -199,6 +200,9 @@ static void CG_General( centity_t *cent ) {
 	VectorCopy( cent->lerpOrigin, ent.oldorigin);
 
 	ent.hModel = cgs.gameModels[s1->modelindex];
+#ifdef STANDALONE
+	ent.hModel = CG_VehicleModel( cent, ent.hModel );
+#endif
 
 	// player model
 	if (s1->number == cg.snap->ps.clientNum) {

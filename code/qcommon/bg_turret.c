@@ -4,6 +4,8 @@
 
 // STAT_TURRET holds the gun's entity number and, above it, the stance
 #define STANCE_SHIFT	GENTITYNUM_BITS
+// or, on foot, the gun that could be got on: the stats are full
+#define HINT_BIT		( 1 << 14 )
 
 void BG_TurretMount( playerState_t *ps, int entityNum, turretStance_t stance,
 		float baseYaw, const turretArcs_t *arcs ) {
@@ -18,7 +20,21 @@ void BG_TurretDismount( playerState_t *ps ) {
 	ps->stats[STAT_TURRET] = 0;
 }
 
+void BG_TurretHint( playerState_t *ps, int entityNum ) {
+	if ( !BG_TurretEntity( ps ) ) {
+		ps->stats[STAT_TURRET] = entityNum ? entityNum | HINT_BIT : 0;
+	}
+}
+
+int BG_TurretHinted( const playerState_t *ps ) {
+	return ps->stats[STAT_TURRET] & HINT_BIT ?
+		ps->stats[STAT_TURRET] & ( MAX_GENTITIES - 1 ) : 0;
+}
+
 int BG_TurretEntity( const playerState_t *ps ) {
+	if ( ps->stats[STAT_TURRET] & HINT_BIT ) {
+		return 0;
+	}
 	return ps->stats[STAT_TURRET] & ( MAX_GENTITIES - 1 );
 }
 

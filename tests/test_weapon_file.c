@@ -3,6 +3,7 @@
 #include "bg_public.h"
 #include "q_shared.h"
 #include "bg_weapon_cod1.h"
+#include "bg_reload_cod1.h"
 #include "test.h"
 
 static weaponDef_t weapon;
@@ -386,7 +387,6 @@ static void TestActionSound(void) {
 	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_START), "weap_reload"));
 	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_SWITCH), "weap_raise"));
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_END)[0]);
-	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_MELEE)[0]);
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
 }
 
@@ -508,9 +508,142 @@ static void ShrinksTheReticle(void) {
 	CHECK(BG_ReticleAdsFrac(&def, 1.0f, qtrue) == 1.0f);
 }
 
+// a round-by-round reload has its own sounds for opening and closing
+static void SoundsEachStepOfAReload(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	strcpy(def.reloadSound, "loop");
+	strcpy(def.reloadEmptySound, "empty");
+	strcpy(def.reloadStartSound, "open");
+	strcpy(def.reloadEndSound, "close");
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_START, 0), "open"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_LOOP | RELOAD_EV_ADD, 2), "loop"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_LOOP, 0), "empty"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_END, 5), "close"));
+	CHECK(!strcmp(BG_ReloadEventSound(&def, RELOAD_EV_DONE, 5), ""));
+	// others hear the opening too
+	def.segmentedReload = 1;
+	def.reloadStartTime = 1.8f;
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_RELOAD_START), "open"));
+}
+
+// as the stock game: the mouse slows by the share of the view left on the sights
+static void SlowsTheMouseWithTheZoom(void) {
+	CHECK(BG_AdsSensitivity(10, 80) == 0.125f);
+	CHECK(BG_AdsSensitivity(0, 80) == 1.0f);	// not aiming
+}
+
+// the fire mode switch: a second weapon file in the same slot
+static void SwitchesFireMode(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	def.altDropTime = 0.66f;
+	CHECK(BG_WeaponAltMsec(&def, &def) == 660);
+	// not in the middle of a shot, a raise or a swing; a reload it cancels
+	CHECK(!BG_WeaponCanSwitchMode(&def, 0, 0));
+	strcpy(def.altWeapon, "bar_slow_mp");
+	CHECK(BG_WeaponCanSwitchMode(&def, 0, 0));
+	CHECK(!BG_WeaponCanSwitchMode(&def, 50, 0));
+	CHECK(!BG_WeaponCanSwitchMode(&def, 0, 200));
+}
+
+// stock maps place "mpweapon_bazooka", whose weapon file is bazooka_mp
+static void FindsThePlacedWeapon(void) {
+	char name[64];
+
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\damage\\45");
+	BG_PlacedWeaponName("mpweapon_test", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	// a dropped weapon already has the whole name
+	BG_PlacedWeaponName("weapon_test_mp", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	// there is a single player file of the short name too: a map means the _mp
+	Stub_SetOtherFile("weapons/sp/test", "WEAPONFILE\\damage\\1");
+	BG_PlacedWeaponName("mpweapon_test", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	Stub_SetOtherFile("weapons/sp/test", NULL);
+	// a whole name is not given a second "_mp" to look for
+	Stub_SetOtherFile("weapons/mp/test_mp_mp", "WEAPONFILE\\damage\\1");
+	BG_PlacedWeaponName("weapon_test_mp", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	Stub_SetOtherFile("weapons/mp/test_mp_mp", NULL);
+	// with neither file, the class says what was asked for
+	BG_PlacedWeaponName("mpweapon_nothing", name, sizeof(name));
+	CHECK(!strcmp(name, "nothing"));
+}
+
+// no weapon file names these; the stock game picks the swing by the weapon
+static void SoundsAMeleeSwing(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	strcpy(def.weaponType, "bullet");
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_small"));
+	def.rifleBullet = 1;
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_large"));
+	def.rifleBullet = 0;
+	strcpy(def.weaponType, "projectile");
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_large"));
+	strcpy(def.weaponType, "grenade");
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_small"));
+}
+
+static void ReadsPickupSounds(void) {
+	weaponDef_t def;
+
+	Stub_SetFile("weapons/mp/test_mp",
+		"WEAPONFILE\\pickupSound\\weap_pickup\\ammoPickupSound\\weap_ammo_pickup");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.pickupSound, "weap_pickup"));
+	CHECK(!strcmp(def.ammoPickupSound, "weap_ammo_pickup"));
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\pullbackSound\\weap_pin");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.pullbackSound, "weap_pin"));
+	// the stock game fills these in when a file leaves them out
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\damage\\1\\raiseSound\\");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.pickupSound, "weap_pickup"));
+	CHECK(!strcmp(def.ammoPickupSound, "weap_ammo_pickup"));
+	CHECK(!strcmp(def.raiseSound, "weap_raise"));
+	CHECK(!strcmp(def.putawaySound, "weap_putaway"));
+}
+
+// pulled on a weapon with nothing left, the trigger clicks twice a second
+static void ClicksWhenDry(void) {
+	int timer = 0;
+
+	CHECK(BG_DryFireStep(&timer, 50, qtrue, 0, 0));
+	CHECK(!BG_DryFireStep(&timer, 499, qtrue, 0, 0));
+	CHECK(BG_DryFireStep(&timer, 1, qtrue, 0, 0));
+	// letting go and pulling again clicks at once
+	CHECK(!BG_DryFireStep(&timer, 50, qfalse, 0, 0));
+	CHECK(BG_DryFireStep(&timer, 50, qtrue, 0, 0));
+	timer = 0;
+	CHECK(!BG_DryFireStep(&timer, 50, qtrue, 1, 0));
+	// with rounds in reserve it reloads instead
+	CHECK(!BG_DryFireStep(&timer, 50, qtrue, 0, 5));
+}
+
+// the aimed clip of an action, where the file has one
+static void PicksTheAimedClip(void) {
+	CHECK(BG_PickClip(qfalse, 1, 2) == 1);
+	CHECK(BG_PickClip(qtrue, 1, 2) == 2);
+	CHECK(BG_PickClip(qtrue, 1, 0) == 1);
+}
+
 int main(void) {
 	ReadsAMapMachineGun();
+	PicksTheAimedClip();
+	ClicksWhenDry();
+	ReadsPickupSounds();
+	SoundsAMeleeSwing();
+	FindsThePlacedWeapon();
+	SwitchesFireMode();
 	BouncesAGrenadeAsTheStockGame();
+	SlowsTheMouseWithTheZoom();
+	SoundsEachStepOfAReload();
 	ShrinksTheReticle();
 	FitsTheClipToTheWeaponsTime();
 	ReadsTheMachineGunSounds();

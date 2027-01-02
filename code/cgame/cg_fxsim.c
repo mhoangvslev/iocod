@@ -163,6 +163,24 @@ qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state )
 	return qtrue;
 }
 
+void FX_TailCorners( const fxState_t *state, const vec3_t vieworg, vec3_t corner[4] ) {
+	vec3_t	direction, end, toView, side;
+
+	VectorCopy( state->velocity, direction );
+	if ( !VectorNormalize( direction ) ) {
+		VectorSet( direction, 0, 0, 1 );
+	}
+	VectorMA( state->origin, -state->length, direction, end );
+	VectorSubtract( vieworg, state->origin, toView );
+	// this way round and not the other: see the test
+	CrossProduct( toView, direction, side );
+	VectorNormalize( side );
+	VectorMA( state->origin, state->size, side, corner[0] );
+	VectorMA( state->origin, -state->size, side, corner[1] );
+	VectorMA( end, -state->size, side, corner[2] );
+	VectorMA( end, state->size, side, corner[3] );
+}
+
 void FX_EffectPath( const char *name, char *out, int outSize ) {
 	Com_sprintf( out, outSize, "%s%s", Q_stricmpn( name, "fx/", 3 ) ? "fx/" : "", name );
 	COM_DefaultExtension( out, outSize, ".efx" );
@@ -170,6 +188,19 @@ void FX_EffectPath( const char *name, char *out, int outSize ) {
 	if ( strlen( out ) > 8 && !Q_stricmp( out + strlen( out ) - 8, ".efx.efx" ) ) {
 		out[strlen( out ) - 4] = 0;
 	}
+}
+
+// smaller ones are embers and sparks
+#define FX_SMALLEST_PUFF	16.0f
+
+qboolean FX_IsSmokeCloudPuff( const char *root, const efxPrim_t *prim ) {
+	const char	*file = strrchr( root, '/' );
+
+	file = file ? file + 1 : root;
+	return Q_stristr( file, "grenadesmoke" ) != NULL
+		&& ( prim->type == EFX_PARTICLE || prim->type == EFX_ORIENTEDPARTICLE )
+		&& ( prim->flags & EFXF_USEALPHA )
+		&& MAX( prim->size.start.max, prim->size.end.max ) >= FX_SMALLEST_PUFF;
 }
 
 int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( const char *name ) ) {

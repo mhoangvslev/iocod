@@ -47,7 +47,7 @@ From stock `ui_mp/hud.menu`, the sound aliases and `uo_cgame_mp_x86.dll`, read a
 
 Only your own sprint sounds different: other players' entity states do not say they sprint. Retail also asks for a breath on each step below half, with an effect that was not worked out, and names a `sprint_breath_last` that has no alias and is never played.
 
-Not done: the weapon's side (lowering it with `sprintMove*`, no firing or reload, widest spread), the 1 s flash of the stance figure on crouching and going prone, `gear_rattle` when walking and running, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
+Not done: the weapon's side (no firing or reload, widest spread; the gun's lowered pose is done, see `stairs-and-view-bob.md`), the 1 s flash of the stance figure on crouching and going prone, `gear_rattle` when walking and running, the script methods `setFatigue` and `getFatigue`, `bg_nofatigue`, and retail's refusal to start while firing a grenade. The brief slowdown retail showed around a sprinting jump was not traced.
 
 ## Steep banks
 

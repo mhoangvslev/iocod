@@ -97,3 +97,84 @@ void BG_GunScreenOfs( const vec3_t view, const vec3_t gun, float fovX, float wid
 	*x = -scale * tan( DEG2RAD( AngleSubtract( gun[YAW], view[YAW] ) ) );
 	*y = scale * tan( DEG2RAD( AngleSubtract( gun[PITCH], view[PITCH] ) ) );
 }
+
+#define POSE_MIN_SPEED	0.1f	// units or degrees a second
+
+static float MoveShare( float speed, float min, float top ) {
+	if ( speed <= min || top <= min ) {
+		return 0;
+	}
+	return Com_Clamp( 0, 1, ( speed - min ) / ( top - min ) );
+}
+
+void BG_GunPoseTarget( const weaponDef_t *def, int stance, float speed, float topSpeed,
+		qboolean reloading, vec3_t pos, vec3_t ang ) {
+	vec3_t	move, rot, rest = { 0, 0, 0 };
+	float	moveMin, rotMin;
+
+	if ( stance & GUN_PRONE ) {
+		VectorSet( rest, def->proneOfsF, def->proneOfsR, def->proneOfsU );
+	} else if ( stance & GUN_DUCKED ) {
+		VectorSet( rest, def->duckedOfsF, def->duckedOfsR, def->duckedOfsU );
+	}
+
+	if ( stance & GUN_SPRINTING ) {
+		VectorSet( move, def->sprintMoveF, def->sprintMoveR, def->sprintMoveU );
+		VectorSet( rot, def->sprintRotP, def->sprintRotY, def->sprintRotR );
+		moveMin = def->sprintMoveMinSpeed;
+		rotMin = 0;		// the stock game never reads one
+	} else if ( stance & GUN_PRONE ) {
+		VectorSet( move, def->proneMoveF, def->proneMoveR, def->proneMoveU );
+		VectorSet( rot, def->proneRotP, def->proneRotY, def->proneRotR );
+		moveMin = def->proneMoveMinSpeed;
+		rotMin = def->proneRotMinSpeed;
+	} else if ( stance & GUN_DUCKED ) {
+		VectorSet( move, def->duckedMoveF, def->duckedMoveR, def->duckedMoveU );
+		VectorSet( rot, def->duckedRotP, def->duckedRotY, def->duckedRotR );
+		moveMin = def->duckedMoveMinSpeed;
+		rotMin = def->duckedRotMinSpeed;
+	} else {
+		VectorSet( move, def->standMoveF, def->standMoveR, def->standMoveU );
+		VectorSet( rot, def->standRotP, def->standRotY, def->standRotR );
+		moveMin = def->standMoveMinSpeed;
+		rotMin = def->standRotMinSpeed;
+	}
+
+	VectorMA( rest, reloading ? 0 : MoveShare( speed, moveMin, topSpeed ), move, pos );
+	VectorScale( rot, reloading ? 0 : MoveShare( speed, rotMin, topSpeed ), ang );
+}
+
+static float Ease( float now, float target, float rate, float sec ) {
+	float step = ( target - now ) * rate * sec;
+	float least = POSE_MIN_SPEED * sec;
+
+	if ( now == target ) {
+		return target;
+	}
+	if ( fabs( step ) < least ) {
+		step = target > now ? least : -least;
+	}
+	return fabs( step ) >= fabs( target - now ) ? target : now + step;
+}
+
+void BG_GunPoseStep( gunPose_t *pose, const weaponDef_t *def, int stance, float speed,
+		float topSpeed, qboolean reloading, int msec ) {
+	float	sec = msec * 0.001f;
+	float	moveRate = stance & GUN_PRONE ? def->posProneMoveRate : def->posMoveRate;
+	float	rotRate = stance & GUN_PRONE ? def->posProneRotRate : def->posRotRate;
+	vec3_t	pos, ang;
+	int		i;
+
+	BG_GunPoseTarget( def, stance, speed, topSpeed, reloading, pos, ang );
+	for ( i = 0; i < 3; i++ ) {
+		pose->pos[i] = Ease( pose->pos[i], pos[i], moveRate, sec );
+		pose->ang[i] = Ease( pose->ang[i], ang[i], rotRate, sec );
+	}
+}
+
+void BG_GunPose( const gunPose_t *pose, float adsFrac, vec3_t pos, vec3_t ang ) {
+	float keep = Com_Clamp( 0, 1, 1.0f - 2.0f * adsFrac );
+
+	VectorScale( pose->pos, keep, pos );
+	VectorScale( pose->ang, keep, ang );
+}

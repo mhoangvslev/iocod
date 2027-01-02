@@ -25,3 +25,20 @@ void BG_GunShotAngles( const gunSway_t *sway, const weaponDef_t *def, float adsF
 // Where the gun's direction is on a screen `width` pixels wide, from its centre
 void BG_GunScreenOfs( const vec3_t view, const vec3_t gun, float fovX, float width,
 		float *x, float *y );
+
+// where the held gun sits by stance and movement: forward, left, up, and its turn
+typedef struct {
+	vec3_t	pos;
+	vec3_t	ang;
+} gunPose_t;
+
+#define GUN_DUCKED		1
+#define GUN_PRONE		2
+#define GUN_SPRINTING	4
+
+void BG_GunPoseTarget( const weaponDef_t *def, int stance, float speed, float topSpeed,
+		qboolean reloading, vec3_t pos, vec3_t ang );
+void BG_GunPoseStep( gunPose_t *pose, const weaponDef_t *def, int stance, float speed,
+		float topSpeed, qboolean reloading, int msec );
+// what is seen of it: the sights take it away by half way up
+void BG_GunPose( const gunPose_t *pose, float adsFrac, vec3_t pos, vec3_t ang );
