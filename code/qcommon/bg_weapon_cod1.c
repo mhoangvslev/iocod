@@ -425,6 +425,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* Effects */
     else if ( !Q_stricmp( key, "viewFlashEffect"     ) ) WFSTR( viewFlashEffect    );
     else if ( !Q_stricmp( key, "worldFlashEffect"    ) ) WFSTR( worldFlashEffect   );
+    else if ( !Q_stricmp( key, "shellEjectEffect"    ) ) WFSTR( shellEjectEffect   );
     else if ( !Q_stricmp( key, "projExplosionEffect" ) ) WFSTR( projExplosionEffect );
     else if ( !Q_stricmp( key, "projExplosionType"   ) ) WFSTR( projExplosionType );
     else if ( !Q_stricmp( key, "projExplosionSound"  ) ) WFSTR( projExplosionSound );

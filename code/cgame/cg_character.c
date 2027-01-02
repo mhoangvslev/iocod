@@ -226,40 +226,54 @@ static void CG_PosePart( const char *name, int start, qboolean loop, const char 
 	}
 }
 
-// the effect the held weapon shows others when it fires, read once per weapon
-static const char *CG_WorldFlash( const char *weapon ) {
-	static struct {
-		char	weapon[CHARACTER_MAX_TAG], effect[MAX_QPATH];
-	} cache[64];
-	static int			count;
-	static weaponDef_t	def;
-	int					i;
+// what the held weapon shows others when it fires, read once per weapon
+typedef struct {
+	char	weapon[CHARACTER_MAX_TAG];
+	char	flash[MAX_QPATH], shell[MAX_QPATH];
+} cgFireEffects_t;
+
+static const cgFireEffects_t *CG_FireEffects( const char *weapon ) {
+	static cgFireEffects_t	cache[64];
+	static int				count;
+	static weaponDef_t		def;
+	cgFireEffects_t			*fire;
+	int						i;
 
 	for ( i = 0; i < count; i++ ) {
 		if ( !Q_stricmp( cache[i].weapon, weapon ) ) {
-			return cache[i].effect;
+			return &cache[i];
 		}
 	}
 	if ( count == ARRAY_LEN( cache ) || !BG_ParseWeaponDef( weapon, &def ) ) {
-		return "";
+		return NULL;
 	}
-	Q_strncpyz( cache[count].weapon, weapon, sizeof( cache[count].weapon ) );
-	Q_strncpyz( cache[count].effect, def.worldFlashEffect, sizeof( cache[count].effect ) );
-	return cache[count++].effect;
+	fire = &cache[count++];
+	Q_strncpyz( fire->weapon, weapon, sizeof( fire->weapon ) );
+	Q_strncpyz( fire->flash, def.worldFlashEffect, sizeof( fire->flash ) );
+	Q_strncpyz( fire->shell, def.shellEjectEffect, sizeof( fire->shell ) );
+	return fire;
 }
 
-// the weapon model has just been posed on the body, which stands at ent
-static void CG_AddWorldFlash( qhandle_t gun, const refEntity_t *ent, const char *weapon ) {
-	const char		*effect = CG_WorldFlash( weapon );
+// plays an effect at a bone of the weapon model, just posed on the body which stands at ent
+static void CG_PlayAtBone( const char *effect, qhandle_t gun, const refEntity_t *ent, const char *bone ) {
 	orientation_t	tag;
 	vec3_t			origin, axis[3], body[3];
 
-	if ( !effect[0] || !trap_R_LerpTag( &tag, gun, 0, 0, 0, "tag_flash" ) ) {
+	if ( !effect[0] || !trap_R_LerpTag( &tag, gun, 0, 0, 0, bone ) ) {
 		return;
 	}
 	AxisCopy( (vec3_t *)ent->axis, body );
 	FX_TagPlace( ent->origin, body, tag.origin, tag.axis, origin, axis );
 	CG_PlayFxFile( effect, origin, axis );
+}
+
+static void CG_AddFireEffects( qhandle_t gun, const refEntity_t *ent, const char *weapon ) {
+	const cgFireEffects_t	*fire = CG_FireEffects( weapon );
+
+	if ( fire ) {
+		CG_PlayAtBone( fire->flash, gun, ent, "tag_flash" );
+		CG_PlayAtBone( fire->shell, gun, ent, "tag_brass" );
+	}
 }
 
 // the body and what hangs on it, as last posed, facing yaw; armed: with the
@@ -294,7 +308,7 @@ static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, 
 		ent.hModel = m->models[i];
 		trap_R_AddRefEntityToScene( &ent );
 		if ( fired && !Q_stricmp( m->character.parts[i].tag, "tag_weapon_right" ) ) {
-			CG_AddWorldFlash( m->models[i], &ent, m->character.weapon );
+			CG_AddFireEffects( m->models[i], &ent, m->character.weapon );
 		}
 	}
 }
