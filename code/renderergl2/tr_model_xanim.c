@@ -314,9 +314,8 @@ void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
    the bind pose.
    =========================================================================== */
 
-void R_UpdatePlayerPose( qhandle_t modelHandle,
-                         qhandle_t legsAnimHandle, float legsFrame,
-                         qhandle_t torsoAnimHandle, float torsoFrame )
+void R_UpdatePlayerPose( qhandle_t modelHandle, const xmPosePart_t *legs,
+                         const xmPosePart_t *torso )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -327,8 +326,8 @@ void R_UpdatePlayerPose( qhandle_t modelHandle,
 
     numBones = s_bindCount[idx];
 
-    XModel_PlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legsAnimHandle, legsFrame,
-                       torsoAnimHandle, torsoFrame, workBones );
+    XModel_BlendedPlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legs, torso,
+                              workBones );
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
 }

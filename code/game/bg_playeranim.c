@@ -428,6 +428,7 @@ void BG_PlayerAnimTrack( const playerAnimScript_t *script, playerAnimTrack_t *tr
 	vec3_t				angles, forward, right;
 
 	track->speed = VectorLength( in->velocity );
+	track->stance = in->eFlags & ( EF_CROUCHING | EF_PRONE );
 	VectorClear( angles );
 	angles[YAW] = in->yaw;
 	AngleVectors( angles, forward, right, NULL );
@@ -652,6 +653,80 @@ void BG_PlayerAnimPace( playerAnimTrack_t *track, playerAnimPose_t *pose, int ti
 		track->torsoClock += dt * BG_PlayerAnimRate( track->speed, moveSpeed( pose->torso ) );
 		pose->torsoStart = time - (int)( track->torsoClock + 0.5 );
 	}
+}
+
+// the times both retail modules use, msec
+#define PA_BLEND_MOVE		120
+#define PA_BLEND_STOP		250
+#define PA_BLEND_IDLE		170
+#define PA_BLEND_JUMP		100		// these two are set in the stock script
+#define PA_BLEND_LAND		50
+#define PA_BLEND_STANCE		400
+
+// how long the change to an animation takes
+static int PA_BlendLength( const playerAnimTrack_t *track, const char *from, const char *to,
+		qboolean loop, int time, float (*moveSpeed)( const char *name ) ) {
+	// whatever changes while the player goes down or gets up ends with that
+	if ( track->stanceTime && time - track->stanceTime < PA_BLEND_STANCE ) {
+		return PA_BLEND_STANCE - ( time - track->stanceTime );
+	}
+	if ( !loop ) {
+		// a jump or a landing; weapon actions start at once
+		return track->event == PAL_JUMP ? PA_BLEND_JUMP
+			: track->event == PAL_LAND ? PA_BLEND_LAND : 0;
+	}
+	if ( moveSpeed( to ) > 0.0f ) {
+		return PA_BLEND_MOVE;
+	}
+	return moveSpeed( from ) > 0.0f ? PA_BLEND_STOP : PA_BLEND_IDLE;
+}
+
+void BG_PlayerAnimBlend( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
+		float (*moveSpeed)( const char *name ) ) {
+	qboolean	seen = track->blendTime && time >= track->blendTime
+		&& time - track->blendTime <= 1000;
+	int			i;
+
+	if ( track->stance != track->blendStance ) {
+		track->blendStance = track->stance;
+		// not for one seen for the first time
+		track->stanceTime = seen ? time : 0;
+	}
+	for ( i = 0; i < 2; i++ ) {
+		const char	*name = i ? pose->torso : pose->legs;
+		qboolean	loop = i ? pose->torsoLoop : pose->legsLoop;
+		int			at = time - ( i ? pose->torsoStart : pose->legsStart );
+		float		done = 1.0f;
+
+		if ( !seen ) {
+			track->blend[i].length = 0;
+		} else if ( strcmp( name, track->blend[i].name ) ) {
+			track->blend[i].from = track->blend[i].name;
+			track->blend[i].fromAt = track->blend[i].at;
+			track->blend[i].fromLoop = track->blend[i].loop;
+			track->blend[i].start = time;
+			track->blend[i].length = PA_BlendLength( track, track->blend[i].name, name, loop,
+				time, moveSpeed );
+		}
+		track->blend[i].name = name;
+		track->blend[i].at = at;
+		track->blend[i].loop = loop;
+		if ( time - track->blend[i].start < track->blend[i].length ) {
+			done = (float)( time - track->blend[i].start ) / track->blend[i].length;
+		}
+		if ( i ) {
+			pose->torsoBlend = done;
+			pose->fromTorso = track->blend[i].from;
+			pose->fromTorsoTime = track->blend[i].fromAt;
+			pose->fromTorsoLoop = track->blend[i].fromLoop;
+		} else {
+			pose->legsBlend = done;
+			pose->fromLegs = track->blend[i].from;
+			pose->fromLegsTime = track->blend[i].fromAt;
+			pose->fromLegsLoop = track->blend[i].fromLoop;
+		}
+	}
+	track->blendTime = time;
 }
 
 int BG_PlayerAnimLength( int numFrames, int frameRate ) {

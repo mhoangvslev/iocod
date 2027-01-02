@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
 #include "cg_public.h"
+#include "../qcommon/xpose.h"
 
 
 // The entire cgame module is unloaded and reloaded on each level change,
@@ -1518,8 +1519,8 @@ qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
 float trap_R_XAnimDistance( qhandle_t anim );
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		qhandle_t torsoAnim, float torsoFrame );
+void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
+	const xmPosePart_t *torso );
 void trap_R_AimXModel( qhandle_t model, const vec3_t angles );
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 

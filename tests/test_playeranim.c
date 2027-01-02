@@ -445,6 +445,76 @@ static void TestPace( void ) {
 	CHECK( pose.legsStart == 8800 && pose.torsoStart == 8800 );
 }
 
+// one snapshot's blend: the torso follows the legs
+static playerAnimPose_t Blended( playerAnimTrack_t *track, int time, const char *anim,
+		int stance ) {
+	playerAnimPose_t pose;
+
+	memset( &pose, 0, sizeof( pose ) );
+	pose.legs = pose.torso = anim;
+	pose.legsLoop = pose.torsoLoop = qtrue;
+	track->stance = stance;
+	BG_PlayerAnimBlend( track, &pose, time, MoveSpeed );
+	return pose;
+}
+
+// how long a change of animation takes, as retail's
+static void TestBlend( void ) {
+	playerAnimTrack_t	track;
+	playerAnimPose_t	pose;
+
+	memset( &track, 0, sizeof( track ) );
+	pose = Blended( &track, 1000, "stand", 0 );
+	CHECK( pose.legsBlend == 1.0f && pose.torsoBlend == 1.0f );
+
+	// setting off takes 120 msec, from where the last animation was
+	Blended( &track, 1300, "stand", 0 );
+	pose = Blended( &track, 1400, "run", 0 );
+	CHECK( pose.legsBlend == 0.0f && !strcmp( pose.fromLegs, "stand" ) );
+	CHECK( pose.fromLegsTime == 1300 );
+	pose = Blended( &track, 1460, "run", 0 );
+	CHECK( pose.legsBlend == 0.5f && pose.torsoBlend == 0.5f );
+	pose = Blended( &track, 1520, "run", 0 );
+	CHECK( pose.legsBlend == 1.0f );
+
+	// stopping takes 250
+	Blended( &track, 2000, "stand", 0 );
+	pose = Blended( &track, 2125, "stand", 0 );
+	CHECK( pose.legsBlend == 0.5f );
+	// one standing pose to another 170
+	Blended( &track, 2500, "stand_ads", 0 );
+	pose = Blended( &track, 2585, "stand_ads", 0 );
+	CHECK( pose.legsBlend == 0.5f );
+
+	// going down takes 400, and what changes meanwhile ends with it
+	Blended( &track, 3000, "crouch", EF_CROUCHING );
+	pose = Blended( &track, 3200, "crouch", EF_CROUCHING );
+	CHECK( pose.legsBlend == 0.5f );
+	Blended( &track, 3300, "run", EF_CROUCHING );
+	pose = Blended( &track, 3350, "run", EF_CROUCHING );
+	CHECK( pose.legsBlend == 0.5f );
+	// and so does getting up
+	Blended( &track, 4000, "stand", 0 );
+	pose = Blended( &track, 4100, "stand", 0 );
+	CHECK( pose.legsBlend == 0.25f );
+
+	// not seen for a while: nothing to come from
+	pose = Blended( &track, 9000, "run", 0 );
+	CHECK( pose.legsBlend == 1.0f );
+
+	// a shot starts at once; the way back from it is blended
+	memset( &pose, 0, sizeof( pose ) );
+	pose.legs = "run";
+	pose.torso = "shoot";
+	pose.legsLoop = qtrue;
+	pose.torsoStart = 9100;
+	BG_PlayerAnimBlend( &track, &pose, 9100, MoveSpeed );
+	CHECK( pose.torsoBlend == 1.0f && pose.legsBlend == 1.0f );
+	pose = Blended( &track, 9200, "run", 0 );
+	CHECK( pose.torsoBlend == 0.0f && !strcmp( pose.fromTorso, "shoot" ) );
+	CHECK( pose.legsBlend == 1.0f );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -544,6 +614,7 @@ int main( void ) {
 	TestEventActions();
 	TestFrames();
 	TestPace();
+	TestBlend();
 
 	return TEST_RESULT();
 }
