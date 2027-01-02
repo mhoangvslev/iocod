@@ -163,7 +163,23 @@ static void MixesTwoAnimations( void ) {
 	CHECK( fabs( bones[2].wTrans[0] - 6 ) < 0.01f );
 }
 
+// into the idle pose the view model crossfades from where it was
+static void BlendsFromAHeldPose( void ) {
+	xmBone_t	from[1], to[1];
+
+	memset( from, 0, sizeof( from ) );
+	from[0].parent = -1;
+	from[0].lRot[0] = 1;
+	to[0] = from[0];
+	VectorSet( from[0].lTrans, 4, 0, 0 );
+	XModel_BlendPose( to, from, 1, 0.25f );
+	CHECK( fabs( to[0].wTrans[0] - 3 ) < 0.01f );
+	XModel_BlendPose( to, from, 1, 1.0f );
+	CHECK( fabs( to[0].wTrans[0] - 3 ) < 0.01f );
+}
+
 int main( void ) {
+	BlendsFromAHeldPose();
 	MixesTwoAnimations();
 	ReadsBonesBoundsAndClasses();
 	RefusesAnotherVersionAndAShortFile();

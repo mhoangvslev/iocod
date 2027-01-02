@@ -68,6 +68,8 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_BREAKDOWN    18
 #define WA_COUNT        19
 
+#define ANIM_FADE_SEC   0.1f /* from a reload into the idle pose */
+
 /* ===========================================================================
    Weapon state struct
    =========================================================================== */
@@ -85,6 +87,7 @@ typedef struct {
     qboolean    loopFiring;     /* loopFireSound is playing */
     qboolean    deployed;       /* a machine gun is set down */
     int         currentAnim;
+    qboolean    fading;         /* from the pose the renderer holds */
     int         animStartTime;
 
     /* Ammo */
@@ -164,11 +167,25 @@ static float StateDuration( int animSlot, float seconds )
     return seconds > 0 ? seconds : AnimDuration( animSlot );
 }
 
+static qboolean IsIdleAnim( int anim );
+
+static qboolean IsReloadAnim( int anim )
+{
+    return ( anim == WA_RELOAD || anim == WA_RELOAD_EMPTY ||
+             anim == WA_RELOAD_START || anim == WA_RELOAD_END );
+}
+
 static void SetAnim( int anim )
 {
     if ( cl_weapon.deployed && ( anim == WA_IDLE || anim == WA_EMPTY_IDLE ) &&
          cl_weapon.anims[WA_DEPLOYED] )
         anim = WA_DEPLOYED;
+    /* out of a reload the pose is crossfaded: the clips end a little off the
+     * idle pose, which the stock game shows as a jump */
+    cl_weapon.fading = IsReloadAnim( cl_weapon.currentAnim ) && IsIdleAnim( anim );
+    if ( cl_weapon.fading && re.HoldDObjPose ) {
+        re.HoldDObjPose();
+    }
     cl_weapon.currentAnim   = anim;
     cl_weapon.animStartTime = cls.realtime;
 }
@@ -661,7 +678,7 @@ static void CL_WeaponThink( void )
         break;
 
     case WA_MELEE:
-        if ( ElapsedSec() >= AnimDuration( WA_MELEE ) ) {
+        if ( ElapsedSec() >= StateDuration( WA_MELEE, cl_weapon.def.meleeTime ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
@@ -696,6 +713,25 @@ static qhandle_t CL_WeaponPoseAnim( float *frame )
     return h;
 }
 
+/* the weapon file's time for an animation it is fitted to, else 0 */
+static float AnimSeconds( int anim )
+{
+    const weaponDef_t *d = &cl_weapon.def;
+
+    switch ( anim ) {
+    case WA_RELOAD:       return d->reloadTime;
+    case WA_RELOAD_EMPTY: return d->reloadEmptyTime > 0 ? d->reloadEmptyTime : d->reloadTime;
+    case WA_RELOAD_START: return d->reloadStartTime;
+    case WA_RELOAD_END:   return d->reloadEndTime;
+    case WA_RAISE:        return d->raiseTime;
+    case WA_DROP:         return d->dropTime;
+    case WA_MELEE:        return d->meleeTime;
+    case WA_DEPLOY:       return StateDuration( anim, d->adsTransInTime );
+    case WA_BREAKDOWN:    return StateDuration( anim, d->adsTransOutTime );
+    default:              return 0;
+    }
+}
+
 float CL_WeaponCurrentAnimFrame( void )
 {
     qhandle_t h;
@@ -708,22 +744,12 @@ float CL_WeaponCurrentAnimFrame( void )
     if ( nf < 1 ) nf = 1;
 
     elapsed = (float)( cls.realtime - cl_weapon.animStartTime ) / 1000.0f;
-    frame   = elapsed * (float)( re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
-    if ( frame < 0 ) frame = 0;
-
-    /* setting down and picking up take the weapon file's time, not the animation's */
-    if ( cl_weapon.currentAnim == WA_DEPLOY || cl_weapon.currentAnim == WA_BREAKDOWN ) {
-        float seconds = StateDuration( cl_weapon.currentAnim,
-            cl_weapon.currentAnim == WA_DEPLOY ? cl_weapon.def.adsTransInTime
-                                               : cl_weapon.def.adsTransOutTime );
-        frame = elapsed / seconds * (float)( nf - 1 );
-    }
-
     if ( IsIdleAnim( cl_weapon.currentAnim ) ) {
-        frame = ( nf > 1 ) ? (float)fmod( (double)frame, (double)nf ) : 0.0f;
-    } else {
-        if ( frame >= (float)nf ) frame = (float)( nf - 1 );
+        frame = elapsed * (float)( re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
+        return ( nf > 1 ) ? (float)fmod( (double)frame, (double)nf ) : 0.0f;
     }
+    frame = BG_WeaponAnimFrame( elapsed, AnimSeconds( cl_weapon.currentAnim ), nf,
+                                re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
     return frame;
 }
 
@@ -1026,7 +1052,8 @@ void CL_DrawViewModel( stereoFrame_t stereo )
         qhandle_t poseAnim = CL_WeaponPoseAnim( &poseFrame );
 
         re.UpdateDObjPose( cl_weapon.handModel, cl_weapon.gunModel,
-                           curAnim, animFrame, poseAnim, poseFrame );
+                           curAnim, animFrame, poseAnim, poseFrame,
+                           cl_weapon.fading ? ElapsedSec() / ANIM_FADE_SEC : 1.0f );
     }
 
     if ( cl_animDebug && cl_animDebug->integer )

@@ -3,6 +3,8 @@
 ## Client (`code/client`)
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, ammo counts, and the hip fire reticle from the weapon file's `reticle*` keys.
   - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.
+  - Reload, raise, drop and melee clips are sped up or slowed to the weapon file's times (`reloadTime`, `raiseTime` and so on), and fire and bolt clips play at their own speed, as read from the stock UO cgame. At their own speed the Gewehr 43's reload was cut short and jumped to the idle pose.
+  - **A deliberate difference:** out of a reload the pose crossfades into idle over 0.1 s. The stock game switches at once (blend time 0), and some reload clips end a little off the idle pose.
   - `adsUp`/`adsDown` play together with the current animation and move `tag_torso` between the hip pose and the sights, so they apply at the hip too. Where both key a bone, the pose is the mean of the two (`XAnim_EvalMixed`). The Gewehr 43 is a case: its own animations also key `tag_torso`, and replacing them left the sights off centre.
   - The model sits at the camera's origin and axis; no bone places it. Read from the stock UO cgame (`CG_AddViewWeapon`), which looks up no `tag_ads`. The mean is inferred from where the Gewehr's poses end up, not read from the stock animation mixer.
   - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own sway, bob and kick values on the sights.

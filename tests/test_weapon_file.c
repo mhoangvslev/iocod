@@ -460,8 +460,19 @@ static void InterruptsAReload(void) {
 	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qtrue));
 }
 
+// the stock client speeds a reload clip up or down to the weapon file's time
+static void FitsTheClipToTheWeaponsTime(void) {
+	// 121 frames at 30 a second is 4 s; the weapon reloads in 3
+	CHECK(fabs(BG_WeaponAnimFrame(1.5f, 3.0f, 121, 30) - 60) < 0.01f);
+	CHECK(fabs(BG_WeaponAnimFrame(3.0f, 3.0f, 121, 30) - 120) < 0.01f);
+	CHECK(fabs(BG_WeaponAnimFrame(9.0f, 3.0f, 121, 30) - 120) < 0.01f);
+	// no time in the file: the clip's own speed
+	CHECK(fabs(BG_WeaponAnimFrame(1.5f, 0.0f, 121, 30) - 45) < 0.01f);
+}
+
 int main(void) {
 	BouncesAGrenadeAsTheStockGame();
+	FitsTheClipToTheWeaponsTime();
 	ReadsTheMachineGunSounds();
 	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
