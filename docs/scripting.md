@@ -12,6 +12,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
 - Gametypes: dm, tdm, hq, sd, re, bel and UO's dom (`g_scr_startup.c`). Anything else runs dm, including UO's ctf and bas for now.
 - A server run from the game client shares the `g_gametype` cvar with it, so the client game leaves the cvar alone there (`cg_gametype.c`). On a remote server it sets the cvar to a number for the menus, as Quake III did.
+- `!` also takes a decimal (`!0.0` is true). The stock `orientToNormal` needs it when a Search and Destroy bomb is planted (`tests/test_script_not.c`).
 - `endon` holds until the function that declared it returns. Stock scripts need this: `stopwatch_delete` ends and notifies on the same name, and without the scope its caller, such as the round restart of Base Assault, died at its next wait (`tests/test_script_endon.c`).
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
 - The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|weapon|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
