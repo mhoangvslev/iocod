@@ -23,6 +23,16 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_view.c -- setup all the parameters (position, angle, etc)
 // for a 3D rendering
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "cg_shake.h"
+#endif
+#ifdef STANDALONE
+#include "cg_turret.h"
+#include "cg_thirdperson.h"
+#include "cg_vehicle_gun.h"
+#include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_weapon_cod1.h"
+#endif
 #include "cg_blob.h"
 #include "cg_fx.h"
 
@@ -226,19 +236,31 @@ CG_OffsetThirdPersonView
 */
 #define	FOCUS_DISTANCE	512
 static void CG_OffsetThirdPersonView( void ) {
-	vec3_t		forward, right, up;
 	vec3_t		view;
-	vec3_t		focusAngles;
 	trace_t		trace;
 	static vec3_t	mins = { -4, -4, -4 };
 	static vec3_t	maxs = { 4, 4, 4 };
 	vec3_t		focusPoint;
 	float		focusDist;
-	float		forwardScale, sideScale;
 	float		thirdPersonAngle;
+#ifndef STANDALONE
+	vec3_t		forward, right, up;
+	vec3_t		focusAngles;
+	float		forwardScale, sideScale;
+#endif
 
 	cg.refdef.vieworg[2] += cg.predictedPlayerState.viewheight;
 
+#ifdef STANDALONE
+	// if dead, look at killer
+	if ( cg.predictedPlayerState.stats[STAT_HEALTH] <= 0 ) {
+		cg.refdefViewAngles[YAW] = cg.predictedPlayerState.stats[STAT_DEAD_YAW];
+	}
+
+	thirdPersonAngle = cg_thirdPersonAngle.value;
+	CG_ThirdPersonCamera( cg.refdef.vieworg, cg.refdefViewAngles, thirdPersonAngle,
+		cg_thirdPersonRange.value, focusPoint, view );
+#else
 	VectorCopy( cg.refdefViewAngles, focusAngles );
 
 	// if dead, look at killer
@@ -268,6 +290,7 @@ static void CG_OffsetThirdPersonView( void ) {
 	sideScale = sin( thirdPersonAngle / 180 * M_PI );
 	VectorMA( view, -cg_thirdPersonRange.value * forwardScale, forward, view );
 	VectorMA( view, -cg_thirdPersonRange.value * sideScale, right, view );
+#endif
 
 	// trace a ray from the origin to the viewpoint to make sure the view isn't
 	// in a solid block.  Use an 8 by 8 block to prevent the view from near clipping anything
@@ -564,6 +587,10 @@ static int CG_CalcFov( void ) {
 			fov_x = atof( ads );
 		}
 	}
+	if ( BG_TurretEntity( &cg.predictedPlayerState ) && !CG_OnVehicleGun()
+			&& !cg.renderingThirdPerson ) {
+		fov_x = TURRET_FOV;
+	}
 #endif
 
 	x = cg.refdef.width / tan( fov_x / 360 * M_PI );
@@ -593,6 +620,17 @@ static int CG_CalcFov( void ) {
 	} else {
 		cg.zoomSensitivity = cg.refdef.fov_y / 75.0;
 	}
+#ifdef STANDALONE
+	{
+		// the sights slow the mouse by as much as they zoom
+		char	ads[16];
+
+		trap_Cvar_VariableStringBuffer( "cg_adsFov", ads, sizeof( ads ) );
+		if ( cg.predictedPlayerState.pm_type != PM_INTERMISSION ) {
+			cg.zoomSensitivity *= BG_AdsSensitivity( atof( ads ), cg_fov.value );
+		}
+	}
+#endif
 
 	return inwater;
 }
@@ -647,6 +685,24 @@ static void CG_DamageBlendBlob( void ) {
 	trap_R_AddRefEntityToScene( &ent );
 }
 
+
+#ifdef STANDALONE
+static float CG_ShakeRandom( void ) {
+	return random();
+}
+
+// explosions and guns near by (cg_shake.h)
+static void CG_ShakeCameraByEffects( void ) {
+	vec3_t	origin, angles, view;
+
+	if ( !CG_ShakeView( cg.refdef.vieworg, cg.time, CG_ShakeRandom, origin, angles ) ) {
+		return;
+	}
+	VectorAdd( cg.refdef.vieworg, origin, cg.refdef.vieworg );
+	VectorAdd( cg.refdefViewAngles, angles, view );
+	AnglesToAxis( view, cg.refdef.viewaxis );
+}
+#endif
 
 /*
 ===============
@@ -719,6 +775,13 @@ static int CG_CalcViewValues( void ) {
 		}
 	}
 
+#ifdef STANDALONE
+	// behind a map's machine gun the camera is the gun's
+	if ( CG_TurretView() || CG_VehicleGunView() ) {
+		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
+		return CG_CalcFov();
+	}
+#endif
 	if ( cg.renderingThirdPerson ) {
 		// back away from character
 		CG_OffsetThirdPersonView();
@@ -733,7 +796,8 @@ static int CG_CalcViewValues( void ) {
 	 * Offset: 16.0 units lateral, roll scaled to lean fraction.
 	 * Lean fraction is small (max 0.25 standing, 0.5 crouching) so
 	 * normalize to full visual range: roll=40*leanf, offset=64*leanf */
-	if ( ps->leanf != 0.0f ) {
+	// retail does not lean the third person camera
+	if ( ps->leanf != 0.0f && !cg.renderingThirdPerson ) {
 		vec3_t	right;
 		float	rollDeg, lateralOfs;
 
@@ -881,6 +945,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 	// build cg.refdef
 	inwater = CG_CalcViewValues();
+#ifdef STANDALONE
+	CG_ShakeCameraByEffects();
+#endif
 
 	// first person blend blobs, done after AnglesToAxis
 	if ( !cg.renderingThirdPerson ) {

@@ -124,3 +124,22 @@ int BG_ReloadStep( const weaponDef_t *def, reload_t *reload, int *clip, int *res
 	}
 	return events;
 }
+
+// a magazine's own time, or the closing move of a round by round reload
+qboolean BG_ReloadSightsUp( const weaponDef_t *def, const reload_t *reload ) {
+	qboolean last = def->segmentedReload ? reload->state == RELOAD_END
+		: reload->state == RELOAD_LOOP || reload->state == RELOAD_LOOP_LAST;
+
+	return reload->state == RELOAD_NONE ||
+		( last && reload->time <= Msec( def->adsReloadTransTime ) );
+}
+
+const char *BG_ReloadEventSound( const weaponDef_t *def, int events, int clip ) {
+	if ( events & RELOAD_EV_START ) {
+		return def->reloadStartSound;
+	}
+	if ( events & RELOAD_EV_LOOP ) {
+		return !clip && def->reloadEmptySound[0] ? def->reloadEmptySound : def->reloadSound;
+	}
+	return events & RELOAD_EV_END ? def->reloadEndSound : "";
+}

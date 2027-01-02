@@ -124,7 +124,87 @@ static void CanAddRoundsAtTheStart(void) {
 	CHECK(Run(300) == RELOAD_EV_ADD && clip == 2);
 }
 
+/* a bolt cut short before the case is out is worked again, as stock does */
+static void WorksACutBoltAgain(void) {
+	weaponDef_t	def;
+	bolt_t		bolt = { qfalse, qfalse };
+	int			time;
+
+	memset(&def, 0, sizeof(def));
+	def.boltAction = 1;
+	def.fireTime = 0.33f;
+	def.rechamberTime = 1.0f;
+	def.rechamberBoltTime = 0.4f;
+
+	/* left alone: the case is out 0.4 s into the bolt */
+	BG_BoltShot(&def, &bolt, 4);
+	CHECK(bolt.unworked && bolt.working);
+	time = 601;
+	CHECK(!BG_BoltStep(&def, &bolt, &time, qtrue));
+	CHECK(bolt.unworked);
+	time = 600;
+	BG_BoltStep(&def, &bolt, &time, qtrue);
+	CHECK(!bolt.unworked && bolt.working);
+	time = 0;
+	BG_BoltStep(&def, &bolt, &time, qtrue);
+	CHECK(!bolt.working);
+
+	/* switched away before that: the timer is now the raise, which works nothing */
+	BG_BoltShot(&def, &bolt, 4);
+	bolt.working = qfalse;
+	time = 300;
+	CHECK(!BG_BoltStep(&def, &bolt, &time, qtrue));
+	CHECK(bolt.unworked && !bolt.working);
+	/* raised, and ready: the whole bolt again */
+	time = 0;
+	CHECK(!BG_BoltStep(&def, &bolt, &time, qfalse));
+	CHECK(BG_BoltStep(&def, &bolt, &time, qtrue));
+	CHECK(time == 1000 && bolt.working);
+
+	/* nothing left to load after the last round */
+	BG_BoltShot(&def, &bolt, 0);
+	CHECK(!bolt.unworked && bolt.working);
+
+	/* no bolt time: the case leaves as the bolt starts */
+	def.rechamberBoltTime = 0;
+	BG_BoltShot(&def, &bolt, 4);
+	time = 1000;
+	BG_BoltStep(&def, &bolt, &time, qtrue);
+	CHECK(!bolt.unworked);
+
+	def.boltAction = 0;
+	BG_BoltShot(&def, &bolt, 4);
+	CHECK(!bolt.unworked && !bolt.working);
+}
+
+/* the sights come down for a reload and back before it ends, as stock does */
+static void SightsComeBackEarly(void) {
+	Magazine();
+	def.adsReloadTransTime = 0.6f;
+	CHECK(BG_ReloadSightsUp(&def, &reload));
+	Step(10, qtrue, qfalse);
+	CHECK(!BG_ReloadSightsUp(&def, &reload));
+	Run(1390);
+	CHECK(!BG_ReloadSightsUp(&def, &reload));
+	Run(10);
+	CHECK(BG_ReloadSightsUp(&def, &reload));
+
+	/* round by round: down through every round, back near the end of the last move */
+	SingleRounds();
+	def.adsReloadTransTime = 0.3f;
+	Step(10, qtrue, qfalse);
+	while (reload.state != RELOAD_END) {
+		CHECK(!BG_ReloadSightsUp(&def, &reload));
+		Step(10, qfalse, qfalse);
+	}
+	CHECK(!BG_ReloadSightsUp(&def, &reload));
+	Run(100);
+	CHECK(BG_ReloadSightsUp(&def, &reload));
+}
+
 int main(void) {
+	SightsComeBackEarly();
+	WorksACutBoltAgain();
 	ReadsTheReloadValues();
 	PutsTheMagazineInAtTheAddTime();
 	ReloadsAnEmptyMagazineByItself();

@@ -1782,3 +1782,14 @@ void BG_GunBob( int bobCycle, float xyspeed, float amplitude, vec3_t angles ) {
 	angles[YAW] = -sin( c ) * a;
 	angles[ROLL] = roll < 0 ? roll : 0;
 }
+
+void BG_FixSpawnValue( const char *key, char *value ) {
+	if ( Q_stricmp( key, "model" ) ) {
+		return;
+	}
+	for ( ; *value ; value++ ) {
+		if ( *value == '\\' ) {
+			*value = '/';
+		}
+	}
+}

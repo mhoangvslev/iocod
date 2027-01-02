@@ -56,12 +56,18 @@ Each play picks one row among those in range of the listener, weighted by `proba
 
 - Retail plays at 0.8 of a volume drawn from `vol_min` to `vol_max`, with a pitch drawn from its range.
 - A sound in the world fades in a straight line from full at `dist_min` to silent at `dist_max`, and is not started beyond that. `local`, `music`, `announcer`, `shellshock` and `menu` have no place in the world.
-- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound`, `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md). A machine gun has no `fireSound`: its `loopFireSound` plays from the first shot until it is ready again with no next one, and then `stopFireSound` (the cool-down) plays once (`BG_LoopFireStep`). The client adds the loop after cgame's frame (`CL_WeaponLoopSound`): cgame starts each frame by clearing the looping sounds, and a loop added before it is never heard. This has not been compared with the stock game by ear.
+- Your own weapon plays `fireSound`, `lastShotSound` for the last round, `reloadSound` or `reloadEmptySound` (a round-by-round reload plays `reloadStartSound` for the opening, which includes the first round, `reloadSound` for each further one and `reloadEndSound` for closing, as the stock game does; other players hear the opening only), `raiseSound` and `putawaySound` from its [weapon file](weapons-and-damage.md). A machine gun has no `fireSound`: its `loopFireSound` plays from the first shot until it is ready again with no next one, and then `stopFireSound` (the cool-down) plays once (`BG_LoopFireStep`). The client adds the loop after cgame's frame (`CL_WeaponLoopSound`): cgame starts each frame by clearing the looping sounds, and a loop added before it is never heard. This has not been compared with the stock game by ear.
 - Another player's shot, reload and raise play `fireSound`, `reloadSound` and `raiseSound` at their position, from the weapon file of the weapon in their hand. cgame passes the weapon's name and the action to the client, which reads the file.
 - Another player's machine gun loops `loopFireSound` where they fired it, from a shot until none has followed within `fireTime` plus 150 ms (for the snapshot rate), then plays `stopFireSound`. The client works this out from the shot events, so nothing is added to the network protocol. Switching, a melee or death stop it without the cool-down.
 - A bolt-action weapon (`boltAction` 1) plays `rechamberSound` `fireTime` after a shot, hip or aimed, as the bolt is worked. Your own does not after the last round; another player's does, since the event does not carry the clip.
 
 ### Where this differs from the stock game
+Melee sounds are in no weapon file: the stock client and server hold the alias names (read from the game code, not heard in the running game). `melee_swing_large` for weapons with `rifleBullet` and for launchers, `melee_swing_small` for the rest, when the swing begins; `melee_hit` from the victim when the blow lands on a player, and nothing on a wall. iocod's server sends the hit as it sends a script's `playSound`, where stock uses an entity event.
+
+Picking a weapon up plays its `pickupSound`, and taking ammo from one its `ammoPickupSound`, heard by everyone from the player. A file that names none, or no raise or putaway sound, gets `weap_pickup`, `weap_ammo_pickup`, `weap_raise` or `weap_putaway`.
+
+Pulling a grenade's pin plays `pullbackSound`, starting to cook it `us_grenade_lever`, and holding the trigger on a weapon with no rounds left `player_out_of_ammo` every 500 ms (alias names held by the stock game code).
+
 On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end (for a machine gun whose sights are released it also cancels the reload; read from the retail game code, its sound left running is inferred, not heard). A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
 ## MP3
@@ -98,9 +104,9 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 
 ## Known gaps
 
-- Other players' melee and the end of their reload are silent, and their last round and empty reload sound like any other: the [weapon event](weapons-and-damage.md#what-other-players-are-told) does not carry the clip.
+- The end of another player's reload is silent, and their last round and empty reload sound like any other: the [weapon event](weapons-and-damage.md#what-other-players-are-told) does not carry the clip.
 - The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
-- Weapon sounds not played yet: `rechamberSound`, the start and end of a reload one round at a time, `pickupSound`, melee.
+- Weapon sounds not played yet: `rechamberSound`.
 - OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.
 - Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.

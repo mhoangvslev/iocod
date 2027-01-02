@@ -169,16 +169,24 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
         }
     }
     else if ( !Q_stricmp( key, "radiantName"         ) ) WFSTR( radiantName        );
+    else if ( !Q_stricmp( key, "altWeapon"           ) ) WFSTR( altWeapon          );
+    else if ( !Q_stricmp( key, "altSwitchSound"      ) ) WFSTR( altSwitchSound     );
     else if ( !Q_stricmp( key, "modeName"            ) ) WFSTR( modeName           );
 
     /* Models */
     else if ( !Q_stricmp( key, "fireSound"           ) ) WFSTR( fireSound          );
+    else if ( !Q_stricmp( key, "projectileSoundBlend1" ) ) WFSTR( projectileSoundBlend1 );
     else if ( !Q_stricmp( key, "lastShotSound"       ) ) WFSTR( lastShotSound      );
     else if ( !Q_stricmp( key, "reloadSound"         ) ) WFSTR( reloadSound        );
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );
+    else if ( !Q_stricmp( key, "reloadStartSound"    ) ) WFSTR( reloadStartSound   );
+    else if ( !Q_stricmp( key, "reloadEndSound"      ) ) WFSTR( reloadEndSound     );
     else if ( !Q_stricmp( key, "rechamberSound"      ) ) WFSTR( rechamberSound     );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
+    else if ( !Q_stricmp( key, "pickupSound"         ) ) WFSTR( pickupSound        );
+    else if ( !Q_stricmp( key, "pullbackSound"       ) ) WFSTR( pullbackSound      );
+    else if ( !Q_stricmp( key, "ammoPickupSound"     ) ) WFSTR( ammoPickupSound    );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
     else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
     else if ( !Q_stricmp( key, "deploySound"         ) ) WFSTR( deploySound        );
@@ -192,6 +200,16 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reticleMinOfs"       ) ) WFFLT( reticleMinOfs      );
     else if ( !Q_stricmp( key, "worldModel"          ) ) WFSTR( worldModel         );
     else if ( !Q_stricmp( key, "rifleBullet"         ) ) WFINT( rifleBullet        );
+
+    /* A machine gun fixed to the map */
+    else if ( !Q_stricmp( key, "stance"              ) ) WFSTR( stance             );
+    else if ( !Q_stricmp( key, "leftArc"             ) ) WFFLT( leftArc            );
+    else if ( !Q_stricmp( key, "rightArc"            ) ) WFFLT( rightArc           );
+    else if ( !Q_stricmp( key, "topArc"              ) ) WFFLT( topArc             );
+    else if ( !Q_stricmp( key, "bottomArc"           ) ) WFFLT( bottomArc          );
+    else if ( !Q_stricmp( key, "fireHeat"            ) ) WFFLT( fireHeat           );
+    else if ( !Q_stricmp( key, "cooldownRate"        ) ) WFFLT( cooldownRate       );
+    else if ( !Q_stricmp( key, "useHintString"       ) ) WFSTR( useHintString      );
 
     /* Standing stance offsets */
     else if ( !Q_stricmp( key, "standMoveF"          ) ) WFFLT( standMoveF         );
@@ -224,6 +242,13 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "proneRotR"           ) ) WFFLT( proneRotR          );
 
     /* Movement interpolation */
+    else if ( !Q_stricmp( key, "sprintMoveF" ) ) WFFLT( sprintMoveF );
+    else if ( !Q_stricmp( key, "sprintMoveR" ) ) WFFLT( sprintMoveR );
+    else if ( !Q_stricmp( key, "sprintMoveU" ) ) WFFLT( sprintMoveU );
+    else if ( !Q_stricmp( key, "sprintRotP" ) ) WFFLT( sprintRotP );
+    else if ( !Q_stricmp( key, "sprintRotY" ) ) WFFLT( sprintRotY );
+    else if ( !Q_stricmp( key, "sprintRotR" ) ) WFFLT( sprintRotR );
+    else if ( !Q_stricmp( key, "sprintMoveMinSpeed" ) ) WFFLT( sprintMoveMinSpeed );
     else if ( !Q_stricmp( key, "posMoveRate"         ) ) WFFLT( posMoveRate        );
     else if ( !Q_stricmp( key, "posRotRate"          ) ) WFFLT( posRotRate         );
     else if ( !Q_stricmp( key, "posProneMoveRate"    ) ) WFFLT( posProneMoveRate   );
@@ -291,6 +316,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
     else if ( !Q_stricmp( key, "rechamberTime"       ) ) WFFLT( rechamberTime      );
+    else if ( !Q_stricmp( key, "rechamberBoltTime"   ) ) WFFLT( rechamberBoltTime  );
     else if ( !Q_stricmp( key, "holdFireTime"        ) ) WFFLT( holdFireTime       );
     else if ( !Q_stricmp( key, "cookOffHold"         ) ) WFINT( cookOffHold        );
     else if ( !Q_stricmp( key, "boltAction"          ) ) WFINT( boltAction         );
@@ -298,6 +324,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
     else if ( !Q_stricmp( key, "reloadTime"          ) ) WFFLT( reloadTime         );
     else if ( !Q_stricmp( key, "reloadEmptyTime"     ) ) WFFLT( reloadEmptyTime    );
+    else if ( !Q_stricmp( key, "adsReloadTransTime"  ) ) WFFLT( adsReloadTransTime );
     else if ( !Q_stricmp( key, "reloadAddTime"       ) ) WFFLT( reloadAddTime      );
     else if ( !Q_stricmp( key, "reloadStartTime"     ) ) WFFLT( reloadStartTime    );
     else if ( !Q_stricmp( key, "reloadStartAddTime"  ) ) WFFLT( reloadStartAddTime );
@@ -377,6 +404,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reloadStartAdd"      ) ) WFINT( reloadStartAdd     );
     else if ( !Q_stricmp( key, "noPartialReload"     ) ) WFINT( noPartialReload    );
     else if ( !Q_stricmp( key, "clipOnly"            ) ) WFINT( clipOnly           );
+    else if ( !Q_stricmp( key, "sharedAmmoCapName"   ) ) WFSTR( sharedAmmoCapName  );
+    else if ( !Q_stricmp( key, "sharedAmmoCap"       ) ) WFINT( sharedAmmoCap      );
 
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
@@ -390,6 +419,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* HUD */
     else if ( !Q_stricmp( key, "hudIcon"             ) ) WFSTR( hudIcon            );
     else if ( !Q_stricmp( key, "ammoIcon"            ) ) WFSTR( ammoIcon           );
+    else if ( !Q_stricmp( key, "wideListIcon"        ) ) WFINT( wideListIcon       );
     else if ( !Q_stricmp( key, "modeIcon"            ) ) WFSTR( modeIcon           );
 
     /* Effects */
@@ -467,6 +497,12 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out )
         if ( key[0] ) SetWeaponField( out, key, val );
     }
 
+    /* what the stock game plays when a file names no sound */
+    if ( !out->raiseSound[0] )      Q_strncpyz( out->raiseSound, "weap_raise", sizeof( out->raiseSound ) );
+    if ( !out->putawaySound[0] )    Q_strncpyz( out->putawaySound, "weap_putaway", sizeof( out->putawaySound ) );
+    if ( !out->pickupSound[0] )     Q_strncpyz( out->pickupSound, "weap_pickup", sizeof( out->pickupSound ) );
+    if ( !out->ammoPickupSound[0] ) Q_strncpyz( out->ammoPickupSound, "weap_ammo_pickup", sizeof( out->ammoPickupSound ) );
+
     BG_WD_FreeFile( raw );
     return qtrue;
 }
@@ -499,12 +535,94 @@ int BG_WeaponBoltDelayMsec( const weaponDef_t *def ) {
 	return def->boltAction && def->rechamberSound[0] ? BG_Msec( def->fireTime ) : -1;
 }
 
+void BG_BoltShot( const weaponDef_t *def, bolt_t *bolt, int clipAmmo ) {
+	bolt->working = def->boltAction && def->rechamberTime > 0;
+	bolt->unworked = bolt->working && clipAmmo > 0;
+}
+
+/*
+ * As stock United Offensive: the case leaves rechamberBoltTime into the bolt.
+ * A switch before that leaves it in, and the whole bolt is worked again once
+ * the weapon is back up.
+ */
+qboolean BG_BoltStep( const weaponDef_t *def, bolt_t *bolt, int *weaponTime, qboolean ready ) {
+	int whole = BG_Msec( def->rechamberTime );
+	int out = BG_Msec( def->rechamberBoltTime );
+
+	if ( !def->boltAction || !whole ) {
+		bolt->unworked = bolt->working = qfalse;
+		return qfalse;
+	}
+	if ( bolt->working ) {
+		if ( *weaponTime <= ( out > 0 && out < whole ? whole - out : whole ) ) {
+			bolt->unworked = qfalse;
+		}
+		bolt->working = *weaponTime > 0;
+		return qfalse;
+	}
+	// 1 is a held semi-automatic trigger, waiting to be let go
+	if ( !bolt->unworked || *weaponTime > 1 || !ready ) {
+		return qfalse;
+	}
+	bolt->working = qtrue;
+	*weaponTime = whole;
+	return qtrue;
+}
+
 qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
 	return def->boltAction && weaponTime > 0 && weaponTime <= BG_Msec( def->rechamberTime );
 }
 
 int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def ) {
 	return ( old ? BG_Msec( old->dropTime ) : 0 ) + BG_Msec( def->raiseTime );
+}
+
+// as the stock game: the old mode's switch time, then the new one's
+int BG_WeaponAltMsec( const weaponDef_t *old, const weaponDef_t *def ) {
+	return BG_Msec( old->altDropTime ) + BG_Msec( def->altRaiseTime );
+}
+
+qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int meleeTime ) {
+	return def->altWeapon[0] && weaponTime <= 0 && meleeTime <= 0;
+}
+
+// the weapon a map entity's class names; stock maps leave off the "_mp", and
+// there can be a single player file of that short name beside it
+void BG_PlacedWeaponName( const char *classname, char *out, int size ) {
+	weaponDef_t	def;
+	char		full[64];
+
+	if ( !Q_stricmpn( classname, "mpweapon_", 9 ) ) {
+		classname += 9;
+	} else if ( !Q_stricmpn( classname, "weapon_", 7 ) ) {
+		classname += 7;
+	}
+	// a dropped weapon is named in full
+	if ( strlen( classname ) > 3 && !Q_stricmp( classname + strlen( classname ) - 3, "_mp" ) ) {
+		Q_strncpyz( out, classname, size );
+		return;
+	}
+	Com_sprintf( full, sizeof( full ), "%s_mp", classname );
+	Q_strncpyz( out, BG_ParseWeaponDef( full, &def ) ? full : classname, size );
+}
+
+// the stock game's click of an empty weapon, every half second while held
+qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int reserveAmmo ) {
+	if ( !held || clipAmmo > 0 || reserveAmmo > 0 ) {
+		*timer = 0;
+		return qfalse;
+	}
+	if ( *timer > msec ) {
+		*timer -= msec;
+		return qfalse;
+	}
+	*timer = 500;
+	return qtrue;
+}
+
+// an animation handle: the sights' one when aiming and there is one
+int BG_PickClip( qboolean aimed, int hip, int ads ) {
+	return aimed && ads ? ads : hip;
 }
 
 int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {
@@ -783,8 +901,14 @@ void BG_WeaponMissile( const weaponDef_t *def, const vec3_t forward,
 const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
 	switch ( act ) {
 	case WEAPON_ACT_FIRE:			return def->fireSound;
-	case WEAPON_ACT_RELOAD_START:	return def->reloadSound;
+	case WEAPON_ACT_RELOAD_START:
+		return def->segmentedReload && def->reloadStartTime && def->reloadStartSound[0]
+			? def->reloadStartSound : def->reloadSound;
 	case WEAPON_ACT_SWITCH:			return def->raiseSound;
+	// hardcoded in the stock game: rifles and launchers swing heavier
+	case WEAPON_ACT_MELEE:
+		return def->rifleBullet || BG_MissileWeapon( def->weaponType ) == WP_ROCKET_LAUNCHER
+			? "melee_swing_large" : "melee_swing_small";
 	default:						return "";
 	}
 }
