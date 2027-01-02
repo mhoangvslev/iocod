@@ -77,6 +77,23 @@ static qboolean ThroughWall( bulletPath_t *path, const trace_t *tr, bulletSolid_
 			break;
 		}
 	}
+	// the far face lies between the last two points: close in on it
+	{
+		float	in = depth - 1;
+		int		i;
+
+		for ( i = 0; i < 3; i++ ) {
+			float	mid = ( in + depth ) * 0.5f;
+
+			VectorMA( tr->endpos, mid, path->dir, p );
+			if ( solid( p ) ) {
+				in = mid;
+			} else {
+				depth = mid;
+			}
+		}
+		VectorMA( tr->endpos, depth, path->dir, p );
+	}
 	if ( depth * m->resist >= path->power ) {
 		return qfalse;
 	}

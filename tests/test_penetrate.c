@@ -14,6 +14,11 @@ static qboolean Solid( const vec3_t p ) {
 	return p[0] > 100 && p[0] < 100 + thickness;
 }
 
+// the engine counts a point on a face as inside
+static qboolean SolidWithFaces( const vec3_t p ) {
+	return p[0] >= 100 && p[0] <= 100 + thickness;
+}
+
 static bulletPath_t Path( qboolean rifle, float power ) {
 	bulletPath_t	path;
 
@@ -113,6 +118,16 @@ static void AWallCostsDamageByMaterialAndDepth( void ) {
 	CHECK( path.damage == 30 );
 }
 
+// depth is measured to within an eighth of a unit, not to the next whole one
+static void AThinWallIsNotCountedThicker( void ) {
+	bulletPath_t	path = Path( qtrue, 28 );
+	trace_t			tr = Hit( CONTENTS_SOLID, WOOD, ENTITYNUM_WORLD );
+
+	thickness = 4;
+	CHECK( G_BulletThrough( &path, &tr, qfalse, 80, SolidWithFaces ) );
+	CHECK( path.damage == 59 );		// 100 * (1 - 4.125 / 28) * 0.7
+}
+
 static void ThickAndHardWallsStop( void ) {
 	bulletPath_t	path = Path( qtrue, 21 );
 
@@ -164,6 +179,7 @@ int main( void ) {
 	NothingGoesOnForever();
 	WallsStopBulletsAsStockDoes();
 	AWallCostsDamageByMaterialAndDepth();
+	AThinWallIsNotCountedThicker();
 	ThickAndHardWallsStop();
 	ASurfaceWithNothingBehindItStops();
 	OnlyTwoWalls();
