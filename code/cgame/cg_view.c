@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "cg_local.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
+#include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #endif
 #include "cg_blob.h"
@@ -568,7 +569,8 @@ static int CG_CalcFov( void ) {
 			fov_x = atof( ads );
 		}
 	}
-	if ( BG_TurretEntity( &cg.predictedPlayerState ) && !cg.renderingThirdPerson ) {
+	if ( BG_TurretEntity( &cg.predictedPlayerState ) && !CG_OnVehicleGun()
+			&& !cg.renderingThirdPerson ) {
 		fov_x = TURRET_FOV;
 	}
 #endif
@@ -728,7 +730,7 @@ static int CG_CalcViewValues( void ) {
 
 #ifdef STANDALONE
 	// behind a map's machine gun the camera is the gun's
-	if ( CG_TurretView() ) {
+	if ( CG_TurretView() || CG_VehicleGunView() ) {
 		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
 		return CG_CalcFov();
 	}
