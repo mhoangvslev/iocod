@@ -2,6 +2,7 @@
 // (CS_CHARACTERS): the body, posed as mp/playeranim.script says for what the
 // player is doing, and the head, gear and weapon skinned on that pose.
 #include "cg_local.h"
+#include "cg_ownbody.h"
 
 #ifdef STANDALONE
 
@@ -246,9 +247,9 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	const entityState_t	*es = &cent->currentState;
 	cgPlayer_t			*p;
 
-	// your own shots are the client's business
-	if ( es->number >= MAX_CLIENTS || es->number == cg.snap->ps.clientNum
-		|| ( es->eFlags & EF_DEAD ) ) {
+	// in first person your own body is not drawn
+	if ( es->number >= MAX_CLIENTS || ( es->eFlags & EF_DEAD )
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	p = CG_CharacterForClient( es->clientNum );
@@ -258,7 +259,8 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 
 void CG_DrawCharacter( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
-	// your own body is drawn by the client; only watch how you move, for your death
+	// your own body is drawn only when seen from outside, but how you move is
+	// watched in first person too, for your death
 	qboolean			own = es->number == cg.snap->ps.clientNum;
 	playerAnimInput_t	in;
 	playerAnimPose_t	pose;
@@ -294,7 +296,7 @@ void CG_DrawCharacter( centity_t *cent ) {
 	p = CG_CharacterForClient( es->clientNum );
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
-	if ( own ) {
+	if ( !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	if ( p->action && p->actionTime == cg.time ) {
