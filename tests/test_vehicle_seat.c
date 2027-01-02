@@ -217,5 +217,17 @@ int main( void ) {
 	G_VehicleSeatEnter( jeep, d );
 	G_VehicleSeatEnter( jeep, b );
 	CHECK( BG_TurretSeat( &b->client->ps ) == SEAT_PASSENGER );
+	// the diagram of the seats, where the stance icon is on foot
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_DRIVER, qfalse ), "gfx/hud/hud@jeep_driver_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_GUNNER, qfalse ), "gfx/hud/hud@jeep_gunner_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_PASSENGER, qfalse ), "gfx/hud/hud@jeep_passenger_1" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_DRIVER, qtrue ), "gfx/hud/hud@tank_maingun" ) );
+	CHECK( !strcmp( BG_VehicleSeatIcon( SEAT_GUNNER, qtrue ), "gfx/hud/hud@tank_machinegun" ) );
+	// a passenger's ammo counter sits above the vehicle's bars
+	CHECK( BG_VehicleAmmoRaise( 6, SEAT_PASSENGER ) == 21 );	// backdrop
+	CHECK( BG_VehicleAmmoRaise( 5, SEAT_PASSENGER ) == 20 );	// counts
+	CHECK( BG_VehicleAmmoRaise( 83, SEAT_PASSENGER ) == 20 );	// fire mode
+	CHECK( BG_VehicleAmmoRaise( 20, SEAT_PASSENGER ) == 0 );
+	CHECK( BG_VehicleAmmoRaise( 6, 0 ) == 0 );
 	return TEST_RESULT();
 }
