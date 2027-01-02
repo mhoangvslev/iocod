@@ -87,14 +87,12 @@ class Output(unittest.TestCase):
         sheet = parity.sheet(blank, blank, result)
         self.assertEqual((sheet.width, sheet.height), (W * 3 + 2 * parity.GAP, H))
 
-    def test_holes_in_a_layer_are_filled_in_the_pictures(self):
-        bright = picture((200, 200, 200))
+    def test_a_captured_layer_has_nothing_else_on_it(self):
+        shot = picture((10, 20, 30))
         layer = bytearray(W * H)
-        layer[10 * W + 10] = 1
-        result = parity.compare((bright, bright), (bright, bright), bytes(layer))
-        sheet = parity.sheet(bright, bright, result, bytes(layer))
-        self.assertEqual(sheet.data[(10 * sheet.width + 11) * 3], 200)
-        self.assertEqual(sheet.data[0], 200 // 3)
+        layer[1] = 1
+        alone = parity.isolate(shot, bytes(layer))
+        self.assertEqual(alone.data[:9], bytes(parity.KEY) + bytes((10, 20, 30)) + bytes(parity.KEY))
 
     def test_png_holds_the_pixels(self):
         image = picture(dot=((1, 0, 1, 1), WHITE))
@@ -123,9 +121,10 @@ class FakeGame:
 
 
 class Shooting(unittest.TestCase):
-    def test_layers_are_added_one_on_top_of_the_other(self):
+    def test_each_layer_is_shot_after_the_plate_it_is_cut_from(self):
         shots = parity.shoot([FakeGame(), FakeGame()], pause=0)
-        self.assertEqual(list(shots), ["world", "weapon", "hud"])
+        self.assertEqual(list(shots), ["world", "blank", "weapon", "empty", "hud"])
+        self.assertEqual(parity.PLATES, {"weapon": "blank", "hud": "empty", "menu": "hud"})
 
     def test_the_menu_is_one_more_layer_and_is_closed_again(self):
         games = [FakeGame(), FakeGame()]
@@ -136,9 +135,20 @@ class Shooting(unittest.TestCase):
 
 class Games(unittest.TestCase):
     def test_each_game_has_its_own_weapon_switch(self):
-        self.assertIn("cg_drawGun 0", parity.layer_commands("retail", "world"))
-        self.assertIn("cl_drawGun 0", parity.layer_commands("client", "world"))
-        self.assertIn("cg_draw2D 1", parity.layer_commands("client", "hud"))
+        self.assertIn("cg_drawGun 1", parity.layer_commands("retail", "weapon"))
+        self.assertIn("cl_drawGun 1", parity.layer_commands("client", "weapon"))
+        self.assertIn("cl_drawGun 0", parity.layer_commands("client", "hud"))
+
+    def test_only_the_world_shot_has_a_world_behind_it(self):
+        self.assertIn("r_drawworld 1", parity.layer_commands("client", "world"))
+        for shot in ("blank", "weapon", "empty", "hud"):
+            commands = parity.layer_commands("retail", shot)
+            self.assertLessEqual({"r_drawworld 0", "r_clear 1"}, set(commands), shot)
+
+    def test_the_hud_is_shot_without_entities_and_the_weapon_without_hud(self):
+        self.assertIn("r_drawentities 0", parity.layer_commands("client", "hud"))
+        self.assertLessEqual({"cg_draw2D 0", "cg_drawCrosshair 0", "r_drawentities 1"},
+                             set(parity.layer_commands("client", "weapon")))
 
     def test_the_largest_window_is_the_game(self):
         text = ("Window 1\n  Position: 0,0 (screen: 0)\n  Geometry: 1x1\n"

@@ -24,6 +24,8 @@ python sandbox.py down one
 - `up` compiles the checkout that holds this script, or `--source DIR`. Uncommitted
   edits are included. Sandboxes of one checkout share the build, so a later `up`
   only compiles what changed; `clean` deletes builds no sandbox is using.
+- Checkouts share Docker, so each runs an image tagged with what went into it; `iocod/sandbox`
+  alone is whatever was built last.
 - The game folder is mounted read-only. Everything the game writes goes to the
   sandbox's own volume, and `down` deletes it.
 - On Docker Desktop, copy the game folder into a volume once and use its name; maps
@@ -56,17 +58,19 @@ python sandbox.py up ours --data D:/Games/CoD --map mp_carentan --res 1024x768 -
 python parity.py stock ours out --at 671 -1128 16 90 --menu
 ```
 
-| Layer | Switched on | Compared |
+| Layer | What is on screen | Cut out by comparing with |
 |---|---|---|
-| `world` | nothing else | the whole picture |
-| `weapon` | the first-person weapon | what that added in either game |
-| `hud` | the HUD | what that added |
-| `menu` (`--menu`) | the in-game menu | what that changed |
+| `world` | the world and its entities | nothing, the whole picture |
+| `weapon` | the first-person weapon on flat pink | the same without the weapon |
+| `hud` | the HUD on flat pink | flat pink alone |
+| `menu` (`--menu`) | what the in-game menu changed | the `hud` shot |
 
+Both games draw the same flat pink when the world is off (`r_drawworld 0`, `r_clear 1`), so a
+layer holds nothing of what was behind it. See-through parts are tinted pink, the same way in both.
 The stock game hides its weapon with `cg_drawGun 0` and iocod with `cl_drawGun 0`.
 
 Each `out/<layer>.png` holds stock, iocod and the difference, left to right, and
-`<layer>_stock.png` and `<layer>_iocod.png` the untouched shots. In the difference, yellow is an
+`<layer>_stock.png` and `<layer>_iocod.png` the layer on its own. In the difference, yellow is an
 area whose mean colour differs, pink is single pixels (texture grain, edges) and blue moved between
 two shots of one game, so it was ignored. Judge the pictures; the percentages only rank them.
 

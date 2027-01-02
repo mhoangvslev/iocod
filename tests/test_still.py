@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "container" / "sandbox"))
+import sandbox  # noqa: E402
 import still  # noqa: E402
 
 GUN = b"WEAPONFILE\\damage\\50\\hipIdleAmount\\30\\adsIdleAmount\\2\\idleCrouchFactor\\0.75"
@@ -50,6 +51,19 @@ class Still(unittest.TestCase):
 
     def test_its_name_sorts_after_the_stock_packs(self):
         self.assertGreater(still.NAME, "pakuo99.pk3")
+
+
+class Images(unittest.TestCase):
+    def test_a_checkout_runs_its_own_image(self):
+        # checkouts share Docker: the plain name is whatever was built last, by anyone
+        with tempfile.TemporaryDirectory() as folder:
+            here = Path(folder)
+            (here / "Dockerfile").write_bytes(b"FROM x")
+            (here / "entrypoint.sh").write_bytes(b"old")
+            old = sandbox.image_tag(here)
+            (here / "entrypoint.sh").write_bytes(b"new")
+            self.assertNotEqual(sandbox.image_tag(here), old)
+            self.assertTrue(old.startswith(sandbox.SANDBOX + ":"))
 
 
 if __name__ == "__main__":

@@ -73,8 +73,18 @@ def game_data(data):
     sys.exit(f"sandbox: {data} is neither a folder nor an imported volume")
 
 
+def image_tag(folder):
+    """The sandbox image of one checkout, named after what goes into it."""
+    parts = sorted(p for p in Path(folder).iterdir() if p.name in ("Dockerfile", "entrypoint.sh", "still.py"))
+    digest = hashlib.sha1(b"".join(p.name.encode() + p.read_bytes() for p in parts))
+    return f"{SANDBOX}:{digest.hexdigest()[:12]}"
+
+
 def build_image():
-    docker("build", "-q", "-t", SANDBOX, str(HERE), stdout=subprocess.DEVNULL)
+    """Build it, also under the plain name, and return the name that stays this checkout's."""
+    tag = image_tag(HERE)
+    docker("build", "-q", "-t", SANDBOX, "-t", tag, str(HERE), stdout=subprocess.DEVNULL)
+    return tag
 
 
 def import_data(name, source):
@@ -83,10 +93,10 @@ def import_data(name, source):
     volume = data_volume(name)
     if volume_exists(volume):
         sys.exit(f"sandbox: {name} is already imported; 'forget {name}' first")
-    build_image()
+    image = build_image()
     docker("volume", "create", "--label", DATA_LABEL, volume, stdout=subprocess.DEVNULL)
     result = docker("run", "--rm", "--network", "none", *mount(str(Path(source).resolve()), "/from", True),
-                    *mount(volume, "/data"), "--entrypoint", "cp", SANDBOX, "-a", "/from/.", "/data/",
+                    *mount(volume, "/data"), "--entrypoint", "cp", image, "-a", "/from/.", "/data/",
                     check=False)
     if result.returncode:
         docker("volume", "rm", "-f", volume, check=False, capture_output=True)
@@ -142,7 +152,7 @@ def up(args, extra):
 
     if args.gpu and args.mode != "client":
         sys.exit("sandbox: --gpu is for the client mode only")
-    build_image()
+    base = build_image()
     options = ["-d", "--name", container(args.name), "--label", f"{LABEL}={args.mode}",
                "--init", "--shm-size", "512m", "-e", f"SANDBOX_RES={args.res}",
                *mount(data, "/data", True),
@@ -161,15 +171,16 @@ def up(args, extra):
 
     width, height = args.res.split("x")
     if args.mode == "retail":
-        docker("build", "-q", "-t", RETAIL, str(HERE / "retail"))
-        image = RETAIL
+        image = f"{RETAIL}:{base.rsplit(':', 1)[1]}"
+        docker("build", "-q", "--build-arg", f"BASE={base}", "-t", RETAIL, "-t", image,
+               str(HERE / "retail"))
         engine = ["+set", "r_fullscreen", "0", "+set", "r_mode", "-1",
                   "+set", "r_customwidth", width, "+set", "r_customheight", height,
                   "+set", "vid_xpos", "0", "+set", "vid_ypos", "0", "+set", "logfile", "2"]
     else:
         source = Path(args.source).resolve()
         build_iocod(source)
-        image = SANDBOX
+        image = base
         options += mount(build_volume(source), "/build", True)
         engine = ["+set", "com_pipefile", PIPE, "+set", "vm_game", "0",
                   "+set", "logfile", "2"]

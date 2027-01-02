@@ -28,8 +28,13 @@ BLOCK = 8       # side of the squares whose mean colour tells an area from grain
 NOISE_GROW = 2  # pixels added around whatever moves
 GAP = 8         # between the pictures of a sheet
 
-# What each layer has on screen: (2D, first-person weapon). Each is shot on top of the one before.
-LAYERS = {"world": (0, 0), "weapon": (0, 1), "hud": (1, 1)}
+# The flat colour both games clear the screen to (r_clear 1) once the world is off.
+KEY = (255, 0, 128)
+# What is on screen in each shot: (world, entities, first-person weapon, 2D). 'blank' and 'empty'
+# are plates: a layer is what differs from its plate.
+SHOTS = {"world": (1, 1, 0, 0), "blank": (0, 1, 0, 0), "weapon": (0, 1, 1, 0),
+         "empty": (0, 0, 0, 0), "hud": (0, 0, 0, 1)}
+PLATES = {"weapon": "blank", "hud": "empty", "menu": "hud"}
 GUN_CVAR = {"retail": "cg_drawGun", "client": "cl_drawGun"}
 
 
@@ -99,32 +104,29 @@ def compare(stock, iocod, layer=None):
     return Result(noise, bytes(areas), bytes(detail))
 
 
-def sheet(stock, iocod, result, layer=None):
-    """Stock, iocod and their difference side by side. Outside the layer they are dimmed.
+def isolate(image, layer):
+    """The picture with everything but the layer painted over in the key colour."""
+    out = bytearray(bytes(KEY) * (image.width * image.height))
+    for i, on in enumerate(layer):
+        if on:
+            out[i * 3:i * 3 + 3] = image.data[i * 3:i * 3 + 3]
+    return Image(image.width, image.height, bytes(out))
+
+
+def sheet(stock, iocod, result):
+    """Stock, iocod and their difference side by side.
 
     In the difference, yellow is an area, pink is detail and blue was ignored as noise."""
     width, height = stock.width, stock.height
-    dim = bytes(v // 3 for v in range(256))
-    # a pixel of the layer that happens to match what is under it is not in the mask
-    covered = None if layer is None else grow(layer, width, height, NOISE_GROW)
-    pictures = []
-    for image in (stock, iocod):
-        shown = bytearray(image.data)
-        if layer is not None:
-            shown = bytearray(image.data.translate(dim))
-            for i, on in enumerate(covered):
-                if on:
-                    shown[i * 3:i * 3 + 3] = image.data[i * 3:i * 3 + 3]
-        pictures.append(shown)
-    difference = bytearray(stock.data.translate(dim))
+    difference = bytearray(stock.data.translate(bytes(v // 3 for v in range(256))))
     for mask, colour in ((result.noise, (40, 60, 160)), (result.detail, (255, 40, 200)),
                          (result.areas, (255, 220, 0))):
         for i, on in enumerate(mask):
             if on:
                 difference[i * 3:i * 3 + 3] = bytes(colour)
-    pictures.append(difference)
     gap = b"\xff" * (GAP * 3)
-    data = b"".join(gap.join(bytes(p[y * width * 3:(y + 1) * width * 3]) for p in pictures)
+    data = b"".join(gap.join(bytes(p[y * width * 3:(y + 1) * width * 3])
+                             for p in (stock.data, iocod.data, difference))
                     for y in range(height))
     return Image(width * 3 + 2 * GAP, height, data)
 
@@ -140,9 +142,11 @@ def png(image):
             + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
 
 
-def layer_commands(mode, layer):
-    flat, gun = LAYERS[layer]
-    return [f"cg_draw2D {flat}", f"{GUN_CVAR[mode]} {gun}"]
+def layer_commands(mode, shot):
+    world, entities, gun, flat = SHOTS[shot]
+    return [f"r_drawworld {world}", f"r_drawentities {entities}", f"r_clear {1 - world}",
+            f"{GUN_CVAR[mode]} {gun}", f"cg_draw2D {flat}",
+            "reset cg_drawCrosshair" if flat else "cg_drawCrosshair 0"]
 
 
 def largest_window(text):
@@ -207,10 +211,10 @@ def shoot(games, menu=False, pause=2):
         return [(a, game.picture()) for a, game in zip(first, games)]
 
     shots = {}
-    for layer in LAYERS:
+    for name in SHOTS:
         for game in games:
-            game.console(*layer_commands(game.mode, layer))
-        shots[layer] = pair()
+            game.console(*layer_commands(game.mode, name))
+        shots[name] = pair()
     if menu:
         for game in games:
             game.key("Escape")
@@ -245,24 +249,27 @@ def main():
         shots = shoot(games, args.menu)
     finally:
         for game in games:
-            game.console("timescale 1", *layer_commands(game.mode, "hud"))
+            game.console("timescale 1", "r_drawworld 1", "r_drawentities 1", "r_clear 0",
+                         f"{GUN_CVAR[game.mode]} 1", "cg_draw2D 1", "reset cg_drawCrosshair")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    below = None
-    for name, pairs in shots.items():
-        stock, iocod = pairs
-        layer = None
-        if below:
-            layer = layer_mask([(low[0], high[0]) for low, high in zip(below, pairs)])
-        result = compare(stock, iocod, layer)
-        (args.out / f"{name}.png").write_bytes(png(sheet(stock[0], iocod[0], result, layer)))
-        (args.out / f"{name}_stock.png").write_bytes(png(stock[0]))
-        (args.out / f"{name}_iocod.png").write_bytes(png(iocod[0]))
+    for name in ("world", "weapon", "hud", "menu"):
+        if name not in shots:
+            continue
+        stock, iocod = shots[name]
+        layer, alone = None, (stock, iocod)
+        if name in PLATES:
+            plates = shots[PLATES[name]]
+            layer = layer_mask([(plate[0], shot[0]) for plate, shot in zip(plates, shots[name])])
+            alone = [tuple(isolate(picture, layer) for picture in pair) for pair in shots[name]]
+        result = compare(alone[0], alone[1], layer)
+        (args.out / f"{name}.png").write_bytes(png(sheet(alone[0][0], alone[1][0], result)))
+        (args.out / f"{name}_stock.png").write_bytes(png(alone[0][0]))
+        (args.out / f"{name}_iocod.png").write_bytes(png(alone[1][0]))
         size = sum(layer) if layer is not None else len(result.noise)
         share = lambda mask: 100 * sum(mask) / max(size, 1)
         print(f"{name:7s} {size:7d} pixels  areas {share(result.areas):5.1f}%  "
               f"detail {share(result.detail):5.1f}%")
-        below = pairs
 
 
 if __name__ == "__main__":
