@@ -166,7 +166,7 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
 ## Picking up
-A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod tries the name as written, then with `_mp`.
+A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
 
 
 From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weapon`), by disassembly.

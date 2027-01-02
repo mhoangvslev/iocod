@@ -560,6 +560,11 @@ static void FindsThePlacedWeapon(void) {
 	// a dropped weapon already has the whole name
 	BG_PlacedWeaponName("weapon_test_mp", name, sizeof(name));
 	CHECK(!strcmp(name, "test_mp"));
+	// there is a single player file of the short name too: a map means the _mp
+	Stub_SetOtherFile("weapons/sp/test", "WEAPONFILE\\damage\\1");
+	BG_PlacedWeaponName("mpweapon_test", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	Stub_SetOtherFile("weapons/sp/test", NULL);
 	// with neither file, the class says what was asked for
 	BG_PlacedWeaponName("mpweapon_nothing", name, sizeof(name));
 	CHECK(!strcmp(name, "nothing"));
