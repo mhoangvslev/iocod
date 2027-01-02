@@ -124,7 +124,62 @@ static void AimsTheShot( void ) {
 	CHECK( fabs( y + 500 * tan( M_PI / 180 ) ) < 0.01 );
 }
 
+// where the held gun sits by stance and speed
+static void MovesWithTheStance( void ) {
+	weaponDef_t	def;
+	gunPose_t	p;
+	vec3_t		pos, ang;
+
+	memset( &def, 0, sizeof( def ) );
+	def.standMoveU = -2;
+	def.standMoveMinSpeed = 80;
+	def.proneOfsR = 2;
+	def.proneMoveF = -100;
+	def.proneRotY = 280;
+	def.sprintMoveF = -14;
+	def.sprintMoveMinSpeed = 110;
+	def.posMoveRate = def.posRotRate = 4;
+	def.posProneMoveRate = def.posProneRotRate = 1000;
+
+	// the share of the way from the threshold to full speed
+	BG_GunPoseTarget( &def, 0, 135, 190, qfalse, pos, ang );
+	NEAR( pos[2], -1 );
+	BG_GunPoseTarget( &def, 0, 50, 190, qfalse, pos, ang );
+	NEAR( pos[2], 0 );
+	// a slow crawl moves the gun a little; its rest offset is not scaled
+	BG_GunPoseTarget( &def, GUN_PRONE, 19, 190, qfalse, pos, ang );
+	NEAR( pos[0], -10 );
+	NEAR( pos[1], 2 );
+	NEAR( ang[YAW], 28 );
+	// reloading leaves only the rest offset
+	BG_GunPoseTarget( &def, GUN_PRONE, 19, 190, qtrue, pos, ang );
+	NEAR( pos[0], 0 );
+	NEAR( pos[1], 2 );
+	NEAR( ang[YAW], 0 );
+	BG_GunPoseTarget( &def, GUN_SPRINTING, 250, 190, qfalse, pos, ang );
+	NEAR( pos[0], -14 );
+
+	// eased by the rate, never slower than a tenth a second, never past
+	memset( &p, 0, sizeof( p ) );
+	BG_GunPoseStep( &p, &def, 0, 190, 190, qfalse, 100 );
+	NEAR( p.pos[2], -2 * 4 * 0.1 );
+	p.pos[2] = -1.999f;
+	BG_GunPoseStep( &p, &def, 0, 190, 190, qfalse, 100 );
+	NEAR( p.pos[2], -2 );
+	p.pos[2] = 0.02f;
+	BG_GunPoseStep( &p, &def, 0, 0, 190, qfalse, 100 );
+	NEAR( p.pos[2], 0.01 );
+
+	// the sights take it all away by half way up
+	p.pos[2] = -2;
+	BG_GunPose( &p, 0.25f, pos, ang );
+	NEAR( pos[2], -1 );
+	BG_GunPose( &p, 0.75f, pos, ang );
+	NEAR( pos[2], 0 );
+}
+
 int main( void ) {
+	MovesWithTheStance();
 	AimsTheShot();
 	Idles();
 	LagsATurn();

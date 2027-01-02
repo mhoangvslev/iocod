@@ -85,7 +85,7 @@ static void TestCurves(void) {
 	CHECK(FX_Evaluate(&p, 50, &s));
 	CHECK(s.alpha == 1 && s.size == 1 && s.rgb[0] == 1 && s.rgb[2] == 1);
 
-	prim = Parse("life 100\nrotation 90\nrotationDelta 100\n"
+	prim = Parse("flags useAlpha\nlife 100\nrotation 90\nrotationDelta 100\n"
 		"alpha\n{\nstart 1\nend 0\nflags linear\n}\n"
 		"size\n{\nstart 4\nend 8\n}\n"
 		"length\n{\nstart 10\nend 20\nparm 50\nflags nonlinear\n}\n"
@@ -106,6 +106,26 @@ static void TestCurves(void) {
 	CHECK(Near(s.size, 4));				// clamp: gets there by parm percent, then holds
 	CHECK(FX_Evaluate(&p, 75, &s));
 	CHECK(Near(s.size, 6));
+}
+
+// The stock flashes are added to the picture, where vertex alpha does nothing:
+// without useAlpha the colour itself fades, and stock's is a third as bright
+static void TestAlphaDimsColour(void) {
+	fxParticle_t p;
+	fxState_t s;
+
+	randomValue = 0;
+	FX_SpawnParticle(&p, Parse("life 100\nalpha\n{\nstart 0.5\nend 0\nflags linear\n}"),
+		origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 50, &s));
+	CHECK(Near(s.alpha, 0.25f));
+	CHECK(Near(s.rgb[0], 0.25f) && Near(s.rgb[2], 0.25f));
+
+	// a light's colour is not faded by alpha, only weakened as retail's looks
+	CHECK(BG_ParseEfx("Light\n{\nlife 100\nalpha\n{\nstart 0.5\n}\n}\n", &e));
+	FX_SpawnParticle(&p, &e.prims[0], origin, up, 0, Random);
+	CHECK(FX_Evaluate(&p, 50, &s));
+	CHECK(Near(s.rgb[0], 0.25f) && Near(s.rgb[2], 0.25f));
 }
 
 static void TestShaderChoice(void) {
@@ -204,7 +224,50 @@ static void TestRunner(void) {
 	CHECK(spawned == 1);
 }
 
+// a tail has to face the viewer as a sprite does, or it is culled: stock shaders
+// draw one side only. A sprite's first three corners, as cg_fx orders them, turn
+// so that their normal points away from the eye.
+static void TestTailFacesViewer(void) {
+	static const vec3_t	eyes[] = { { -100, 0, 0 }, { 100, 0, 0 }, { 0, 100, 20 }, { -30, -80, 200 } };
+	fxState_t			state;
+	vec3_t				corner[4], a, b, normal, away;
+	int					i;
+
+	memset(&state, 0, sizeof(state));
+	VectorSet(state.velocity, 0, 0, 600);
+	state.size = 5;
+	state.length = 50;
+	for (i = 0; i < 4; i++) {
+		FX_TailCorners(&state, eyes[i], corner);
+		VectorSubtract(corner[1], corner[0], a);
+		VectorSubtract(corner[2], corner[0], b);
+		CrossProduct(a, b, normal);
+		VectorSubtract(state.origin, eyes[i], away);
+		CHECK(DotProduct(normal, away) > 0);
+		// as wide as its size each way, trailing back its length
+		CHECK(fabs(Distance(corner[0], corner[1]) - 10) < 0.01f);
+		CHECK(fabs(corner[2][2] + 50) < 0.01f);
+	}
+}
+
+// the puffs of a smoke grenade make up its cloud; its embers and other smoke do not
+static void TestSmokeCloud(void) {
+	efxPrim_t *prim = Parse("life 100\nflags useAlpha\nsize\n{\nstart 20\nend 150\n}");
+	const char *grenade = "fx/explosions/grenadesmoke_generic.efx";
+
+	CHECK(FX_IsSmokeCloudPuff(grenade, prim));
+	CHECK(!FX_IsSmokeCloudPuff("fx/smoke/chimney.efx", prim));
+	CHECK(!FX_IsSmokeCloudPuff("fx/explosions/grenade_generic.efx", prim));
+
+	prim = Parse("life 100\nsize\n{\nstart 20\nend 150\n}");
+	CHECK(!FX_IsSmokeCloudPuff(grenade, prim));		// added light: fire, not smoke
+	prim = Parse("life 100\nflags useAlpha\nsize\n{\nstart 2\n}");
+	CHECK(!FX_IsSmokeCloudPuff(grenade, prim));		// an ember
+}
+
 int main(void) {
+	TestTailFacesViewer();
+	TestSmokeCloud();
 	TestRunner();
 	TestPlace();
 	TestEvenDistribution();
@@ -213,6 +276,7 @@ int main(void) {
 	TestMotion();
 	TestSphere();
 	TestCurves();
+	TestAlphaDimsColour();
 	TestShaderChoice();
 	return TEST_RESULT();
 }

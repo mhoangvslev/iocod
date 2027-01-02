@@ -24,6 +24,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // active (after loading) gameplay
 
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "cg_turret.h"
+#include "cg_vehicle_gun.h"
+#include "../qcommon/bg_turret.h"
+#endif
 
 #if defined(MISSIONPACK) || defined(STANDALONE)
 #include "../ui/ui_shared.h"
@@ -2678,6 +2683,23 @@ void CG_DrawTimedMenus( void ) {
 CG_Draw2D
 =================
 */
+#ifdef STANDALONE
+// under the crosshair: what USE would do with the weapon there, and its icon
+static void CG_DrawPickupHint( void ) {
+	float	width;
+
+	if ( !cg.pickupHint[0] || cg.snap->ps.stats[STAT_HEALTH] <= 0 ) {
+		return;
+	}
+	CG_DrawStringExt( SCREEN_WIDTH / 2 - CG_DrawStrlen( cg.pickupHint ) * SMALLCHAR_WIDTH / 2,
+		300, cg.pickupHint, colorWhite, qfalse, qtrue, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0 );
+	if ( cg.pickupHintIcon ) {
+		width = cg.pickupHintWide ? 80 : 40;
+		CG_DrawPic( ( SCREEN_WIDTH - width ) / 2, 320, width, 40, cg.pickupHintIcon );
+	}
+}
+#endif
+
 static void CG_Draw2D(stereoFrame_t stereoFrame)
 {
 #ifdef MISSIONPACK
@@ -2735,7 +2757,13 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 #ifdef MISSIONPACK
 			CG_DrawProxWarning();
 #endif      
+#ifdef STANDALONE
+			CG_DrawTurretHud();
+			CG_DrawVehicleGunHud();
+			if(stereoFrame == STEREO_CENTER && !BG_TurretEntity( &cg.predictedPlayerState ))
+#else
 			if(stereoFrame == STEREO_CENTER)
+#endif
 				CG_DrawCrosshair();
 			CG_DrawCrosshairNames();
 			CG_DrawWeaponSelect();
@@ -2791,6 +2819,9 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	cg.scoreBoardShowing = CG_DrawScoreboard();
 	if ( !cg.scoreBoardShowing) {
 		CG_DrawCenterString();
+#ifdef STANDALONE
+		CG_DrawPickupHint();
+#endif
 	}
 }
 

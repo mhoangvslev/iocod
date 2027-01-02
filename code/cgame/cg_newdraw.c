@@ -25,6 +25,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #endif
 
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_vehicle_seat.h"
+#endif
+#include "cg_vehicle_gun.h"
 #include "../ui/ui_shared.h"
 #include "cg_compass.h"
 
@@ -1534,6 +1539,13 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
   rect.h = h;
 
 #ifdef STANDALONE
+	// no ammo counter or stance icon from the Flak 88 or a vehicle's controls,
+	// as in the stock game
+	if ( ( ownerDraw == 5 || ownerDraw == 6 || ownerDraw == 20 ) && ( CG_OnVehicleGun()
+			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_DRIVER
+			|| BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER ) ) {
+		return;
+	}
 	/*
 	 * CoD1 HUD ownerdraw IDs differ from Q3 for a few slots:
 	 * 5(ammo value), 6(ammo backdrop), 20(stance), 21(score).

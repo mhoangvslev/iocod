@@ -64,7 +64,13 @@ all  *= 1 - (1 - adsBobFactor) * adsFrac
 
 At a run this is about a fifth of a degree in pitch and yaw and a third in roll, only a few pixels.
 
-Retail also moves the weapon by its `standMove*`, `duckedMove*`, `proneMove*` and `sprintMove*` fields, ramped from their `MinSpeed` (cgame `0x30044CE0`). It is faded out in the first half of raising the sights.
+Retail also moves and turns the weapon by stance (cgame `0x30044CE0`), ported in `bg_gunsway_cod1.c`:
+
+- f = (speed − `<stance>MoveMinSpeed`) / (`ps.speed` − it), held to 0..1. `ps.speed` is the raw run speed, with no stance or `moveSpeedScale` factor, so a crawl gives a small f and the large prone values stay small.
+- Position (forward, **left**, up): `<stance>Move*` × f, plus `duckedOfs*` or `proneOfs*`, which apply at rest. Angles: `<stance>Rot*` × f, from `<stance>RotMinSpeed` (sprinting has none). The sprint set wins over the stance's.
+- During the main reload states the `Move` and `Rot` parts are zero.
+- Each axis eases by difference × `posMoveRate`/`posRotRate` (`posProne*` when prone) a second, no slower than 0.1 a second.
+- The sights take all of it away by half way up (× 1 − 2a). The server adds the angles, not the offsets, to shots on the sights.
 
 ## In iocod
 

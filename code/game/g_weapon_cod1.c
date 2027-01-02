@@ -24,8 +24,12 @@ The weapon name is derived from the classname by stripping the leading
 #include "g_hitloc.h"
 #include "g_hitbox.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "g_sound.h"
 #include "g_weaponslot.h"
+#include "../qcommon/bg_turret.h"
+#include "g_turret.h"
 #include "../qcommon/bg_spread_cod1.h"
+#include "g_spawnpoint.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
 #define WEAPON_RESPAWN_TIME   20
@@ -33,9 +37,10 @@ The weapon name is derived from the classname by stripping the leading
 /* Weapon name is re-derived from classname each time (classname pointer persists) */
 static const char *WeaponNameFromClass( const char *classname )
 {
-    if ( !Q_stricmpn( classname, "mpweapon_", 9 ) ) return classname + 9;
-    if ( !Q_stricmpn( classname, "weapon_",   7 ) ) return classname + 7;
-    return classname;
+    static char name[64];
+
+    BG_PlacedWeaponName( classname, name, sizeof( name ) );
+    return name;
 }
 
 /*
@@ -105,6 +110,39 @@ static void G_WeaponTaken( gentity_t *ent )
     }
 }
 
+/* A weapon sound everyone hears from the player, as a script's playSound */
+static void G_PlayerSound( gentity_t *ent, const char *alias )
+{
+    char command[MAX_STRING_CHARS];
+
+    if ( G_SoundCommand( command, sizeof( command ), alias, ent->s.number,
+            ent->r.currentOrigin ) ) {
+        trap_SendServerCommand( -1, command );
+    }
+}
+
+/* "now" rounds for the slot, within the limit its weapon shares with others */
+int G_SharedCapAmmo( gclient_t *client, int slot, const weaponDef_t *wd,
+                     int have, int now )
+{
+    weaponDef_t other;
+    int         i, others = 0;
+
+    if ( !wd->sharedAmmoCapName[0] ) {
+        return now;
+    }
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        Com_Memset( &other, 0, sizeof( other ) );
+        if ( i != slot && client->weaponSlots[i].name[0] &&
+             BG_ParseWeaponDef( client->weaponSlots[i].name, &other ) &&
+             !Q_stricmp( other.sharedAmmoCapName, wd->sharedAmmoCapName ) ) {
+            others += client->weaponSlots[i].clipAmmo +
+                      client->weaponSlots[i].reserveAmmo;
+        }
+    }
+    return G_CappedAmmo( have, now, others, wd->sharedAmmoCap );
+}
+
 /* A player walks into a weapon on the ground, or uses it */
 static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
 {
@@ -114,6 +152,7 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     weaponDef_t  wd;
     qboolean     drop;
     int          i, slot = 0;
+    char         message[256];
 
     if ( !other || !other->client ) return;
     client = other->client;
@@ -130,7 +169,8 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     Com_Memset( &wd, 0, sizeof( wd ) );
     BG_ParseWeaponDef( weapName, &wd );
     for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
-        held[i] = client->weaponSlots[i].name;
+        held[i] = G_SlotHoldsWeapon( client->weaponSlots[i].name, weapName )
+            ? weapName : client->weaponSlots[i].name;
     }
 
     switch ( G_WeaponPickup( held, COD1_WEAPON_SLOT_NUM, weapName, used, &slot ) ) {
@@ -142,12 +182,19 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
         int *ammo = wd.clipOnly ? &client->weaponSlots[slot].clipAmmo
                                 : &client->weaponSlots[slot].reserveAmmo;
         int  max = wd.clipOnly && wd.clipSize > 0 ? wd.clipSize : wd.maxAmmo;
-        int  now = G_TakeAmmo( *ammo, ent->count + ent->damage, max );
+        int  now = G_SharedCapAmmo( client, slot, &wd, *ammo,
+            G_TakeAmmo( *ammo, ent->count + ent->damage, max ) );
 
+        G_PickupMessage( message, sizeof( message ), now != *ammo, used,
+            wd.clipOnly, wd.displayName );
+        if ( message[0] ) {
+            trap_SendServerCommand( other->s.number, va( "f \"%s\"", message ) );
+        }
         if ( now == *ammo ) {
             return;		/* full: it stays */
         }
         *ammo = now;
+        G_PlayerSound( other, wd.ammoPickupSound );
         if ( slot == client->currentWeaponSlot ) {
             trap_SendServerCommand( other->s.number, va( "wa %d %d",
                 client->weaponSlots[slot].clipAmmo,
@@ -181,12 +228,80 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
                 sizeof( client->weaponSlots[slot].name ) );
     client->weaponSlots[slot].clipAmmo = ent->count;
     client->weaponSlots[slot].reserveAmmo = ent->damage;
+    memset( &client->weaponSlots[slot].bolt, 0, sizeof( bolt_t ) );
     client->currentWeaponSlot = slot;
     client->reloadSlot = -1;	/* raise it, even into the slot just held */
+    G_PlayerSound( other, wd.pickupSound );
     trap_SendServerCommand( other->s.number,
         va( "weapon %s %d %d", weapName, ent->count, ent->damage ) );
 
     G_WeaponTaken( ent );
+}
+
+/* What the weapon the player is looking at offers, as a "hint" server command
+ * for cgame: <icon> <wide> <message>, or nothing */
+static void G_PickupHintCommand( gentity_t *ent, gentity_t *other, char *out, int size )
+{
+    gclient_t      *client = other->client;
+    const char     *held[COD1_WEAPON_SLOT_NUM];
+    const char     *weapName;
+    weaponDef_t     wd, cur;
+    char            message[256];
+    pickupHint_t    hint;
+    int             i, slot, at = 0;
+
+    Q_strncpyz( out, "hint", size );
+    if ( ent->touch != Touch_WeaponCod1 || ( ( ent->flags & FL_DROPPED_ITEM ) &&
+         other->s.number == ent->r.ownerNum &&
+         level.time - ent->timestamp < DROPPED_WEAPON_GRAB ) ) {
+        return;
+    }
+    weapName = WeaponNameFromClass( ent->classname );
+    Com_Memset( &wd, 0, sizeof( wd ) );
+    if ( !BG_ParseWeaponDef( weapName, &wd ) ) {
+        return;
+    }
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        held[i] = G_SlotHoldsWeapon( client->weaponSlots[i].name, weapName )
+            ? weapName : client->weaponSlots[i].name;
+    }
+    slot = G_WeaponSlotNumber( wd.weaponSlot );
+    if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM || slot == 1 ) {
+        slot = 0;
+    }
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM && held[i] != weapName; i++ ) {
+    }
+    hint = G_PickupHint( held, COD1_WEAPON_SLOT_NUM, client->currentWeaponSlot, slot, weapName,
+        i < COD1_WEAPON_SLOT_NUM &&
+        ( wd.clipOnly ? client->weaponSlots[i].clipAmmo < wd.clipSize
+                      : client->weaponSlots[i].reserveAmmo < wd.maxAmmo ), &at );
+
+    if ( hint == HINT_NONE ) {
+        return;
+    }
+    Com_Memset( &cur, 0, sizeof( cur ) );
+    if ( hint == HINT_SWAP ) {
+        BG_ParseWeaponDef( client->weaponSlots[at].name, &cur );
+    }
+    G_HintMessage( message, sizeof( message ), hint, wd.displayName, cur.displayName );
+    Com_sprintf( out, size, "hint \"%s\" %d \"%s\"",
+        hint == HINT_AMMO && wd.ammoIcon[0] ? wd.ammoIcon : wd.hudIcon,
+        hint != HINT_AMMO && wd.wideListIcon, message );
+}
+
+/* Tell the player's cgame when what they are looking at changes */
+void G_UpdatePickupHint( gentity_t *player, gentity_t *target )
+{
+    char command[MAX_STRING_CHARS];
+
+    Q_strncpyz( command, "hint", sizeof( command ) );
+    if ( target ) {
+        G_PickupHintCommand( target, player, command, sizeof( command ) );
+    }
+    if ( strcmp( command, player->client->pickupHint ) ) {
+        Q_strncpyz( player->client->pickupHint, command, sizeof( player->client->pickupHint ) );
+        trap_SendServerCommand( player->s.number, command );
+    }
 }
 
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace )
@@ -246,6 +361,7 @@ void SP_weapon_cod1( gentity_t *ent )
     ent->touch      = Touch_WeaponCod1;
     ent->use        = Use_WeaponCod1;
 
+    G_DropPlacedWeapon( ent->s.origin, ent->spawnflags, ent->s.number, MASK_SOLID );
     G_SetOrigin( ent, ent->s.origin );
     VectorCopy( ent->s.angles, ent->s.apos.trBase );
 
@@ -411,6 +527,16 @@ static void G_MeleeDamage( gentity_t *attacker, int damage )
     traceEnt = &g_entities[ tr.entityNum ];
     if ( !traceEnt->takedamage ) return;
 
+    /* a blow on a player is heard from them; a wall is silent, as in stock */
+    if ( traceEnt->client ) {
+        char command[MAX_STRING_CHARS];
+
+        if ( G_SoundCommand( command, sizeof( command ), "melee_hit",
+                traceEnt->s.number, traceEnt->r.currentOrigin ) ) {
+            trap_SendServerCommand( -1, command );
+        }
+    }
+
     /* the weapon file's meleeDamage + rand()%5 */
     G_Damage( traceEnt, attacker, attacker, forward, tr.endpos,
               damage + ( rand() % 5 ), 0, MOD_MELEE );
@@ -450,7 +576,7 @@ static void CalcMuzzlePointCod1( gentity_t *ent, vec3_t forward, vec3_t muzzle )
  *   spread = tan(spreadDeg * PI/180) * BULLET_RANGE
  *   end = muzzle + forward * RANGE + right * rnd * spread + up * rnd * spread
  */
-static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
+static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzzle,
                            vec3_t forward, vec3_t right, vec3_t up,
                            float spreadDeg, const weaponDef_t *wd, int mod )
 {
@@ -502,8 +628,19 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
     }
     if ( damage < 1 ) damage = 1;
 
-    G_Damage( traceEnt, attacker, attacker, forward, tr.endpos,
+    G_Damage( traceEnt, inflictor, attacker, forward, tr.endpos,
               damage, DAMAGE_NO_HITLOC, mod );
+}
+
+void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t muzzle,
+                         const vec3_t angles, int damage, const weaponDef_t *wd )
+{
+    weaponDef_t shot = *wd;
+    vec3_t      forward, right, up;
+
+    shot.damage = damage;
+    AngleVectors( angles, forward, right, up );
+    G_FireBullet( gunner, turret, muzzle, forward, right, up, 0.0f, &shot, MOD_RIFLE_BULLET );
 }
 
 /* The def of the weapon in hand, parsed once per change of weapon. */
@@ -678,7 +815,7 @@ static void G_FireWeapon( gentity_t *attacker )
     } else {
         /* Bullet (default): hitscan with hit location */
         wd.damage = damage;
-        G_FireBullet( attacker, muzzle, forward, right, up, spread, &wd, bulletMod );
+        G_FireBullet( attacker, attacker, muzzle, forward, right, up, spread, &wd, bulletMod );
     }
 }
 
@@ -726,6 +863,29 @@ static void G_DiscardWeapon( gentity_t *ent, const weaponDef_t *old )
     G_WeaponEvent( ent, WEAPON_ACT_SWITCH );
 }
 
+/* Bring up the next weapon that has anything left, if one does */
+static void G_SwitchFromDry( gentity_t *ent )
+{
+    gclient_t  *client = ent->client;
+    const char *held[COD1_WEAPON_SLOT_NUM];
+    int         ammo[COD1_WEAPON_SLOT_NUM];
+    int         i;
+
+    for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
+        held[i] = client->weaponSlots[i].name;
+        ammo[i] = client->weaponSlots[i].clipAmmo +
+                  client->weaponSlots[i].reserveAmmo;
+    }
+    i = G_DrySwitchSlot( held, ammo, COD1_WEAPON_SLOT_NUM );
+    if ( i < 0 ) {
+        return;
+    }
+    client->currentWeaponSlot = i;
+    trap_SendServerCommand( ent->s.number, va( "weapon %s %d %d",
+        client->weaponSlots[i].name, client->weaponSlots[i].clipAmmo,
+        client->weaponSlots[i].reserveAmmo ) );
+}
+
 /* The trigger, the weapon's timer and reloading.  Called once per usercmd. */
 /* The sights, sway and recoil of the gun, as the client draws them */
 static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
@@ -733,8 +893,9 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
     qboolean raising = BG_WeaponDeploys( wd )
         ? ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) != 0
         : ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) &&
-          client->reload.state == RELOAD_NONE && !client->melee.time &&
-          ( wd->rechamberWhileAds || !BG_WeaponRechambering( wd, client->weaponTime ) );
+          BG_ReloadSightsUp( wd, &client->reload ) && !client->melee.time &&
+          ( wd->rechamberWhileAds || !BG_WeaponRechambering( wd, client->weaponTime ) ||
+            !client->weaponSlots[client->currentWeaponSlot].bolt.working );
 
     client->adsFrac = BG_WeaponAdsStep( wd, client->adsFrac, msec, raising );
     BG_WeaponKickStep( &client->gunKick, wd, client->adsFrac, msec );
@@ -742,8 +903,76 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
                     ( client->ps.pm_flags & PMF_DUCKED ) != 0,
                     ( client->ps.pm_flags & PMF_PRONE ) != 0,
                     client->ps.viewangles, msec );
-    BG_GunShotAngles( &client->gunSway, wd, client->adsFrac, client->ps.commandTime,
-                      client->ps.viewangles, client->gunKick.gunAngles, client->shotAngles );
+    {
+        int    stance = ( client->ps.pm_flags & PMF_SPRINTING ? GUN_SPRINTING : 0 ) |
+                        ( client->ps.pm_flags & PMF_PRONE ? GUN_PRONE : 0 ) |
+                        ( client->ps.pm_flags & PMF_DUCKED ? GUN_DUCKED : 0 );
+        float  top = client->ps.speed /
+                     ( wd->moveSpeedScale > 0 ? wd->moveSpeedScale : 1.0f );
+        vec3_t pos, ang;
+
+        BG_GunPoseStep( &client->gunPose, wd, stance,
+                        sqrt( Square( client->ps.velocity[0] ) + Square( client->ps.velocity[1] ) ),
+                        top, client->reload.state == RELOAD_LOOP ||
+                             client->reload.state == RELOAD_LOOP_LAST, msec );
+        BG_GunPose( &client->gunPose, client->adsFrac, pos, ang );
+        VectorAdd( ang, client->gunKick.gunAngles, ang );
+        BG_GunShotAngles( &client->gunSway, wd, client->adsFrac, client->ps.commandTime,
+                          client->ps.viewangles, ang, client->shotAngles );
+    }
+}
+
+/* A weapon sound of the player's own hand, which their client plays itself */
+static void G_OthersSound( gentity_t *ent, const char *alias )
+{
+    char command[MAX_STRING_CHARS];
+    int  i;
+
+    if ( !G_SoundCommand( command, sizeof( command ), alias, ent->s.number,
+            ent->r.currentOrigin ) ) {
+        return;
+    }
+    for ( i = 0; i < level.maxclients; i++ ) {
+        if ( i != ent->s.number && level.clients[i].pers.connected == CON_CONNECTED ) {
+            trap_SendServerCommand( i, command );
+        }
+    }
+}
+
+/* Is this the weapon in the slot, in either of its fire modes? */
+qboolean G_SlotHoldsWeapon( const char *held, const char *name )
+{
+    weaponDef_t wd;
+
+    if ( !held[0] ) return qfalse;
+    if ( !Q_stricmp( held, name ) ) return qtrue;
+    memset( &wd, 0, sizeof( wd ) );
+    return BG_ParseWeaponDef( held, &wd ) && !Q_stricmp( wd.altWeapon, name );
+}
+
+/* The fire mode key: the slot takes the other weapon file, with the same ammo */
+void Cmd_WeapAlt_f( gentity_t *ent )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  wd, alt;
+    int          slot;
+
+    if ( !client || client->ps.pm_type != PM_NORMAL || !G_CurrentWeaponDef( client, &wd ) ||
+         !BG_WeaponCanSwitchMode( &wd, client->weaponTime, client->melee.time ) ) {
+        return;
+    }
+    memset( &alt, 0, sizeof( alt ) );
+    if ( !BG_ParseWeaponDef( wd.altWeapon, &alt ) ) {
+        return;
+    }
+    slot = client->currentWeaponSlot;
+    Q_strncpyz( client->weaponSlots[slot].name, wd.altWeapon,
+                sizeof( client->weaponSlots[slot].name ) );
+    memset( &client->reload, 0, sizeof( client->reload ) );
+    client->weaponTime = BG_WeaponAltMsec( &wd, &alt );
+    client->weaponRaising = qtrue;
+    trap_SendServerCommand( ent->s.number, va( "weaponalt %s %d %d", wd.altWeapon,
+        client->weaponSlots[slot].clipAmmo, client->weaponSlots[slot].reserveAmmo ) );
 }
 
 void G_WeaponThink( gentity_t *ent, int msec )
@@ -752,8 +981,15 @@ void G_WeaponThink( gentity_t *ent, int msec )
     weaponDef_t  wd, old;
     qboolean     normal, held, loaded, pulled, button, switched, shot, toggled;
     qboolean     deploys, deployed, ready;
+    bolt_t      *bolt;
+    int          slot;
     int          events, melee, oldReload, *clip, *reserve;
 
+    /* on a map's machine gun the weapon in hand waits, as it is */
+    if ( BG_TurretEntity( &client->ps ) ) {
+        client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
+        return;
+    }
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
         client->weaponTime = 0;
         memset( &client->reload, 0, sizeof( client->reload ) );
@@ -776,22 +1012,30 @@ void G_WeaponThink( gentity_t *ent, int msec )
                     sizeof( client->weaponSlots[0] ) );
         }
         client->reloadSlot = client->currentWeaponSlot;
+        /* the timer is the switch's now, and works no bolt */
+        for ( slot = 0; slot < COD1_WEAPON_SLOT_NUM; slot++ ) {
+            client->weaponSlots[slot].bolt.working = qfalse;
+        }
         client->weaponRaising = qtrue;
         client->deployFrac = 0;
         client->adsFrac = 0;
         memset( &client->gunKick, 0, sizeof( client->gunKick ) );
+        memset( &client->gunPose, 0, sizeof( client->gunPose ) );
         client->discardWeapon = qfalse;
         memset( &client->grenade, 0, sizeof( client->grenade ) );
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
+    bolt = &client->weaponSlots[client->currentWeaponSlot].bolt;
 
     deploys = BG_WeaponDeploys( &wd );
     deployed = deploys && ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON );
     client->deployFrac = BG_WeaponAdsStep( &wd, client->deployFrac, msec, deployed );
     ready = BG_WeaponReady( &wd, deployed, client->deployFrac );
 
-    button = ( client->buttons & BUTTON_MELEE ) && normal && !deployed;
+    /* no melee until a bolt being worked has let the case go */
+    button = ( client->buttons & BUTTON_MELEE ) && normal && !deployed &&
+        !( bolt->working && bolt->unworked );
     melee = BG_MeleeStep( &wd, &client->melee, msec, button );
     if ( melee & MELEE_EV_START ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
@@ -803,7 +1047,16 @@ void G_WeaponThink( gentity_t *ent, int msec )
 
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
     loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time
-        && ready;
+        && ready && ( bolt->working || !bolt->unworked );
+    /* the click of a trigger pulled on an empty weapon that is done firing */
+    if ( BG_DryFireStep( &client->dryFireTime, msec,
+            held && !client->weaponRaising && client->weaponTime <= 1,
+            *clip, client->weaponSlots[client->currentWeaponSlot].reserveAmmo ) ) {
+        G_OthersSound( ent, "player_out_of_ammo" );
+        if ( !wd.clipOnly ) {
+            G_SwitchFromDry( ent );
+        }
+    }
     if ( !Q_stricmp( wd.weaponType, "grenade" ) ) {
         /* thrown when the trigger is let go, not when it is pulled */
         BG_WeaponStep( &wd, &client->weaponTime, msec, qfalse, qfalse );
@@ -811,6 +1064,12 @@ void G_WeaponThink( gentity_t *ent, int msec )
             ( BUTTON_ADS | BUTTON_WALKING ) );
         events = BG_GrenadeStep( &wd, &client->grenade, msec, held, toggled,
             loaded && client->weaponTime == 0 );
+        if ( events & GRENADE_EV_PULL ) {
+            G_OthersSound( ent, wd.pullbackSound );
+        }
+        if ( events & GRENADE_EV_COOK ) {
+            G_OthersSound( ent, "us_grenade_lever" );
+        }
         shot = ( events & ( GRENADE_EV_THROW | GRENADE_EV_COOKOFF ) ) != 0;
         if ( shot ) {
             client->weaponTime = BG_WeaponFireMsec( &wd );
@@ -820,6 +1079,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
     }
     if ( client->weaponTime == 0 ) {
         client->weaponRaising = qfalse;
+    }
+    if ( shot ) {
+        BG_BoltShot( &wd, bolt, *clip - 1 );
+    } else if ( BG_BoltStep( &wd, bolt, &client->weaponTime,
+            normal && !client->weaponRaising && !client->melee.time &&
+            client->reload.state == RELOAD_NONE ) ) {
+        G_OthersSound( ent, wd.rechamberSound );
     }
     /* for the next command's pmove: may this be set down? */
     if ( normal && deploys && !client->weaponRaising && !client->melee.time ) {
@@ -850,6 +1116,11 @@ void G_WeaponThink( gentity_t *ent, int msec )
         events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
             ( client->buttons & BUTTON_RELOAD ) != 0, pulled,
             client->weaponTime == 0 && ready );
+        /* the closing move of a round by round reload; their own client
+         * plays it for the reloader */
+        if ( events & RELOAD_EV_END ) {
+            G_OthersSound( ent, wd.reloadEndSound );
+        }
         if ( events & RELOAD_EV_DONE ) {
             trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
         }

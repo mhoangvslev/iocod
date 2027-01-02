@@ -28,6 +28,113 @@ void XModel_ComputeWorldBones( xmBone_t *bones, int numBones )
     }
 }
 
+// spherical interpolation between two unit quaternions, by the shorter way
+void Quat_Slerp( const vec4_t a, const vec4_t b, float t, vec4_t out ) {
+	float	dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+	float	sign = dot < 0.0f ? -1.0f : 1.0f;
+	float	s0, s1, len;
+	int		i;
+
+	dot *= sign;
+	if ( dot > 0.9995f ) {
+		s0 = 1.0f - t;
+		s1 = t;
+	} else {
+		float theta = (float)acos( (double)dot );
+
+		s0 = (float)( sin( (double)( ( 1.0f - t ) * theta ) ) / sin( (double)theta ) );
+		s1 = (float)( sin( (double)( t * theta ) ) / sin( (double)theta ) );
+	}
+	for ( i = 0; i < 4; i++ ) {
+		out[i] = s0 * a[i] + s1 * sign * b[i];
+	}
+	len = out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3];
+	if ( len > 0.0f ) {
+		float inv = 1.0f / (float)sqrt( (double)len );
+
+		for ( i = 0; i < 4; i++ ) {
+			out[i] *= inv;
+		}
+	}
+}
+
+void XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t ) {
+	int i, axis;
+
+	if ( t >= 1.0f ) {
+		return;
+	}
+	for ( i = 0; i < numBones; i++ ) {
+		vec4_t to;
+
+		Vector4Copy( bones[i].lRot, to );
+		Quat_Slerp( from[i].lRot, to, t, bones[i].lRot );
+		for ( axis = 0; axis < 3; axis++ ) {
+			bones[i].lTrans[axis] = from[i].lTrans[axis] +
+				t * ( bones[i].lTrans[axis] - from[i].lTrans[axis] );
+		}
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}
+
+// the rotation of Quake angles, in a model whose x is forward and y is left
+static void AnglesToQuat( const vec3_t angles, vec4_t out ) {
+	float	half = (float)( M_PI / 360.0 );
+	vec4_t	yaw = { 0, 0, 0, 0 }, pitch = { 0, 0, 0, 0 }, roll = { 0, 0, 0, 0 }, yp;
+
+	yaw[0] = (float)cos( angles[YAW] * half );
+	yaw[3] = (float)sin( angles[YAW] * half );
+	pitch[0] = (float)cos( angles[PITCH] * half );
+	pitch[2] = (float)sin( angles[PITCH] * half );
+	roll[0] = (float)cos( angles[ROLL] * half );
+	roll[1] = (float)sin( angles[ROLL] * half );
+	Quat_Mul( yaw, pitch, yp );
+	Quat_Mul( yp, roll, out );
+}
+
+void XModel_TurnBones( xmBone_t *bones, int numBones, const char *const *names,
+                       const vec3_t *angles, int numNames, const vec3_t offset ) {
+	int i, j;
+
+	for ( i = 0; i < numBones; i++ ) {
+		xmBone_t	*bone = &bones[i];
+		int			p = bone->parent;
+
+		if ( p >= 0 && p < i ) {
+			vec3_t turned;
+
+			Quat_Mul( bones[p].wRot, bone->lRot, bone->wRot );
+			Quat_RotVec( bones[p].wRot, bone->lTrans, turned );
+			VectorAdd( bones[p].wTrans, turned, bone->wTrans );
+		} else {
+			VectorCopy( bone->lTrans, bone->wTrans );
+			Vector4Copy( bone->lRot, bone->wRot );
+		}
+		for ( j = 0; j < numNames; j++ ) {
+			if ( !Q_stricmp( bone->name, names[j] ) ) {
+				vec4_t turn, rot;
+
+				AnglesToQuat( angles[j], turn );
+				Quat_Mul( turn, bone->wRot, rot );
+				Vector4Copy( rot, bone->wRot );
+				break;
+			}
+		}
+	}
+	for ( i = 0; i < numBones; i++ ) {
+		VectorAdd( bones[i].wTrans, offset, bones[i].wTrans );
+	}
+}
+
+void XModel_PlayerTurn( xmBone_t *bones, int numBones, const xmTurn_t *turn ) {
+	// the names the retail game module turns
+	static const char *const names[PAB_NUM] = {
+		"back_low", "back_mid", "back_up", "neck", "head", "pelvis"
+	};
+
+	XModel_TurnBones( bones, numBones, names, turn->angles, PAB_NUM, turn->offset );
+}
+
 static const xmBone_t *FindBone( const xmBone_t *bones, int numBones, const char *name ) {
 	int i;
 
@@ -191,16 +298,116 @@ void XModel_TraceBones( const xmBone_t *bones, const xmBoneBox_t *boxes, int num
 	}
 }
 
+// one part's pose, part of the way from its last animation
+static void PartPose( const xmBone_t *bind, int numBones,
+                      void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                      const xmPosePart_t *part, xmBone_t *out ) {
+	XModel_OffsetPose( bind, numBones, eval, part->anim, part->frame, out );
+	if ( part->from > 0 && part->blend < 1.0f ) {
+		xmBone_t from[XMODEL_MAX_BONES];
+
+		XModel_OffsetPose( bind, numBones, eval, part->from, part->fromFrame, from );
+		XModel_BlendPose( out, from, numBones, part->blend );
+	}
+}
+
+void XModel_BlendedPlayerPose( const xmBone_t *bind, int numBones,
+                        void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+                        const xmPosePart_t *legs, const xmPosePart_t *torso, xmBone_t *out ) {
+	qboolean blending = legs->blend < 1.0f || torso->blend < 1.0f;
+
+	PartPose( bind, numBones, eval, legs, out );
+	if ( torso->anim > 0 && ( blending || torso->anim != legs->anim
+			|| torso->frame != legs->frame ) ) {
+		xmBone_t pose[XMODEL_MAX_BONES];
+
+		PartPose( bind, numBones, eval, torso, pose );
+		XModel_MergeTorso( out, pose, numBones, "bip01 spine" );
+	}
+	XModel_ComputeWorldBones( out, numBones );
+}
+
 void XModel_PlayerPose( const xmBone_t *bind, int numBones,
                         void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
                         int legsAnim, float legsFrame, int torsoAnim, float torsoFrame,
                         xmBone_t *out ) {
-	XModel_OffsetPose( bind, numBones, eval, legsAnim, legsFrame, out );
-	if ( torsoAnim > 0 && ( torsoAnim != legsAnim || torsoFrame != legsFrame ) ) {
-		xmBone_t torso[XMODEL_MAX_BONES];
+	xmPosePart_t legs = { legsAnim, legsFrame, 0, 0.0f, 1.0f };
+	xmPosePart_t torso = { torsoAnim, torsoFrame, 0, 0.0f, 1.0f };
 
-		XModel_OffsetPose( bind, numBones, eval, torsoAnim, torsoFrame, torso );
-		XModel_MergeTorso( out, torso, numBones, "bip01 spine" );
+	XModel_BlendedPlayerPose( bind, numBones, eval, &legs, &torso, out );
+}
+
+// the bones of a gun model that turn with its aim, about tag_aim; the mesh
+// hangs on tag_aim_animated
+static const char *aimBones[] = { "tag_aim", "tag_aim_animated", "tag_flash" };
+
+static qboolean IsAimBone( const char *name ) {
+	int i;
+
+	for ( i = 0; i < ARRAY_LEN( aimBones ); i++ ) {
+		if ( !Q_stricmp( name, aimBones[i] ) ) {
+			return qtrue;
+		}
 	}
-	XModel_ComputeWorldBones( out, numBones );
+	return qfalse;
+}
+
+static void TurnBone( xmBone_t *bone, const vec4_t turn ) {
+	vec4_t	local;
+
+	Quat_Mul( turn, bone->lRot, local );
+	Vector4Copy( local, bone->lRot );
+}
+
+// turn a gun's model by pitch and yaw in the model's space, as it is aimed;
+// what hangs from the turned bones goes along.  World transforms must be computed.
+void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles ) {
+	float	pitch = DEG2RAD( angles[PITCH] ) * 0.5f, yaw = DEG2RAD( angles[YAW] ) * 0.5f;
+	vec4_t	qPitch = { cos( pitch ), 0, sin( pitch ), 0 };
+	vec4_t	qYaw = { cos( yaw ), 0, 0, sin( yaw ) };
+	vec4_t	turn;
+	vec3_t	pivot = { 0, 0, 0 };
+	byte	turned[XMODEL_MAX_BONES];
+	int		i, parent;
+
+	for ( i = 0; i < numBones && Q_stricmp( bones[i].name, "tag_aim" ); i++ ) {
+	}
+	if ( i == numBones ) {
+		// a vehicle's: the turret turns and the barrel in it elevates
+		for ( i = 0; i < numBones; i++ ) {
+			if ( !Q_stricmp( bones[i].name, "tag_turret" ) ) {
+				TurnBone( &bones[i], qYaw );
+			} else if ( !Q_stricmp( bones[i].name, "tag_barrel" ) ) {
+				TurnBone( &bones[i], qPitch );
+			}
+		}
+		XModel_ComputeWorldBones( bones, numBones );
+		return;
+	}
+	VectorCopy( bones[i].wTrans, pivot );
+	Quat_Mul( qYaw, qPitch, turn );
+
+	// parents come before their children, so each is placed once
+	for ( i = 0; i < numBones && i < XMODEL_MAX_BONES; i++ ) {
+		parent = bones[i].parent;
+		if ( parent >= 0 && parent < i && turned[parent] ) {
+			Compose( &bones[parent], &bones[i] );
+			turned[i] = 1;
+		} else if ( IsAimBone( bones[i].name ) ) {
+			vec3_t	offset, rotated;
+			vec4_t	world;
+
+			VectorSubtract( bones[i].wTrans, pivot, offset );
+			Quat_RotVec( turn, offset, rotated );
+			VectorAdd( pivot, rotated, bones[i].wTrans );
+			Quat_Mul( turn, bones[i].wRot, world );
+			Vector4Copy( world, bones[i].wRot );
+			turned[i] = 1;
+		} else {
+			turned[i] = 0;
+			if ( parent >= 0 && parent < i ) {
+				Compose( &bones[parent], &bones[i] );
+			}
+		}
+	}
 }

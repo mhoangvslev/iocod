@@ -342,11 +342,13 @@ struct gclient_s {
 	int		weaponTime;		/* msec until the weapon can fire again */
 	reload_t	reload;
 	int		reloadSlot;		/* the weapon slot being reloaded */
+	char	pickupHint[512];	/* the "hint" command last sent */
 	qboolean	weaponRaising;		/* a new weapon is not up yet */
 	float		deployFrac;		/* how far a machine gun is set down, 0 to 1 */
 	grenade_t	grenade;		/* the one in hand, if the pin is out */
 	qboolean	discardWeapon;		/* the last shot of a clip-only weapon was made */
 	melee_t		melee;
+	int			dryFireTime;	/* until the next click of an empty weapon */
 
 #define COD1_WEAPON_SLOT_NUM 7
 	// Server-side weapon slots (CoD1: primary, primaryb, pistol, grenade, smokegrenade)
@@ -354,6 +356,7 @@ struct gclient_s {
 		char	name[64];		// weapon def name (empty = slot unused)
 		int		clipAmmo;
 		int		reserveAmmo;
+		bolt_t	bolt;			// a bolt action's case still in
 	} weaponSlots[COD1_WEAPON_SLOT_NUM];
 	int		currentWeaponSlot;	// index into weaponSlots, -1 = none
 	char	spawnWeapon[64];	// weapon to auto-switch on spawn
@@ -363,6 +366,7 @@ struct gclient_s {
 	weaponDef_t	cachedWeaponDef;
 	float		adsFrac;		// how far up the sights are, 0 to 1
 	gunSway_t	gunSway;
+	gunPose_t	gunPose;
 	weaponKick_t	gunKick;		// only the gun's part counts here
 	vec3_t		shotAngles;		// where this command's shot goes
 	float		aimSpreadScale;	// hip fire spread, 0..255
@@ -636,12 +640,17 @@ void Weapon_HookThink (gentity_t *ent);
 //
 void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
+void G_UpdatePickupHint( gentity_t *player, gentity_t *target );
 float G_WeaponSpeedScale( gclient_t *client );
 void G_WeaponThink( gentity_t *ent, int msec );
+void Cmd_WeapAlt_f( gentity_t *ent );
+qboolean G_SlotHoldsWeapon( const char *held, const char *name );
 void G_SendSlotWeapon( gentity_t *ent, int slot );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
 void G_DropCurrentWeapon( gentity_t *ent );
+int G_SharedCapAmmo( gclient_t *client, int slot, const weaponDef_t *wd,
+	int have, int now );
 void G_DropWeaponsOnDeath( gentity_t *ent );
 #endif
 

@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
 #include "cg_public.h"
+#include "../qcommon/xpose.h"
 
 
 // The entire cgame module is unloaded and reloaded on each level change,
@@ -570,6 +571,9 @@ typedef struct {
 	int			centerPrintCharWidth;
 	int			centerPrintY;
 	char		centerPrint[1024];
+	char		pickupHint[256];	// "hint": what USE does with the weapon looked at
+	qhandle_t	pickupHintIcon;
+	qboolean	pickupHintWide;
 	int			centerPrintLines;
 
 	// low ammo warning state
@@ -1182,6 +1186,7 @@ extern	vmCvar_t		cg_noPlayerAnims;
 extern	vmCvar_t		cg_showmiss;
 extern	vmCvar_t		cg_footsteps;
 extern	vmCvar_t		cg_addMarks;
+extern	vmCvar_t		cg_volumetricSmoke;
 extern	vmCvar_t		cg_brassTime;
 extern	vmCvar_t		cg_gun_frame;
 extern	vmCvar_t		cg_gun_x;
@@ -1521,8 +1526,13 @@ qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		qhandle_t torsoAnim, float torsoFrame );
+float trap_R_XAnimDistance( qhandle_t anim );
+void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
+	const xmPosePart_t *torso, const xmTurn_t *turn );
+void trap_R_AimXModel( qhandle_t model, const vec3_t angles );
+void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
+		const float *weights );
+qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 
 // cg_codscoreboard.c
@@ -1683,6 +1693,7 @@ void		trap_R_AddRefEntityToScene( const refEntity_t *re );
 
 // polys are intended for simple wall marks, not really for doing
 // significant construction
+qboolean	trap_R_AddSmokeToScene( const smokeBlob_t *blob );
 void		trap_R_AddPolyToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts );
 void		trap_R_AddPolysToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts, int numPolys );
 void		trap_R_AddLightToScene( const vec3_t org, float intensity, float r, float g, float b );

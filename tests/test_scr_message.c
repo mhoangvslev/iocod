@@ -16,7 +16,10 @@ const char *Localize_GetString( const char *key ) {
 	return key;
 }
 
+static int loadedGame;
+
 void Localize_LoadFile( const char *name ) {
+	loadedGame |= !strcmp( name, "game.str" );
 }
 
 // F is bound to use; nothing is bound to +jump
@@ -32,6 +35,9 @@ static const char *Format( const char *msg ) {
 }
 
 int main( void ) {
+	// the server's own messages, such as picking up ammunition
+	CG_LoadScriptMessages();
+	CHECK( loadedGame );
 	CHECK( !strcmp( Format( "MPSCRIPT_CONNECTED\x15" "Soap" ), "Soap Connected" ) );
 	// an argument is translated too, and extra ones follow
 	CHECK( !strcmp( Format( "TWO\x15" "WEAPON_BAR\x15" "x\x15" "!" ), "BAR and x.!" ) );

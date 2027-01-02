@@ -33,6 +33,8 @@ int			r_firstSceneEntity;
 int			r_numpolys;
 int			r_firstScenePoly;
 
+static int	r_numsmoke, r_firstSceneSmoke;
+
 int			r_numpolyverts;
 
 
@@ -55,6 +57,8 @@ void R_InitNextFrame( void ) {
 
 	r_numpolys = 0;
 	r_firstScenePoly = 0;
+	r_numsmoke = 0;
+	r_firstSceneSmoke = 0;
 
 	r_numpolyverts = 0;
 }
@@ -70,6 +74,7 @@ void RE_ClearScene( void ) {
 	r_firstSceneDlight = r_numdlights;
 	r_firstSceneEntity = r_numentities;
 	r_firstScenePoly = r_numpolys;
+	r_firstSceneSmoke = r_numsmoke;
 }
 
 /*
@@ -193,6 +198,33 @@ void RE_AddPolyToScene( qhandle_t hShader, int numVerts, const polyVert_t *verts
 
 //=================================================================================
 
+
+qboolean RE_AddSmokeToScene( const smokeBlob_t *blob ) {
+	int	clouds[MAX_SMOKE_CLOUDS], numClouds = 0, i, j;
+
+	if ( !tr.registered || !R_SmokeSupported() || r_numsmoke >= MAX_SMOKE_BLOBS ) {
+		return qfalse;
+	}
+	// without a picture there is nothing to draw it with
+	if ( !R_SmokePicture( blob->shader ) ) {
+		return qfalse;
+	}
+	// one cloud too many has to stay sprites: smoke must never just vanish
+	for ( i = r_firstSceneSmoke; i < r_numsmoke; i++ ) {
+		for ( j = 0; j < numClouds && clouds[j] != backEndData->smoke[i].cloud; j++ ) {
+		}
+		if ( j == numClouds ) {
+			clouds[numClouds++] = backEndData->smoke[i].cloud;
+		}
+	}
+	for ( j = 0; j < numClouds && clouds[j] != blob->cloud; j++ ) {
+	}
+	if ( j == MAX_SMOKE_CLOUDS ) {
+		return qfalse;
+	}
+	backEndData->smoke[r_numsmoke++] = *blob;
+	return qtrue;
+}
 
 /*
 =====================
@@ -414,6 +446,9 @@ void RE_BeginScene(const refdef_t *fd)
 	tr.refdef.numPolys = r_numpolys - r_firstScenePoly;
 	tr.refdef.polys = &backEndData->polys[r_firstScenePoly];
 
+	tr.refdef.numSmoke = r_numsmoke - r_firstSceneSmoke;
+	tr.refdef.smoke = &backEndData->smoke[r_firstSceneSmoke];
+
 	tr.refdef.num_pshadows = 0;
 	tr.refdef.pshadows = &backEndData->pshadows[0];
 
@@ -441,6 +476,7 @@ void RE_EndScene(void)
 	r_firstSceneDrawSurf = tr.refdef.numDrawSurfs;
 	r_firstSceneEntity = r_numentities;
 	r_firstSceneDlight = r_numdlights;
+	r_firstSceneSmoke = r_numsmoke;
 	r_firstScenePoly = r_numpolys;
 }
 

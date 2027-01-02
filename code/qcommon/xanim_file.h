@@ -30,6 +30,11 @@ typedef struct {
 	int				framerate;
 	int				flags;			// 0x01 loop, 0x02 delta
 	xaPartAnim_t	*parts;
+	float			distance;		// tag_origin travels, start to end
+	// with the delta flag: where the clip puts the whole body and how it turns
+	// it (yaw, degrees), from its first key
+	vec3_t			deltaOffset;
+	float			deltaYaw;
 } xaAnim_t;
 
 typedef void *( *xaAlloc_t )( int size );
@@ -50,8 +55,10 @@ int			XAnim_Eval( const xaAnim_t *anim, float frame, xmBone_t *bones, int numBon
 void		XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float bFrame,
 				xmBone_t *bones, int numBones );
 
-
-// Moves `bones` back toward the pose `from`: t is 0 for all of `from`, 1 for none.
-void		XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t );
+// several player animations at once, mixed by weight (the weights add to 1)
+void		XAnim_WeightedPose( const xmBone_t *bind, int numBones,
+				void (*eval)( int anim, float frame, xmBone_t *bones, int numBones ),
+				const int *anims, const float *frames, const float *weights, int count,
+				xmBone_t *out );
 
 #endif

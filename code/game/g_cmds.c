@@ -21,6 +21,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "g_local.h"
+#ifdef STANDALONE
+#include "g_vehicle_seat.h"
+#endif
+#include "g_place.h"
 #include "g_weaponslot.h"
 #include "g_scr.h"
 
@@ -2012,7 +2016,7 @@ void Cmd_SetViewpos_f( gentity_t *ent ) {
 	trap_Argv( 4, buffer, sizeof( buffer ) );
 	angles[YAW] = atof( buffer );
 
-	TeleportPlayer( ent, origin, angles );
+	G_PlacePlayer( ent, origin, angles );
 }
 
 
@@ -2152,6 +2156,15 @@ void ClientCommand( int clientNum ) {
 		Cmd_FollowCycle_f (ent, 1);
 	else if (Q_stricmp (cmd, "followprev") == 0)
 		Cmd_FollowCycle_f (ent, -1);
+#ifdef STANDALONE
+	// the weapon keys in a vehicle change seat
+	else if (Q_stricmp (cmd, "vseat") == 0) {
+		char	dir[8];
+
+		trap_Argv( 1, dir, sizeof( dir ) );
+		G_VehicleSeatChange( ent, atoi( dir ) );
+	}
+#endif
 	else if (Q_stricmp (cmd, "team") == 0)
 		Cmd_Team_f (ent);
 	else if (Q_stricmp (cmd, "where") == 0)
@@ -2169,6 +2182,8 @@ void ClientCommand( int clientNum ) {
 	else if (Q_stricmp (cmd, "setviewpos") == 0)
 		Cmd_SetViewpos_f( ent );
 #ifdef STANDALONE
+	else if (Q_stricmp (cmd, "weapalt") == 0)
+		Cmd_WeapAlt_f (ent);
 	else if (Q_stricmp (cmd, "weapnext") == 0)
 		Cmd_WeapNext_f (ent);
 	else if (Q_stricmp (cmd, "weapprev") == 0)

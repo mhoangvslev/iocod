@@ -15,7 +15,7 @@ int trap_Key_GetKey( const char *binding );
 void CG_LoadScriptMessages( void ) {
 	static const char *files[] = { "mpscript", "gmi_mp", "gmi_ctf", "gmi_dom",
 		"gmi_bas", "gmi_rank", "gmi_weapon", "weapon", "mpmenu", "hq", "bel",
-		"patch_1_3", "cgame" };
+		"patch_1_3", "game", "gmi_vehicle", "cgame" };
 	int i;
 
 	for ( i = 0; i < ARRAY_LEN( files ); i++ ) {
