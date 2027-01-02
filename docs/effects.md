@@ -21,13 +21,15 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 
 ## How a particle behaves
 
-`code/cgame/cg_fxsim.c` (tests in `tests/test_fxsim.c`). None of this has been compared with retail yet; each line is a reading of the file format that a side by side capture can correct.
+`code/cgame/cg_fxsim.c` (tests in `tests/test_fxsim.c`). Apart from the two brightness rules, none of this has been compared with retail yet; each line is a reading of the file format that a side by side capture can correct.
 
 - `origin`, `velocity` and `acceleration` are in effect space, x along the effect's direction. `absoluteVel` and `absoluteAccel` put them in world space.
 - `gravity` is added to the acceleration along world z, so negative values fall.
 - `orgOnSphere` and `orgOnCylinder` move the start by `radius` (and `height`) at random.
 - `linear` goes from `start` to `end` over the life. `nonlinear` holds `start` until `parm` percent of the life. `clamp` reaches `end` at `parm` percent and holds it. `wave` and `random` are treated as `linear`. Without a flag the value stays at `start`.
 - `evenDistribution` spaces the delays of one play evenly over the `delay` range, the first at its start.
+- Without the `useAlpha` flag a sprite or tail's colour is multiplied by its `alpha`. Most such shaders are added to the picture (`blendfunc add`), where vertex alpha does nothing, so the flash sprites would otherwise never fade.
+- A `Light`'s colour is drawn at a quarter. Measured on the `mp_foy` MG42 flash over snow (same spot and view as retail, brightness 0 to 255 beside the gun while firing): retail 180 to 205, iocod 221 to 243 before, 189 to 212 with the light at a quarter and the sprites fading. Only that light was measured; explosions have not been compared.
 - Defaults when a key is missing: one particle, 50 ms, white, opaque, size 1, `end` equal to `start`.
 
 ## From a script to the screen
