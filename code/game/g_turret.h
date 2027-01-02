@@ -18,8 +18,9 @@ const char	*G_TurretWeaponName( const gentity_t *ent );
 float		G_TurretHeat( const gentity_t *ent );
 qboolean	G_TurretOverheating( const gentity_t *ent );
 
-// in g_weapon_cod1.c: one bullet of the gun, with no spread
+// in g_weapon_cod1.c: one bullet of the gun, with no spread, from muzzle; its
+// marks on the world are drawn from flash
 void		G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t muzzle,
-				const vec3_t angles, int damage, const weaponDef_t *wd );
+				const vec3_t flash, const vec3_t angles, int damage, const weaponDef_t *wd );
 
 #endif

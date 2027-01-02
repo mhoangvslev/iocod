@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifdef STANDALONE
 #include "../qcommon/bg_turret.h"
 #include "cg_tracer.h"
+#include "cg_turret.h"
 #endif
 
 /*
@@ -2230,9 +2231,12 @@ void CG_BulletTracer( const vec3_t muzzle, const vec3_t end, int shooter, int fl
 		return;
 	}
 
-	// the muzzle sent is the eye: the gun is below it, and to the right
+	// the muzzle sent is the eye: the gun is below it, and to the right.  A map
+	// gun's is its own muzzle.
 	VectorCopy( muzzle, from );
-	if ( shooter == cg.predictedPlayerState.clientNum && !cg.renderingThirdPerson ) {
+	if ( CG_OnTurret( shooter ) ) {
+		// as sent
+	} else if ( shooter == cg.predictedPlayerState.clientNum && !cg.renderingThirdPerson ) {
 		VectorMA( from, -4, cg.refdef.viewaxis[1], from );
 		VectorMA( from, -4, cg.refdef.viewaxis[2], from );
 	} else {

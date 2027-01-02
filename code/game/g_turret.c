@@ -245,7 +245,7 @@ static void Fire( turret_t *t, gentity_t *player ) {
 	AngleVectors( angles, forward, NULL, NULL );
 	VectorMA( pivot, Distance( pivot, flash ), forward, muzzle );
 	G_AddEvent( ent, EV_FIRE_WEAPON, 0 );
-	G_FireTurretBullet( player, ent, muzzle, angles, t->damage, &t->wd );
+	G_FireTurretBullet( player, ent, muzzle, flash, angles, t->damage, &t->wd );
 }
 
 // back to where it was placed, with nobody on it
