@@ -2791,6 +2791,10 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 		return;
 	}
 
+	if (DC->screenKey && menu->window.name && DC->screenKey(menu->window.name, key, down)) {
+		return;
+	}
+
 	// CoD "press any key" screens
 	if (down && menu->onAnyKey) {
 		itemDef_t it;
@@ -4443,6 +4447,10 @@ void Menu_Paint(menuDef_t *menu, qboolean forcePaint) {
 	
 	if (forcePaint) {
 		menu->window.flags |= WINDOW_FORCED;
+	}
+
+	if (DC->screenDraw && menu->window.name && DC->screenDraw(menu->window.name)) {
+		return;
 	}
 
 	// draw the background if necessary

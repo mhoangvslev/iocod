@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/q_shared.h"
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
+#include "../qcommon/bg_hud_state.h"
 #include "cg_public.h"
 #include "../qcommon/xpose.h"
 
@@ -1414,6 +1415,7 @@ void CG_PainEvent( centity_t *cent, int health );
 // cg_ents.c
 //
 void CG_SetEntitySoundPosition( centity_t *cent );
+void CG_SetFrameInterpolation( void );
 void CG_AddPacketEntities( void );
 void CG_Beam( centity_t *cent );
 void CG_AdjustPositionForMover(const vec3_t in, int moverNum, int fromTime, int toTime, vec3_t out, vec3_t angles_in, vec3_t angles_out);
@@ -1532,6 +1534,7 @@ qboolean CG_DrawOldScoreboard( void );
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
 qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw );
+void CG_UseNormalFont( qboolean use );
 void CG_PlayerWeaponEvent( const centity_t *cent, int event );
 qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
@@ -1544,6 +1547,10 @@ void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_
 void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
 		const float *weights );
 qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
+#ifdef STANDALONE
+void trap_GetHudState( hudState_t *state );
+qboolean trap_DrawScreen( const char *name );
+#endif
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 
 // cg_codscoreboard.c

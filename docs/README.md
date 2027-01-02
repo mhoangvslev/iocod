@@ -29,6 +29,7 @@ Written by reading the source. Claims are untested unless a document says otherw
 | [asset-coverage.md](asset-coverage.md) | every stock asset type, what iocod reads, ranked gaps |
 | [single-player.md](single-player.md) | how retail splits SP and MP, and the plan to share one codebase |
 | [ai.md](ai.md) | plan for shared bot and soldier AI, navigation mesh and one skeleton |
+| [ui-api.md](ui-api.md) | one API for the stock menus and any other UI, and what of it exists |
 | [merging.md](merging.md) | when a pull request may merge on its own |
 
 ## CoD1 and UO

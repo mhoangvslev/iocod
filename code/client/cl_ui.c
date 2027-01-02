@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "client.h"
+#include "cl_screen_router.h"
 
 #include "../botlib/botlib.h"
 
@@ -1068,6 +1069,12 @@ intptr_t CL_UISystemCalls( intptr_t *args ) {
 	case UI_R_REMAP_SHADER:
 		re.RemapShader( VMA(1), VMA(2), VMA(3) );
 		return 0;
+
+	case UI_DRAWSCREEN:
+		return CL_ScreenDraw( VMA(1) );
+
+	case UI_SCREENKEY:
+		return CL_ScreenKey( VMA(1), args[2], args[3] );
 
 	case UI_VERIFY_CDKEY:
 		return CL_CDKeyValidate(VMA(1), VMA(2));

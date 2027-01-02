@@ -21,6 +21,8 @@ typedef enum {
 	PAL_RUNBK,
 	PAL_RUNCR,
 	PAL_RUNCRBK,
+	PAL_CLIMBUP,
+	PAL_CLIMBDOWN,
 	PAL_NUM_MOVETYPES,
 
 	PAL_JUMP = PAL_NUM_MOVETYPES,
@@ -42,7 +44,7 @@ typedef enum {
 
 // what the conditions are tested against
 typedef struct {
-	int			moveType;		// PAL_IDLE .. PAL_RUNCRBK
+	int			moveType;		// PAL_IDLE .. PAL_CLIMBDOWN
 	int			strafe;			// PAS_*
 	qboolean	ads;
 	const char	*weapon;		// weapon file name, "" for none
@@ -143,6 +145,7 @@ typedef struct {
 	float				speed;		// units a second
 	int					paceTime;
 	double				legsClock, torsoClock;	// msec of animation played
+	qboolean			climbing;	// on a ladder, where speed is the height's
 	// the crossfade from one animation to the next
 	int					stance;		// EF_CROUCHING and EF_PRONE
 	int					blendStance;	// at the last crossfade

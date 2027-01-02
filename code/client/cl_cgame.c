@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cl_cgame.c  -- client system interaction with client game
 
 #include "client.h"
+#include "cl_screen_router.h"
 #include "../qcommon/cm_xmodel.h"
 
 #include "../botlib/botlib.h"
@@ -666,6 +667,11 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return 0;
 	case CG_R_XANIMDELTA:
 		return re.XAnimDelta( args[1], VMA(2), VMA(3) );
+	case CG_GETHUDSTATE:
+		CL_HudState( VMA(1) );
+		return 0;
+	case CG_DRAWSCREEN:
+		return CL_ScreenDraw( VMA(1) );
 #endif
 	case CG_R_MODELBOUNDS:
 		re.ModelBounds( args[1], VMA(2), VMA(3) );
