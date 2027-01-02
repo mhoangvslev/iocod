@@ -28,6 +28,7 @@ The weapon name is derived from the classname by stripping the leading
 #include "../qcommon/bg_turret.h"
 #include "g_turret.h"
 #include "../qcommon/bg_spread_cod1.h"
+#include "g_spawnpoint.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
 #define WEAPON_RESPAWN_TIME   20
@@ -248,6 +249,7 @@ void SP_weapon_cod1( gentity_t *ent )
     ent->touch      = Touch_WeaponCod1;
     ent->use        = Use_WeaponCod1;
 
+    G_DropPlacedWeapon( ent->s.origin, ent->spawnflags, ent->s.number, MASK_SOLID );
     G_SetOrigin( ent, ent->s.origin );
     VectorCopy( ent->s.angles, ent->s.apos.trBase );
 
