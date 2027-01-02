@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/q_shared.h"
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
+#include "../qcommon/bg_hud_state.h"
 #include "cg_public.h"
 #include "../qcommon/xpose.h"
 
@@ -1546,6 +1547,10 @@ void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_
 void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
 		const float *weights );
 qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
+#ifdef STANDALONE
+void trap_GetHudState( hudState_t *state );
+qboolean trap_ShowScreen( const char *name );
+#endif
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 
 // cg_codscoreboard.c

@@ -206,6 +206,11 @@ qboolean CG_DrawCodScoreboard( void ) {
 	if ( !CG_CodScoreboardShowing() ) {
 		return qfalse;
 	}
+#ifdef STANDALONE
+	if ( trap_ShowScreen( "scoreboard" ) ) {
+		return qtrue;
+	}
+#endif
 	info = CG_ConfigString( CS_SERVERINFO );
 
 	CG_FillRect( SB_LEFT, SB_TOP_Y, SB_WIDTH, SB_HEIGHT, back );

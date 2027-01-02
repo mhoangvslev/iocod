@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "client.h"
+#include "cl_screen_router.h"
 
 #include "../botlib/botlib.h"
 
@@ -1163,6 +1164,13 @@ qboolean UI_GameCommand( void ) {
 	if ( !uivm ) {
 		return qfalse;
 	}
+
+#ifdef STANDALONE
+	/* a screen with an override never reaches the stock menus */
+	if ( CL_ScreenCommand( Cmd_Argv( 0 ), Cmd_Argv( 1 ) ) ) {
+		return qtrue;
+	}
+#endif
 
 	return VM_Call( uivm, UI_CONSOLE_COMMAND, cls.realtime );
 }
