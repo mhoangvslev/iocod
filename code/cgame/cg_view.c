@@ -337,6 +337,10 @@ static void CG_OffsetThirdPersonView( void ) {
 	float		forwardScale, sideScale;
 #endif
 
+#ifdef STANDALONE
+	// on a map gun the camera starts from the gun's tag_player, as in retail, not the eye
+	if ( !CG_TurretView() )
+#endif
 	cg.refdef.vieworg[2] += cg.predictedPlayerState.viewheight;
 
 #ifdef STANDALONE
