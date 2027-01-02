@@ -25,6 +25,8 @@ The weapon name is derived from the classname by stripping the leading
 #include "g_hitbox.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "g_weaponslot.h"
+#include "../qcommon/bg_turret.h"
+#include "g_turret.h"
 #include "../qcommon/bg_spread_cod1.h"
 
 /* Respawn time in seconds; 0 = do not respawn */
@@ -450,7 +452,7 @@ static void CalcMuzzlePointCod1( gentity_t *ent, vec3_t forward, vec3_t muzzle )
  *   spread = tan(spreadDeg * PI/180) * BULLET_RANGE
  *   end = muzzle + forward * RANGE + right * rnd * spread + up * rnd * spread
  */
-static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
+static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzzle,
                            vec3_t forward, vec3_t right, vec3_t up,
                            float spreadDeg, const weaponDef_t *wd, int mod )
 {
@@ -502,8 +504,19 @@ static void G_FireBullet( gentity_t *attacker, vec3_t muzzle,
     }
     if ( damage < 1 ) damage = 1;
 
-    G_Damage( traceEnt, attacker, attacker, forward, tr.endpos,
+    G_Damage( traceEnt, inflictor, attacker, forward, tr.endpos,
               damage, DAMAGE_NO_HITLOC, mod );
+}
+
+void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t muzzle,
+                         const vec3_t angles, int damage, const weaponDef_t *wd )
+{
+    weaponDef_t shot = *wd;
+    vec3_t      forward, right, up;
+
+    shot.damage = damage;
+    AngleVectors( angles, forward, right, up );
+    G_FireBullet( gunner, turret, muzzle, forward, right, up, 0.0f, &shot, MOD_RIFLE_BULLET );
 }
 
 /* The def of the weapon in hand, parsed once per change of weapon. */
@@ -678,7 +691,7 @@ static void G_FireWeapon( gentity_t *attacker )
     } else {
         /* Bullet (default): hitscan with hit location */
         wd.damage = damage;
-        G_FireBullet( attacker, muzzle, forward, right, up, spread, &wd, bulletMod );
+        G_FireBullet( attacker, attacker, muzzle, forward, right, up, spread, &wd, bulletMod );
     }
 }
 
@@ -754,6 +767,11 @@ void G_WeaponThink( gentity_t *ent, int msec )
     qboolean     deploys, deployed, ready;
     int          events, melee, oldReload, *clip, *reserve;
 
+    /* on a map's machine gun the weapon in hand waits, as it is */
+    if ( BG_TurretEntity( &client->ps ) ) {
+        client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
+        return;
+    }
     if ( !G_CurrentWeaponDef( client, &wd ) ) {
         client->weaponTime = 0;
         memset( &client->reload, 0, sizeof( client->reload ) );

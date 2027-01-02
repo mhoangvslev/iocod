@@ -211,6 +211,7 @@ void SP_script_vehicle( gentity_t *ent ) {
 
 #ifdef STANDALONE
 void SP_cod_trigger_use( gentity_t *ent );
+void SP_turret( gentity_t *ent );
 void SP_cod_trigger_damage( gentity_t *ent );
 #endif
 
@@ -314,13 +315,21 @@ spawn_t	spawns[] = {
 	{"trigger_use", SP_func_button},
 #endif
 	{"trigger_lookat", SP_info_notnull},	// kept: scripts getent() it
+#ifdef STANDALONE
+	{"misc_mg42", SP_turret},
+#else
 	{"misc_mg42", SP_misc_model},
+#endif
 
 	{"info_grenade_hint", SP_info_null},
 	{"func_cullgroup", SP_info_null},
 	{"info_notnull_big", SP_info_notnull},
 	{"corona", SP_info_null},
+#ifdef STANDALONE
+	{"misc_turret", SP_turret},
+#else
 	{"misc_turret", SP_misc_model},
+#endif
 	{"func_door_rotating", SP_func_door},
 	{"props_skyportal", SP_info_null},
 	{"info_vehicle_node", SP_path_corner},
@@ -684,6 +693,7 @@ qboolean G_ParseSpawnVars( void ) {
 		if ( level.numSpawnVars == MAX_SPAWN_VARS ) {
 			G_Error( "G_ParseSpawnVars: MAX_SPAWN_VARS" );
 		}
+		BG_FixSpawnValue( keyname, com_token );
 		level.spawnVars[ level.numSpawnVars ][0] = G_AddSpawnVarToken( keyname );
 		level.spawnVars[ level.numSpawnVars ][1] = G_AddSpawnVarToken( com_token );
 		level.numSpawnVars++;

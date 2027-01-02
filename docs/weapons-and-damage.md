@@ -49,7 +49,7 @@ Not done:
 - The yaw is centred on the view at deploy time, also when already prone (stock uses the body's direction), and pitch on level.
 - Walking speed and no melee while picking the gun up.
 - Bots do not know to deploy, and other players are not shown doing it.
-- Map machine guns (`misc_mg42`) are a separate system.
+- Map machine guns (`misc_mg42`) are a separate system: [map-guns.md](map-guns.md).
 
 ## Sway
 `bg_gunsway_cod1.c`, read from the code of the stock UO game (not measured in the running game). It turns the gun against the view, never the camera or the user command.

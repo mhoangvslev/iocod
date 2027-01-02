@@ -108,7 +108,8 @@ target_include_directories(test_fxsim PRIVATE ${SOURCE_DIR}/cgame)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
-set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c)
+set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c)
 iocod_test(stairs ${PMOVE_SOURCES})
 target_compile_definitions(test_stairs PRIVATE QAGAME)
 

@@ -22,6 +22,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_turret.h"
+#include "g_turret.h"
+#endif
 #include "g_scr.h"
 #include "g_respawn.h"
 #include "bg_playeranim.h"
@@ -1068,6 +1073,12 @@ void ClientThink_real( gentity_t *ent ) {
 	 * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
 	 * Uses proximity box (128 units) + view angle check (dot >= 0.76),
 	 * NOT a line-of-sight raycast. */
+	// the use key also gets a gunner off their machine gun
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && BG_TurretEntity( &client->ps ) ) {
+		G_TurretDismount( ent );
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
 	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
 	     client->ps.pm_type == PM_NORMAL ) {
 		vec3_t		forward, eyeOrg;
@@ -1091,6 +1102,13 @@ void ClientThink_real( gentity_t *ent ) {
 			if ( check->touch == Touch_Multi ) continue;
 
 			VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
+			// a machine gun is aimed at by its receiver, and from behind
+			if ( BG_IsTurret( &check->s ) ) {
+				vec3_t	aimPoint;
+
+				if ( !G_TurretCanUse( check, ent, aimPoint ) ) continue;
+				VectorSubtract( aimPoint, eyeOrg, delta );
+			}
 			dist = VectorLength( delta );
 			if ( dist > 128.0f || dist < 1.0f ) continue;
 
