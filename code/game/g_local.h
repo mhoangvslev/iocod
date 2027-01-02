@@ -356,6 +356,7 @@ struct gclient_s {
 		char	name[64];		// weapon def name (empty = slot unused)
 		int		clipAmmo;
 		int		reserveAmmo;
+		bolt_t	bolt;			// a bolt action's case still in
 	} weaponSlots[COD1_WEAPON_SLOT_NUM];
 	int		currentWeaponSlot;	// index into weaponSlots, -1 = none
 	char	spawnWeapon[64];	// weapon to auto-switch on spawn

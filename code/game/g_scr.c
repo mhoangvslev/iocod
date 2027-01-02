@@ -2206,6 +2206,7 @@ static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *w
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
     ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
     ent->client->weaponSlots[slotIdx].reserveAmmo = BG_WeaponReserve( wd, wd->startAmmo );
+    memset( &ent->client->weaponSlots[slotIdx].bolt, 0, sizeof( bolt_t ) );
 
     return slotIdx;
 }
@@ -2331,6 +2332,7 @@ static int GScr_Meth_GiveStartAmmo( gsc_Context *ctx )
         ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
         ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
+    memset( &ent->client->weaponSlots[slot].bolt, 0, sizeof( bolt_t ) );
     return 0;
 }
 
