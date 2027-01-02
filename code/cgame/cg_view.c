@@ -962,6 +962,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		CG_AddParticles ();
 		CG_AddLocalEntities();
 #ifdef STANDALONE
+		CG_AddFlyingTracers();
+#endif
+#ifdef STANDALONE
 		CG_AddFx();
 #endif
 	}

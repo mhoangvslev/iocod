@@ -1157,6 +1157,13 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		}
 		break;
 
+#ifdef STANDALONE
+	case EV_BULLET:
+		DEBUGNAME("EV_BULLET");
+		CG_BulletTracer( es->origin2, es->pos.trBase, es->otherEntityNum, es->eventParm );
+		break;
+#endif
+
 	case EV_BULLET_HIT_WALL:
 		DEBUGNAME("EV_BULLET_HIT_WALL");
 		ByteToDir( es->eventParm, dir );

@@ -393,6 +393,10 @@ typedef enum {
 
 #define	EVENT_VALID_MSEC	300
 
+// eventParm of EV_BULLET
+#define	BULLET_HEAVY		1		// a machine gun's
+#define	BULLET_FLESH		2		// hit a player
+
 typedef enum {
 	EV_NONE,
 
@@ -462,7 +466,7 @@ typedef enum {
 	EV_MISSILE_MISS_METAL,
 	EV_RAILTRAIL,
 	EV_SHOTGUN,
-	EV_BULLET,				// otherEntity is the shooter
+	EV_BULLET,				// otherEntity is the shooter; origin2 the muzzle (standalone)
 
 	EV_PAIN,
 	EV_DEATH1,

@@ -570,6 +570,30 @@ static void CalcMuzzlePointCod1( gentity_t *ent, vec3_t forward, vec3_t muzzle )
 }
 
 /*
+ * For the clients' tracers and whiz-by. Sent to everyone: a bullet passes
+ * players who can see neither end of it.
+ */
+static void G_BulletEvent( const gentity_t *attacker, const vec3_t muzzle, const vec3_t end,
+                           const char *weaponClass, qboolean flesh )
+{
+    vec3_t    at;
+    gentity_t *event;
+
+    VectorCopy( end, at );
+    event = G_TempEntity( at, EV_BULLET );
+    VectorCopy( muzzle, event->s.origin2 );
+    event->s.otherEntityNum = attacker->s.number;
+    if ( !Q_stricmp( weaponClass, "mg" ) || !Q_stricmp( weaponClass, "lmg" ) ||
+         !Q_stricmp( weaponClass, "hmg" ) || !Q_stricmp( weaponClass, "turret" ) ) {
+        event->s.eventParm = BULLET_HEAVY;
+    }
+    if ( flesh ) {
+        event->s.eventParm |= BULLET_FLESH;
+    }
+    event->r.svFlags |= SVF_BROADCAST;
+}
+
+/*
  * G_FireBullet -- trace a single hitscan bullet with spread.
  *
  * Reference: GAME_MP_.c Bullet_Fire_Extended
@@ -613,6 +637,7 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
     /* 7 is flesh */
     G_FxBulletImpact( wd->weaponClass, tr.endpos, tr.plane.normal,
         traceEnt->client ? 7 << 20 : tr.surfaceFlags );
+    G_BulletEvent( attacker, muzzle, tr.endpos, wd->weaponClass, traceEnt->client != NULL );
 #endif
     if ( !traceEnt->takedamage ) return;
 
