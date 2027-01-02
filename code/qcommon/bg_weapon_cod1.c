@@ -525,6 +525,26 @@ qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int mel
 	return def->altWeapon[0] && weaponTime <= 0 && meleeTime <= 0;
 }
 
+// the weapon a map entity's class names; stock maps leave off the "_mp"
+void BG_PlacedWeaponName( const char *classname, char *out, int size ) {
+	weaponDef_t	def;
+	char		full[64];
+
+	if ( !Q_stricmpn( classname, "mpweapon_", 9 ) ) {
+		classname += 9;
+	} else if ( !Q_stricmpn( classname, "weapon_", 7 ) ) {
+		classname += 7;
+	}
+	Q_strncpyz( out, classname, size );
+	if ( BG_ParseWeaponDef( classname, &def ) ) {
+		return;
+	}
+	Com_sprintf( full, sizeof( full ), "%s_mp", classname );
+	if ( BG_ParseWeaponDef( full, &def ) ) {
+		Q_strncpyz( out, full, size );
+	}
+}
+
 int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {
 	return def->clipOnly ? 0 : ammo;
 }

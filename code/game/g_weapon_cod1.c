@@ -33,9 +33,10 @@ The weapon name is derived from the classname by stripping the leading
 /* Weapon name is re-derived from classname each time (classname pointer persists) */
 static const char *WeaponNameFromClass( const char *classname )
 {
-    if ( !Q_stricmpn( classname, "mpweapon_", 9 ) ) return classname + 9;
-    if ( !Q_stricmpn( classname, "weapon_",   7 ) ) return classname + 7;
-    return classname;
+    static char name[64];
+
+    BG_PlacedWeaponName( classname, name, sizeof( name ) );
+    return name;
 }
 
 /*
