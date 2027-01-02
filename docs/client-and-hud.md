@@ -18,7 +18,7 @@ Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mou
 
 Scripts set `self.headicon` (a shader from `precacheHeadIcon`) and `self.headiconteam` (`allies`, `axis` or `none`). The server keeps the precached names in configstrings (`CS_HEADICONS`, up to 31) and packs the player's icon and team into `entityState_t.generic1` (`bg_headicon.h`), which the CoD gametypes do not otherwise use. The client floats the icon over the player; a team's icon is shown to that team and to spectators.
 
-The size and height of the icon are iocod's, not compared with retail.
+As retail, the icon is a sprite of radius 6.66 drawn 18 units above the player's `Bip01 Head` bone, so it follows crouching and lying down; without that bone it is 72 above the feet (from the retail cgame's code, not yet compared side by side). Not done: retail stacks the talk, voice chat and connection icons 16 units above a head icon, and iocod does not draw those.
 
 ## Quick chat
 

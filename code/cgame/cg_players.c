@@ -1958,6 +1958,9 @@ static void CG_PlayerFloatSprite( centity_t *cent, qhandle_t shader ) {
 static void CG_HeadIcon( centity_t *cent ) {
 	const char	*name;
 	int			icon;
+	refEntity_t	ent;
+	vec3_t		angles, axis[3], head;
+	qboolean	hasHead;
 
 	if ( cent->currentState.eFlags & EF_DEAD ) {
 		return;
@@ -1967,9 +1970,22 @@ static void CG_HeadIcon( centity_t *cent ) {
 		return;
 	}
 	name = CG_ConfigString( CS_HEADICONS + icon );
-	if ( name[0] ) {
-		CG_PlayerFloatSprite( cent, trap_R_RegisterShader( name ) );
+	if ( !name[0] ) {
+		return;
 	}
+	memset( &ent, 0, sizeof( ent ) );
+	VectorClear( angles );
+	hasHead = CG_CharacterHead( cent, head, &angles[YAW] );
+	AnglesToAxis( angles, axis );
+	BG_HeadIconOrigin( cent->lerpOrigin, axis, hasHead ? head : NULL, ent.origin );
+	ent.reType = RT_SPRITE;
+	ent.customShader = trap_R_RegisterShader( name );
+	ent.radius = HEADICON_RADIUS;
+	if ( cent->currentState.number == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) {
+		ent.renderfx = RF_THIRD_PERSON;		// only show in mirrors
+	}
+	memset( ent.shaderRGBA, 255, sizeof( ent.shaderRGBA ) );
+	trap_R_AddRefEntityToScene( &ent );
 }
 #endif
 

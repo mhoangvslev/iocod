@@ -8,6 +8,12 @@
 #include "../qcommon/q_shared.h"
 // include bg_public.h first: it has no include guard
 
+// as retail: the sprite's radius, its height over the head bone, and over the
+// player's origin (the feet) when the model has no such bone
+#define	HEADICON_RADIUS		6.66f
+#define	HEADICON_OVER_HEAD	18
+#define	HEADICON_OVER_FEET	72
+
 static ID_INLINE int BG_PackHeadIcon( int icon, const char *team ) {
 	int	who = 0;
 
@@ -30,6 +36,22 @@ static ID_INLINE int BG_VisibleHeadIcon( int packed, int viewerTeam ) {
 		return 0;
 	}
 	return packed & ( MAX_HEADICONS - 1 );
+}
+
+// head is the head bone's position within the posed model, or NULL
+static ID_INLINE void BG_HeadIconOrigin( const vec3_t origin, vec3_t axis[3],
+		const float *head, vec3_t out ) {
+	int	i;
+
+	VectorCopy( origin, out );
+	if ( !head ) {
+		out[2] += HEADICON_OVER_FEET;
+		return;
+	}
+	for ( i = 0; i < 3; i++ ) {
+		VectorMA( out, head[i], axis[i], out );
+	}
+	out[2] += HEADICON_OVER_HEAD;
 }
 
 #endif
