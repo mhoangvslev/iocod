@@ -21,6 +21,7 @@ The weapon name is derived from the classname by stripping the leading
 
 #include "g_local.h"
 #include "g_fx.h"
+#include "g_turret_impact.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
 #include "g_penetrate.h"
@@ -679,8 +680,11 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
         traceEnt = &g_entities[ tr.entityNum ];
 #ifdef STANDALONE
         /* 7 is flesh */
-        G_FxBulletImpact( wd->weaponClass, tr.endpos, tr.plane.normal,
-            traceEnt->client ? 7 << 20 : tr.surfaceFlags );
+        // a map gun's marks on the world and its tracers come from G_TurretImpact's line
+        if ( inflictor == attacker || traceEnt->client ) {
+            G_FxBulletImpact( wd->weaponClass, tr.endpos, tr.plane.normal,
+                traceEnt->client ? 7 << 20 : tr.surfaceFlags );
+        }
 #endif
         /* range falloff counts from the gun, however much is in the way */
         shot.damage = path.damage;
@@ -721,7 +725,7 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
             passed[ numPassed++ ] = traceEnt;
         }
 #ifdef STANDALONE
-        if ( through && path.walls > walls ) {
+        if ( through && path.walls > walls && inflictor == attacker ) {
             G_BulletExitImpact( wd->weaponClass, entry, path.start );
         }
 #endif
@@ -731,21 +735,25 @@ static void G_FireBullet( gentity_t *attacker, gentity_t *inflictor, vec3_t muzz
         trap_LinkEntity( passed[ --numPassed ] );
     }
 #ifdef STANDALONE
-    if ( hit ) {
+    if ( hit && inflictor == attacker ) {
         G_BulletEvent( attacker, muzzle, last, wd->weaponClass, flesh );
     }
 #endif
 }
 
 void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t muzzle,
-                         const vec3_t angles, int damage, const weaponDef_t *wd )
+                         const vec3_t flash, const vec3_t angles, int damage,
+                         const weaponDef_t *wd )
 {
     weaponDef_t shot = *wd;
-    vec3_t      forward, right, up;
+    vec3_t      forward, right, up, end;
+    qboolean    flesh;
 
     shot.damage = damage;
     AngleVectors( angles, forward, right, up );
     G_FireBullet( gunner, turret, muzzle, forward, right, up, 0.0f, &shot, MOD_RIFLE_BULLET );
+    flesh = G_TurretImpact( gunner, shot.weaponClass, flash, angles, end );
+    G_BulletEvent( gunner, flash, end, shot.weaponClass, flesh );
 }
 
 /* The def of the weapon in hand, parsed once per change of weapon. */
