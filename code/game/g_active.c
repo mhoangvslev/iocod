@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
+#include "g_vehicle_gun.h"
 #include "g_turret.h"
 #endif
 #include "g_scr.h"
@@ -1073,10 +1074,25 @@ void ClientThink_real( gentity_t *ent ) {
 	 * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
 	 * Uses proximity box (128 units) + view angle check (dot >= 0.76),
 	 * NOT a line-of-sight raycast. */
+	// off the Flak 88
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && G_VehicleGunDismount( ent ) ) {
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
 	// the use key also gets a gunner off their machine gun
 	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && BG_TurretEntity( &client->ps ) ) {
 		G_TurretDismount( ent );
 		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
+	     client->ps.pm_type == PM_NORMAL ) {
+		gentity_t	*gun = G_VehicleGunAimedAt( ent );
+
+		if ( gun ) {
+			G_VehicleGunMount( gun, ent );
+			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+		}
 	}
 
 	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
