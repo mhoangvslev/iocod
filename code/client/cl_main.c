@@ -3793,6 +3793,11 @@ void CL_Init( void ) {
 
 	Cvar_Set( "cl_running", "1" );
 
+#ifdef STANDALONE
+	// the configs have run by now
+	CL_BindSprintIfMissing();
+#endif
+
 	CL_GenerateQKey();
 	Cvar_Get( "cl_guid", "", CVAR_USERINFO | CVAR_ROM );
 	CL_UpdateGUID( NULL, 0 );

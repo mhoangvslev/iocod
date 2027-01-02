@@ -20,6 +20,8 @@ Most of it is standalone only. Tuning constants, player sizes and ladders are no
 
 Hold `+sprint` (`BUTTON_SPRINT`, `PM_Sprint`). `PMF_SPRINTING` in `pm_flags` says a player is sprinting, which the weapon code can read.
 
+Sprint is a United Offensive feature that works with Call of Duty data too. Call of Duty's configs never bind it (Shift is melee), so the client binds Alt, United Offensive's key, when nothing is bound to `+sprint` and Alt is free (`cl_sprintbind.c`, `tests/test_sprint_bind.c`). The stance figure, fatigue overlay and sprint sounds are in United Offensive's files only, so with Call of Duty data alone the standing figure stays up while sprinting, sprint steps use the running footsteps, and there is no gear rattle or heavy breathing. When a `uo` folder sits beside Call of Duty's, a client playing Call of Duty reads United Offensive's packs beneath its own (`fs_underlay.c`), and takes only the HUD images and `gmi_hud.shader`, sound files, and the sprint step, gear rattle and breathing aliases. Call of Duty's own files always win, and these packs are left out of the pak lists exchanged with servers. A dedicated server and a game with `fs_game` set do not do this.
+
 Retail UO, from `uo_game_mp_x86.dll` and from runs of the stock game on a flat test map (position sampled every 0.22 s). It has no sprint cvars; the values are constants.
 
 | | Retail | Seen in a run |

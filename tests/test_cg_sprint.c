@@ -18,6 +18,19 @@ static void TheFiguresAreTheStockShaders(void) {
 	CHECK(!strcmp(CG_StanceShader(CG_STANCE_PRONE, qtrue), "hudFatigueProne"));
 }
 
+// Call of Duty alone has no sprint figure: the standing one stays up
+static void AMissingFigureFallsBackToStanding(void) {
+	int figures[CG_NUM_STANCES] = { 11, 12, 13, 0 };
+
+	CG_StanceFallback(figures);
+	CHECK(figures[CG_STANCE_SPRINT] == 11);
+	CHECK(figures[CG_STANCE_CROUCH] == 12);
+
+	figures[CG_STANCE_SPRINT] = 14;
+	CG_StanceFallback(figures);
+	CHECK(figures[CG_STANCE_SPRINT] == 14);
+}
+
 static void TheGaugeDrainsFromTheTop(void) {
 	float y = 400, h = 40, t1 = -1;
 
@@ -59,6 +72,7 @@ static void OnlyASprintWinds(void) {
 int main(void) {
 	TheStanceShowsTheSprint();
 	TheFiguresAreTheStockShaders();
+	AMissingFigureFallsBackToStanding();
 	TheGaugeDrainsFromTheTop();
 	BreathingStartsBelowHalfAndLastsUntilRested();
 	OnlyASprintWinds();

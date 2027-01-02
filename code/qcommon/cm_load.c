@@ -546,8 +546,7 @@ from lumps 24/25/26.
 - BEZIER patches are converted to standard Q3 cPatch_t + CM_GeneratePatchCollide
 - TERRAIN patches are loaded (data is parsed) but triangle-mesh collision requires
   a separate generator (added in cm_patch.c). Leaf surfaces now point to these patches.
-- The header names a material, which gives the surface flags. Contents are forced
-  to CONTENTS_SOLID.
+- The header names a material, which gives the surface flags and the contents.
 =================
 */
 void CMod_LoadCollisionPatches( lump_t *headers_l, lump_t *rows_l, lump_t *indices_l ) {
@@ -612,8 +611,7 @@ void CMod_LoadCollisionPatches( lump_t *headers_l, lump_t *rows_l, lump_t *indic
 		cPatch_t *patch = Hunk_Alloc( sizeof( *patch ), h_high );
 		*out = patch;
 
-		// solid whatever the material says: its content flags are not applied yet
-		patch->contents    = CONTENTS_SOLID;
+		patch->contents    = CM_Cod1PatchContents( flags, cm.shaders, cm.numShaders );
 		patch->surfaceFlags = CM_Cod1PatchSurfaceFlags( flags, cm.shaders, cm.numShaders );
 
 		if ( !isTerrain ) {

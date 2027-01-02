@@ -162,6 +162,14 @@ static void SA_Range( float *min, float *max ) {
 	}
 }
 
+// set while reading the files beneath Call of Duty: only what it lacks is kept
+static qboolean saUpgradesOnly;
+
+static qboolean SA_IsUpgrade( const char *name ) {
+	return !Q_stricmpn( name, "step_sprint_", 12 ) || !Q_stricmp( name, "gear_rattle_sprint" )
+		|| !Q_stricmp( name, "fatigue_breath" );
+}
+
 static void SA_AddRow( const char *fileName, const saColumn_t *columns, int numColumns,
 		char **fields, int numFields, const char *map, const char *game ) {
 	soundAlias_t	a;
@@ -233,7 +241,7 @@ static void SA_AddRow( const char *fileName, const saColumn_t *columns, int numC
 		}
 	}
 
-	if ( !a.name[0] || !a.file[0] ) {
+	if ( !a.name[0] || !a.file[0] || ( saUpgradesOnly && !SA_IsUpgrade( a.name ) ) ) {
 		return;
 	}
 	if ( !SA_LoadspecMatches( loadspec, map, game ) ) {
@@ -379,6 +387,10 @@ const soundAlias_t *SA_Pick( const char *name, float distance, float (*roll)( vo
 	int				count, i, inRange = 0, newest = 0;
 
 	rows = SA_FindRows( name, &count );
+	// only United Offensive has sprint steps
+	if ( !count && !Q_stricmpn( name, "step_sprint_", 12 ) ) {
+		rows = SA_FindRows( va( "step_run_%s", name + 12 ), &count );
+	}
 	for ( i = 0; i < count; i++ ) {
 		if ( SA_InRange( &rows[i], distance ) ) {
 			inRange++;
@@ -414,6 +426,25 @@ static void SA_LoadFile( const char *name, const char *map, const char *game, co
 	}
 	SA_AddFile( name, text, map, game );
 	files->release( text );
+}
+
+// United Offensive's sprint sounds, which Call of Duty has no rows for. Without
+// that game's files there is nothing to read
+static void SA_LoadUpgrades( const char *map, const saFiles_t *files ) {
+	static const char	*names[] = { "generic_mp_sound.csv", "surface_gmi_sound.csv",
+		"gmi_sound.csv" };
+	char				*text;
+	int					i;
+
+	saUpgradesOnly = qtrue;
+	for ( i = 0; i < ARRAY_LEN( names ); i++ ) {
+		text = files->read( va( "soundaliases/%s", names[i] ) );
+		if ( text ) {
+			SA_AddFile( names[i], text, map, "uo" );
+			files->release( text );
+		}
+	}
+	saUpgradesOnly = qfalse;
 }
 
 // soundloadspecs/mp/<map>.csv names the alias files a map uses, one a line
@@ -452,6 +483,7 @@ void SA_LoadMap( const char *map, const char *game, const saFiles_t *files ) {
 		}
 		files->freeList( names );
 	}
+	SA_LoadUpgrades( map, files );
 	SA_Finish();
 }
 

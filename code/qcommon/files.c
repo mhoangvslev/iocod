@@ -31,6 +31,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "q_shared.h"
 #include "fs_gamedir.h"
+#include "fs_underlay.h"
 #include "qcommon.h"
 #include "unzip.h"
 
@@ -227,6 +228,7 @@ typedef struct {
 	int				pure_checksum;				// checksum for pure
 	int				numfiles;					// number of files in pk3
 	int				referenced;					// referenced file flags
+	qboolean		underlay;					// United Offensive's, beneath Call of Duty
 	int				hashSize;					// hash table size (power of 2)
 	fileInPack_t*	*hashTable;					// hash table
 	fileInPack_t*	buildBuffer;				// buffer with the filenames etc.
@@ -341,6 +343,10 @@ FS_PakIsPure
 =================
 */
 qboolean FS_PakIsPure( pack_t *pack ) {
+	// ours alone: no server lists these, and they hold nothing its rules read
+	if ( pack->underlay ) {
+		return qtrue;
+	}
 	int i;
 
 	if ( fs_numServerPaks ) {
@@ -1188,7 +1194,8 @@ long FS_FOpenFileReadDir(const char *filename, searchpath_t *search, fileHandle_
 		if(search->pack->hashTable[hash])
 		{
 			// disregard if it doesn't match one of the allowed pure pak files
-			if(!unpure && !FS_PakIsPure(search->pack))
+			if((!unpure && !FS_PakIsPure(search->pack))
+					|| (search->pack->underlay && !FS_UnderlayServes(filename, qfalse)))
 			{
 				*file = 0;
 				return -1;
@@ -1744,7 +1751,8 @@ int	FS_FileIsInPAK(const char *filename, int *pChecksum ) {
 		// is the element a pak file?
 		if ( search->pack && search->pack->hashTable[hash] ) {
 			// disregard if it doesn't match one of the allowed pure pak files
-			if ( !FS_PakIsPure(search->pack) ) {
+			if ( !FS_PakIsPure(search->pack)
+					|| ( search->pack->underlay && !FS_UnderlayServes( filename, qfalse ) ) ) {
 				continue;
 			}
 
@@ -2244,6 +2252,10 @@ char **FS_ListFilteredFiles( const char *path, const char *extension,
 
 				// check for directory match
 				name = buildBuffer[i].name;
+
+				if ( pak->underlay && !FS_UnderlayServes( name, qtrue ) ) {
+					continue;
+				}
 
 				if (stripPath) {
 					pathSkip = pathLength;
@@ -3043,6 +3055,32 @@ static void FS_AddGameDirectories(const char *dir)
 	}
 }
 
+#if defined( STANDALONE ) && !defined( DEDICATED )
+/*
+================
+FS_AddUnderlay
+
+United Offensive's packs, added first so that every other file wins over them.
+Its loose folders, with their configs, stay out
+================
+*/
+static void FS_AddUnderlay( void ) {
+	searchpath_t	**link = &fs_searchpaths, *search;
+
+	FS_AddGameDirectories( FS_UNDERLAY_GAME );
+	while ( ( search = *link ) != NULL ) {
+		if ( search->pack ) {
+			search->pack->underlay = qtrue;
+			link = &search->next;
+		} else {
+			*link = search->next;
+			Z_Free( search->dir );
+			Z_Free( search );
+		}
+	}
+}
+#endif
+
 /*
 ================
 FS_idPak
@@ -3428,6 +3466,13 @@ static void FS_Startup( const char *gameName )
 	FS_CreatePath(fs_homedatapath->string);
 	FS_CreatePath(fs_homestatepath->string);
 
+#if defined( STANDALONE ) && !defined( DEDICATED )
+	// com_dedicated does not exist yet: only the command line can have set this
+	if ( !Cvar_VariableIntegerValue( "dedicated" )
+			&& FS_UnderlayWanted( gameName, fs_basegame->string, fs_gamedirvar->string ) ) {
+		FS_AddUnderlay();
+	}
+#endif
 	FS_AddGameDirectories(gameName);
 
 	// check for additional base game so mods can be based upon other mods
@@ -3805,7 +3850,7 @@ const char *FS_LoadedPakChecksums( void ) {
 
 	for ( search = fs_searchpaths ; search ; search = search->next ) {
 		// is the element a pak file? 
-		if ( !search->pack ) {
+		if ( !search->pack || search->pack->underlay ) {
 			continue;
 		}
 
@@ -3831,7 +3876,7 @@ const char *FS_LoadedPakNames( void ) {
 
 	for ( search = fs_searchpaths ; search ; search = search->next ) {
 		// is the element a pak file?
-		if ( !search->pack ) {
+		if ( !search->pack || search->pack->underlay ) {
 			continue;
 		}
 
@@ -3861,7 +3906,7 @@ const char *FS_LoadedPakPureChecksums( void ) {
 
 	for ( search = fs_searchpaths ; search ; search = search->next ) {
 		// is the element a pak file? 
-		if ( !search->pack ) {
+		if ( !search->pack || search->pack->underlay ) {
 			continue;
 		}
 
@@ -3888,7 +3933,7 @@ const char *FS_ReferencedPakChecksums( void ) {
 
 	for ( search = fs_searchpaths ; search ; search = search->next ) {
 		// is the element a pak file?
-		if ( search->pack ) {
+		if ( search->pack && !search->pack->underlay ) {
 			if (search->pack->referenced || Q_stricmpn(search->pack->pakGamename, com_basegame->string, strlen(com_basegame->string))) {
 				Q_strcat( info, sizeof( info ), va("%i ", search->pack->checksum ) );
 			}
@@ -3928,7 +3973,7 @@ const char *FS_ReferencedPakPureChecksums( void ) {
 		}
 		for ( search = fs_searchpaths ; search ; search = search->next ) {
 			// is the element a pak file and has it been referenced based on flag?
-			if ( search->pack && (search->pack->referenced & nFlags)) {
+			if ( search->pack && !search->pack->underlay && (search->pack->referenced & nFlags)) {
 				Q_strcat( info, sizeof( info ), va("%i ", search->pack->pure_checksum ) );
 				if (nFlags & (FS_CGAME_REF | FS_UI_REF)) {
 					break;
@@ -3963,7 +4008,7 @@ const char *FS_ReferencedPakNames( void ) {
 	// and referenced one's from baseq3
 	for ( search = fs_searchpaths ; search ; search = search->next ) {
 		// is the element a pak file?
-		if ( search->pack ) {
+		if ( search->pack && !search->pack->underlay ) {
 			if (search->pack->referenced || Q_stricmpn(search->pack->pakGamename, com_basegame->string, strlen(com_basegame->string))) {
 				if (*info) {
 					Q_strcat(info, sizeof( info ), " " );

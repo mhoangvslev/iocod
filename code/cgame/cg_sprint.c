@@ -22,6 +22,12 @@ const char *CG_StanceShader( cgStance_t stance, qboolean fatigue ) {
 	return va( "hud%s%s", fatigue ? "Fatigue" : "Stance", names[stance] );
 }
 
+void CG_StanceFallback( int figures[CG_NUM_STANCES] ) {
+	if ( !figures[CG_STANCE_SPRINT] ) {
+		figures[CG_STANCE_SPRINT] = figures[CG_STANCE_STAND];
+	}
+}
+
 void CG_FatigueGauge( float sprintFatigue, float *y, float *h, float *t1 ) {
 	float left = 1.0f - Com_Clamp( 0.0f, 1.0f, sprintFatigue );
 
