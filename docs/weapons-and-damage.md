@@ -192,7 +192,6 @@ Not in the stock game. With `g_wallPenetration 1`, a bullet leaves the far side 
 ## Gaps
 - Hits that are not bullets (melee, and blasts) still guess the location from impact height, for a standing player.
 - Explosions appear to be scaled by a hit location taken from the blast height.
-- `give <weapon>` fills no server slot.
 - `g_weapon.c` holds a second fire path that appears unused.
 
 ## UO needs
@@ -219,7 +218,7 @@ Taking ammunition says "Picked up ammo for the …" ("Picked up … ammo" for gr
 ## Health packs
 Every stock UO gametype script drops an `item_health` where a player dies (`scr_drophealth`, on by default) and keeps the last 16. A pack heals 25% of full health (small 10, large 50; a `count` key overrides), is taken by walking over it or by the use key, only by somebody hurt, says "Picked up 25 health." even when less was needed, and plays `health_pickup_medium`. The use prompt shows only to somebody who could take it. A taken pack is hidden until the script deletes it. Read from the stock scripts and game code, not run. Not done: the pack settling tilted to a slope, and no-drop volumes.
 
-Frag grenades of every side share one limit, as do smoke and flash grenades (`sharedAmmoCapName` and `sharedAmmoCap` in the weapon file). It applies to pickups, `giveWeapon`, `giveStartAmmo` and `giveMaxAmmo`; the scripts' `setWeaponSlotAmmo` and `setWeaponSlotClipAmmo` ignore it, which is how stock hands out spawn grenades. Read from the stock game module.
+Frag grenades of every side share one limit, as do smoke and flash grenades (`sharedAmmoCapName` and `sharedAmmoCap` in the weapon file). It applies to pickups, `giveWeapon`, `giveStartAmmo` and `giveMaxAmmo`; the scripts' `setWeaponSlotAmmo` and `setWeaponSlotClipAmmo` ignore it, which is how stock hands out spawn grenades. Read from the stock game module. The `give <weapon>` console command (cheats on) goes the same way, into the slot the weapon file names and into the hand.
 
 A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
 

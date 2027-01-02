@@ -344,12 +344,14 @@ void Cmd_Give_f( gentity_t *ent )
 			return;
 	}
 
-	// CoD1: give <weaponname> sends weapon pickup to client
+	// a weapon goes into its slot and into the hand
 	if ( !give_all ) {
-		trap_SendServerCommand( ent->s.number,
-			va( "weapon %s 30 90", name ) );
-		trap_SendServerCommand( ent->s.number,
-			va( "print \"Gave weapon: %s\n\"", name ) );
+		qboolean	given = G_Scr_GiveWeaponInHand( ent, name ) ||
+			G_Scr_GiveWeaponInHand( ent, va( "%s_mp", name ) );
+
+		trap_SendServerCommand( ent->s.number, va( given ?
+			"print \"Gave weapon: %s\n\"" : "print \"give: no weapon or no free slot for %s\n\"",
+			name ) );
 	}
 }
 
