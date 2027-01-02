@@ -2135,8 +2135,7 @@ static int G_FindWeaponSlot( gclient_t *cl, const char *weapName )
 {
     int i;
     for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
-        if ( cl->weaponSlots[i].name[0] &&
-             !Q_stricmp( cl->weaponSlots[i].name, weapName ) )
+        if ( G_SlotHoldsWeapon( cl->weaponSlots[i].name, weapName ) )
             return i;
     }
     return -1;

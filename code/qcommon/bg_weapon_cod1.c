@@ -169,6 +169,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
         }
     }
     else if ( !Q_stricmp( key, "radiantName"         ) ) WFSTR( radiantName        );
+    else if ( !Q_stricmp( key, "altWeapon"           ) ) WFSTR( altWeapon          );
+    else if ( !Q_stricmp( key, "altSwitchSound"      ) ) WFSTR( altSwitchSound     );
     else if ( !Q_stricmp( key, "modeName"            ) ) WFSTR( modeName           );
 
     /* Models */
@@ -524,6 +526,15 @@ qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
 
 int BG_WeaponSwitchMsec( const weaponDef_t *old, const weaponDef_t *def ) {
 	return ( old ? BG_Msec( old->dropTime ) : 0 ) + BG_Msec( def->raiseTime );
+}
+
+// as the stock game: the old mode's switch time, then the new one's
+int BG_WeaponAltMsec( const weaponDef_t *old, const weaponDef_t *def ) {
+	return BG_Msec( old->altDropTime ) + BG_Msec( def->altRaiseTime );
+}
+
+qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int meleeTime ) {
+	return def->altWeapon[0] && weaponTime <= 0 && meleeTime <= 0;
 }
 
 int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {

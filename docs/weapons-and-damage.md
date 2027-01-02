@@ -59,6 +59,13 @@ Not done:
 - **Shots:** from the hip they go along the view. Once the sights are on their way up they go where the gun points: view plus idle, turn lag and gun kick (a shot's own kick counts from the next one). Server and client each roll their own kick and step the lag at their own rate, as stock's do, so the drawn gun and the shot can differ a little. A scope's picture is drawn at that point. Melee follows the view.
 - Not done: shellshock scaling.
 
+## Fire modes
+The BAR, FG42, MP44, PPSh and Thompson are two weapon files each, naming one another in `altWeapon`. Read from the stock UO code; not watched in the running game.
+
+- `weapalt` (bound to `m` by the stock defaults) puts the other file in the same slot, which keeps its ammo. It takes `altDropTime` plus the new file's `altRaiseTime`, cancels a reload, and is refused during a shot, a raise or a melee. The slot remembers the mode, so a drop and `getWeaponSlotWeapon` give its name, and `hasWeapon` and pickups know both.
+- The view model plays `altDropAnim` fitted to `altDropTime`, with `altSwitchSound`.
+- Not done: other players do not hear the switch (that needs a new entity event), the `modeName` and `modeIcon` HUD, and `weapnext` between modes was not traced in stock.
+
 ## Recoil
 `bg_kick_cod1.c`, read from the stock UO modules and executable.
 
