@@ -14,6 +14,7 @@ import hashlib
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -244,9 +245,26 @@ def click(name, x, y):
     in_box(name, "sh", "-c", move + press, "sh", str(x), str(y))
 
 
-def down(name):
+def shot_list(name):
+    """Where 'shot' notes the files it saved, for 'down' to delete."""
+    return Path(tempfile.gettempdir()) / f"{container(name)}.shots"
+
+
+def down(name, keep=False):
+    mounted = docker("inspect", "-f", "{{range .Mounts}}{{.Name}} {{end}}", container(name),
+                     check=False, capture_output=True, text=True).stdout.split()
     docker("rm", "-f", container(name), check=False, capture_output=True)
     docker("volume", "rm", "-f", session_volume(name), check=False, capture_output=True)
+    shots = shot_list(name)
+    if not keep:
+        for volume in mounted:
+            if volume.startswith("iocod-build-"):
+                # not forced: Docker keeps a build that another sandbox is using
+                docker("volume", "rm", volume, check=False, capture_output=True)
+        if shots.exists():
+            for file in shots.read_text(encoding="utf-8").splitlines():
+                Path(file).unlink(missing_ok=True)
+    shots.unlink(missing_ok=True)
     print(f"down: {name}")
 
 
@@ -274,7 +292,8 @@ def main():
                      help="stop the weapon's idle sway, for comparing pictures (see parity.py)")
     sub.add_argument("--settle", type=float, default=5, help="seconds to wait before checking it runs")
 
-    add("down", "remove the sandbox and everything it wrote")
+    add("down", "remove the sandbox, its screenshots and its build").add_argument(
+        "--keep", action="store_true", help="leave the screenshots and the build")
     add("list", "list sandboxes and imported game data", named=False)
     add("import", "copy a game folder into a volume, to use as --data NAME").add_argument(
         "--from", dest="source", required=True)
@@ -302,7 +321,7 @@ def main():
     if args.command == "up":
         up(args, extra)
     elif args.command == "down":
-        down(args.name)
+        down(args.name, args.keep)
     elif args.command == "list":
         docker("ps", "-a", "--filter", f"label={LABEL}", "--format",
                "table {{.Names}}\t{{.Status}}")
@@ -326,6 +345,8 @@ def main():
     elif args.command == "shot":
         with open(args.file, "wb") as out:
             in_box(args.name, "import", "-window", "root", "png:-", stdout=out)
+        with open(shot_list(args.name), "a", encoding="utf-8") as shots:
+            shots.write(f"{Path(args.file).resolve()}\n")
         print(args.file)
     elif args.command == "key":
         for key in args.keys:

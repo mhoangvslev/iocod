@@ -23,7 +23,7 @@ python sandbox.py down one
 
 - `up` compiles the checkout that holds this script, or `--source DIR`. Uncommitted
   edits are included. Sandboxes of one checkout share the build, so a later `up`
-  only compiles what changed; `clean` deletes builds no sandbox is using.
+  only compiles what changed, as long as one of them is still up.
 - Checkouts share Docker, so each runs an image tagged with what went into it; `iocod/sandbox`
   alone is whatever was built last.
 - The game folder is mounted read-only. Everything the game writes goes to the
@@ -91,12 +91,15 @@ a failed test. A running one keeps using CPU, memory and, with `--gpu`, the GPU.
 
 ```sh
 python sandbox.py list          # what exists
-python sandbox.py down one      # remove it and everything it wrote
+python sandbox.py down one      # remove it, its screenshots and its build
 python sandbox.py clean         # delete builds that no sandbox is using
 ```
 
-Take screenshots and logs first: `down` deletes them with the sandbox. Only take
-down your own sandboxes. Imported game data is shared, so leave it in place;
+Everything a run leaves is temporary; the proof of a change is its unit test.
+`down` deletes the sandbox's volume and logs, the screenshots `shot` saved for it,
+and the build, unless another sandbox uses that build. `down one --keep` leaves the
+screenshots and the build. Delete what you made beside the sandbox yourself, such
+as a source clone, a git worktree or raw frames. Only take down your own sandboxes. Imported game data is shared, so leave it in place;
 `forget NAME` removes it when nobody uses it any more.
 
 ## Limits
