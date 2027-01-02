@@ -1193,6 +1193,12 @@ extern	vmCvar_t		cg_viewsize;
 extern	vmCvar_t		cg_tracerChance;
 extern	vmCvar_t		cg_tracerWidth;
 extern	vmCvar_t		cg_tracerLength;
+#ifdef STANDALONE
+extern	vmCvar_t		cg_tracerChanceLmg;
+extern	vmCvar_t		cg_tracerWidthLmg;
+extern	vmCvar_t		cg_tracerLengthLmg;
+extern	vmCvar_t		cg_tracerSpeed;
+#endif
 extern	vmCvar_t		cg_autoswitch;
 extern	vmCvar_t		cg_ignore;
 extern	vmCvar_t		cg_simpleItems;
@@ -1429,6 +1435,10 @@ void CG_FireWeapon( centity_t *cent );
 void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, impactSound_t soundType );
 void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum );
 void CG_ShotgunFire( entityState_t *es );
+#ifdef STANDALONE
+void CG_BulletTracer( const vec3_t muzzle, const vec3_t end, int shooter, int flags );
+void CG_AddFlyingTracers( void );
+#endif
 void CG_Bullet( vec3_t origin, int sourceEntityNum, vec3_t normal, qboolean flesh, int fleshEntityNum );
 
 void CG_RailTrail( clientInfo_t *ci, vec3_t start, vec3_t end );
