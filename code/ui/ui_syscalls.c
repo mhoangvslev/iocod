@@ -402,3 +402,13 @@ qboolean trap_VerifyCDKey( const char *key, const char *chksum) {
 void trap_SetPbClStatus( int status ) {
 	syscall( UI_SET_PBCLSTATUS, status );
 }
+
+#ifdef STANDALONE
+qboolean trap_DrawScreen( const char *name ) {
+	return syscall( UI_DRAWSCREEN, name );
+}
+
+qboolean trap_ScreenKey( const char *name, int key, qboolean down ) {
+	return syscall( UI_SCREENKEY, name, key, down );
+}
+#endif
