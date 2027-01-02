@@ -490,6 +490,12 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *out )
         if ( key[0] ) SetWeaponField( out, key, val );
     }
 
+    /* what the stock game plays when a file names no sound */
+    if ( !out->raiseSound[0] )      Q_strncpyz( out->raiseSound, "weap_raise", sizeof( out->raiseSound ) );
+    if ( !out->putawaySound[0] )    Q_strncpyz( out->putawaySound, "weap_putaway", sizeof( out->putawaySound ) );
+    if ( !out->pickupSound[0] )     Q_strncpyz( out->pickupSound, "weap_pickup", sizeof( out->pickupSound ) );
+    if ( !out->ammoPickupSound[0] ) Q_strncpyz( out->ammoPickupSound, "weap_ammo_pickup", sizeof( out->ammoPickupSound ) );
+
     BG_WD_FreeFile( raw );
     return qtrue;
 }

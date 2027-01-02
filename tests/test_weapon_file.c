@@ -598,6 +598,13 @@ static void ReadsPickupSounds(void) {
 	CHECK(BG_ParseWeaponDef("test_mp", &def));
 	CHECK(!strcmp(def.pickupSound, "weap_pickup"));
 	CHECK(!strcmp(def.ammoPickupSound, "weap_ammo_pickup"));
+	// the stock game fills these in when a file leaves them out
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\damage\\1\\raiseSound\\");
+	CHECK(BG_ParseWeaponDef("test_mp", &def));
+	CHECK(!strcmp(def.pickupSound, "weap_pickup"));
+	CHECK(!strcmp(def.ammoPickupSound, "weap_ammo_pickup"));
+	CHECK(!strcmp(def.raiseSound, "weap_raise"));
+	CHECK(!strcmp(def.putawaySound, "weap_putaway"));
 }
 
 int main(void) {

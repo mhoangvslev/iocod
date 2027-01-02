@@ -64,7 +64,7 @@ Each play picks one row among those in range of the listener, weighted by `proba
 ### Where this differs from the stock game
 Melee sounds are in no weapon file: the stock client and server hold the alias names (read from the game code, not heard in the running game). `melee_swing_large` for weapons with `rifleBullet` and for launchers, `melee_swing_small` for the rest, when the swing begins; `melee_hit` from the victim when the blow lands on a player, and nothing on a wall. iocod's server sends the hit as it sends a script's `playSound`, where stock uses an entity event.
 
-Picking a weapon up plays its `pickupSound`, and taking ammo from one its `ammoPickupSound`, heard by everyone from the player.
+Picking a weapon up plays its `pickupSound`, and taking ammo from one its `ammoPickupSound`, heard by everyone from the player. A file that names none, or no raise or putaway sound, gets `weap_pickup`, `weap_ammo_pickup`, `weap_raise` or `weap_putaway`.
 
 On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end (for a machine gun whose sights are released it also cancels the reload; read from the retail game code, its sound left running is inferred, not heard). A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
