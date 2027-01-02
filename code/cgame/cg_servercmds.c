@@ -1224,8 +1224,14 @@ static void CG_ServerCommand( void ) {
 #ifdef STANDALONE
 	// a kill: obit <victim> <attacker or -1> <icon> <wide>
 	if ( !strcmp( cmd, "obit" ) ) {
-		CG_KillMessage( atoi( CG_Argv( 1 ) ), atoi( CG_Argv( 2 ) ), CG_Argv( 3 ),
-			atoi( CG_Argv( 4 ) ) );
+		const int	victim = atoi( CG_Argv( 1 ) );
+		const int	attacker = atoi( CG_Argv( 2 ) );
+		const int	wide = atoi( CG_Argv( 4 ) );
+		char		icon[MAX_QPATH];
+
+		// CG_Argv has one buffer: the icon's name is copied out of it
+		Q_strncpyz( icon, CG_Argv( 3 ), sizeof( icon ) );
+		CG_KillMessage( victim, attacker, icon, wide );
 		return;
 	}
 #endif
