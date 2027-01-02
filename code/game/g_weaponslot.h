@@ -1,5 +1,17 @@
 int G_WeaponSlotNumber( const char *name );
 
+// where a thing is looked at: a brush's middle (its origin is the map's),
+// anything else just above where it stands
+void G_UsePoint( qboolean brush, const vec3_t origin, const vec3_t absmin,
+	const vec3_t absmax, vec3_t point );
+// no wall of the map between the two
+qboolean G_UseSeen( const vec3_t eye, const vec3_t point, int passEntity,
+	void ( *trace )( trace_t *results, const vec3_t start, const vec3_t mins,
+		const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) );
+// how good "point" is for the use key to somebody at "eye" looking along
+// "forward": the lowest wins, -1 is out of reach or not looked at
+float G_UseScore( const vec3_t eye, const vec3_t forward, const vec3_t point );
+
 typedef enum {
 	PICKUP_NONE,	// left lying
 	PICKUP_AMMO,	// of a weapon already carried

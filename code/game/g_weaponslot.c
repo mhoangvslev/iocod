@@ -2,6 +2,7 @@
 
 #include "../qcommon/q_shared.h"
 #include "g_weaponslot.h"
+#include "../qcommon/surfaceflags.h"
 
 /*
 =================
@@ -165,4 +166,41 @@ int G_PickupSlot( const char *const *held, int current, int slot, qboolean *drop
 	}
 	*drop = qtrue;
 	return current;
+}
+
+#define USE_RANGE	128.0f
+#define USE_DOT		0.76f
+#define USE_OFF		256.0f	// what looking at the edge of the cone costs
+
+float G_UseScore( const vec3_t eye, const vec3_t forward, const vec3_t point ) {
+	vec3_t	dir;
+	float	dist, dot;
+
+	VectorSubtract( point, eye, dir );
+	dist = VectorNormalize( dir );
+	dot = DotProduct( forward, dir );
+	if ( dist > USE_RANGE || dist < 1.0f || dot < USE_DOT ) {
+		return -1;
+	}
+	return dist + USE_OFF * ( 1.0f - dot ) / ( 1.0f - USE_DOT );
+}
+
+void G_UsePoint( qboolean brush, const vec3_t origin, const vec3_t absmin,
+		const vec3_t absmax, vec3_t point ) {
+	if ( brush ) {
+		VectorAdd( absmin, absmax, point );
+		VectorScale( point, 0.5f, point );
+		return;
+	}
+	VectorCopy( origin, point );
+	point[2] += 8;
+}
+
+qboolean G_UseSeen( const vec3_t eye, const vec3_t point, int passEntity,
+		void ( *trace )( trace_t *results, const vec3_t start, const vec3_t mins,
+			const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) ) {
+	trace_t	tr;
+
+	trace( &tr, eye, NULL, NULL, point, passEntity, CONTENTS_SOLID );
+	return tr.fraction >= 1 || tr.entityNum != ENTITYNUM_WORLD;
 }
