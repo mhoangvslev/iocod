@@ -2169,6 +2169,8 @@ void ClientCommand( int clientNum ) {
 	else if (Q_stricmp (cmd, "setviewpos") == 0)
 		Cmd_SetViewpos_f( ent );
 #ifdef STANDALONE
+	else if (Q_stricmp (cmd, "weapalt") == 0)
+		Cmd_WeapAlt_f (ent);
 	else if (Q_stricmp (cmd, "weapnext") == 0)
 		Cmd_WeapNext_f (ent);
 	else if (Q_stricmp (cmd, "weapprev") == 0)

@@ -379,6 +379,12 @@ rescan:
 		                 argc >= 4 ? atoi(Cmd_Argv(3)) : -1 );
 		return qfalse;  // don't pass to cgame
 	}
+	// CoD1: the other fire mode of the weapon in hand
+	if ( !strcmp( cmd, "weaponalt" ) ) {
+		extern void CL_WeaponAltSwitch( const char *name, int clipAmmo, int reserveAmmo );
+		CL_WeaponAltSwitch( Cmd_Argv(1), atoi(Cmd_Argv(2)), atoi(Cmd_Argv(3)) );
+		return qfalse;
+	}
 	// CoD1: the script's setViewmodel(), the hands to draw
 	if ( !strcmp( cmd, "viewmodel" ) ) {
 		CL_WeaponSetHands( Cmd_Argv( 1 ) );

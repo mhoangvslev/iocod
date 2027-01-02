@@ -512,7 +512,23 @@ static void SlowsTheMouseWithTheZoom(void) {
 	CHECK(BG_AdsSensitivity(0, 80) == 1.0f);	// not aiming
 }
 
+// the fire mode switch: a second weapon file in the same slot
+static void SwitchesFireMode(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	def.altDropTime = 0.66f;
+	CHECK(BG_WeaponAltMsec(&def, &def) == 660);
+	// not in the middle of a shot, a raise or a swing; a reload it cancels
+	CHECK(!BG_WeaponCanSwitchMode(&def, 0, 0));
+	strcpy(def.altWeapon, "bar_slow_mp");
+	CHECK(BG_WeaponCanSwitchMode(&def, 0, 0));
+	CHECK(!BG_WeaponCanSwitchMode(&def, 50, 0));
+	CHECK(!BG_WeaponCanSwitchMode(&def, 0, 200));
+}
+
 int main(void) {
+	SwitchesFireMode();
 	BouncesAGrenadeAsTheStockGame();
 	SlowsTheMouseWithTheZoom();
 	SoundsEachStepOfAReload();

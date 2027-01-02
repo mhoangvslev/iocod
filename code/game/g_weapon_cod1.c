@@ -130,7 +130,8 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     Com_Memset( &wd, 0, sizeof( wd ) );
     BG_ParseWeaponDef( weapName, &wd );
     for ( i = 0; i < COD1_WEAPON_SLOT_NUM; i++ ) {
-        held[i] = client->weaponSlots[i].name;
+        held[i] = G_SlotHoldsWeapon( client->weaponSlots[i].name, weapName )
+            ? weapName : client->weaponSlots[i].name;
     }
 
     switch ( G_WeaponPickup( held, COD1_WEAPON_SLOT_NUM, weapName, used, &slot ) ) {
@@ -760,6 +761,42 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
         BG_GunShotAngles( &client->gunSway, wd, client->adsFrac, client->ps.commandTime,
                           client->ps.viewangles, ang, client->shotAngles );
     }
+}
+
+/* Is this the weapon in the slot, in either of its fire modes? */
+qboolean G_SlotHoldsWeapon( const char *held, const char *name )
+{
+    weaponDef_t wd;
+
+    if ( !held[0] ) return qfalse;
+    if ( !Q_stricmp( held, name ) ) return qtrue;
+    memset( &wd, 0, sizeof( wd ) );
+    return BG_ParseWeaponDef( held, &wd ) && !Q_stricmp( wd.altWeapon, name );
+}
+
+/* The fire mode key: the slot takes the other weapon file, with the same ammo */
+void Cmd_WeapAlt_f( gentity_t *ent )
+{
+    gclient_t   *client = ent->client;
+    weaponDef_t  wd, alt;
+    int          slot;
+
+    if ( !client || client->ps.pm_type != PM_NORMAL || !G_CurrentWeaponDef( client, &wd ) ||
+         !BG_WeaponCanSwitchMode( &wd, client->weaponTime, client->melee.time ) ) {
+        return;
+    }
+    memset( &alt, 0, sizeof( alt ) );
+    if ( !BG_ParseWeaponDef( wd.altWeapon, &alt ) ) {
+        return;
+    }
+    slot = client->currentWeaponSlot;
+    Q_strncpyz( client->weaponSlots[slot].name, wd.altWeapon,
+                sizeof( client->weaponSlots[slot].name ) );
+    memset( &client->reload, 0, sizeof( client->reload ) );
+    client->weaponTime = BG_WeaponAltMsec( &wd, &alt );
+    client->weaponRaising = qtrue;
+    trap_SendServerCommand( ent->s.number, va( "weaponalt %s %d %d", wd.altWeapon,
+        client->weaponSlots[slot].clipAmmo, client->weaponSlots[slot].reserveAmmo ) );
 }
 
 void G_WeaponThink( gentity_t *ent, int msec )

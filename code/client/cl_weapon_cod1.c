@@ -67,7 +67,9 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_DEPLOY       16   /* a machine gun being set down */
 #define WA_DEPLOYED     17
 #define WA_BREAKDOWN    18
-#define WA_COUNT        19
+#define WA_ALT_DROP     19   /* changing fire mode */
+#define WA_ALT_RAISE    20
+#define WA_COUNT        21
 
 #define ADS_FIRE_FRAC   0.75f /* as stock: the sights' fire clip from here up */
 #define ANIM_FADE_SEC   0.1f /* from a reload into the idle pose */
@@ -126,6 +128,7 @@ static char s_scriptHands[MAX_QPATH];
 
 /* Pending weapon switch: stores next weapon while drop anim plays */
 static char  s_pendingWeapon[64];
+static qboolean s_altSwitch;    /* it is only the other fire mode coming up */
 static int   s_pendingClipAmmo   = -1;
 static int   s_pendingReserveAmmo = -1;
 
@@ -259,6 +262,8 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
     cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
     cl_weapon.anims[WA_HOLDFIRE]     = LoadAnim( d->anims.holdFireAnim    );
+    cl_weapon.anims[WA_ALT_DROP]     = LoadAnim( d->anims.altDropAnim      );
+    cl_weapon.anims[WA_ALT_RAISE]    = LoadAnim( d->anims.altRaiseAnim     );
     cl_weapon.anims[WA_DEPLOY]       = LoadAnim( d->anims.lmgDeployAnim    );
     cl_weapon.anims[WA_DEPLOYED]     = LoadAnim( d->anims.lmgDeployedAnim  );
     cl_weapon.anims[WA_BREAKDOWN]    = LoadAnim( d->anims.lmgBreakdownAnim );
@@ -274,10 +279,15 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.reserveAmmo = BG_WeaponReserve( d, d->startAmmo );
 
     /* Start with raise animation if available */
-    SetAnim( cl_weapon.anims[WA_RAISE] ? WA_RAISE : WA_IDLE );
+    if ( s_altSwitch )
+        SetAnim( cl_weapon.anims[WA_ALT_RAISE] && d->altRaiseTime > 0 ? WA_ALT_RAISE : WA_IDLE );
+    else
+        SetAnim( cl_weapon.anims[WA_RAISE] ? WA_RAISE : WA_IDLE );
     cl_weapon.active = qtrue;
     CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
-    CL_PlaySoundAlias( d->raiseSound, NULL, 0 );
+    if ( !s_altSwitch )
+        CL_PlaySoundAlias( d->raiseSound, NULL, 0 );
+    s_altSwitch = qfalse;
 
     Com_Printf( "Weapon: %s  gun=%s hands=%s  clip=%d reserve=%d\n",
                 cl_weapon.name,
@@ -293,6 +303,7 @@ void CL_GiveWeapon( const char *name )
 void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo )
 {
     if ( !name || !name[0] ) return;
+    s_altSwitch = qfalse;
 
     /* "none" = holster current weapon */
     if ( !Q_stricmp( name, "none" ) ) {
@@ -331,6 +342,20 @@ void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo )
         if ( clipAmmo    >= 0 ) cl_weapon.clipAmmo    = clipAmmo;
         if ( reserveAmmo >= 0 ) cl_weapon.reserveAmmo = reserveAmmo;
     }
+}
+
+/* The server has put the other fire mode in the slot */
+void CL_WeaponAltSwitch( const char *name, int clipAmmo, int reserveAmmo )
+{
+    if ( !cl_weapon.active || !name[0] )
+        return;
+    Q_strncpyz( s_pendingWeapon, name, sizeof(s_pendingWeapon) );
+    s_pendingClipAmmo    = clipAmmo;
+    s_pendingReserveAmmo = reserveAmmo;
+    s_altSwitch = qtrue;
+    SetAnim( WA_ALT_DROP );
+    CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
+    CL_PlaySoundAlias( cl_weapon.def.altSwitchSound, NULL, 0 );
 }
 
 /*
@@ -539,7 +564,8 @@ static void CL_WeaponThink( void )
     BG_WeaponKickStep( &s_kick, &cl_weapon.def, cl_weapon.adsFrac, cls.realFrametime );
 
     /* ---- Melee, timed as on the server; it cuts a reload short ---- */
-    if ( cl_weapon.currentAnim != WA_RAISE && cl_weapon.currentAnim != WA_DROP ) {
+    if ( cl_weapon.currentAnim != WA_RAISE && cl_weapon.currentAnim != WA_DROP &&
+         cl_weapon.currentAnim != WA_ALT_DROP && cl_weapon.currentAnim != WA_ALT_RAISE ) {
         if ( BG_MeleeStep( &cl_weapon.def, &cl_weapon.melee, cls.realFrametime, wantMelee )
              & MELEE_EV_START ) {
             Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
@@ -568,7 +594,8 @@ static void CL_WeaponThink( void )
         CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
     }
     /* ---- Reloading, run as on the server ---- */
-    interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
+    interrupted = BG_ReloadInterrupted( &cl_weapon.def,
+        cl_weapon.currentAnim == WA_DROP || cl_weapon.currentAnim == WA_ALT_DROP,
         cl_weapon.melee.time > 0, cl_weapon.deployed );
     if ( interrupted ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
@@ -577,6 +604,7 @@ static void CL_WeaponThink( void )
             &cl_weapon.clipAmmo, &cl_weapon.reserveAmmo, cls.realFrametime, wantReload,
             wantFire && !cl_weapon.attackHeld,
             cl_weapon.weaponTime == 0 && cl_weapon.currentAnim != WA_RAISE &&
+            cl_weapon.currentAnim != WA_ALT_RAISE &&
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
@@ -621,6 +649,23 @@ static void CL_WeaponThink( void )
                 s_pendingReserveAmmo  = -1;
             }
         }
+        break;
+
+    case WA_ALT_DROP:
+        if ( ElapsedSec() >= cl_weapon.def.altDropTime ) {
+            int clip = s_pendingClipAmmo, reserve = s_pendingReserveAmmo;
+
+            CL_GiveWeapon( s_pendingWeapon );
+            cl_weapon.clipAmmo = clip;
+            cl_weapon.reserveAmmo = reserve;
+            s_pendingWeapon[0] = '\0';
+            s_pendingClipAmmo = s_pendingReserveAmmo = -1;
+        }
+        break;
+
+    case WA_ALT_RAISE:
+        if ( ElapsedSec() >= cl_weapon.def.altRaiseTime )
+            SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
 
     case WA_DEPLOY:
@@ -732,6 +777,8 @@ static float AnimSeconds( int anim )
     case WA_RELOAD_END:   return d->reloadEndTime;
     case WA_RAISE:        return d->raiseTime;
     case WA_DROP:         return d->dropTime;
+    case WA_ALT_DROP:     return d->altDropTime;
+    case WA_ALT_RAISE:    return d->altRaiseTime;
     case WA_MELEE:        return d->meleeTime;
     case WA_DEPLOY:       return StateDuration( anim, d->adsTransInTime );
     case WA_BREAKDOWN:    return StateDuration( anim, d->adsTransOutTime );
