@@ -9,6 +9,7 @@ set(MPCGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_newdraw.c
     ${SOURCE_DIR}/cgame/cg_blob.c
     ${SOURCE_DIR}/cgame/cg_compass.c
+    ${SOURCE_DIR}/cgame/cg_gametype.c
     ${SOURCE_DIR}/cgame/cg_sprint.c
     ${SOURCE_DIR}/cgame/cg_stepsound.c
     ${SOURCE_DIR}/cgame/cg_thirdperson.c
