@@ -34,7 +34,7 @@ Read on 2027-01-02.
 - The UI refuses `startSinglePlayer`. `GT_SINGLE_PLAYER` and `ui_singlePlayerActive` are left over from Quake 3 and are not CoD SP.
 - `BG_ParseWeaponDef` reads `weapons/sp` before `weapons/mp` in every mode. Stock names do not collide, but a mod's could.
 - Most builtins that only SP scripts call are missing. `training` and the 45 scripts it reaches call 33 missing functions and 88 missing methods (measured on CoD1, 2027-01-02, before the math functions and `getaiarray` were added). Most are AI: path nodes (`getnode`, `setgoalnode`), actor animation (`setflaggedanimknoball` and its family, `orientmode`, `trackscriptstate`) and spawning. Also objectives, `saveGame` and `getkeybinding`.
-- `getaiarray` returns an empty array: actors placed in a map are inert points.
+- `getaiarray`, `getspawnerarray` and `getspawnerteamarray` return empty arrays: actors and spawners placed in a map are inert points.
 
 ## Designing for both
 Guidance for MP work now. It asks for no SP features.

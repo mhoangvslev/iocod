@@ -62,8 +62,9 @@ static int Scr_RandomFloatRange( gsc_Context *ctx )
 	return 1;
 }
 
-// getaiarray( [team] ): there are no soldiers yet, so the list is empty
-static int Scr_GetAIArray( gsc_Context *ctx )
+// getaiarray( [team] ), getspawnerarray(), getspawnerteamarray( team ):
+// there are no soldiers or spawners yet, so the list is empty
+static int Scr_EmptyList( gsc_Context *ctx )
 {
 	gsc_add_object( ctx );
 	return 1;
@@ -78,5 +79,7 @@ void G_Scr_RegisterMath( gsc_Context *ctx )
 	gsc_register_function( ctx, NULL, "anglestoright", Scr_AnglesToRight );
 	gsc_register_function( ctx, NULL, "anglestoup", Scr_AnglesToUp );
 	gsc_register_function( ctx, NULL, "randomfloatrange", Scr_RandomFloatRange );
-	gsc_register_function( ctx, NULL, "getaiarray", Scr_GetAIArray );
+	gsc_register_function( ctx, NULL, "getaiarray", Scr_EmptyList );
+	gsc_register_function( ctx, NULL, "getspawnerarray", Scr_EmptyList );
+	gsc_register_function( ctx, NULL, "getspawnerteamarray", Scr_EmptyList );
 }

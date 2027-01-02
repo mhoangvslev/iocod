@@ -32,7 +32,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 ## Syntax and math builtins
 
 - The script engine (our fork, `code/thirdparty/libgsc`) takes `do { } while ( );`, treats `in` as an ordinary name, and lets a parameter be named twice (the later argument wins). Stock CoD1 mission scripts use all three (`tests/test_gsc_syntax.c`).
-- `sin`, `cos` and `asin` work in degrees. They, `vectordot`, `anglestoright`, `anglestoup`, `randomfloatrange` and `getaiarray` are in `code/game/g_scr_math.c` (`tests/test_scr_builtins.c`).
+- `sin`, `cos` and `asin` work in degrees. They, `vectordot`, `anglestoright`, `anglestoup`, `randomfloatrange`, `getaiarray`, `getspawnerarray` and `getspawnerteamarray` are in `code/game/g_scr_math.c` (`tests/test_scr_builtins.c`).
 
 ## Moving entities
 

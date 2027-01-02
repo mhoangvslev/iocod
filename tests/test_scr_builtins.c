@@ -98,5 +98,9 @@ int main( void )
 		 "  for (i = 0; i < a.size; i++) record(99); }\n" );
 	CHECK( numSeen == 2 && seen[0] == 0 && seen[1] == 0 );
 
+	Run( "main() { a = getspawnerarray(); record(a.size);\n"
+		 "  b = getspawnerteamarray(\"axis\"); record(b.size); }\n" );
+	CHECK( numSeen == 2 && seen[0] == 0 && seen[1] == 0 );
+
 	return TEST_RESULT();
 }
