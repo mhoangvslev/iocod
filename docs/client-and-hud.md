@@ -5,13 +5,14 @@
 A script's `shellshock(preset, seconds)` slows the player; the times are in the player state. The preset name is not sent yet, so every shock is shown with `scripts/default_mp.shock` (`cg_shock.c`):
 
 - **View:** sways on a smooth curve through random points, one every `viewKickPeriod`, up to `viewKickRadius` (a slope, so 0.05 is about 3 degrees), dying down over the last `viewKickFadeTime` seconds. Only what is drawn moves, not the aim.
+- **Blur:** the last frame is drawn over the new one, under the HUD, and the result is kept for the next. A frame is down to a hundredth after `screenBlendTime` seconds, shortened over the last `screenBlendFadeTime`. The shortening follows retail; how its engine turns the time into opacity was not read.
 - **Mouse:** slowed to `mouse_sensitivityscale`, coming back over the last `mouse_fadeTime` seconds.
 - **Sound:** `shellshock_loop` until `soundLoopEndDelay` from the end, then `shellshock_end`.
 - **Muffling:** each alias channel drops to `volume_<channel>`, over `soundFadeInTime`, and comes back over `soundFadeOutTime` starting `soundModEndDelay` from the end. It applies to sounds started during the shock and to loops, not to sounds already playing or to music.
 
 Retail behaviour was read from its client module, not run: the view sway, the mouse scale and the sound timing follow it. Retail's random points come from a table of its own, so the exact path differs.
 
-Not done: the screen blur (`screenBlend*`, needs the renderer to keep the last frame), reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the other presets (`melee`).
+Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the other presets (`melee`).
 
 ## Quick chat
 

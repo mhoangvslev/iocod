@@ -500,6 +500,9 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_S_ADDLOOPALIAS:
 		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
 		return 0;
+	case CG_R_BLENDSAVEDSCREEN:
+		re.BlendSavedScreen( VMF(1) );
+		return 0;
 	case CG_S_SETALIASVOLUMES:
 		CL_SetAliasVolumes( VMA(1) );
 		return 0;

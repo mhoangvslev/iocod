@@ -102,6 +102,22 @@ static int CG_ShockElapsed( const playerState_t *ps ) {
 	return cg.time - ( ps->shellshockTime - ps->shellshockDuration );
 }
 
+// The blur: the last frame drawn over this one. Called after the world and
+// the view weapon are drawn, before the HUD.
+void CG_ShockScreen( void ) {
+	static qboolean	saved;
+	const playerState_t	*ps = &cg.predictedPlayerState;
+	int				blend = CG_ShockBlend( &shock, CG_ShockElapsed( ps ), ps->shellshockDuration );
+
+	if ( !blend ) {
+		saved = qfalse;
+		return;
+	}
+	// with nothing saved yet, only save
+	trap_R_BlendSavedScreen( saved ? CG_ShockBlendAlpha( blend, cg.frametime ) : 0 );
+	saved = qtrue;
+}
+
 // the sway of the view and the ringing in the ears
 static void CG_ApplyShock( const playerState_t *ps ) {
 	static qboolean	ringing;

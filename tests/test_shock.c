@@ -4,6 +4,8 @@
 #include <math.h>
 
 static const char *preset =
+	"cg_shock_screenBlendTime \"0.4\"\n"
+	"cg_shock_screenBlendFadeTime \"1\"\n"
 	"cg_shock_viewKickPeriod \".75\"\n"
 	"cg_shock_viewKickRadius \".05\"\n"
 	"cg_shock_viewKickFadeTime \"3\"\n"
@@ -79,6 +81,16 @@ int main( void ) {
 	// never shocked
 	CG_ShockVolumes( &s, 5000, 0, vol );
 	CHECK( vol[SA_CHANNEL_WEAPON] == 1 );
+
+	// the last frame is blended over the new one, less over the last second
+	CHECK( CG_ShockBlend( &s, 0, 10000 ) == 400 );
+	CHECK( CG_ShockBlend( &s, 9500, 10000 ) == 200 );
+	CHECK( CG_ShockBlend( &s, 10000, 10000 ) == 0 );
+	CHECK( CG_ShockBlend( &s, 0, 0 ) == 0 );
+	// a hundredth of a frame is left after that long, at any frame rate
+	CHECK( fabs( CG_ShockBlendAlpha( 400, 400 ) - 0.01f ) < 0.001f );
+	CHECK( fabs( CG_ShockBlendAlpha( 400, 200 ) - 0.1f ) < 0.001f );
+	CHECK( CG_ShockBlendAlpha( 0, 16 ) == 0 );
 
 	// no preset, no effect
 	CG_ShockParse( "", &off );

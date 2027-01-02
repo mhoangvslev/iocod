@@ -307,6 +307,10 @@ void	trap_R_RenderScene( const refdef_t *fd ) {
 	syscall( CG_R_RENDERSCENE, fd );
 }
 
+void	trap_R_BlendSavedScreen( float alpha ) {
+	syscall( CG_R_BLENDSAVEDSCREEN, PASSFLOAT( alpha ) );
+}
+
 void	trap_R_SetColor( const float *rgba ) {
 	syscall( CG_R_SETCOLOR, rgba );
 }
