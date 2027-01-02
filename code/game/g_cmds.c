@@ -734,7 +734,7 @@ static void Cmd_WeaponSlot_f( gentity_t *ent ) {
 	slot = G_WeaponSlotNumber( arg );
 
 	if ( slot < 0 || slot >= COD1_WEAPON_SLOT_NUM ) return;
-	if ( !cl->weaponSlots[slot].name[0] ) return;
+	if ( !G_SelectsSlot( cl->currentWeaponSlot, slot, cl->weaponSlots[slot].name ) ) return;
 	G_SendSlotWeapon( ent, slot );
 }
 
