@@ -9,7 +9,7 @@ misc/load_test.py can play a match on a headless server.
   testclient add
   testclient <n> menu <menu> <response>
   testclient <n> move <forward> <right> <up>
-  testclient <n> buttons [attack] [use] [melee] [ads] [reload] [crouch] [prone] [stand]
+  testclient <n> buttons [attack] [use] [melee] [ads] [reload] [crouch] [prone] [stand] [leanleft] [leanright]
   testclient <n> weapon <slot>     switch to the weapon in that slot
   testclient <n> look <pitch> <yaw>
   testclient <n> aim <other>       keep facing another client
@@ -257,6 +257,10 @@ void Svcmd_TestClient_f( void ) {
 				tc->cmd.buttons |= BUTTON_PRONE;
 			} else if ( !Q_stricmp( arg, "stand" ) ) {
 				tc->cmd.buttons |= BUTTON_STAND;
+			} else if ( !Q_stricmp( arg, "leanleft" ) ) {
+				tc->cmd.buttons |= BUTTON_LEAN_LEFT;
+			} else if ( !Q_stricmp( arg, "leanright" ) ) {
+				tc->cmd.buttons |= BUTTON_LEAN_RIGHT;
 			}
 		}
 	} else if ( !Q_stricmp( verb, "weapon" ) ) {
