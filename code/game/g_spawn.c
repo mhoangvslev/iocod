@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_local.h"
 #ifdef STANDALONE
 #include "g_spawnpoint.h"
+#include "g_vehicle_def.h"
 #endif
 #include "g_scr.h"
 
@@ -196,7 +197,12 @@ void SP_script_vehicle_collmap( gentity_t *ent ) { (void)ent; }
 
 // parked, for want of vehicle physics
 void SP_script_vehicle( gentity_t *ent ) {
-	G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
+	char	*type;
+
+	G_SpawnString( "vehicletype", "", &type );
+	if ( G_VehicleDrops( type ) ) {
+		G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
+	}
 	SP_misc_model( ent );
 	// drawn with the turret at rest (see XModel_RestTurret)
 	ent->s.modelindex = G_ModelIndex( va( "%s?turret", ent->model ) );
