@@ -1,0 +1,37 @@
+--- a/laigter.pro
++++ b/laigter.pro
+@@ -57,7 +57,8 @@
+ 
+ QMAKE_CXXFLAGS_RELEASE *= -O3
+ 
+-!macx {
++# MSVC takes none of these. Its own OpenMP lacks collapse(), so it builds without
++!macx:!msvc {
+ QMAKE_CXXFLAGS += -fopenmp
+ QMAKE_LFLAGS += -fopenmp
+ 
+--- a/src/image_loader.cpp
++++ b/src/image_loader.cpp
+@@ -189,7 +189,11 @@
+       }
+     }
+ 
++#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+     img = img.flipped();
++#else
++    img = img.mirrored();   // iocod: flipped() needs Qt 6.9
++#endif
+   }
+ 
+   *success = true;
+--- a/src/open_gl_widget.cpp
++++ b/src/open_gl_widget.cpp
+@@ -256,7 +256,7 @@
+       m_parallaxTexture[pi] = nullptr;
+ 
+       processor_revisions.resize(pi+1);
+-      processor_revisions[pi] = (processor_revisions_t){processor->getID(), {0}};
++      processor_revisions[pi] = processor_revisions_t{processor->getID(), {0}};
+     }
+ 
+ 

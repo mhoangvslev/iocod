@@ -1,0 +1,440 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_nonuniform_qualifier : require
+// One compute shader traces everything: what the camera sees, sun and sky shadows and lamps.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// lu, lv: where on the lightmap, as float bits; or lu HAS_NORMAL and lv a normal
+struct Vertex { float x, y, z, u, v; uint lu, lv, colour; };
+struct Triangle { uint material, lightmap; };
+struct Material { uint texture, flags; };
+struct Lamp { vec4 posRadius, colour; };
+
+layout(set = 0, binding = 0) uniform accelerationStructureEXT scene;
+// What rt_denoise.comp turns into the picture: light before the surface's colour, that colour,
+// and which way the surface faces with how far along the view it is (negative: sky)
+layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D noisy;
+layout(set = 0, binding = 2, rgba32f) uniform writeonly image2D flashImage;	// the short lived lights
+layout(set = 0, binding = 3, std430) readonly buffer Vertices { Vertex vertices[]; };
+layout(set = 0, binding = 4, std430) readonly buffer Indices { uint indices[]; };
+layout(set = 0, binding = 5, std430) readonly buffer Triangles { Triangle triangles[]; };
+layout(set = 0, binding = 6, std430) readonly buffer Materials { Material materials[]; };
+layout(set = 0, binding = 7, std430) readonly buffer Lamps { Lamp lamps[]; };
+layout(set = 0, binding = 8) uniform sampler2DArray lightmaps;
+// The same distance on its own, for the host to read back
+layout(set = 0, binding = 10, r32f) uniform writeonly image2D depthImage;
+layout(set = 0, binding = 11, rgba8) uniform writeonly image2D albedoImage;
+layout(set = 0, binding = 12, rgba32f) uniform writeonly image2D geometry;
+layout(set = 0, binding = 13) uniform sampler2D textures[];
+
+layout(push_constant) uniform Push {
+	vec4 origin;		// w: tangent of half the horizontal field of view
+	vec4 forward;		// w: same, vertical
+	vec4 right;			// w: hour, for the slider
+	vec4 up;			// w: lamp strength
+	vec4 sunDir;		// w: exposure
+	vec4 sunColour;
+	vec4 skyColour;
+	uint frame, mode, lampCount, flags;
+} push;
+
+const uint MASK_ALPHA = 1u, MASK_INVERTED = 2u;
+const uint GLOWS = 8u;		// a material drawn at its own brightness
+const uint NO_DENOISE = 32u;		// of push.flags: rt_core.h
+const uint HAS_NORMAL = 0xFFFFFFFFu;	// rt_moving.h
+const uint FLAG_BOUNCE = 1u, FLAG_BUMPS = 2u, FLAG_SPECULAR = 4u, FLAG_OCCLUSION = 8u, FLAG_PARALLAX = 16u;
+// Laigter's maps, as offsets from the first one the material names
+const uint MAP_NORMAL = 0u, MAP_SPECULAR = 1u, MAP_OCCLUSION = 2u, MAP_PARALLAX = 3u;
+const float PARALLAX_DEPTH = 2.0;	// world units from the highest point of a height map to the lowest
+const int PARALLAX_STEPS = 8;
+const int BOUNCES = 2;
+// Light from all around that reaches even where no ray finds the sky, as a share of the sky's.
+// Without it rooms are nearly black: two bounces bring far too little in through a window.
+const float FILL = 0.2;
+const uint RAY_SOLID = 1u, RAY_BLEND = 2u, RAY_WEAPON = 4u, RAY_SELF = 8u;
+// what shadow and bounce rays can hit: also the player's own body, which no view ray sees
+uint shadowMask = RAY_SOLID | RAY_SELF;
+// what the short lived lights, and the sun and lamps, add to the surface shade() was last asked
+// about. Both are kept apart from the light that earlier frames are reused for: they have no grain,
+// and reusing them would leave a moving thing's shadow trailing behind it.
+vec3 lastFlash, lastDirect;
+
+uint seed;
+uint sampleIndex;		// of the pixel's samples, which one is being traced
+
+float rnd() {
+	seed = seed * 747796405u + 2891336453u;
+	uint w = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u;
+	return float((w >> 22u) ^ w) / 4294967296.0;
+}
+
+struct Surface { vec4 texel; vec3 normal, smoothNormal, tint, tangent, bitangent; vec2 size, uv, lightmapUV; uint texture, lightmap, flags; float vertexAlpha; };
+
+Surface surfaceAt(uint tri, vec2 bary) {
+	Vertex a = vertices[indices[tri * 3]], b = vertices[indices[tri * 3 + 1]], c = vertices[indices[tri * 3 + 2]];
+	vec3 w = vec3(1.0 - bary.x - bary.y, bary);
+	Material m = materials[triangles[tri].material];
+	Surface s;
+	s.uv = w.x * vec2(a.u, a.v) + w.y * vec2(b.u, b.v) + w.z * vec2(c.u, c.v);
+	s.texture = m.texture;
+	s.texel = textureLod(textures[nonuniformEXT(m.texture)], s.uv, 0.0);
+	vec3 e1 = vec3(b.x - a.x, b.y - a.y, b.z - a.z), e2 = vec3(c.x - a.x, c.y - a.y, c.z - a.z);
+	s.normal = normalize(cross(e1, e2));
+	// which way the texture's u and v run across the triangle
+	vec2 d1 = vec2(b.u - a.u, b.v - a.v), d2 = vec2(c.u - a.u, c.v - a.v);
+	float det = d1.x * d2.y - d2.x * d1.y;
+	s.tangent = s.bitangent = vec3(0.0);
+	s.size = vec2(0.0);	// world units across one repeat of the texture
+	if (abs(det) > 1e-12) {
+		vec3 alongU = (e1 * d2.y - e2 * d1.y) / det, alongV = (e2 * d1.x - e1 * d2.x) / det;
+		s.size = vec2(length(alongU), length(alongV));
+		s.tangent = alongU / s.size.x;
+		s.bitangent = alongV / s.size.y;
+	}
+	s.smoothNormal = s.normal;
+	s.lightmapUV = vec2(0.0);
+	if (a.lu == HAS_NORMAL && b.lu == HAS_NORMAL && c.lu == HAS_NORMAL) {
+		vec3 m = w.x * unpackSnorm4x8(a.lv).xyz + w.y * unpackSnorm4x8(b.lv).xyz + w.z * unpackSnorm4x8(c.lv).xyz;
+		if (dot(m, m) > 0.01)
+			s.smoothNormal = normalize(m);
+	} else {
+		s.lightmapUV = w.x * uintBitsToFloat(uvec2(a.lu, a.lv)) + w.y * uintBitsToFloat(uvec2(b.lu, b.lv)) +
+			w.z * uintBitsToFloat(uvec2(c.lu, c.lv));
+	}
+	s.tint = (w.x * unpackUnorm4x8(a.colour) + w.y * unpackUnorm4x8(b.colour) + w.z * unpackUnorm4x8(c.colour)).rgb;
+	s.lightmap = triangles[tri].lightmap;
+	s.flags = m.flags;
+	s.vertexAlpha = w.x * unpackUnorm4x8(a.colour).a + w.y * unpackUnorm4x8(b.colour).a + w.z * unpackUnorm4x8(c.colour).a;
+	return s;
+}
+
+bool cutOut(uint tri, vec2 bary) {
+	Surface s = surfaceAt(tri, bary);
+	if ((s.flags & MASK_INVERTED) != 0u)
+		return s.texel.a >= 0.5;
+	return (s.flags & MASK_ALPHA) != 0u && s.texel.a < 0.5;
+}
+
+// Candidates come from geometry with holes in it: accept the ones that hit something
+#define TRAVERSE(q) \
+	while (rayQueryProceedEXT(q)) { \
+		if (rayQueryGetIntersectionTypeEXT(q, false) == gl_RayQueryCandidateIntersectionTriangleEXT) { \
+			uint tri_ = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(q, false) + rayQueryGetIntersectionPrimitiveIndexEXT(q, false)); \
+			if (!cutOut(tri_, rayQueryGetIntersectionBarycentricsEXT(q, false))) \
+				rayQueryConfirmIntersectionEXT(q); \
+		} \
+	}
+
+bool occluded(vec3 from, vec3 dir, float far) {
+	rayQueryEXT q;
+	rayQueryInitializeEXT(q, scene, gl_RayFlagsTerminateOnFirstHitEXT, shadowMask, from, 0.05, dir, far);
+	TRAVERSE(q)
+	return rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+}
+
+vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
+
+vec3 sky(vec3 dir) {
+	vec3 c = push.skyColour.rgb * mix(1.8, 0.9, clamp(dir.z * 2.0, 0.0, 1.0));
+	float sun = dot(dir, push.sunDir.xyz);
+	return c + push.sunColour.rgb * (smoothstep(0.9995, 0.9998, sun) * 8.0 + pow(max(sun, 0.0), 64.0) * 0.15);
+}
+
+// One of the maps Laigter made from the texture. Only if s.flags >> 8 is not 0.
+vec4 mapAt(Surface s, uint which, vec2 uv) {
+	return textureLod(textures[nonuniformEXT((s.flags >> 8) + which)], uv, 0.0);
+}
+
+// Where the view ray meets the height map sunk below the triangle, seen along dir
+vec2 parallaxed(Surface s, vec3 n, vec3 dir) {
+	vec3 v = vec3(-dot(dir, s.tangent), -dot(dir, s.bitangent), max(-dot(dir, n), 0.25));
+	vec2 step = -v.xy / v.z * PARALLAX_DEPTH / s.size / float(PARALLAX_STEPS);
+	vec2 uv = s.uv;
+	float depth = 0.0, below = 1.0 - mapAt(s, MAP_PARALLAX, uv).r, last = below;
+	for (int i = 0; i < PARALLAX_STEPS && depth < below; i++) {
+		uv += step;
+		depth += 1.0 / float(PARALLAX_STEPS);
+		last = below - (depth - 1.0 / float(PARALLAX_STEPS));
+		below = 1.0 - mapAt(s, MAP_PARALLAX, uv).r;
+	}
+	float over = depth - below;		// how far past the surface the last step went
+	return over > 0.0 && depth > 0.0 ? uv - step * over / max(over + last, 1e-4) : uv;
+}
+
+vec3 bumped(Surface s, vec3 n) {
+	if ((s.flags >> 8) == 0u)
+		return n;
+	vec3 t = mapAt(s, MAP_NORMAL, s.uv).xyz * 2.0 - 1.0;
+	// the map's y points up the picture, against v
+	return normalize(s.tangent * t.x - s.bitangent * t.y + n * t.z);
+}
+
+// How much of a light from l the surface mirrors toward v (Blinn-Phong)
+float highlight(vec3 n, vec3 l, vec3 v, float gloss) {
+	return gloss <= 0.0 ? 0.0 : gloss * pow(max(dot(n, normalize(l + v)), 0.0), 24.0);
+}
+
+// Light arriving straight from the sun or moon and from the lamps.
+// flatN is the triangle's normal and n the bumped one: nothing lights the back of the triangle.
+// gloss > 0 also adds to shine the highlights seen from v.
+vec3 direct(vec3 p, vec3 flatN, vec3 n, vec3 v, float gloss, int sunRays, inout vec3 shine) {
+	vec3 light = vec3(0.0);
+
+	// Sun or moon, as a disk about a degree across
+	for (int i = 0; i < sunRays; i++) {
+		// denoising, the same points of the disk every frame: nothing averages the grain of a
+		// jittered ray, and the few fixed ones still give a shadow a soft edge
+		vec3 jitter;
+		if ((push.flags & NO_DENOISE) != 0u) {
+			jitter = (vec3(rnd(), rnd(), rnd()) - 0.5) * 0.02;
+		} else {
+			uint k = sampleIndex * uint(sunRays) + uint(i);
+			float a = float(k) * 2.3999632, r = 0.01 * sqrt(fract(0.5 + float(k) * 0.618034));
+			vec3 t = normalize(cross(abs(push.sunDir.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0), push.sunDir.xyz));
+			jitter = (t * cos(a) + cross(normalize(push.sunDir.xyz), t) * sin(a)) * r;
+		}
+		vec3 toSun = normalize(push.sunDir.xyz + jitter);
+		float facing = dot(n, toSun);
+		if (facing > 0.0 && dot(flatN, toSun) > 0.0 && !occluded(p, toSun, 100000.0)) {
+			vec3 arriving = push.sunColour.rgb * facing * 2.0 / float(sunRays);
+			light += arriving;
+			shine += arriving * highlight(n, toSun, v, gloss);
+		}
+	}
+
+	{		// at every hour: the map's rooms are lit by them
+		for (uint i = 0u; i < push.lampCount; i++) {
+			vec3 to = lamps[i].posRadius.xyz - p;
+			float dist = length(to), radius = lamps[i].posRadius.w;
+			if (dist >= radius)
+				continue;
+			vec3 l = to / dist;
+			float f = dot(n, l);
+			// stop short of the lamp: its own fitting is around it
+			if (f > 0.0 && dot(flatN, l) > 0.0 && !occluded(p, l, max(dist - 8.0, 0.1))) {
+				float fall = 1.0 - dist / radius;
+				vec3 arriving = linear(lamps[i].colour.rgb) * vec3(1.0, 0.75, 0.45) * (fall * fall * f * 3.0);
+				light += arriving;
+				shine += arriving * highlight(n, l, v, gloss);
+			}
+		}
+	}
+	return light;
+}
+
+// A random direction around n, more often near it
+vec3 hemisphere(vec3 n) {
+	float r = sqrt(rnd()), a = rnd() * 6.2831853;
+	vec3 t = normalize(cross(abs(n.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0), n));
+	return t * (r * cos(a)) + cross(n, t) * (r * sin(a)) + n * sqrt(1.0 - r * r);
+}
+
+// Sky light and the light other surfaces reflect: one path per frame, more arrive over time
+vec3 indirect(vec3 p, vec3 n) {
+	vec3 skyLight = push.skyColour.rgb * 1.6;
+
+	if ((push.flags & FLAG_BOUNCE) == 0u)		// sky only, and a flat fill in its place
+		return push.skyColour.rgb * 0.12 + (occluded(p, hemisphere(n), 100000.0) ? vec3(0.0) : skyLight);
+
+	vec3 light = push.skyColour.rgb * FILL, through = vec3(1.0);
+	for (int bounce = 0; bounce <= BOUNCES; bounce++) {
+		vec3 dir = hemisphere(n);
+		rayQueryEXT q;
+		rayQueryInitializeEXT(q, scene, 0u, shadowMask, p, 0.05, dir, 100000.0);
+		TRAVERSE(q)
+		if (rayQueryGetIntersectionTypeEXT(q, true) == gl_RayQueryCommittedIntersectionNoneEXT)
+			return light + through * skyLight;
+		if (bounce == BOUNCES)
+			break;
+		uint tri = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(q, true) + rayQueryGetIntersectionPrimitiveIndexEXT(q, true));
+		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
+		p += dir * rayQueryGetIntersectionTEXT(q, true);
+		n = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
+		p += n * 0.1;
+		through *= linear(s.texel.rgb);
+		vec3 unused = vec3(0.0);
+		light += through * direct(p, n, n, n, 0.0, 1, unused);
+	}
+	return light;
+}
+
+// Muzzle flashes and explosions: one shadow ray each, from the middle, so no grain
+vec3 flashes(vec3 p, vec3 flatN, vec3 n) {
+	vec3 light = vec3(0.0);
+	uint count = uint(lamps[push.lampCount].posRadius.x);
+	for (uint i = 1u; i <= count; i++) {
+		Lamp lamp = lamps[push.lampCount + i];
+		vec3 to = lamp.posRadius.xyz - p;
+		float dist = length(to), radius = lamp.posRadius.w;
+		if (dist >= radius)
+			continue;
+		vec3 l = to / dist;
+		float f = dot(n, l);
+		if (f > 0.0 && dot(flatN, l) > 0.0 && !occluded(p, l, max(dist - 8.0, 0.1))) {
+			float fall = 1.0 - dist / radius;
+			light += linear(lamp.colour.rgb) * (fall * fall * f * 6.0);
+		}
+	}
+	return light;
+}
+
+vec3 shade(Surface s, vec3 p, vec3 dir) {
+	lastFlash = lastDirect = vec3(0.0);
+	if (push.mode == 1u) {		// the game's baked lightmaps, for comparison
+		int layers = textureSize(lightmaps, 0).z;
+		if (int(s.lightmap) >= layers)
+			return linear(s.texel.rgb);
+		return linear(s.texel.rgb * textureLod(lightmaps, vec3(s.lightmapUV, float(s.lightmap)), 0.0).rgb * 2.0);
+	}
+	if ((s.flags & GLOWS) != 0u) {
+		// drawn unlit: what the exposure and tone curve will turn back into the picture's colour
+		vec3 shown = linear(s.texel.rgb);
+		return shown / (1.0 - 0.25 * shown) / max(push.sunDir.w, 0.001);
+	}
+	vec3 flatN = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
+	bool mapped = (s.flags >> 8) != 0u;
+	// cut-outs and blended layers keep their place: their shape is their texture's alpha
+	if (mapped && (push.flags & FLAG_PARALLAX) != 0u && (s.flags & 7u) == 0u && s.size.x * s.size.y > 0.0) {
+		s.uv = parallaxed(s, flatN, dir);
+		s.texel = textureLod(textures[nonuniformEXT(s.texture)], s.uv, 0.0);
+	}
+	// lit by the model's own normals, or a hand shows its every polygon
+	vec3 side = dot(s.smoothNormal, flatN) < 0.0 ? -s.smoothNormal : s.smoothNormal;
+	vec3 n = (push.flags & FLAG_BUMPS) != 0u ? bumped(s, side) : side;
+	float gloss = 0.0, open = 1.0;
+	if (mapped && (push.flags & FLAG_SPECULAR) != 0u) {
+		float g = mapAt(s, MAP_SPECULAR, s.uv).r;
+		gloss = g * g;		// squared: the map is mid grey nearly everywhere, and stone is no mirror
+	}
+	if (mapped && (push.flags & FLAG_OCCLUSION) != 0u)
+		open = mapAt(s, MAP_OCCLUSION, s.uv).r;		// for light from all around, not the sun's
+	p += flatN * 0.1;
+	vec3 shine = vec3(0.0);
+	vec3 fromLights = linear(s.texel.rgb) * direct(p, side, n, -dir, gloss, 2, shine) + shine;
+	vec3 fromAround = linear(s.texel.rgb) * indirect(p, n) * open;
+	lastFlash = linear(s.texel.rgb) * flashes(p, side, n);
+	if ((push.flags & NO_DENOISE) != 0u)		// earlier frames are added up whole
+		return fromAround + fromLights;
+	lastDirect = fromLights;
+	return fromAround;
+}
+
+int kindOf(vec3 normal) { return int(length(normal) + 0.5); }
+
+// of what trace() last found: distance (negative for sky), surface normal and surface colour
+float hit;
+vec3 hitNormal, hitAlbedo, hitFlash, hitDirect;
+
+// A triangle that moves says so where a still one has its lightmap: 1, or 2 for the weapon's
+float kindOfTriangle(uint tri) {
+	uint l = triangles[tri].lightmap;
+	return l == 0xFFFFFFFFu ? 2.0 : l == 0xFFFFFFFEu ? 3.0 : 1.0;
+}
+
+vec3 trace(vec3 origin, vec3 dir) {
+	// the first person weapon is drawn over whatever it pokes into
+	rayQueryEXT q;
+	rayQueryInitializeEXT(q, scene, 0u, RAY_WEAPON, origin, 0.1, dir, 100000.0);
+	TRAVERSE(q)
+	bool weapon = rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+	// the gun is held inside the body's reach, which would shadow it wrongly
+	shadowMask = weapon ? RAY_SOLID : RAY_SOLID | RAY_SELF;
+	if (!weapon) {
+		rayQueryInitializeEXT(q, scene, 0u, RAY_SOLID, origin, 1.0, dir, 100000.0);
+		TRAVERSE(q)
+	}
+
+	float dist = 100000.0;
+	vec3 colour = sky(dir);
+	hit = -1.0;
+	hitNormal = vec3(0.0);
+	hitAlbedo = vec3(1.0);
+	hitFlash = hitDirect = vec3(0.0);
+	if (rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT) {
+		dist = rayQueryGetIntersectionTEXT(q, true);
+		hit = dist;
+		uint tri = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(q, true) + rayQueryGetIntersectionPrimitiveIndexEXT(q, true));
+		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
+		colour = shade(s, origin + dir * dist, dir);
+		hitFlash = lastFlash;
+		hitDirect = lastDirect;
+		// its length says what moves: see rt_denoise.comp
+		vec3 face = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
+		hitNormal = (dot(s.smoothNormal, face) < 0.0 ? -s.smoothNormal : s.smoothNormal) * kindOfTriangle(tri);
+		hitAlbedo = linear(s.texel.rgb);
+	}
+
+	// Blended layers (dirt, grass, window borders) lie on or in front of what was hit
+	uint hits[6];
+	vec2 bary[6];
+	float at[6];
+	int count = 0;
+	if (weapon)
+		return colour;
+	rayQueryEXT d;
+	rayQueryInitializeEXT(d, scene, gl_RayFlagsNoOpaqueEXT, RAY_BLEND, origin, 1.0, dir, dist + 0.5);
+	while (rayQueryProceedEXT(d)) {
+		float t = rayQueryGetIntersectionTEXT(d, false);
+		int i = count < 6 ? count++ : 5;
+		if (i == 5 && count == 6 && t > at[5])
+			continue;
+		for (; i > 0 && at[i - 1] > t; i--) {
+			at[i] = at[i - 1]; hits[i] = hits[i - 1]; bary[i] = bary[i - 1];
+		}
+		at[i] = t;
+		hits[i] = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(d, false) + rayQueryGetIntersectionPrimitiveIndexEXT(d, false));
+		bary[i] = rayQueryGetIntersectionBarycentricsEXT(d, false);
+	}
+	for (int i = count - 1; i >= 0; i--) {
+		Surface s = surfaceAt(hits[i], bary[i]);
+		if (kindOfTriangle(hits[i]) > 1.5)		// a mark, in the colour the game gives it
+			s.texel.rgb *= s.tint;
+		float alpha = s.texel.a * s.vertexAlpha;
+		if (alpha > 0.01) {
+			colour = mix(colour, shade(s, origin + dir * at[i], dir), alpha);
+			hitFlash = mix(hitFlash, lastFlash, alpha);
+			hitDirect = mix(hitDirect, lastDirect, alpha);
+			hitAlbedo = mix(hitAlbedo, linear(s.texel.rgb), alpha);
+		}
+	}
+	return colour;
+}
+
+void main() {
+	ivec2 size = imageSize(noisy), pixel = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(pixel, size)))
+		return;
+	seed = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + push.frame * 26699u;
+
+	uint samples = max(push.flags >> 8, 1u);
+	vec3 sum = vec3(0.0), albedo = vec3(0.0), flash = vec3(0.0), lit = vec3(0.0);
+	for (uint i = 0u; i < samples; i++) {
+		sampleIndex = i;
+		// denoising: the same points of the pixel every frame, or textures shimmer as their
+		// colour changes with where the ray lands
+		vec2 offset = (push.flags & NO_DENOISE) != 0u ? vec2(rnd(), rnd())
+			: fract(0.5 + float(i) * vec2(0.7548777, 0.5698403));
+		vec2 ndc = (vec2(pixel) + offset) / vec2(size) * 2.0 - 1.0;
+		vec3 dir = normalize(push.forward.xyz + push.right.xyz * ndc.x * push.origin.w - push.up.xyz * ndc.y * push.forward.w);
+		sum += trace(push.origin.xyz, dir);
+		albedo += hitAlbedo;
+		flash += hitFlash;
+		lit += hitDirect;
+		if (i == 0u) {
+			float depth = hit < 0.0 ? -1.0 : hit * dot(dir, push.forward.xyz);
+			// the weapon's pixels are marked for the host: see rt_core.h
+			imageStore(depthImage, pixel, vec4(depth > 0.0 && kindOf(hitNormal) == 3 ? -2.0 - depth : depth));
+			imageStore(geometry, pixel, vec4(hitNormal, depth));
+		}
+	}
+	// the surface's colour is taken out, so that smoothing the light leaves the texture alone
+	albedo = clamp(albedo / float(samples), 0.02, 1.0);
+	// an 8 bit image: store the square root, and divide by exactly what will be read back
+	vec3 stored = floor(sqrt(albedo) * 255.0 + 0.5) / 255.0;
+	imageStore(albedoImage, pixel, vec4(stored, 1.0));
+	// alpha: how bright the sun and lamps' share is, for the exposure
+	imageStore(flashImage, pixel, vec4((lit + flash) / float(samples),
+		dot(lit / float(samples), vec3(0.299, 0.587, 0.114))));
+	imageStore(noisy, pixel, vec4(sum / float(samples) / (stored * stored), 1.0));
+}

@@ -10,6 +10,7 @@
 #include "../qcommon/q_shared.h"
 #include "bg_public.h"
 #include "bg_playeranim.h"
+#include "../qcommon/bg_vehicle_seat.h"
 
 #ifdef STANDALONE
 
@@ -20,13 +21,16 @@
 #define PA_MAX_SET_VALUES	32
 
 enum {
-	PAC_NEVER,			// about something not drawn yet: mounted, vehicle, firing
+	PAC_NEVER,			// about something not drawn yet: firing and the like
 	PAC_DEFAULT,
 	PAC_WEAPONS,
 	PAC_WEAPONCLASS,
 	PAC_POSITION,
 	PAC_STRAFING,
-	PAC_MOVETYPE
+	PAC_MOVETYPE,
+	PAC_MOUNTED,
+	PAC_VEHICLE,
+	PAC_MOTION
 };
 
 static const char *listNames[PAL_NUM_LISTS] = {
@@ -59,6 +63,9 @@ static int PA_ConditionType( const char *s ) {
 	if ( !Q_stricmp( s, "weapon_position" ) )	return PAC_POSITION;
 	if ( !Q_stricmp( s, "strafing" ) )			return PAC_STRAFING;
 	if ( !Q_stricmp( s, "movetype" ) )			return PAC_MOVETYPE;
+	if ( !Q_stricmp( s, "mounted" ) )			return PAC_MOUNTED;
+	if ( !Q_stricmp( s, "vehicle" ) )			return PAC_VEHICLE;
+	if ( !Q_stricmp( s, "vehicle_motion" ) )	return PAC_MOTION;
 	return PAC_NEVER;
 }
 
@@ -343,7 +350,20 @@ static qboolean PA_ConditionHolds( const playerAnimScript_t *sc, const playerAni
 	case PAC_MOVETYPE:
 		have = listNames[state->moveType];
 		break;
+	case PAC_MOUNTED:
+		have = state->mounted;
+		break;
+	case PAC_VEHICLE:
+		have = state->vehicle;
+		break;
+	case PAC_MOTION:
+		// vehicles do not drive yet
+		have = state->mounted ? "idle" : NULL;
+		break;
 	default:
+		return qfalse;
+	}
+	if ( !have ) {
 		return qfalse;
 	}
 
@@ -385,6 +405,12 @@ qboolean BG_PlayerAnimSelect( const playerAnimScript_t *script, int list,
 		return qtrue;
 	}
 	return qfalse;
+}
+
+void BG_PlayerAnimSeat( int seat, qboolean tank, playerAnimState_t *state ) {
+	state->mounted = seat == SEAT_DRIVER ? "vehDriver" : seat == SEAT_GUNNER ? "vehGunner"
+		: seat == SEAT_PASSENGER ? "vehPassenger1" : NULL;
+	state->vehicle = !state->mounted ? NULL : tank ? "tank" : "jeep";
 }
 
 void BG_PlayerAnimMovement( int eFlags, float forward, float right, playerAnimState_t *state ) {
