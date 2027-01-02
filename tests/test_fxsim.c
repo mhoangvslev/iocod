@@ -224,7 +224,34 @@ static void TestRunner(void) {
 	CHECK(spawned == 1);
 }
 
+// a tail has to face the viewer as a sprite does, or it is culled: stock shaders
+// draw one side only. A sprite's first three corners, as cg_fx orders them, turn
+// so that their normal points away from the eye.
+static void TestTailFacesViewer(void) {
+	static const vec3_t	eyes[] = { { -100, 0, 0 }, { 100, 0, 0 }, { 0, 100, 20 }, { -30, -80, 200 } };
+	fxState_t			state;
+	vec3_t				corner[4], a, b, normal, away;
+	int					i;
+
+	memset(&state, 0, sizeof(state));
+	VectorSet(state.velocity, 0, 0, 600);
+	state.size = 5;
+	state.length = 50;
+	for (i = 0; i < 4; i++) {
+		FX_TailCorners(&state, eyes[i], corner);
+		VectorSubtract(corner[1], corner[0], a);
+		VectorSubtract(corner[2], corner[0], b);
+		CrossProduct(a, b, normal);
+		VectorSubtract(state.origin, eyes[i], away);
+		CHECK(DotProduct(normal, away) > 0);
+		// as wide as its size each way, trailing back its length
+		CHECK(fabs(Distance(corner[0], corner[1]) - 10) < 0.01f);
+		CHECK(fabs(corner[2][2] + 50) < 0.01f);
+	}
+}
+
 int main(void) {
+	TestTailFacesViewer();
 	TestRunner();
 	TestPlace();
 	TestEvenDistribution();

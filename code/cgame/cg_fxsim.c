@@ -163,6 +163,24 @@ qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state )
 	return qtrue;
 }
 
+void FX_TailCorners( const fxState_t *state, const vec3_t vieworg, vec3_t corner[4] ) {
+	vec3_t	direction, end, toView, side;
+
+	VectorCopy( state->velocity, direction );
+	if ( !VectorNormalize( direction ) ) {
+		VectorSet( direction, 0, 0, 1 );
+	}
+	VectorMA( state->origin, -state->length, direction, end );
+	VectorSubtract( vieworg, state->origin, toView );
+	// this way round and not the other: see the test
+	CrossProduct( toView, direction, side );
+	VectorNormalize( side );
+	VectorMA( state->origin, state->size, side, corner[0] );
+	VectorMA( state->origin, -state->size, side, corner[1] );
+	VectorMA( end, -state->size, side, corner[2] );
+	VectorMA( end, state->size, side, corner[3] );
+}
+
 void FX_EffectPath( const char *name, char *out, int outSize ) {
 	Com_sprintf( out, outSize, "%s%s", Q_stricmpn( name, "fx/", 3 ) ? "fx/" : "", name );
 	COM_DefaultExtension( out, outSize, ".efx" );
