@@ -69,7 +69,24 @@ static void Hints( void ) {
 	CHECK( G_PickupHint( held, 7, 2, 0, "kar98k_mp", qtrue, &other ) == HINT_NONE );
 }
 
+// the client reads every % of a server command as ".", so the places for the
+// names are written as the localized strings' &&1
+static void HintMessages( void ) {
+	char	out[256];
+
+	G_HintMessage( out, sizeof( out ), HINT_TAKE, "WEAPON_MP40", "" );
+	CHECK( !strchr( out, '%' ) );
+	CHECK( !strcmp( out, "Hold USE [{+activate}] to pick up the &&1\x15WEAPON_MP40" ) );
+	G_HintMessage( out, sizeof( out ), HINT_SWAP, "WEAPON_MP40", "WEAPON_BAR" );
+	CHECK( !strchr( out, '%' ) );
+	CHECK( !strcmp( out,
+		"Hold USE [{+activate}] to swap &&1 for &&2\x15WEAPON_BAR\x15WEAPON_MP40" ) );
+	G_HintMessage( out, sizeof( out ), HINT_AMMO, "WEAPON_MP40", "" );
+	CHECK( !strcmp( out, "Press USE [{+activate}] to pickup the &&1 ammo\x15WEAPON_MP40" ) );
+}
+
 int main( void ) {
+	HintMessages();
 	Hints();
 	PicksTheNextWeapon();
 	PicksUp();

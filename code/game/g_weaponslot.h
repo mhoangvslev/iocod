@@ -13,6 +13,8 @@ typedef enum {
 	HINT_AMMO
 } pickupHint_t;
 
+void G_HintMessage( char *out, int size, pickupHint_t hint, const char *name,
+	const char *current );
 pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, int slot,
 	const char *name, qboolean roomForAmmo, int *other );
 

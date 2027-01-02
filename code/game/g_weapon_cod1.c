@@ -245,25 +245,14 @@ static void G_PickupHintCommand( gentity_t *ent, gentity_t *other, char *out, in
         ( wd.clipOnly ? client->weaponSlots[i].clipAmmo < wd.clipSize
                       : client->weaponSlots[i].reserveAmmo < wd.maxAmmo ), &at );
 
-    switch ( hint ) {
-    case HINT_NONE:
+    if ( hint == HINT_NONE ) {
         return;
-    case HINT_TAKE:
-        Com_sprintf( message, sizeof( message ),
-            "Hold USE [{+activate}] to pick up the %%s\x15%s", wd.displayName );
-        break;
-    case HINT_SWAP:
-        Com_Memset( &cur, 0, sizeof( cur ) );
-        BG_ParseWeaponDef( client->weaponSlots[at].name, &cur );
-        Com_sprintf( message, sizeof( message ),
-            "Hold USE [{+activate}] to swap %%s for %%s\x15%s\x15%s",
-            cur.displayName, wd.displayName );
-        break;
-    case HINT_AMMO:
-        Com_sprintf( message, sizeof( message ),
-            "Press USE [{+activate}] to pickup the %%s ammo\x15%s", wd.displayName );
-        break;
     }
+    Com_Memset( &cur, 0, sizeof( cur ) );
+    if ( hint == HINT_SWAP ) {
+        BG_ParseWeaponDef( client->weaponSlots[at].name, &cur );
+    }
+    G_HintMessage( message, sizeof( message ), hint, wd.displayName, cur.displayName );
     Com_sprintf( out, size, "hint \"%s\" %d \"%s\"",
         hint == HINT_AMMO && wd.ammoIcon[0] ? wd.ammoIcon : wd.hudIcon,
         hint != HINT_AMMO && wd.wideListIcon, message );
