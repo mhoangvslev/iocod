@@ -11,6 +11,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - `G_Scr_Init` compiles a level's scripts and runs them; `G_RunFrame` ticks them. Which scripts is decided by `G_ScrPlanStartup` (`code/game/g_scr_startup.c`, `tests/test_scr_startup.c`), below. The map's `main` runs first, then the gametype's, then `CodeCallback_StartGameType`. The order matters: the gametype deletes the entities of other gametypes, and some map scripts copy those first (`mp_foy` leaves the wrecked base assault bunkers in every other gametype).
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
 - Gametypes: dm, tdm, hq, sd, re, bel and UO's dom (`g_scr_startup.c`). Anything else runs dm, including UO's ctf and bas for now.
+- A server run from the game client shares the `g_gametype` cvar with it, so the client game leaves the cvar alone there (`cg_gametype.c`). On a remote server it sets the cvar to a number for the menus, as Quake III did.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
 - The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|weapon|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
@@ -26,7 +27,13 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 
 - The server's `mapname` keeps the `mp/` of a multiplayer map, which is how the two are told apart.
 - `G_Scr_IsActive` means scripts are running; `G_Scr_HasGametype` means a gametype also owns spawning and respawning. Use the second for anything a gametype takes over from the engine.
-- Level scripts are for single player ([single-player.md](single-player.md)). No stock single player map has been checked for what it still misses, and it is not measured how retail single player calls into its scripts beyond the map script.
+- A level script's `main` is held until the first player is in (`G_Scr_HoldLevelMain`), because missions read `level.player` in their first lines. On a server with no player it does not run; `testclient` brings one in.
+- Level scripts are for single player ([single-player.md](single-player.md)). What a mission still misses is listed there; it is not measured how retail single player calls into its scripts beyond the map script.
+
+## Syntax and math builtins
+
+- The script engine (our fork, `code/thirdparty/libgsc`) takes `do { } while ( );`, treats `in` as an ordinary name, and lets a parameter be named twice (the later argument wins). Stock CoD1 mission scripts use all three (`tests/test_gsc_syntax.c`).
+- `sin`, `cos` and `asin` work in degrees. They, `vectordot`, `anglestoright`, `anglestoup`, `randomfloatrange`, `getaiarray`, `getspawnerarray` and `getspawnerteamarray` are in `code/game/g_scr_math.c` (`tests/test_scr_builtins.c`).
 
 ## Moving entities
 
@@ -64,7 +71,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - Damage passes the weapon the attacker holds, not the one that did the damage (a grenade may name the rifle).
 - The killed callback runs on the next script frame, after the damage callback has finished, so the stock damage log also records the killing hit as a hit on a live player.
 - Deaths are counted by the gametype script (`self.deaths++` in its killed callback), not by the engine. A server with no gametype script counts none.
-- Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` ignores its preset.
+- Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` shows part of its preset, see [client-and-hud.md](client-and-hud.md#shellshock).
 - A debug workaround for `game["menu_team"]` is still in the code.
 
 ## Tested
@@ -73,7 +80,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 ## UO needs
 
 - **Gametypes:** `dom` starts and players respawn; capturing has not been tried. Two UO modes do not play yet:
-  - `ctf` needs `map_restart(true)`, which keeps `game[]` across the restart. Without it `level.roundstarttime` is never set and the first respawn fails.
+  - `ctf` failed without `map_restart(true)`: `level.roundstarttime` was never set and the first respawn failed. The builtin exists now (see Rounds); `ctf` has not been tried since.
   - `bas` also needs it, and killed players never respawn: `Respawn()` waits for a `respawn_<team>` notification that does not reach it. Cause unknown.
 - **Builtins:** an earlier text match found the 66 stock UO `maps/mp` scripts calling 164 builtins, with 110 missing. That count is out of date: HUD and menu builtins are now registered. It needs re-measuring.
 - **Seen on `mp_foy` `dm` with no player:** `precachevehicle`, `precacheShellshock` and `settakedamage` are missing.
@@ -82,6 +89,10 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 ## Gametype name
 
 `g_gametype` keeps the engine's number unless a server sets a name, so `getCvar("g_gametype")` answers with the script's name (`g_scriptGametype`), which the stock checks compare with (`G_ScrCvarValue`, `tests/test_scr_startup.c`). With the number, a check such as the one for boarding an enemy tank took deathmatch for a team game.
+
+## Rounds
+
+`map_restart(true)` restarts the map and keeps `game[]` and each player's `pers[]`; `map_restart(false)` and `maprestart()` keep neither. The restart reloads the game module, so `G_Scr_Shutdown` writes the two to `script_persist.dat` in the game folder and the next `G_Scr_Init` reads it once (`g_scr_persist.c`). `game[]` is back before any script runs, `pers[]` before the player's `CodeCallback_PlayerConnect`. Numbers, strings, vectors and arrays are kept, entities, HUD elements and functions are not, and all of it has to fit in 64 KB.
 
 ## Respawning
 

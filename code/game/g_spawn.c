@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_spawnpoint.h"
 #include "g_vehicle_def.h"
 #include "g_vehicle_gun.h"
+#include "g_vehicle_seat.h"
 #include "g_vehicle_ground.h"
 #endif
 #include "g_scr.h"
@@ -211,6 +212,7 @@ void SP_script_vehicle( gentity_t *ent ) {
 	}
 	SP_misc_model( ent );
 	G_InitVehicleGun( ent, type, harc );
+	G_InitVehicleSeats( ent, type );
 	// drawn with the turret at rest (see XModel_RestTurret)
 	ent->s.modelindex = G_ModelIndex( va( "%s?turret", ent->model ) );
 }

@@ -503,6 +503,7 @@ static void FireRound( qboolean inAds )
             cls.realtime + BG_WeaponBoltDelayMsec( &cl_weapon.def ) );
     }
     CL_FlashFire( cl_weapon.def.viewFlashEffect, cl.serverTime );
+    CL_ShellFire( cl_weapon.def.shellEjectEffect, cl.serverTime );
 
     {
         float rnd[4];
@@ -1228,6 +1229,16 @@ void CL_DrawViewModel( stereoFrame_t stereo )
             VectorMA( flashOrigin, tag.origin[2], entityAxis[2], flashOrigin );
             MatrixMultiply( tag.axis, entityAxis, flashAxis );
             CL_FlashAdd( flashOrigin, flashAxis, refdef.viewaxis, cl.serverTime );
+        }
+        if ( cl_weapon.gunModel && re.LerpTag( &tag, cl_weapon.gunModel, 0, 0, 0.0f, "tag_brass" ) ) {
+            VectorCopy( modelOrigin, flashOrigin );
+            VectorMA( flashOrigin, tag.origin[0], entityAxis[0], flashOrigin );
+            VectorMA( flashOrigin, tag.origin[1], entityAxis[1], flashOrigin );
+            VectorMA( flashOrigin, tag.origin[2], entityAxis[2], flashOrigin );
+            MatrixMultiply( tag.axis, entityAxis, flashAxis );
+            CL_ShellAdd( flashOrigin, flashAxis, cameraOrigin, cl.serverTime );
+        } else {
+            CL_ShellAdd( NULL, entityAxis, cameraOrigin, cl.serverTime );
         }
     }
 

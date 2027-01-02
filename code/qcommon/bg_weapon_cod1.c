@@ -22,7 +22,7 @@ valid and represent the empty string / zero.
  * are available directly) and the game module qagame.so (where only trap_FS_*
  * syscalls are available).  We bridge the gap with a thin pair of wrappers.
  */
-#ifdef QAGAME
+#if defined( QAGAME ) || defined( CGAME )
 /* ---- Game module path: use trap syscalls ---- */
 /* Forward declarations for the trap functions used here */
 extern int  trap_FS_FOpenFile( const char *qpath, fileHandle_t *f, fsMode_t mode );
@@ -63,7 +63,7 @@ static char *BG_WD_ReadFile( const char *path )
 }
 static void BG_WD_FreeFile( char *buf ) { FS_FreeFile( buf ); }
 
-#endif /* QAGAME */
+#endif /* QAGAME || CGAME */
 
 #define COD_PLAYER_ANIM_TYPE_MAX 64
 
@@ -419,12 +419,15 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* HUD */
     else if ( !Q_stricmp( key, "hudIcon"             ) ) WFSTR( hudIcon            );
     else if ( !Q_stricmp( key, "ammoIcon"            ) ) WFSTR( ammoIcon           );
+    else if ( !Q_stricmp( key, "killIcon"            ) ) WFSTR( killIcon           );
+    else if ( !Q_stricmp( key, "wideKillIcon"        ) ) WFINT( wideKillIcon       );
     else if ( !Q_stricmp( key, "wideListIcon"        ) ) WFINT( wideListIcon       );
     else if ( !Q_stricmp( key, "modeIcon"            ) ) WFSTR( modeIcon           );
 
     /* Effects */
     else if ( !Q_stricmp( key, "viewFlashEffect"     ) ) WFSTR( viewFlashEffect    );
     else if ( !Q_stricmp( key, "worldFlashEffect"    ) ) WFSTR( worldFlashEffect   );
+    else if ( !Q_stricmp( key, "shellEjectEffect"    ) ) WFSTR( shellEjectEffect   );
     else if ( !Q_stricmp( key, "projExplosionEffect" ) ) WFSTR( projExplosionEffect );
     else if ( !Q_stricmp( key, "projExplosionType"   ) ) WFSTR( projExplosionType );
     else if ( !Q_stricmp( key, "projExplosionSound"  ) ) WFSTR( projExplosionSound );
@@ -911,4 +914,33 @@ const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
 			? "melee_swing_large" : "melee_swing_small";
 	default:						return "";
 	}
+}
+
+const char *BG_KillIcon( const weaponDef_t *def, const char *mod, qboolean *wide ) {
+	static const struct { const char *mod, *icon; } icons[] = {
+		{ "MOD_MELEE", "killIconMelee" },
+		{ "MOD_HEAD_SHOT", "killIconHeadShot" },
+		{ "MOD_ARTILLERY", "gfx/icons/hud@artillery" },
+		{ "MOD_WATER", "killIconDrown" },
+		{ "MOD_CRUSH", "killIconCrush" },
+		{ "MOD_CRUSH_TANK", "killIconCrushTank" },
+		{ "MOD_CRUSH_JEEP", "killIconCrushJeep" },
+		{ "MOD_FALLING", "killIconFalling" },
+		{ "MOD_SUICIDE", "killIconSuicide" },
+		{ "MOD_TRIGGER_HURT", "killIconDied" },
+		{ "MOD_MELEE_BINOCULARS", "gfx/icons/hud@bino_owned" }
+	};
+	int		i;
+
+	*wide = qfalse;
+	for ( i = 0; i < ARRAY_LEN( icons ); i++ ) {
+		if ( !Q_stricmp( mod, icons[i].mod ) ) {
+			return icons[i].icon;
+		}
+	}
+	if ( !def || !def->killIcon[0] ) {
+		return "killIconDied";
+	}
+	*wide = def->wideKillIcon ? qtrue : qfalse;
+	return def->killIcon;
 }

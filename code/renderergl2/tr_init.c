@@ -1731,6 +1731,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.RenderScene = RE_RenderScene;
 
 	re.SetColor = RE_SetColor;
+	re.BlendSavedScreen = RE_BlendSavedScreen;
 	re.DrawStretchPic  = RE_StretchPic;
 	re.DrawRotatePic2  = RE_RotatePic2;
 	re.DrawStretchRaw = RE_StretchRaw;
@@ -1749,7 +1750,8 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		extern void      R_UpdatePlayerPose( qhandle_t model, const xmPosePart_t *legs,
 		                                     const xmPosePart_t *torso, const xmTurn_t *turn );
 		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
-		extern void      R_AimXModelPose( qhandle_t model, const vec3_t angles );
+		extern void      R_AimXModelPose( qhandle_t model, qhandle_t anim, float frame,
+		                                  const vec3_t angles );
 		extern void      R_BlendPlayerPose( qhandle_t model, const int *anims,
 		                                    const float *frames, const float *weights );
 		extern qboolean  R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );

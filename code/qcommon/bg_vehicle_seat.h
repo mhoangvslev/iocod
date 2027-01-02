@@ -1,0 +1,27 @@
+// Seats in jeeps and tanks, as client and server share them.  Include
+// q_shared.h first.
+#ifndef BG_VEHICLE_SEAT_H
+#define BG_VEHICLE_SEAT_H
+
+// the scripts' seat numbers; 0 is a gun manned on foot (the Flak 88)
+#define SEAT_DRIVER		1
+#define SEAT_GUNNER		2
+#define SEAT_PASSENGER	3
+
+// which vehicle a use hint is about
+typedef enum {
+	VEHICLE_FLAK88,
+	VEHICLE_JEEP,
+	VEHICLE_SHERMAN,
+	VEHICLE_HORCH,
+	VEHICLE_PANZERIV,
+	VEHICLE_KINDS
+} vehicleKind_t;
+
+const char	*BG_VehicleHintString( int kind );
+
+// where a seat's view is: a tag of the model and an offset from it, forward,
+// left and up.  tank: the model has no passenger's tag
+const char	*BG_VehicleSeatEye( int seat, qboolean tank, vec3_t offset );
+
+#endif

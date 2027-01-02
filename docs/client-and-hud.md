@@ -1,5 +1,33 @@
 # Client, HUD, menus and sound
 
+## Shellshock
+
+A script's `shellshock(preset, seconds)` slows the player (times in the player state) and sends that player the server command `shock <preset>`. The client reads `scripts/<preset>.shock` (`cg_shock.c`) and, while the shock lasts:
+
+- **View:** sways on a smooth curve through random points, one every `viewKickPeriod`, up to `viewKickRadius` (a slope, so 0.05 is about 3 degrees), dying down over the last `viewKickFadeTime` seconds. Only what is drawn moves, not the aim.
+- **Blur:** the last frame is drawn over the new one, under the HUD, and the result is kept for the next. A frame is down to a hundredth after `screenBlendTime` seconds, shortened over the last `screenBlendFadeTime`. The shortening follows retail; how its engine turns the time into opacity was not read.
+- **Mouse:** slowed to `mouse_sensitivityscale`, coming back over the last `mouse_fadeTime` seconds.
+- **Sound:** `shellshock_loop` until `soundLoopEndDelay` from the end, then `shellshock_end`.
+- **Muffling:** each alias channel drops to `volume_<channel>`, over `soundFadeInTime`, and comes back over `soundFadeOutTime` starting `soundModEndDelay` from the end. It applies to sounds started during the shock and to loops, not to sounds already playing or to music.
+
+Retail behaviour was read from its client module, not run: the view sway, the mouse scale and the sound timing follow it. Retail's random points come from a table of its own, so the exact path differs.
+
+Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the preset for someone watching the player (they get `default_mp`).
+
+## Head icons
+
+Scripts set `self.headicon` (a shader from `precacheHeadIcon`) and `self.headiconteam` (`allies`, `axis` or `none`). The server keeps the precached names in configstrings (`CS_HEADICONS`, up to 31) and packs the player's icon and team into `entityState_t.generic1` (`bg_headicon.h`), which the CoD gametypes do not otherwise use. The client floats the icon over the player; a team's icon is shown to that team and to spectators.
+
+As retail, the icon is a sprite of radius 6.66 drawn 18 units above the player's `Bip01 Head` bone, so it follows crouching and lying down; without that bone it is 72 above the feet (from the retail cgame's code, not yet compared side by side). Not done: retail stacks the talk, voice chat and connection icons 16 units above a head icon, and iocod does not draw those.
+
+## Quick chat
+
+`mp_QuickMessage` (bound to V in `default_mp.cfg`) opens `ui_mp/wm_quickmessage.menu`, whose entries open the five `quick*` script menus. A pick goes to the script as a `menuresponse` naming the menu the entry is in. The script plays the voice line and calls `sayAll` or `sayTeam` with a string key; the chat line carries it after `\x15` and each client translates it (`g_scr_say.c`, `CG_TranslateChat`).
+
+Not done: `pingPlayer` (the sender does not flash on the compass), `mp_quickmap`, and retail's letting the mouse keep turning while the menu is up (`cl_bypassMouseInput`). How retail draws the menu and the chat line has not been compared.
+
+These menus have no `onESC` script and their footer says "Esc. Exit", so Escape closes a menu that has number keys and no `onESC`.
+
 ## Client (`code/client`)
 - **Viewmodel and weapon** (`cl_weapon_cod1.c`): animation states, sights, bob, ammo counts, and the hip fire reticle from the weapon file's `reticle*` keys.
   - The hands are the ones the character script picks with `setViewmodel`; the weapon file's `handModel` is only the fallback.
@@ -57,7 +85,7 @@ The durations that the script leaves out, and the 500 ms, are iocod's choice and
 
 ### Playback speed
 
-A looping animation plays at the player's speed divided by the speed it was made for, as both retail modules (`game_mp` and `cgame_mp`, read by disassembly) do. The made-for speed is the whole distance `tag_origin` travels in the xanim's delta track, over the animation's length; nothing in the script sets it. The rate is at least 0.1 and at most 2 for animations made for more than 150 units a second, 3 under 20, and `3 - (speed - 20) / 130` between. An animation which does not travel plays at rate 1. Changing animation keeps the place in the cycle (`BG_PlayerAnimPace`). The client and the server each keep their own place, so the legs the server poses can be out of step with those drawn. Retail's separate rule for climbing (height only, up to 4) is not done.
+A looping animation plays at the player's speed divided by the speed it was made for, as both retail modules (`game_mp` and `cgame_mp`, read by disassembly) do. The made-for speed is the whole distance `tag_origin` travels in the xanim's delta track, over the animation's length; nothing in the script sets it. The rate is at least 0.1 and at most 2 for animations made for more than 150 units a second, 3 under 20, and `3 - (speed - 20) / 130` between. An animation which does not travel plays at rate 1. Changing animation keeps the place in the cycle (`BG_PlayerAnimPace`). The client and the server each keep their own place, so the legs the server poses can be out of step with those drawn. A climb plays by the speed up or down alone, up to 4, as retail's does.
 
 ### Changing animation
 
@@ -65,7 +93,9 @@ Neither retail module plays a transition between stances in multiplayer; both cr
 
 ### Turning and aiming
 
-The legs and the chest each swing after the view (`BG_PlayerAnimTurn`), and the bones `back_low`, `back_mid`, `back_up`, `neck` and `head` share the turn and the pitch between them (`BG_PlayerAnimBones`), with the numbers of the retail game module, read by disassembly. Standing still, the feet stay until the view is 40 degrees off; moving at an angle turns them toward it, and backing turns them away from it; a strafe has its own animation. The chest takes three tenths of that turn and three fifths of the pitch, 45 degrees at most. The server does the same for hit detection. The movement direction comes from the velocity, so nothing more is sent. How retail combines these angles with the animation's rotations was not confirmed: iocod turns each bone about its joint in model space. Not done: lean (iocod has none), the tilt of a prone body on a slope, retail's limit on how fast the bone angles change, and climbing and mounted guns.
+The legs and the chest each swing after the view (`BG_PlayerAnimTurn`), and the bones `back_low`, `back_mid`, `back_up`, `neck` and `head` share the turn and the pitch between them (`BG_PlayerAnimBones`), with the numbers of the retail game module, read by disassembly. Standing still, the feet stay until the view is 40 degrees off; moving at an angle turns them toward it, and backing turns them away from it; a strafe has its own animation. The chest takes three tenths of that turn and three fifths of the pitch, 45 degrees at most. The server does the same for hit detection. The movement direction comes from the velocity, so nothing more is sent. How retail combines these angles with the animation's rotations was not confirmed: iocod turns each bone about its joint in model space. Not done: lean (iocod has none), the tilt of a prone body on a slope, retail's limit on how fast the bone angles change, and mounted guns.
+
+**Ladders**: the server marks a climber with `EF_LADDER`, and the script's `climbup` and `climbdown` lists play while they are off the ground. The chest does not tilt. Retail turns the whole body to face the ladder; iocod sends no ladder direction, so the body faces the view.
 
 ### Third person camera
 
@@ -79,7 +109,7 @@ The server sets one of three death animation numbers and the time of death (`ent
 
 A body stays until eight newer ones have taken every place in the queue (`g_corpse.c`). That is what the retail modules do, read from `cloneplayer` in both the Call of Duty and United Offensive `game_mp`: a queue of eight, the oldest reused, and one think 250 ms later that only clears a flag. No timer removes a body. Quake 3's sinking after five seconds and gibbing of bodies are off in the standalone build.
 
-Known gaps: pain is not played; nor are ladder climbing, turning on the spot, turrets and vehicles. Playback is not scaled to the player's speed, so feet can slide, and changes of animation snap (no `blendtime`). No chat icon; no shadow under players, as in retail, where `cg_shadows` is a cheat cvar that defaults to 0 (read from the retail executable and cgame; its optional blob is not ported, so `cg_shadows 1` still draws the Quake III one). Lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
+Known gaps: pain is not played; nor are turning on the spot, turrets and vehicles. No chat icon; no shadow under players, as in retail, where `cg_shadows` is a cheat cvar that defaults to 0 (read from the retail executable and cgame; its optional blob is not ported, so `cg_shadows 1` still draws the Quake III one). Lit fullbright like other xmodels. Vertices follow one bone each (blend weights in the surface file are not used), so small seams open at the hips. Seen in the sandbox on `mp_carentan` with a test client.
 
 ## Default config and key bindings
 - At startup the engine runs `default_mp.cfg` when the game data has one, else `default.cfg` (`qcommon/default_cfg.c`). In the stock data `default.cfg` holds the single player binds: F5/F9 saves, and no chat, vote or smoke, satchel and binocular keys. The retail multiplayer game runs `default_mp.cfg`, `language.cfg` (not in the stock packs), its saved `config_mp.cfg` (`uoconfig_mp.cfg` in UO), then `autoexec_mp.cfg`, as read from `CoDUOMP.exe`.
@@ -128,3 +158,19 @@ Your own weapon plays its [sound aliases](sound.md). So do [script sounds](sound
 ## Missing Quake 3 media
 
 The stock packs do not have Quake 3's `viewBloodBlend` or its mark shaders (`gfx/damage/*`). A shader that is not there is not drawn: drawn anyway it is a flat grey square, which for the damage blob 8 units from the eye covered everything but the gun and the HUD for half a second after any damage. No damage effect on screen is drawn in its place yet; the stock packs have `viewBloodBlend1` to `5`, and how retail uses them has not been looked at.
+
+## Kill messages
+
+The gametype scripts report a kill with `obituary(victim, attacker, weapon, meansOfDeath)`. The game picks the icon and sends `obit <victim> <attacker> <icon> <wide>`; cgame writes the killer, the icon and the dead in the game messages, and tells the killer "You killed ..." in the middle of the screen.
+
+The icon, read from the retail cgame's obituary code (`BG_KillIcon`):
+
+| Means of death | Icon |
+|---|---|
+| melee, head shot | `killIconMelee`, `killIconHeadShot` |
+| falling, suicide, water | `killIconFalling`, `killIconSuicide`, `killIconDrown` |
+| crushed, by a tank, by a jeep | `killIconCrush`, `killIconCrushTank`, `killIconCrushJeep` |
+| artillery, binocular strike | `gfx/icons/hud@artillery`, `gfx/icons/hud@bino_owned` |
+| anything else | the weapon file's `killIcon` (twice as wide with `wideKillIcon`), else `killIconDied` |
+
+Not done: retail's exact sizes and placing, which have not been compared on screen. The engine's own `EV_OBITUARY` is no longer printed.

@@ -47,6 +47,7 @@ iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
 	${SOURCE_DIR}/qcommon/bg_reload_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
+iocod_test(hud_handle)
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
 iocod_test(vehicle_eye ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c)
 iocod_test(scrmsg ${SOURCE_DIR}/cgame/cg_scrmsg.c)
@@ -55,6 +56,10 @@ iocod_test(vehicle_gun ${SOURCE_DIR}/game/g_vehicle_gun.c ${SOURCE_DIR}/game/g_v
     ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
     ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
 target_compile_definitions(test_vehicle_gun PRIVATE QAGAME)
+iocod_test(vehicle_seat ${SOURCE_DIR}/game/g_vehicle_seat.c ${SOURCE_DIR}/game/g_vehicle_def.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
+target_compile_definitions(test_vehicle_seat PRIVATE QAGAME)
 iocod_test(place ${SOURCE_DIR}/game/g_place.c)
 target_compile_definitions(test_place PRIVATE QAGAME)
 iocod_test(vehicle_ground ${SOURCE_DIR}/game/g_vehicle_ground.c ${SOURCE_DIR}/qcommon/xmodel_file.c
@@ -159,6 +164,7 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME testmap COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_testmap.py)
     add_test(NAME scoreboard COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_scoreboard.py)
     add_test(NAME renderer_sources COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_renderer_sources.py)
+    add_test(NAME view_interpolation COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_view_interpolation.py)
 endif()
 
 iocod_test(character ${SOURCE_DIR}/game/bg_character.c)
@@ -174,3 +180,5 @@ iocod_test(mp3 ${CMAKE_CURRENT_SOURCE_DIR}/../code/client/snd_codec_mp3.c)
 target_compile_definitions(test_mp3 PRIVATE USE_CODEC_MP3)
 target_include_directories(test_mp3 PRIVATE ${MPG123_INCLUDE_DIRS})
 target_link_libraries(test_mp3 PRIVATE ${MPG123_LIBRARIES})
+
+iocod_test(tracer ${SOURCE_DIR}/cgame/cg_tracer.c ${SOURCE_DIR}/qcommon/q_math.c)

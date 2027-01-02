@@ -19,6 +19,16 @@ static fxParticle_t	particles[MAX_FLASH_PARTICLES];
 static qhandle_t	particleShader[MAX_FLASH_PARTICLES];
 static int			nextParticle;
 
+#define MAX_CASINGS	16
+
+static fxParticle_t	casings[MAX_CASINGS];
+static qhandle_t	casingModel[MAX_CASINGS];
+static int			nextCasing;
+static char			shellPath[MAX_QPATH];
+static int			shellTime;
+static vec3_t		*shellAxis;		// of the walk under way
+static vec3_t		shellOrigin;
+
 static float CL_FlashRandom( void ) {
 	return ( rand() & 0x7fff ) / (float)0x7fff;
 }
@@ -31,6 +41,8 @@ void CL_FlashClear( void ) {
 	// shader handles do not outlast the renderer, so the files are read again
 	fileCount = 0;
 	memset( particles, 0, sizeof( particles ) );
+	memset( casings, 0, sizeof( casings ) );
+	shellPath[0] = 0;
 }
 
 // A file is read once. When the cache is full the later ones are not drawn.
@@ -62,6 +74,11 @@ static const efxEffect_t *CL_FlashLoad( const char *path ) {
 		for ( j = list->first; j < list->first + list->count; j++ ) {
 			file->shaders[j] = FX_RegisterShader( file->effect.items[j],
 				file->effect.prims[i].flags, CL_FlashRegisterShader );
+		}
+		// an emitter's handles are models
+		list = &file->effect.prims[i].lists[EFXL_MODELS];
+		for ( j = list->first; j < list->first + list->count; j++ ) {
+			file->shaders[j] = re.RegisterModel( file->effect.items[j] );
 		}
 	}
 	return &file->effect;
@@ -160,5 +177,58 @@ void CL_FlashAdd( const vec3_t origin, vec3_t axis[3], vec3_t viewAxis[3], int t
 			}
 		}
 		CL_FlashQuad( particleShader[i], corner, &state );
+	}
+}
+
+static void CL_ShellSpawn( const efxEffect_t *effect, const efxPrim_t *prim, int time ) {
+	const efxList_t	*list = &prim->lists[EFXL_MODELS];
+	int				i;
+
+	if ( prim->type != EFX_EMITTER || !( prim->flags & EFXF_USEMODEL ) || !list->count ) {
+		return;
+	}
+	for ( i = 0; i < fileCount; i++ ) {
+		if ( effect == &files[i].effect ) {
+			FX_SpawnParticle( &casings[nextCasing], prim, shellOrigin, shellAxis, time, CL_FlashRandom );
+			casingModel[nextCasing] = files[i].shaders[list->first + casings[nextCasing].item];
+			nextCasing = ( nextCasing + 1 ) % MAX_CASINGS;
+		}
+	}
+}
+
+void CL_ShellFire( const char *path, int time ) {
+	Q_strncpyz( shellPath, path, sizeof( shellPath ) );
+	shellTime = time;
+}
+
+void CL_ShellAdd( const vec3_t brass, vec3_t axis[3], const vec3_t camera, int time ) {
+	char	full[MAX_QPATH];
+	int		i;
+
+	if ( shellPath[0] && brass ) {
+		VectorSubtract( brass, camera, shellOrigin );
+		shellAxis = axis;
+		FX_EffectPath( shellPath, full, sizeof( full ) );
+		FX_Walk( full, shellTime, CL_FlashLoad, CL_ShellSpawn, CL_FlashRandom );
+	}
+	shellPath[0] = 0;
+
+	for ( i = 0; i < MAX_CASINGS; i++ ) {
+		refEntity_t	ent;
+		fxState_t	state;
+
+		if ( !casings[i].prim || !casingModel[i] || !FX_Evaluate( &casings[i], time, &state ) ) {
+			continue;
+		}
+		memset( &ent, 0, sizeof( ent ) );
+		ent.reType = RT_MODEL;
+		ent.hModel = casingModel[i];
+		ent.renderfx = RF_DEPTHHACK | RF_LIGHTING_ORIGIN | RF_MAP_LIGHT;
+		VectorCopy( camera, ent.lightingOrigin );
+		VectorAdd( camera, state.origin, ent.origin );
+		VectorCopy( ent.origin, ent.oldorigin );
+		FX_ModelAxis( &state, ent.axis );
+		ent.nonNormalizedAxes = qtrue;
+		re.AddRefEntityToScene( &ent );
 	}
 }

@@ -70,6 +70,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/qcommon/bg_spread_cod1.c
         ${SOURCE_DIR}/qcommon/bg_turret.c
         ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
+        ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
         ${SOURCE_DIR}/client/cl_flash.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
         ${SOURCE_DIR}/client/cl_weapon_cod1.c

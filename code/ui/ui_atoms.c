@@ -429,6 +429,34 @@ qboolean UI_ConsoleCommand( int realTime ) {
 		return qtrue;
 	}
 
+	/* the quick chat menu, bound to a key in default_mp.cfg; its entries open
+	   the menus of lines */
+	if ( Q_stricmp( cmd, "mp_QuickMessage" ) == 0 ) {
+		static const char *quick[] = { "quickcommands", "quickstatements",
+			"quickresponses", "quickrequests", "quickvehicles" };
+		uiClientState_t	cstate;
+		int				i;
+
+		trap_GetClientState( &cstate );
+		if ( cstate.connState != CA_ACTIVE ) {
+			return qtrue;
+		}
+		if ( !Menus_FindByName( "quickmessage" ) ) {
+			UI_ParseMenu( "ui_mp/wm_quickmessage.menu" );
+		}
+		for ( i = 0; i < ARRAY_LEN( quick ); i++ ) {
+			if ( !Menus_FindByName( quick[i] ) ) {
+				UI_ParseMenu( va( "ui_mp/scriptmenus/%s.menu", quick[i] ) );
+			}
+		}
+		if ( Menus_FindByName( "quickmessage" ) ) {
+			Menus_CloseAll();
+			Menus_OpenByName( "quickmessage" );
+			trap_Key_SetCatcher( trap_Key_GetCatcher() | KEYCATCH_UI );
+		}
+		return qtrue;
+	}
+
 	if ( Q_stricmp( cmd, "closemenu" ) == 0 ) {
 		const char *menuName = UI_Argv( 1 );
 		if ( menuName && menuName[0] ) {

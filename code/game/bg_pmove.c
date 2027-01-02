@@ -1881,6 +1881,9 @@ static void PM_CheckDuck (void)
 		pm->ps->pm_flags &= ~PMF_PRONE;
 		pm->maxs[2] = DEAD_HEIGHT;
 		pm->ps->viewheight = DEAD_VIEWHEIGHT;
+#ifdef STANDALONE
+		pm->ps->stats[STAT_VIEWHEIGHT_MOVE] = 0;
+#endif
 		return;
 	}
 
@@ -1905,17 +1908,8 @@ static void PM_CheckDuck (void)
 		pm->ps->pm_flags |= PMF_DUCKED;
 		pm->maxs[2] = PRONE_HEIGHT;
 #ifdef STANDALONE
-		/* CoD1: smooth viewheight transition to prone (~300ms) */
-		{
-			int target = PRONE_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 300.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 2, pml.msec );
 #else
 		pm->ps->viewheight = PRONE_VIEWHEIGHT;
 #endif
@@ -1940,33 +1934,16 @@ static void PM_CheckDuck (void)
 	if ( pm->ps->pm_flags & PMF_DUCKED ) {
 		pm->maxs[2] = CROUCH_HEIGHT;
 #ifdef STANDALONE
-		/* CoD1: smooth viewheight transition (~200ms lerp) */
-		{
-			int target = CROUCH_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 200.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 1, pml.msec );
 #else
 		pm->ps->viewheight = CROUCH_VIEWHEIGHT;
 #endif
 	} else {
 		pm->maxs[2] = DEFAULT_HEIGHT;
 #ifdef STANDALONE
-		{
-			int target = DEFAULT_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 200.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 0, pml.msec );
 #else
 		pm->ps->viewheight = DEFAULT_VIEWHEIGHT;
 #endif
@@ -2172,6 +2149,43 @@ void PM_CheckFootstep( int old, qboolean footstep ) {
 	}
 }
 
+#ifdef STANDALONE
+/*
+===============
+PM_LadderSteps
+
+Retail UO 1.51 (game 0x2000B960): on a ladder and off the ground the walk cycle
+follows the climbing speed, and each step sounds like the ladder, or metal if
+its surface has no type. The event carries that type.
+===============
+*/
+static void PM_LadderSteps( void ) {
+	qboolean	walking = ( pm->cmd.buttons & BUTTON_WALKING ) != 0;
+	float		rate;
+	int			old, type = 0;
+	vec3_t		end;
+	trace_t		trace;
+
+	if ( pm->ps->pm_type >= PM_DEAD ) {
+		return;
+	}
+	// the run and walk speed scales are 1 and 0.4
+	rate = pm->ps->velocity[2] / ( 95.25f * ( walking ? 0.4f : 1.0f ) ) * ( walking ? 0.35f : 0.45f );
+	old = pm->ps->bobCycle;
+	pm->ps->bobCycle = (int)( old + rate * pml.msec ) & 255;
+
+	if ( !( ( ( old + 64 ) ^ ( pm->ps->bobCycle + 64 ) ) & 128 ) ) {
+		return;
+	}
+	VectorMA( pm->ps->origin, -31.0f, pml.ladderNormal, end );
+	pm->trace( &trace, pm->ps->origin, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask );
+	if ( trace.fraction < 1.0f ) {
+		type = ( trace.surfaceFlags >> 20 ) & 31;
+	}
+	BG_AddPredictableEventToPlayerstate( EV_FOOTSTEP_METAL, type ? type : 13, pm->ps );
+}
+#endif
+
 /*
 ===============
 PM_Footsteps
@@ -2194,6 +2208,11 @@ static void PM_Footsteps( void ) {
 		if ( pm->ps->powerups[PW_INVULNERABILITY] ) {
 			PM_ContinueLegsAnim( LEGS_IDLECR );
 		}
+#ifdef STANDALONE
+		if ( pm->ps->pm_flags & PMF_ON_LADDER ) {
+			PM_LadderSteps();
+		}
+#endif
 		// airborne leaves position in cycle intact, but doesn't advance
 		if ( pm->waterlevel > 1 ) {
 			PM_ContinueLegsAnim( LEGS_SWIM );

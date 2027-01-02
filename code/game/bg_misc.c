@@ -1689,6 +1689,90 @@ float BG_StepViewOffset( float step, int msec ) {
 	return -( STEP_VIEW_TIME - msec ) * step * 0.01f;
 }
 
+// percent of the change's duration, height
+typedef struct {
+	int				from, to;		// stances
+	int				msec;
+	int				numPoints;
+	const float		(*points)[2];
+} viewMove_t;
+
+static const float standToCrouch[][2] = { { 0, 60 }, { 1, 59.5f }, { 4, 58.5f }, { 30, 56 },
+	{ 80, 44 }, { 90, 41.5f }, { 95, 40.5f }, { 100, 40 } };
+static const float crouchToStand[][2] = { { 0, 40 }, { 5, 40.5f }, { 10, 41.5f }, { 20, 44 },
+	{ 70, 56 }, { 96, 58.5f }, { 99, 59.5f }, { 100, 60 } };
+static const float crouchToProne[][2] = { { 0, 40 }, { 11, 38 }, { 22, 33 }, { 34, 25 },
+	{ 45, 16 }, { 50, 15 }, { 55, 16 }, { 70, 18 }, { 90, 17 }, { 100, 11 } };
+static const float proneToCrouch[][2] = { { 0, 11 }, { 5, 10 }, { 30, 21 }, { 50, 25 },
+	{ 67, 31 }, { 83, 34 }, { 100, 40 } };
+
+// each move's opposite is its neighbour: 1 and 2, 3 and 4
+static const viewMove_t viewMoves[] = {
+	{ 0, 0, 0, 0, NULL },
+	{ 0, 1, 200, 8, standToCrouch },
+	{ 1, 0, 200, 8, crouchToStand },
+	{ 1, 2, 400, 10, crouchToProne },
+	{ 2, 1, 400, 7, proneToCrouch }
+};
+
+static const int stanceViewHeights[] = { DEFAULT_VIEWHEIGHT, CROUCH_VIEWHEIGHT, PRONE_VIEWHEIGHT };
+
+#define	VIEWMOVE_SHIFT	10		// state: the move above the msec spent on it
+
+// the move from one stance one step toward another
+static int BG_ViewMoveToward( int from, int to ) {
+	if ( to > from ) {
+		return from == 0 ? 1 : 3;
+	}
+	return from == 2 ? 4 : 2;
+}
+
+int BG_ViewHeightStep( int *state, int height, int stance, int msec ) {
+	int					move = *state >> VIEWMOVE_SHIFT;
+	int					spent = *state & ( ( 1 << VIEWMOVE_SHIFT ) - 1 );
+	int					i, rest, percent;
+	const viewMove_t	*m;
+
+	if ( move < 1 || move >= ARRAY_LEN( viewMoves ) ) {
+		for ( rest = 0; rest < 3 && stanceViewHeights[rest] != height; rest++ ) {
+		}
+		if ( rest == 3 || rest == stance ) {
+			*state = 0;
+			return stanceViewHeights[stance];
+		}
+		move = BG_ViewMoveToward( rest, stance );
+		spent = 0;
+	}
+	m = &viewMoves[move];
+
+	// changed their mind: the same share of the way back
+	if ( m->to > m->from ? stance <= m->from : stance >= m->from ) {
+		percent = spent * 100 / m->msec;
+		move = ( ( move - 1 ) ^ 1 ) + 1;
+		m = &viewMoves[move];
+		spent = ( 100 - percent ) * m->msec / 100;
+	}
+
+	spent += msec;
+	while ( spent >= m->msec ) {
+		if ( m->to == stance ) {
+			*state = 0;
+			return stanceViewHeights[stance];
+		}
+		// on to the next stance with what is left over
+		spent -= m->msec;
+		move = BG_ViewMoveToward( m->to, stance );
+		m = &viewMoves[move];
+	}
+
+	*state = ( move << VIEWMOVE_SHIFT ) | spent;
+	percent = spent * 100 / m->msec;
+	for ( i = 1; i < m->numPoints - 1 && m->points[i][0] < percent; i++ ) {
+	}
+	return (int)( m->points[i - 1][1] + ( m->points[i][1] - m->points[i - 1][1] )
+		* ( percent - m->points[i - 1][0] ) / ( m->points[i][0] - m->points[i - 1][0] ) + 0.5f );
+}
+
 /*
 ========================
 BG_AdvanceBobCycle

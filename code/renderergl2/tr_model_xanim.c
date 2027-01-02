@@ -289,8 +289,10 @@ void R_UpdateXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
     R_SkinAndTagModel( idx, workBones, numBones );
 }
 
-/* a gun's model as it is aimed (pitch and yaw in model space) */
-void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
+/* a gun's model: its own clip at frame (0 for none), then aimed (pitch and yaw
+   in model space) */
+void R_AimXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float frame,
+                      const vec3_t angles )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -301,8 +303,8 @@ void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
 
     numBones = s_bindCount[idx];
 
-    Com_Memcpy( workBones, s_bindPose[idx], sizeof(xmBone_t) * numBones );
-    XModel_ComputeWorldBones( workBones, numBones );
+    R_ComputePoseFromAnim( s_bindPose[idx], numBones, animHandle, frame, workBones );
+    XModel_KeepTranslations( workBones, s_bindPose[idx], numBones );
     XModel_AimGun( workBones, numBones, angles );
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );

@@ -50,12 +50,28 @@ static void Aim( const centity_t *cent, vec3_t aim ) {
 	aim[ROLL] = 0;
 }
 
+// The gun's own clip: its fire one while it fires, else its idle one.  The
+// stock game shows your own gun in first person idle even then.
+static qhandle_t Clip( const centity_t *cent, float *frame ) {
+	const entityState_t	*es = &cent->currentState;
+	qboolean			fire = ( es->eFlags & EF_FIRING )
+		&& !( OnThisGun( cent ) && !cg.renderingThirdPerson );
+	const char			*name = TurretInfo( es, fire ? "f" : "i" );
+	qhandle_t			anim = name[0] ? trap_R_RegisterXAnim( name ) : 0;
+
+	*frame = anim ? BG_PlayerAnimFrame( cg.time, 0, qtrue, trap_R_XAnimNumFrames( anim ),
+		trap_R_XAnimFramerate( anim ) ) : 0;
+	return anim;
+}
+
 // the gun's model, posed as it is aimed now; each gun has its own copy
 static qhandle_t Pose( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
 	const char			*name = CG_ConfigString( CS_MODELS + es->modelindex );
 	int					i = es->generic1 - 1;
 	vec3_t				aim;
+	qhandle_t			anim;
+	float				frame;
 
 	if ( i < 0 || i >= MAX_TURRETS || !es->modelindex ) {
 		return 0;
@@ -65,7 +81,8 @@ static qhandle_t Pose( centity_t *cent ) {
 		models[i].handle = trap_R_RegisterModel( va( "%s?turret%d", name, i ) );
 	}
 	Aim( cent, aim );
-	trap_R_AimXModel( models[i].handle, aim );
+	anim = Clip( cent, &frame );
+	trap_R_AimXModel( models[i].handle, anim, frame, aim );
 	return models[i].handle;
 }
 
