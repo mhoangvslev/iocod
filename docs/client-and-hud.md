@@ -109,3 +109,19 @@ Your own weapon plays its [sound aliases](sound.md). So do [script sounds](sound
 ## Missing Quake 3 media
 
 The stock packs do not have Quake 3's `viewBloodBlend` or its mark shaders (`gfx/damage/*`). A shader that is not there is not drawn: drawn anyway it is a flat grey square, which for the damage blob 8 units from the eye covered everything but the gun and the HUD for half a second after any damage. No damage effect on screen is drawn in its place yet; the stock packs have `viewBloodBlend1` to `5`, and how retail uses them has not been looked at.
+
+## Kill messages
+
+The gametype scripts report a kill with `obituary(victim, attacker, weapon, meansOfDeath)`. The game picks the icon and sends `obit <victim> <attacker> <icon> <wide>`; cgame writes the killer, the icon and the dead in the game messages, and tells the killer "You killed ..." in the middle of the screen.
+
+The icon, read from the retail cgame's obituary code (`BG_KillIcon`):
+
+| Means of death | Icon |
+|---|---|
+| melee, head shot | `killIconMelee`, `killIconHeadShot` |
+| falling, suicide, water | `killIconFalling`, `killIconSuicide`, `killIconDrown` |
+| crushed, by a tank, by a jeep | `killIconCrush`, `killIconCrushTank`, `killIconCrushJeep` |
+| artillery, binocular strike | `gfx/icons/hud@artillery`, `gfx/icons/hud@bino_owned` |
+| anything else | the weapon file's `killIcon` (twice as wide with `wideKillIcon`), else `killIconDied` |
+
+Not done: retail's exact sizes and placing, which have not been compared on screen. The engine's own `EV_OBITUARY` is no longer printed.

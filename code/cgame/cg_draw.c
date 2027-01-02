@@ -1535,6 +1535,18 @@ static void CG_DrawIPrintLn( void ) {
 
 			CG_Text_Paint( 6, y, 0.2f, colorWhite, cgs.iprintlnMsgs[i % chatHeight], 0, 0,
 				ITEM_TEXTSTYLE_SHADOWED );
+			if ( cgs.iprintlnIcons[i % chatHeight] ) {
+				const int	width = cgs.iprintlnIconWide[i % chatHeight] ? 24 : 12;
+				int			x = 6;
+
+				if ( cgs.iprintlnMsgs[i % chatHeight][0] ) {
+					x += CG_Text_Width( cgs.iprintlnMsgs[i % chatHeight], 0.2f, 0 ) + 4;
+				}
+				// the text sits on y, the icon stands on it too
+				CG_DrawPic( x, y - 10, width, 12, cgs.iprintlnIcons[i % chatHeight] );
+				CG_Text_Paint( x + width + 4, y, 0.2f, colorWhite,
+					cgs.iprintlnVictims[i % chatHeight], 0, 0, ITEM_TEXTSTYLE_SHADOWED );
+			}
 #else
 			int y = 420 - (cgs.iprintlnPos - i) * TINYCHAR_HEIGHT;
 

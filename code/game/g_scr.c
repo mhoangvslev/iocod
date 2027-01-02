@@ -4082,12 +4082,18 @@ static int GScr_Fn_Obituary( gsc_Context *ctx )
         return 0;
     }
 
-    if ( attacker && attacker->client && attacker != victim ) {
-        trap_SendServerCommand( -1, va( "print \"%s^7 was killed by %s^7\n\"",
-            victim->client->pers.netname, attacker->client->pers.netname ) );
-    } else {
-        trap_SendServerCommand( -1, va( "print \"%s^7 died\n\"",
-            victim->client->pers.netname ) );
+    {
+        /* the clients write the names around the icon */
+        const char  *weapon = gsc_numargs( ctx ) > 2 ? gsc_get_string( ctx, 2 ) : "";
+        const char  *mod = gsc_numargs( ctx ) > 3 ? gsc_get_string( ctx, 3 ) : "";
+        static weaponDef_t wd;
+        qboolean    known = weapon && weapon[0] && G_IsValidWeaponName( weapon )
+                        && BG_ParseWeaponDef( weapon, &wd );
+        qboolean    wide;
+        const char  *icon = BG_KillIcon( known ? &wd : NULL, mod ? mod : "", &wide );
+
+        trap_SendServerCommand( -1, va( "obit %d %d \"%s\" %d", victim->s.number,
+            attacker && attacker->client ? attacker->s.number : -1, icon, wide ) );
     }
     return 0;
 }

@@ -496,6 +496,34 @@ static void ShrinksTheReticle(void) {
 	CHECK(BG_ReticleAdsFrac(&def, 1.0f, qtrue) == 1.0f);
 }
 
+// the icon between the two names of a kill message
+static void IconsKills(void) {
+	weaponDef_t def;
+	qboolean wide;
+
+	memset(&def, 0, sizeof(def));
+	Q_strncpyz(def.killIcon, "gfx/hud/hud@death_kar98.tga", sizeof(def.killIcon));
+	def.wideKillIcon = 1;
+
+	// a shot shows the weapon
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_RIFLE_BULLET", &wide), "gfx/hud/hud@death_kar98.tga"));
+	CHECK(wide);
+	// these show how, whatever was held
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_HEAD_SHOT", &wide), "killIconHeadShot"));
+	CHECK(!wide);
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_MELEE", &wide), "killIconMelee"));
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_FALLING", &wide), "killIconFalling"));
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_SUICIDE", &wide), "killIconSuicide"));
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_CRUSH", &wide), "killIconCrush"));
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_WATER", &wide), "killIconDrown"));
+	CHECK(!strcmp(BG_KillIcon(NULL, "MOD_TRIGGER_HURT", &wide), "killIconDied"));
+	// no weapon, or one without an icon
+	CHECK(!strcmp(BG_KillIcon(NULL, "MOD_RIFLE_BULLET", &wide), "killIconDied"));
+	def.killIcon[0] = 0;
+	CHECK(!strcmp(BG_KillIcon(&def, "MOD_RIFLE_BULLET", &wide), "killIconDied"));
+	CHECK(!wide);
+}
+
 int main(void) {
 	BouncesAGrenadeAsTheStockGame();
 	ShrinksTheReticle();
@@ -533,5 +561,6 @@ int main(void) {
 	RejectsAFileWithoutTheHeader();
 	TestActionSound();
 	InterruptsAReload();
+	IconsKills();
 	return TEST_RESULT();
 }
