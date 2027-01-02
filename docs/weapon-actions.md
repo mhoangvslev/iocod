@@ -16,7 +16,7 @@ Everything the stock United Offensive multiplayer game does for each thing a pla
 | Grenade, satchel | `pullbackSound` and `holdFireAnim`; cooking plays `us_grenade_lever` and pulses the crosshair; bounce and explosion by surface; `projectileModel`; 3 grenades and 3 smokes shared | `pullbackSound`, the lever, the shared caps |
 | Rocket, Panzerfaust | projectile model, trail, light, `projectileSound` (silent in stock's files), gone after 15 s; the Panzerfaust's next weapon comes up with no put away | trail, model, light |
 | Dry trigger | `player_out_of_ammo` every 500 ms while held, then a switch | the click |
-| Bullets passing | `whizby` at the closest point of a path within 140 units of the view | all of it |
+| Bullets passing | `whizby` at the closest point of a path within 140 units of the view | done in the soldier work (tracers and whizby), not in this stack |
 | Picking up | see [weapons-and-damage.md](weapons-and-damage.md#picking-up): prompt with icon, `pickupSound`, `ammoPickupSound`, "Picked up ammo for..." messages | the messages, other hints (health, doors, ladders) |
 | 1P animation notes | `noteTrackSoundA` to `D` play the file's fields of those names | all of it (no stock multiplayer file sets them) |
 
