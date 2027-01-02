@@ -115,6 +115,26 @@ no light) is traced at the same brightness. The map's fog,
 which the scripts set, is laid over the traced picture as GL lays it over what it draws, dimmed with
 the sky at other hours.
 
+The view rays go through the same points of each pixel every frame. Jittering them, which only
+anti-aliases a picture that is added up, made the textures shimmer: in the viewer the change from
+one frame to the next fell from 25 to under 1 (root mean square, 0 to 255) once they stayed put.
+
+### Open Image Denoise
+Tried beside this filter (2.5.1, `oidnDenoise` on dumped frames, viewer, 2 rays a pixel, two views
+of `mp_carentan`). Error against a 256 ray picture / change between frames:
+
+| | view of a street | a room |
+| --- | --- | --- |
+| this filter | 25.9 / 0.8 | 24.0 / 0.5 |
+| earlier frames reused, no blur | 22.3 / 5.1 | 20.4 / 4.6 |
+| OIDN alone, high quality | 21.5 / 5.5 | 17.8 / 4.8 |
+| earlier frames reused, then OIDN | 19.9 / 3.3 | 18.3 / 3.5 |
+
+OIDN alone visibly smooths cobbles and carpet. After the reuse of earlier frames it keeps them, and
+has the lowest error, but changes more between frames. On a GeForce RTX 5070 Ti it takes 5.6 ms
+(fast), 8.4 (balanced) or 10.7 (high) at 1920x1080, before any cost of passing pictures from Vulkan.
+It is not part of the build.
+
 ## Gunfire and your own shadow
 The renderer's dynamic lights (explosions, effect lights) are traced as short lived lamps, with one
 shadow ray each and left out of the frame-to-frame smoothing, so they have no grain and do not

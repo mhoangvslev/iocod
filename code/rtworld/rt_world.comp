@@ -40,6 +40,7 @@ layout(push_constant) uniform Push {
 
 const uint MASK_ALPHA = 1u, MASK_INVERTED = 2u;
 const uint GLOWS = 8u;		// a material drawn at its own brightness
+const uint NO_DENOISE = 32u;		// of push.flags: rt_core.h
 const uint FLAG_BOUNCE = 1u, FLAG_BUMPS = 2u, FLAG_SPECULAR = 4u, FLAG_OCCLUSION = 8u, FLAG_PARALLAX = 16u;
 // Laigter's maps, as offsets from the first one the material names
 const uint MAP_NORMAL = 0u, MAP_SPECULAR = 1u, MAP_OCCLUSION = 2u, MAP_PARALLAX = 3u;
@@ -369,7 +370,11 @@ void main() {
 	uint samples = max(push.flags >> 8, 1u);
 	vec3 sum = vec3(0.0), albedo = vec3(0.0), flash = vec3(0.0);
 	for (uint i = 0u; i < samples; i++) {
-		vec2 ndc = (vec2(pixel) + vec2(rnd(), rnd())) / vec2(size) * 2.0 - 1.0;
+		// denoising: the same points of the pixel every frame, or textures shimmer as their
+		// colour changes with where the ray lands
+		vec2 offset = (push.flags & NO_DENOISE) != 0u ? vec2(rnd(), rnd())
+			: fract(0.5 + float(i) * vec2(0.7548777, 0.5698403));
+		vec2 ndc = (vec2(pixel) + offset) / vec2(size) * 2.0 - 1.0;
 		vec3 dir = normalize(push.forward.xyz + push.right.xyz * ndc.x * push.origin.w - push.up.xyz * ndc.y * push.forward.w);
 		sum += trace(push.origin.xyz, dir);
 		albedo += hitAlbedo;
