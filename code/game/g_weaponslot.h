@@ -1,5 +1,9 @@
 int G_WeaponSlotNumber( const char *name );
 
+// how good "point" is for the use key to somebody at "eye" looking along
+// "forward": the lowest wins, -1 is out of reach or not looked at
+float G_UseScore( const vec3_t eye, const vec3_t forward, const vec3_t point );
+
 typedef enum {
 	PICKUP_NONE,	// left lying
 	PICKUP_AMMO,	// of a weapon already carried

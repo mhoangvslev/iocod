@@ -145,5 +145,16 @@ int main( void ) {
 	// an unknown name selects nothing rather than the primary weapon
 	CHECK( G_WeaponSlotNumber( "knife" ) == -1 );
 	CHECK( G_WeaponSlotNumber( "" ) == -1 );
+	// which thing USE would take: near and looked at beats near alone
+	{
+		vec3_t	eye = { 0, 0, 0 }, ahead = { 1, 0, 0 };
+		vec3_t	far_ = { 100, 0, 0 }, aside = { 60, 45, 0 }, behind = { -30, 0, 0 };
+		vec3_t	away = { 129, 0, 0 };
+
+		CHECK( G_UseScore( eye, ahead, far_ ) == 100 );
+		CHECK( G_UseScore( eye, ahead, aside ) > 200 );	// 75 away, 0.8 off
+		CHECK( G_UseScore( eye, ahead, behind ) < 0 );
+		CHECK( G_UseScore( eye, ahead, away ) < 0 );
+	}
 	return TEST_RESULT();
 }

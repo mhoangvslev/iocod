@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#include "g_weaponslot.h"
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
@@ -785,44 +786,39 @@ static gentity_t *G_ActivateTarget( gentity_t *ent ) {
 	gclient_t	*client = ent->client;
 	vec3_t		forward, eyeOrg;
 	gentity_t	*best = NULL;
-	float		bestDist = 128.0f;
+	float		bestScore = 0;
 	int			i;
 
 	AngleVectors( client->ps.viewangles, forward, NULL, NULL );
 	VectorCopy( client->ps.origin, eyeOrg );
 	eyeOrg[2] += client->ps.viewheight;
 
-	/* Find nearest usable entity within 128 units + facing check */
 	for ( i = 0; i < level.num_entities; i++ ) {
-		gentity_t *check = &g_entities[i];
-		vec3_t     delta, dir;
-		float      dist, dot;
+		gentity_t	*check = &g_entities[i];
+		vec3_t		point;
+		float		score;
+		trace_t		tr;
 
 		if ( !check->inuse || !check->use ) continue;
 		if ( check == ent ) continue;
 		// walked into, not used
 		if ( check->touch == Touch_Multi ) continue;
 
-		VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
+		// the middle of the thing: a brush's origin is the map's
+		VectorAdd( check->r.absmin, check->r.absmax, point );
+		VectorScale( point, 0.5f, point );
 		// a machine gun is aimed at by its receiver, and from behind
 		if ( BG_IsTurret( &check->s ) ) {
-			vec3_t	aimPoint;
-
-			if ( !G_TurretCanUse( check, ent, aimPoint ) ) continue;
-			VectorSubtract( aimPoint, eyeOrg, delta );
+			if ( !G_TurretCanUse( check, ent, point ) ) continue;
 		}
-		dist = VectorLength( delta );
-		if ( dist > 128.0f || dist < 1.0f ) continue;
+		score = G_UseScore( eyeOrg, forward, point );
+		if ( score < 0 || ( best && score >= bestScore ) ) continue;
+		// not through a wall
+		trap_Trace( &tr, eyeOrg, NULL, NULL, point, ent->s.number, CONTENTS_SOLID );
+		if ( tr.fraction < 1 && tr.entityNum == ENTITYNUM_WORLD ) continue;
 
-		VectorCopy( delta, dir );
-		VectorNormalize( dir );
-		dot = DotProduct( forward, dir );
-		if ( dot < 0.76f ) continue; /* must be roughly facing it */
-
-		if ( dist < bestDist ) {
-			bestDist = dist;
-			best = check;
-		}
+		bestScore = score;
+		best = check;
 	}
 
 	return best;
