@@ -31,3 +31,19 @@ void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **light
 		stage->rgbGen = CGEN_IDENTITY_LIGHTING;
 	}
 }
+
+// A model skin is lit per vertex whatever its script asks for, as in stock. The
+// exception is a material type (shadertypes/model/<type>.stype, typeText) that is
+// drawn full bright: the shades of lit lamps.
+void R_SkinStages( shaderStage_t *stages, const char *typeText ) {
+	qboolean fullBright = typeText && Q_stristr( typeText, "identityLighting" )
+		&& !Q_stristr( typeText, "lightingDiffuse" );
+	int stage;
+
+	for ( stage = 0; stage < MAX_SHADER_STAGES && stages[stage].active; stage++ ) {
+		stages[stage].rgbGen = fullBright ? CGEN_IDENTITY_LIGHTING : CGEN_EXACT_VERTEX;
+		if ( stages[stage].alphaGen == AGEN_IDENTITY ) {
+			stages[stage].alphaGen = AGEN_SKIP;
+		}
+	}
+}

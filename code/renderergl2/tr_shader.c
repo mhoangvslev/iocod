@@ -3211,6 +3211,27 @@ static void InitShader( const char *name, int lightmapIndex ) {
 	InitShaderEx( name, lightmapIndex, lightmapIndex );
 }
 
+// "skins/<type>@<name>": the stock game takes the stages of a model skin from its
+// material type, shadertypes/model/<type>.stype. Only the lighting is read from it.
+static void SkinStagesFromType( void ) {
+	const char	*type = shader.name + 6;
+	const char	*at = strchr( type, '@' );
+	char		path[MAX_QPATH];
+	char		*text = NULL;
+
+	if ( at ) {
+		Com_sprintf( path, sizeof( path ), "shadertypes/model/%.*s.stype", (int)( at - type ), type );
+		ri.FS_ReadFile( path, (void **)&text );
+	}
+	if ( text ) {
+		COM_Compress( text );	// drops comments
+	}
+	R_SkinStages( stages, text );
+	if ( text ) {
+		ri.FS_FreeFile( text );
+	}
+}
+
 /*
 =========================
 FinishShader
@@ -3241,14 +3262,9 @@ static shader_t *FinishShader( void ) {
 		shader.sort = SS_DECAL;
 	}
 
-	// model skins are lit per vertex whatever their script asks for, as in stock
+	// model skins are lit per vertex, except lamp shades and the like
 	if ( shader.lightmapIndex == LIGHTMAP_BY_VERTEX && !Q_stricmpn( shader.name, "skins/", 6 ) ) {
-		for ( stage = 0; stage < MAX_SHADER_STAGES && stages[stage].active; stage++ ) {
-			stages[stage].rgbGen = CGEN_EXACT_VERTEX;
-			if ( stages[stage].alphaGen == AGEN_IDENTITY ) {
-				stages[stage].alphaGen = AGEN_SKIP;
-			}
-		}
+		SkinStagesFromType();
 	}
 
 	//

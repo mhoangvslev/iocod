@@ -20,7 +20,7 @@ So "present" means iocod has code for it, not that it behaves like retail. A nam
 | 4 | Quick messages: `mp_QuickMessage`, `mp_quickmap`, `sayteam`, `pingplayer` | command table (cgame `0x3008ADB8`) | commands missing, both builtins empty | the quick chat keys do nothing |
 | 5 | Shellshock presets `scripts/*.shock` (8, 27 keys) | cvar table (cgame `0x30085DC0`): screen blur, view kick, sound muffling, volumes, mouse slowdown | `shellshock` ignores the preset name and only slows movement | explosions do not daze |
 | 6 | Script methods on entities: `linkto`, `setContents`, `doDamage`, `setHintString`, `setCursorHint`, `playLocalAnnouncerSound` and others (39 builtins missing, 21 empty) | method tables (game `0x2006FC58`, `0x20087C98`) | not registered | falling trees, effects that follow vehicles, announcer lines, use hints |
-| 7 | Material templates `shadertypes/*.stype` (159) | `.stype` and `shadertypes/` strings in `CoDUOMP.exe` | not read; blend and culling are guessed from names | some models with wrong transparency or culling |
+| 7 | Material templates `shadertypes/*.stype` (159) | `.stype` and `shadertypes/` strings in `CoDUOMP.exe` | only `identityLighting` is read (lamp shades); blend and culling are guessed from names | some models with wrong transparency or culling |
 | 8 | `corona` (453 placed; `scale`, `zcutoff`, `zfadeout`) | `zcutoff`, `zfadeout` in `CoDUOMP.exe` | ignored | no lamp halos |
 | 9 | Menu keywords `execOnCvarIntValue` (27 uses), `execOnCvarFloatValue` (8), `consoleFont`, `boldFont`, `extraBigFont`, `openForGameType`, `closeForGameType` | menu keyword tables (cgame `0x3008ACC0`, `0x3008B2E0`) | not parsed | some menu entries and fonts differ |
 | 10 | `trigger_lookat` (64) never fires; `trigger_hurt` (74) keeps Quake 3's rules and sound | not looked at | `g_spawn.c`, `g_trigger.c` | map objectives and hazards may differ |
@@ -52,7 +52,7 @@ So "present" means iocod has code for it, not that it behaves like retail. A nam
 | `fx/`, `lofx/` | 2198 | 30 keys, all parsed | partly drawn | read |
 | `fx/*impacts.csv` | 2 | type, surface, effect | present | read |
 | `scripts/*.shader`, `fxshaders/` | 68 | about 200 keyword forms | present; not done: `deformvertexes flap` (19), `nolightscale` (46), vendor combiner blocks (not needed) | read |
-| `shadertypes/` | 159 | 18 stage keywords | missing (gap 7) | read |
+| `shadertypes/` | 159 | 18 stage keywords | only `identityLighting` read (gap 7) | read |
 | `scripts/*.sun` | 37 | 20 `r_sun*` keys | present | read |
 | `scripts/*.shock` | 8 | 28 `cg_shock_*` keys | missing (gap 5) | read |
 | `.menu`, `.str` | 185, 127 | about 100 keywords | present but gap 9 | read |
