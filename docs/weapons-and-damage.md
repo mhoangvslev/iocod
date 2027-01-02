@@ -140,9 +140,54 @@ Read from the Call of Duty 1 `game_mp` module and the multiplayer executable on 
 Not done:
 - Clients draw a snapshot behind the server, and there is no lag compensation.
 - Weapon actions (fire, reload, melee, switch) are posed on the server from the same events clients get. A melee block with several animations takes them in turn, counted separately by each client and the server, so a swing can be posed with a different one from the one drawn.
-- Rifle bullets stop at the first player; retail's penetration is not implemented.
 - Melee still uses the box and the height guess.
 - Nothing was compared shot for shot with the retail game.
+
+## What a bullet goes through
+
+`g_penetrate.c` decides, `G_FireBullet` traces on. Each impact draws its effect, range falloff counts from the gun, and one bullet makes at most 13 hits.
+
+### As the stock game does
+Read from the bullet code of the stock UO game module by disassembly, not measured in a running game.
+
+- **Glass** (contents `0x10`): every bullet goes on, at full damage, from 0.25 units further along the pane's normal.
+- **Players:** a `rifleBullet` weapon's bullet goes on with half of what it dealt before the hit location multiplier. Range falloff then applies again to that half.
+- **Walls** stop every bullet.
+
+In the CoD maps breakable glass is contents `0x10` without `solid`, so ordinary traces pass it and only the bullet trace asks for it. Windows with `solid` are unbreakable and stop bullets.
+
+Not done: breaking the glass, water (the stock bullet trace also hits it), and stock's other bits in that trace mask.
+
+### Through walls (`g_wallPenetration`, off by default)
+Not in the stock game. With `g_wallPenetration 1`, a bullet leaves the far side of a thin enough wall with `damage * (1 - depth * resistance / power) * 0.7`, through at most two walls, with an impact on both sides.
+
+| Material | Resistance per unit | Deepest |
+|---|---|---|
+| paper, cloth | 0.2 | 40 |
+| carpet | 0.5 | 12 |
+| none given | 1 | 12 |
+| wood, bark | 1 | 24 |
+| plaster | 1.5 | 24 |
+| brick | 3 | 18 |
+| dirt, mud, sand, snow | 3 | 30 |
+| gravel | 3 | 24 |
+| metal | 5 | 8 |
+| concrete, rock | 6 | 12 |
+
+| Weapon (`weaponClass`) | Power |
+|---|---|
+| pistol | 5 |
+| smg | 6 |
+| rifle without `rifleBullet` | 14 |
+| lmg, mg, turret | 18 |
+| rifle | 21 |
+| rifle with a scope | 28 |
+
+- A bullet stops if `depth * resistance` reaches the power. Other weapons and other surfaces never pass.
+- The material is the surface type of the face hit. The depth is found by testing points along the shot, to an eighth of a unit.
+- Only the world's brushes count: ground, patches and entities (doors, vehicles) are never passed.
+- `g_debugDamage 1` prints each thing a bullet goes through.
+- The numbers are a first guess and have not been tuned by play. Bots do not know about thin cover.
 
 ## Gaps
 - Hits that are not bullets (melee, and blasts) still guess the location from impact height, for a standing player.
