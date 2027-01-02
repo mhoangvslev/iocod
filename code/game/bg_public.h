@@ -55,7 +55,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define PRONE_HEIGHT		20			/* CoD1: 20 units tall prone */
 #define PRONE_VIEWHEIGHT	11			/* CoD1: eyes at 11/20 prone */
 #define DEAD_HEIGHT			30			/* CoD1: corpse maxs[2] = 30 */
-#define	DEAD_VIEWHEIGHT		-16
+#define	DEAD_VIEWHEIGHT		8			/* retail; the camera behind the body starts here */
 #define INVUL_RADIUS		42
 
 //
