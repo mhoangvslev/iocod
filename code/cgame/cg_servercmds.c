@@ -33,6 +33,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifdef MISSIONPACK
 #include "../../ui/menudef.h"
 
+#ifdef STANDALONE
+const char *Localize_GetString( const char *key );
+#endif
+
 typedef struct {
 	const char *order;
 	int taskNum;
@@ -1102,6 +1106,54 @@ static void CG_RemoveChatEscapeChar( char *text ) {
 	text[l] = '\0';
 }
 
+#ifdef STANDALONE
+/*
+=================
+CG_KillMessage
+
+Adds "killer [icon] dead" to the game messages, and tells the killer so in the
+middle of the screen.
+=================
+*/
+const char *Localize_GetString( const char *key );
+
+static void CG_KillMessage( int victim, int attacker, const char *icon, qboolean wide ) {
+	const int	slot = cgs.iprintlnPos % IPRINTLN_HEIGHT;
+	const char	*format, *arg;
+	char		text[256];
+
+	if ( victim < 0 || victim >= MAX_CLIENTS || attacker >= MAX_CLIENTS ) {
+		return;
+	}
+	// no killer's name for a fall or a suicide
+	cgs.iprintlnMsgs[slot][0] = '\0';
+	if ( attacker >= 0 && attacker != victim ) {
+		Com_sprintf( cgs.iprintlnMsgs[slot], sizeof( cgs.iprintlnMsgs[slot] ), "%s^7",
+			cgs.clientinfo[attacker].name );
+	}
+	Com_sprintf( cgs.iprintlnVictims[slot], sizeof( cgs.iprintlnVictims[slot] ), "%s^7",
+		cgs.clientinfo[victim].name );
+	cgs.iprintlnIcons[slot] = trap_R_RegisterShaderNoMip( icon );
+	cgs.iprintlnIconWide[slot] = wide;
+	cgs.iprintlnMsgTimes[slot] = cg.time;
+	cgs.iprintlnPos++;
+	CG_Printf( "%s [%s] %s\n", cgs.iprintlnMsgs[slot], icon, cgs.iprintlnVictims[slot] );
+
+	format = Localize_GetString( "CGAME_YOUKILLED" );
+	arg = format ? strstr( format, "%s" ) : NULL;
+	if ( arg && attacker == cg.snap->ps.clientNum && attacker != victim ) {
+		Com_sprintf( text, sizeof( text ), "%.*s%s%s", (int)( arg - format ), format,
+			cgs.iprintlnVictims[slot], arg + 2 );
+		if ( cgs.gametype >= GT_TEAM
+				&& cgs.clientinfo[attacker].team == cgs.clientinfo[victim].team ) {
+			format = Localize_GetString( "CGAME_TEAMMATE" );
+			Q_strcat( text, sizeof( text ), va( "\n%s", format ? format : "" ) );
+		}
+		CG_CenterPrint( text, SCREEN_HEIGHT * 0.75, SMALLCHAR_WIDTH );
+	}
+}
+#endif
+
 /*
 =================
 CG_ServerCommand
@@ -1169,6 +1221,21 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+#ifdef STANDALONE
+	// a kill: obit <victim> <attacker or -1> <icon> <wide>
+	if ( !strcmp( cmd, "obit" ) ) {
+		const int	victim = atoi( CG_Argv( 1 ) );
+		const int	attacker = atoi( CG_Argv( 2 ) );
+		const int	wide = atoi( CG_Argv( 4 ) );
+		char		icon[MAX_QPATH];
+
+		// CG_Argv has one buffer: the icon's name is copied out of it
+		Q_strncpyz( icon, CG_Argv( 3 ), sizeof( icon ) );
+		CG_KillMessage( victim, attacker, icon, wide );
+		return;
+	}
+#endif
+
 	/* CoD1 commands: 'f' for left-bottom, 'g' for center (bold) */
 	if ( !strcmp( cmd, "f" ) ) {
 		/* iprintln - show in on-screen chat area (left bottom) */
@@ -1195,6 +1262,7 @@ static void CG_ServerCommand( void ) {
 		}
 		cgs.iprintlnMsgs[cgs.iprintlnPos % IPRINTLN_HEIGHT][len] = '\0';
 		cgs.iprintlnMsgTimes[cgs.iprintlnPos % IPRINTLN_HEIGHT] = cg.time;
+		cgs.iprintlnIcons[cgs.iprintlnPos % IPRINTLN_HEIGHT] = 0;
 		cgs.iprintlnPos++;
 		return;
 	}

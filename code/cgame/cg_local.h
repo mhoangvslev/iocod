@@ -1095,6 +1095,10 @@ typedef struct {
 	/* CoD1 iprintln message queue */
 	char			iprintlnMsgs[IPRINTLN_HEIGHT][IPRINTLN_WIDTH+1];
 	int				iprintlnMsgTimes[IPRINTLN_HEIGHT];
+	// a kill message: the killer in iprintlnMsgs, then this icon and the dead
+	qhandle_t		iprintlnIcons[IPRINTLN_HEIGHT];
+	qboolean		iprintlnIconWide[IPRINTLN_HEIGHT];
+	char			iprintlnVictims[IPRINTLN_HEIGHT][MAX_QPATH];
 	int				iprintlnPos;
 	int				iprintlnLastPos;
 
