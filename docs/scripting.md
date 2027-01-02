@@ -86,6 +86,10 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - **Seen on `mp_foy` `dm` with no player:** `precachevehicle`, `precacheShellshock` and `settakedamage` are missing.
 - **Limits:** `mp_foy` needed more script threads and objects. With 64 player slots it also needs a larger `com_hunkMegs`.
 
+## Gametype name
+
+`g_gametype` keeps the engine's number unless a server sets a name, so `getCvar("g_gametype")` answers with the script's name (`g_scriptGametype`), which the stock checks compare with (`G_ScrCvarValue`, `tests/test_scr_startup.c`). With the number, a check such as the one for boarding an enemy tank took deathmatch for a team game.
+
 ## Rounds
 
 `map_restart(true)` restarts the map and keeps `game[]` and each player's `pers[]`; `map_restart(false)` and `maprestart()` keep neither. The restart reloads the game module, so `G_Scr_Shutdown` writes the two to `script_persist.dat` in the game folder and the next `G_Scr_Init` reads it once (`g_scr_persist.c`). `game[]` is back before any script runs, `pers[]` before the player's `CodeCallback_PlayerConnect`. Numbers, strings, vectors and arrays are kept, entities, HUD elements and functions are not, and all of it has to fit in 64 KB.

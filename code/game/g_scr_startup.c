@@ -104,3 +104,7 @@ void G_ScrPlanStartup( const char *rawMapName, const char *gametypeCvar,
 	Q_strncpyz( out->mapScript, mpScript, sizeof( out->mapScript ) );
 	Q_strncpyz( out->mapScriptFallback, levelScript, sizeof( out->mapScriptFallback ) );
 }
+
+const char *G_ScrCvarValue( const char *name, const char *value, const char *gametype ) {
+	return !Q_stricmp( name, "g_gametype" ) && gametype[0] ? gametype : value;
+}

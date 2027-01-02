@@ -3803,10 +3803,12 @@ static int GScr_Fn_RandomFloat( gsc_Context *ctx )
 static int GScr_Fn_GetDvar( gsc_Context *ctx )
 {
     char        buf[ 256 ];
+    char        gametype[ 64 ];
     const char *name = gsc_get_string( ctx, 0 );
     if ( !name ) name = "";
     trap_Cvar_VariableStringBuffer( name, buf, sizeof( buf ) );
-    gsc_add_string( ctx, buf );
+    trap_Cvar_VariableStringBuffer( "g_scriptGametype", gametype, sizeof( gametype ) );
+    gsc_add_string( ctx, G_ScrCvarValue( name, buf, gametype ) );
     return 1;
 }
 
