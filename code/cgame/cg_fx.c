@@ -234,20 +234,9 @@ static void CG_AddSprite( qhandle_t shader, const fxState_t *state ) {
 
 // a strip that trails behind the particle, turned to face the viewer
 static void CG_AddTail( qhandle_t shader, const fxState_t *state ) {
-	vec3_t	direction, end, toView, side, corner[4];
+	vec3_t	corner[4];
 
-	VectorCopy( state->velocity, direction );
-	if ( !VectorNormalize( direction ) ) {
-		VectorSet( direction, 0, 0, 1 );
-	}
-	VectorMA( state->origin, -state->length, direction, end );
-	VectorSubtract( cg.refdef.vieworg, state->origin, toView );
-	CrossProduct( direction, toView, side );
-	VectorNormalize( side );
-	VectorMA( state->origin, state->size, side, corner[0] );
-	VectorMA( state->origin, -state->size, side, corner[1] );
-	VectorMA( end, -state->size, side, corner[2] );
-	VectorMA( end, state->size, side, corner[3] );
+	FX_TailCorners( state, cg.refdef.vieworg, corner );
 	CG_AddQuad( shader, corner[0], corner[1], corner[2], corner[3], state );
 }
 

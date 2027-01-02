@@ -38,6 +38,10 @@ void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, in
 // Where and how it is at time. False before it is born and after it has died.
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state );
 
+// The corners of a Tail's strip, from where the particle is back along its movement,
+// turned to face an eye at vieworg
+void FX_TailCorners( const fxState_t *state, const vec3_t vieworg, vec3_t corner[4] );
+
 // The path of a child effect as named inside an effect file
 void FX_EffectPath( const char *name, char *out, int outSize );
 
