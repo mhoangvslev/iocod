@@ -5,8 +5,8 @@ import re
 import sys
 
 root = pathlib.Path(__file__).resolve().parent.parent / "code"
-client = (root / "client/cl_weapon_cod1.c").read_text()
-server = (root / "game/g_cmds.c").read_text()
+client = (root / "client/cl_weapon_cod1.c").read_text(encoding="utf-8")
+server = (root / "game/g_cmds.c").read_text(encoding="utf-8")
 cod = server[server.index("Cmd_Give_f — CoD1"):server.index("Cmd_Take_f — CoD1")]
 
 fail = []
