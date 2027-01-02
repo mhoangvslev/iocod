@@ -247,7 +247,8 @@ typedef enum {
 	STAT_TURRET,					// the map's machine gun the player is on, see bg_turret.c
 	STAT_TURRET_YAW,				// the way it was placed, as ANGLE2SHORT
 	STAT_TURRET_ARC_YAW,			// degrees left | right << 8
-	STAT_TURRET_ARC_PITCH			// degrees up | down << 8
+	STAT_TURRET_ARC_PITCH,			// degrees up | down << 8
+	STAT_VIEWHEIGHT_MOVE			// where the eyes are between two stances, for BG_ViewHeightStep
 } statIndex_t;
 
 #define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
@@ -797,6 +798,9 @@ float	BG_StepViewAdd( float step, int msec, int delta );
 float	BG_StepViewOffset( float step, int msec );
 
 // the walk cycle after a move of msec, and the camera's bob at a point of it
+// The eyes' height after msec more of moving toward a stance (0 stand,
+// 1 crouch, 2 prone), along retail's curves. state is 0 at rest.
+int		BG_ViewHeightStep( int *state, int height, int stance, int msec );
 int		BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove, int rightmove,
 			int pmFlags, qboolean walking, int msec );
 void	BG_ViewBob( int bobCycle, float xyspeed, float amplitude, float max, float *vert, float *side );
