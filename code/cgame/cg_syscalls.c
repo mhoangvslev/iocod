@@ -489,6 +489,12 @@ int trap_R_XAnimFramerate( qhandle_t anim ) {
 	return syscall( CG_R_XANIMFRAMERATE, anim );
 }
 
+float trap_R_XAnimDistance( qhandle_t anim ) {
+	floatint_t fi;
+	fi.i = syscall( CG_R_XANIMDISTANCE, anim );
+	return fi.f;
+}
+
 void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
 		qhandle_t torsoAnim, float torsoFrame ) {
 	syscall( CG_R_UPDATEXMODELPOSE, model, legsAnim, PASSFLOAT( legsFrame ), torsoAnim,

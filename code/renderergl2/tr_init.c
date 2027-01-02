@@ -1747,6 +1747,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
 		extern int       R_XAnimNumFrames  ( qhandle_t h );
 		extern int       R_XAnimFramerate  ( qhandle_t h );
+		extern float     R_XAnimDistance   ( qhandle_t h );
 		extern void      R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame );
 		extern void      R_UpdateDObjPose  ( qhandle_t hand, qhandle_t gun, qhandle_t anim, float frame,
 		                                    qhandle_t overlay, float overlayFrame, float fade );
@@ -1765,6 +1766,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		re.RegisterXAnim    = R_RegisterXAnim;
 		re.XAnimNumFrames   = R_XAnimNumFrames;
 		re.XAnimFramerate   = R_XAnimFramerate;
+		re.XAnimDistance    = R_XAnimDistance;
 		re.UpdateXModelPose = R_UpdateXModelPose;
 		re.UpdateDObjPose   = R_UpdateDObjPose;
 		re.HoldDObjPose     = R_HoldDObjPose;

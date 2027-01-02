@@ -135,6 +135,10 @@ typedef struct {
 	int					actionTime;
 	int					meleeCount;
 	playerAnimChoice_t	actionChoice;
+	// where the looping animations have got to, which depends on the speed
+	float				speed;		// units a second
+	int					paceTime;
+	double				legsClock, torsoClock;	// msec of animation played
 } playerAnimTrack_t;
 
 // the animations to pose a skeleton with
@@ -159,6 +163,18 @@ void		BG_PlayerAnimAction( const playerAnimScript_t *script, playerAnimTrack_t *
 // what to pose a tracked player with; animTime gives an animation's length in msec
 void		BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *track,
 				int time, int (*animTime)( const char *name ), playerAnimPose_t *pose );
+
+// Plays the looping animations of a pose as fast as the player moves: moves
+// their starts so that BG_PlayerAnimFrame gives the frame.  Call after
+// BG_PlayerAnimPose; moveSpeed gives the speed an animation was made for.
+void		BG_PlayerAnimPace( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
+				float (*moveSpeed)( const char *name ) );
+
+// the speed of an animation which travels distance in numFrames, 0 if it does not
+float		BG_PlayerAnimSpeed( float distance, int numFrames, int frameRate );
+
+// the playback rate for a player at speed, as retail's
+float		BG_PlayerAnimRate( float speed, float animSpeed );
 
 // an animation's length in msec, 0 for a single pose
 int			BG_PlayerAnimLength( int numFrames, int frameRate );

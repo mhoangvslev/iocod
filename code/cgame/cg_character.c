@@ -191,6 +191,14 @@ static int CG_AnimTime( const char *name ) {
 	return BG_PlayerAnimLength( trap_R_XAnimNumFrames( anim ), trap_R_XAnimFramerate( anim ) );
 }
 
+// the speed an animation was made for, from how far it travels
+static float CG_MoveSpeed( const char *name ) {
+	qhandle_t	anim = trap_R_RegisterXAnim( name );
+
+	return BG_PlayerAnimSpeed( trap_R_XAnimDistance( anim ), trap_R_XAnimNumFrames( anim ),
+		trap_R_XAnimFramerate( anim ) );
+}
+
 // an animation and its frame, since start; looping or held on the last frame
 static qhandle_t CG_AnimFrame( const char *name, int start, qboolean loop, float *frame ) {
 	qhandle_t	anim = trap_R_RegisterXAnim( name );
@@ -304,6 +312,7 @@ void CG_DrawCharacter( centity_t *cent ) {
 		p->action = PAA_NONE;
 	}
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
+	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
 	CG_AddCharacter( cent, &p->live, pose.legs, pose.legsStart, pose.legsLoop,
 		pose.torso, pose.torsoStart, pose.torsoLoop );
 }

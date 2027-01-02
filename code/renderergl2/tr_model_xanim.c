@@ -489,6 +489,13 @@ int R_XAnimFramerate( qhandle_t h )
     return s_animTable[idx]->framerate;
 }
 
+float R_XAnimDistance( qhandle_t h )
+{
+    int idx = (int)h - 1;
+    if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return 0.0f;
+    return s_animTable[idx]->distance;
+}
+
 /* ===========================================================================
    R_UpdateDObjPose
    DObj-equivalent: combines hand + gun bones into one skeleton, parents

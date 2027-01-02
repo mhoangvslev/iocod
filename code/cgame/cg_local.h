@@ -1517,6 +1517,7 @@ qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
+float trap_R_XAnimDistance( qhandle_t anim );
 void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
 		qhandle_t torsoAnim, float torsoFrame );
 void trap_R_AimXModel( qhandle_t model, const vec3_t angles );
