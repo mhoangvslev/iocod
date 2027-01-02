@@ -41,6 +41,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_vehicle_def.h"
 #include "g_sound.h"
 #include "g_fx.h"
+#include "g_scr_say.h"
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
@@ -2632,8 +2633,17 @@ static int GScr_Meth_DisableWeapon( gsc_Context *ctx )       { return G_Scr_Noop
 static int GScr_Meth_EnableWeapon( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_SetEnterTime( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_PingPlayer( gsc_Context *ctx )          { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_SayAll( gsc_Context *ctx )              { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_SayTeam( gsc_Context *ctx )             { return G_Scr_NoopReturn0( ctx ); }
+static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize );
+static int G_Scr_Say( gsc_Context *ctx, int mode )
+{
+    char msg[ MAX_STRING_CHARS ];
+
+    G_Scr_BuildMessage( ctx, msg, sizeof( msg ) );
+    G_ScrSay( G_Scr_GetSelf( ctx ), mode, msg );
+    return 0;
+}
+static int GScr_Meth_SayAll( gsc_Context *ctx )              { return G_Scr_Say( ctx, SAY_ALL ); }
+static int GScr_Meth_SayTeam( gsc_Context *ctx )             { return G_Scr_Say( ctx, SAY_TEAM ); }
 static int GScr_Meth_SetViewModel( gsc_Context *ctx )
 {
     int         entNum;
