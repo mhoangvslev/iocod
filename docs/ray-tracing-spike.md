@@ -121,7 +121,8 @@ shadow ray each and left out of the frame-to-frame smoothing, so they have no gr
 linger. A shot from your own weapon adds one for 60 ms at the muzzle when ray tracing is on; the
 light of the weapon's pass is carried to the world's picture with the gun, a frame late.
 
-The player's own body is normally left out of the view. With ray tracing it is listed for tracing
+The player's own body is normally left out of the view. With ray tracing cgame poses it in first
+person too and marks it `RF_THIRD_PERSON` (`CG_BodyShadowOnly`, `tests/test_own_body.c`). It is listed for tracing
 under its own mask: view rays pass through it, shadow and bounce rays hit it, and rays from the gun
 ignore it. GL never draws it.
 
