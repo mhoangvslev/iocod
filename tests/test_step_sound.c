@@ -36,5 +36,31 @@ int main(void) {
 	CHECK(!CG_BlastAlias(name, sizeof(name), WP_MACHINEGUN, 0));
 	// a smoke grenade pops with its own sound, sent by the server
 	CHECK(!CG_BlastAlias(name, sizeof(name), WP_GRENADE_LAUNCHER, 1));
+	// what retail plays for each movement event
+	{
+		cgMoveSound_t s;
+		#define SAME(a, b) ((b) ? (a) && !strcmp((a), (b) ? (b) : "") : !(a))
+		#define MOVE(ev, sprint, parm, want1, want2, want3) \
+			CHECK(CG_MoveSounds(&s, ev, sprint, parm)); \
+			CHECK(SAME(s.surface, want1)); \
+			CHECK(SAME(s.gear, want2)); \
+			CHECK(SAME(s.extra, want3))
+
+		MOVE(EV_FOOTSTEP, qfalse, 0, "step_run", "gear_rattle_run", NULL);
+		MOVE(EV_FOOTSTEP, qtrue, 0, "step_sprint", "gear_rattle_sprint", NULL);
+		MOVE(EV_FOOTSTEP_METAL, qfalse, 0, "step_run", "gear_rattle_run", NULL);
+		// retail's jump sounds as a sprinting step
+		MOVE(EV_JUMP, qfalse, 0, "step_sprint", "gear_rattle_sprint", NULL);
+		MOVE(EV_FALL_SHORT, qfalse, 0, "land", NULL, NULL);
+		// the parameter is the damage taken
+		MOVE(EV_FALL_SHORT, qfalse, 5, "land", NULL, "land_damage");
+		MOVE(EV_FALL_FAR, qfalse, 80, "land", NULL, "land_damage");
+		MOVE(EV_WATER_TOUCH, qfalse, 0, NULL, NULL, "player_water_in");
+		MOVE(EV_WATER_LEAVE, qfalse, 0, NULL, NULL, "player_water_out");
+		// silent in retail
+		MOVE(EV_WATER_UNDER, qfalse, 0, NULL, NULL, NULL);
+		MOVE(EV_WATER_CLEAR, qfalse, 0, NULL, NULL, NULL);
+		CHECK(!CG_MoveSounds(&s, EV_FIRE_WEAPON, qfalse, 0));
+	}
 	return TEST_RESULT();
 }
