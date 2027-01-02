@@ -1022,6 +1022,8 @@ typedef struct {
 	char		shader[MAX_QPATH];
 	qhandle_t	shaderHandle;
 	int			align;		/* see G_ScrHudElem_t */
+	int			fromWidth, fromHeight;	/* scaleOverTime: from these, */
+	int			scaleStart, scaleMsec;	/* since then and for so long */
 } cgScrHudElem_t;
 #endif
 
