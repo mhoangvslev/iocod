@@ -8,13 +8,17 @@
 ## Point traces on terrain
 Terrain is a soup of triangles, and a point trace (a bullet, a grenade) along a shared edge could miss both and go under the map. A terrain triangle now counts a hit up to 0.125 units past its edge (`tests/test_terrain_trace.c`). Measured on `mp_foy` near the road before the change: about 0.3% of a sweep of grenade throws ended below the ground. The amount is iocod's choice, not the stock game's.
 
+## What a surface stops
+A collision patch or terrain takes its material's contents, as brushes do (`CM_Cod1PatchContents`, `tests/test_patch_surface.c`). Bit `0x2000` (`CONTENTS_SHOTCLIP`) stops bullets and blasts without stopping players: concrete pipes are only that, with invisible `clipplayer` walls inside, so a crouched or prone player crawls through. Retail's `bulletTrace` mask includes it; measured on `training` by which stance gets through (crouched and prone; standing does not). Window glass (`0x10`) is kept solid, because that bit means slime here. Maps name some textures more than once with different contents, so go by material index.
+
+Not checked: traces that name `CONTENTS_SOLID` alone (ejected shells, particles) pass through shot-clip surfaces.
+
 ## Game differences
 UO `mp_foy` has terrain patches with fewer than three indices; they are skipped.
 
 ## Gaps
 - Visibility is not read: everything is visible.
 - Submodels get brushes only, no patches.
-- All patch contents are forced to `CONTENTS_SOLID`.
 - A patch header's first 32 bits are the material index (low 16 bits) and the type (`0x10000` terrain). Surface flags come from that material; on `mp_foy` all 2990 headers index a valid one.
 - `qfiles.h` and the loader describe lumps 24 to 26 differently.
 - Possible fault: `cm.surfaces` is sized by patch count but indexed by leaf surfaces (`cm_trace.c` ~274, ~717) without a bounds check.

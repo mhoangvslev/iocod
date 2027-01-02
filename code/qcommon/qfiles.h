@@ -675,4 +675,21 @@ static ID_INLINE int CM_Cod1PatchSurfaceFlags( uint32_t flags, const dshader_t *
 	return material < numShaders ? shaders[material].surfaceFlags : 0;
 }
 
+// What a collision patch stops: its material's contents. A concrete pipe is
+// shot clip without being solid, so players pass it and bullets do not. Window
+// glass stays solid: its CoD bit means slime here.
+static ID_INLINE int CM_Cod1PatchContents( uint32_t flags, const dshader_t *shaders, int numShaders ) {
+	int		material = flags & 0xffff;
+	int		contents;
+
+	if ( material >= numShaders ) {
+		return 1;	// CONTENTS_SOLID
+	}
+	contents = shaders[material].contentFlags;
+	if ( contents & 0x10 ) {
+		contents |= 1;
+	}
+	return contents;
+}
+
 #endif
