@@ -101,7 +101,20 @@ static void PickupMessages( void ) {
 	CHECK( !out[0] );
 }
 
+// grenades of every side count against one limit, as the stock game does
+static void SharedCap( void ) {
+	// one German and now two American frags would be 4 of at most 3
+	CHECK( G_CappedAmmo( 1, 3, 1, 3 ) == 2 );
+	CHECK( G_CappedAmmo( 0, 3, 0, 3 ) == 3 );
+	// others already fill it: nothing is added, and nothing taken away
+	CHECK( G_CappedAmmo( 0, 2, 3, 3 ) == 0 );
+	CHECK( G_CappedAmmo( 2, 3, 2, 3 ) == 2 );
+	// no shared limit
+	CHECK( G_CappedAmmo( 0, 8, 5, 0 ) == 8 );
+}
+
 int main( void ) {
+	SharedCap();
 	HintMessages();
 	PickupMessages();
 	Hints();

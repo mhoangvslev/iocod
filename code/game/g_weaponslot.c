@@ -64,6 +64,13 @@ pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, i
 	return drop ? HINT_SWAP : HINT_TAKE;
 }
 
+int G_CappedAmmo( int have, int now, int others, int cap ) {
+	if ( cap <= 0 || now + others <= cap ) {
+		return now;
+	}
+	return cap - others > have ? cap - others : have;
+}
+
 // the stock game's words for it; walking over what fits no more says nothing
 void G_PickupMessage( char *out, int size, qboolean added, qboolean used,
 	qboolean clipOnly, const char *name ) {

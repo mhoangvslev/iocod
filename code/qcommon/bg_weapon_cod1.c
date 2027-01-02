@@ -402,6 +402,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reloadStartAdd"      ) ) WFINT( reloadStartAdd     );
     else if ( !Q_stricmp( key, "noPartialReload"     ) ) WFINT( noPartialReload    );
     else if ( !Q_stricmp( key, "clipOnly"            ) ) WFINT( clipOnly           );
+    else if ( !Q_stricmp( key, "sharedAmmoCapName"   ) ) WFSTR( sharedAmmoCapName  );
+    else if ( !Q_stricmp( key, "sharedAmmoCap"       ) ) WFINT( sharedAmmoCap      );
 
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
