@@ -71,6 +71,7 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_BREAKDOWN    18
 #define WA_COUNT        19
 
+#define ADS_FIRE_FRAC   0.75f /* as stock: the sights' fire clip from here up */
 #define ANIM_FADE_SEC   0.1f /* from a reload into the idle pose */
 
 /* ===========================================================================
@@ -646,7 +647,7 @@ static void CL_WeaponThink( void )
     case WA_EMPTY_IDLE:
     case WA_DEPLOYED:
         if ( shot ) {
-            FireRound( cl_weapon.adsActive );
+            FireRound( cl_weapon.adsFrac > ADS_FIRE_FRAC );
         }
         break;
 
@@ -654,7 +655,7 @@ static void CL_WeaponThink( void )
     case WA_ADS_FIRE:
         /* the next shot cuts the fire animation short */
         if ( shot ) {
-            FireRound( cl_weapon.adsActive );
+            FireRound( cl_weapon.adsFrac > ADS_FIRE_FRAC );
         } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) &&
                     !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
@@ -670,7 +671,7 @@ static void CL_WeaponThink( void )
 
     case WA_RECHAMBER:
         if ( shot )
-            FireRound( cl_weapon.adsActive );
+            FireRound( cl_weapon.adsFrac > ADS_FIRE_FRAC );
         else if ( !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) )
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         break;
