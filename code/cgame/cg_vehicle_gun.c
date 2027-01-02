@@ -53,6 +53,32 @@ qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
 	return aimed[num].handle;
 }
 
+qboolean CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
+		float frames[GUNNER_CLIPS], float weights[GUNNER_CLIPS], float *bodyYaw ) {
+	int		i, j;
+
+	for ( i = 0; i < cg.snap->numEntities; i++ ) {
+		const entityState_t	*es = &cg.snap->entities[i];
+		vec3_t				aim;
+
+		if ( es->eType != ET_GENERAL || BG_IsTurret( es )
+				|| es->otherEntityNum != cent->currentState.number
+				|| !strstr( CG_ConfigString( CS_MODELS + es->modelindex ), "?turret" ) ) {
+			continue;
+		}
+		// behind the breech, facing along the barrel: one pose, firing or not
+		for ( j = 0; j < GUNNER_CLIPS; j++ ) {
+			anims[j] = trap_R_RegisterXAnim( "pb_standMG42gunner_aim_forward_level" );
+			frames[j] = 0;
+			weights[j] = j ? 0 : 1;
+		}
+		Aim( &cg_entities[es->number], aim );
+		*bodyYaw = cg_entities[es->number].currentState.angles[YAW] + aim[YAW];
+		return qtrue;
+	}
+	return qfalse;
+}
+
 qboolean CG_OnVehicleGun( void ) {
 	return VehicleGun() != NULL;
 }

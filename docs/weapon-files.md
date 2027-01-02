@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 233 parsed, 225 used.
+Totals: 293 attributes, 234 parsed, 226 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Totals: 293 attributes, 233 parsed, 225 used.
 | `noteTrackSoundB` |  |  | weapon state, aim, sprint, shared, game, client |
 | `noteTrackSoundC` |  |  | weapon state, shared, game, client |
 | `noteTrackSoundD` |  |  | weapon state, sprint, shared, game, client |
-| `projectileSoundBlend1` |  |  | weapon state, aim, sprint, shared, game, client |
+| `projectileSoundBlend1` | yes | yes | weapon state, aim, sprint, shared, game, client |
 | `projectileSoundBlend2` |  |  | aim, shared, game, client |
 | `shellEjectEffect` |  |  | reload, aim, shared, game, client |
 | `lastShotEjectEffect` |  |  | aim, shared, game, client |
@@ -327,6 +327,6 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 
 ### Not for multiplayer infantry
 
-- **Turrets and vehicles:** `leftArc`, `rightArc`, `topArc`, `bottomArc`, `vertTurnSpeed`, `horTurnSpeed`, `animHorRotateInc`, `stance`, `useHintString`, `turret_fov`, `minSpread`, `maxSpread`, `fireHeat`, `cooldownRate`, `vehiclescale`, `projectileSoundBlend1/2`.
+- **Turrets and vehicles:** `leftArc`, `rightArc`, `topArc`, `bottomArc`, `vertTurnSpeed`, `horTurnSpeed`, `animHorRotateInc`, `stance`, `useHintString`, `turret_fov`, `minSpread`, `maxSpread`, `fireHeat`, `cooldownRate`, `vehiclescale`, `projectileSoundBlend2`.
 - **Single player and AI:** `accuracy`, `convergenceTime`, `maxRange`, `aiEffectiveRange`, `aiMissRange`, `twoHanded`, `slotStackable`, `script`, `AIOverlayDescription`, `projImpactExplode`.
 - **No effect in stock, or set by no MP file:** `adsSensitivity`, `adsTransBlendTime`, `playerPositionDist`, `projectileRed/Green/Blue`, `takedamage`, `fireEchoSound`, `noteTrackSoundA-D`, `lastShotEjectEffect`, `hipReticleSidePos`, `horizViewJitter`, `vertViewJitter`.

@@ -88,7 +88,7 @@ On foot, looking at a free gun, the server names it in the player stats (`BG_Tur
 
 The stock hand icon (`hintActivate`) is drawn under the hint.
 
-Not yet: the shell's whistle in flight and the gunner's pose.
+A shell in flight plays its weapon file's `projectileSoundBlend1`; stock mixes in `projectileSoundBlend2`, which is not done. Other players see the gunner behind the breech in `pb_standMG42gunner_aim_forward_level`, facing along the barrel (the entity's `otherEntityNum` names them).
 
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.

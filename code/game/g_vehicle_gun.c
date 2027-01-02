@@ -84,6 +84,7 @@ void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType, float harc )
 	vehicleGun_t	*gun = NULL;
 	int				i;
 
+	vehicle->s.otherEntityNum = ENTITYNUM_NONE;	// nobody on it
 	if ( !vehicleType[0] || !G_LoadVehicleDef( vehicleType, &def )
 			|| Q_stricmp( def.type, "artillery" ) || !def.turretWeapon[0] ) {
 		return;
@@ -202,6 +203,7 @@ void G_VehicleGunMount( gentity_t *vehicle, gentity_t *player ) {
 	}
 	VectorCopy( client->ps.origin, gun->savedOrigin );
 	vehicle->r.ownerNum = player->s.number;
+	vehicle->s.otherEntityNum = player->s.number;
 	BG_TurretMount( &client->ps, vehicle->s.number, TURRET_STAND, vehicle->s.angles[YAW],
 		&gun->arcs );
 	GunnerPlace( vehicle, origin );
@@ -297,6 +299,7 @@ static void Leave( gentity_t *ent ) {
 	vehicleGun_t	*gun = GunOf( ent );
 
 	ent->r.ownerNum = ENTITYNUM_NONE;
+	ent->s.otherEntityNum = ENTITYNUM_NONE;
 	ent->s.loopSound = 0;
 	if ( gun ) {
 		gun->turning = qfalse;
@@ -392,6 +395,11 @@ qboolean G_VehicleGunFire( gentity_t *vehicle ) {
 	VectorCopy( m.velocity, shell->s.pos.trDelta );
 	SnapVector( shell->s.pos.trDelta );
 	VectorCopy( muzzle, shell->r.currentOrigin );
+	// the stock game mixes two whistles; the first is played here
+	if ( gun->wd.projectileSoundBlend1[0] ) {
+		shell->s.loopSound = G_SoundIndex( gun->wd.projectileSoundBlend1 );
+		shell->r.svFlags |= SVF_BROADCAST;
+	}
 	trap_LinkEntity( shell );
 
 	G_FxPlay( G_FxRegister( gun->wd.worldFlashEffect ), muzzle, forward );

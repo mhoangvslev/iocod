@@ -175,6 +175,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
 
     /* Models */
     else if ( !Q_stricmp( key, "fireSound"           ) ) WFSTR( fireSound          );
+    else if ( !Q_stricmp( key, "projectileSoundBlend1" ) ) WFSTR( projectileSoundBlend1 );
     else if ( !Q_stricmp( key, "lastShotSound"       ) ) WFSTR( lastShotSound      );
     else if ( !Q_stricmp( key, "reloadSound"         ) ) WFSTR( reloadSound        );
     else if ( !Q_stricmp( key, "reloadEmptySound"    ) ) WFSTR( reloadEmptySound   );

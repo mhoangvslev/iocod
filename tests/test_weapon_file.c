@@ -424,9 +424,11 @@ static void NamesItsProjectile(void) {
 // the MG34 has no single shot sound: a loop while it fires, then another
 static void ReadsTheMachineGunSounds(void) {
 	Stub_SetFile("weapons/mp/test_mp",
-		"WEAPONFILE\\loopFireSound\\mg_loop\\stopFireSound\\mg_cooldown");
+		"WEAPONFILE\\loopFireSound\\mg_loop\\stopFireSound\\mg_cooldown"
+		"\\projectileSoundBlend1\\shell_whiz");
 	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
 	CHECK(!strcmp(weapon.loopFireSound, "mg_loop"));
+	CHECK(!strcmp(weapon.projectileSoundBlend1, "shell_whiz"));
 	CHECK(!strcmp(weapon.stopFireSound, "mg_cooldown"));
 }
 
