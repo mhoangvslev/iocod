@@ -14,7 +14,7 @@ layout(set = 0, binding = 5, rgba32f) uniform image2D first;
 layout(set = 0, binding = 6, rgba32f) uniform image2D second;
 layout(set = 0, binding = 7, rgba8) uniform writeonly image2D picture;
 // Sum of log brightness over every 8th pixel each way, for the exposure
-layout(set = 0, binding = 8, rgba32f) uniform readonly image2D flash;	// not smoothed
+layout(set = 0, binding = 8, rgba32f) uniform readonly image2D flash;	// sun, lamps and flashes: not smoothed
 layout(set = 0, binding = 9, std430) buffer Meter { int logSum; uint pixels; };
 // w of origin and forward: tangent of half the field of view, across and down
 struct Camera { vec4 origin, forward, right, up; };
@@ -79,7 +79,7 @@ void earlierFrames(ivec2 p, ivec2 size) {
 	}
 	// A still camera adds frames up for long; a moving one must let old light go
 	bool still = now.origin == last.origin && now.forward == last.forward && now.up == last.up;
-	float count = min(before.a + 1.0, still && kind == 1 ? 1024.0 : kind == 1 ? 24.0 : 8.0);
+	float count = min(before.a + 1.0, still && kind == 1 ? 64.0 : kind == 1 ? 24.0 : 8.0);
 	imageStore(first, p, vec4(mix(before.rgb, light, 1.0 / count), count));
 }
 
@@ -123,10 +123,10 @@ void makePicture(ivec2 p, ivec2 size) {
 	vec3 c = imageLoad(second, p).rgb * stored * stored;
 
 	if ((p.x & 7) == 0 && (p.y & 7) == 0) {
-		atomicAdd(logSum, int(log(max(luminance(c), 1e-4)) * 256.0));
+		atomicAdd(logSum, int(log(max(luminance(c) + imageLoad(flash, p).a, 1e-4)) * 256.0));
 		atomicAdd(pixels, 1u);
 	}
-	c += imageLoad(flash, p).rgb;		// after the meter: a shot should not dim the view
+	c += imageLoad(flash, p).rgb;		// the meter leaves flashes out: a shot should not dim the view
 	if ((push.flags & TONE_MAP) != 0) {
 		c *= push.exposure;
 		c = c / (1.0 + c * 0.25);

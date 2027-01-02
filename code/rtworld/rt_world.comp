@@ -5,7 +5,8 @@
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
-struct Vertex { float x, y, z, u, v, lu, lv; uint colour; };
+// lu, lv: where on the lightmap, as float bits; or lu HAS_NORMAL and lv a normal
+struct Vertex { float x, y, z, u, v; uint lu, lv, colour; };
 struct Triangle { uint material, lightmap; };
 struct Material { uint texture, flags; };
 struct Lamp { vec4 posRadius, colour; };
@@ -41,6 +42,7 @@ layout(push_constant) uniform Push {
 const uint MASK_ALPHA = 1u, MASK_INVERTED = 2u;
 const uint GLOWS = 8u;		// a material drawn at its own brightness
 const uint NO_DENOISE = 32u;		// of push.flags: rt_core.h
+const uint HAS_NORMAL = 0xFFFFFFFFu;	// rt_moving.h
 const uint FLAG_BOUNCE = 1u, FLAG_BUMPS = 2u, FLAG_SPECULAR = 4u, FLAG_OCCLUSION = 8u, FLAG_PARALLAX = 16u;
 // Laigter's maps, as offsets from the first one the material names
 const uint MAP_NORMAL = 0u, MAP_SPECULAR = 1u, MAP_OCCLUSION = 2u, MAP_PARALLAX = 3u;
@@ -53,10 +55,13 @@ const float FILL = 0.2;
 const uint RAY_SOLID = 1u, RAY_BLEND = 2u, RAY_WEAPON = 4u, RAY_SELF = 8u;
 // what shadow and bounce rays can hit: also the player's own body, which no view ray sees
 uint shadowMask = RAY_SOLID | RAY_SELF;
-// what the short lived lights add to the surface shade() was last asked about
-vec3 lastFlash;
+// what the short lived lights, and the sun and lamps, add to the surface shade() was last asked
+// about. Both are kept apart from the light that earlier frames are reused for: they have no grain,
+// and reusing them would leave a moving thing's shadow trailing behind it.
+vec3 lastFlash, lastDirect;
 
 uint seed;
+uint sampleIndex;		// of the pixel's samples, which one is being traced
 
 float rnd() {
 	seed = seed * 747796405u + 2891336453u;
@@ -64,7 +69,7 @@ float rnd() {
 	return float((w >> 22u) ^ w) / 4294967296.0;
 }
 
-struct Surface { vec4 texel; vec3 normal, tangent, bitangent; vec2 size, uv, lightmapUV; uint texture, lightmap, flags; float vertexAlpha; };
+struct Surface { vec4 texel; vec3 normal, smoothNormal, tint, tangent, bitangent; vec2 size, uv, lightmapUV; uint texture, lightmap, flags; float vertexAlpha; };
 
 Surface surfaceAt(uint tri, vec2 bary) {
 	Vertex a = vertices[indices[tri * 3]], b = vertices[indices[tri * 3 + 1]], c = vertices[indices[tri * 3 + 2]];
@@ -87,7 +92,17 @@ Surface surfaceAt(uint tri, vec2 bary) {
 		s.tangent = alongU / s.size.x;
 		s.bitangent = alongV / s.size.y;
 	}
-	s.lightmapUV = w.x * vec2(a.lu, a.lv) + w.y * vec2(b.lu, b.lv) + w.z * vec2(c.lu, c.lv);
+	s.smoothNormal = s.normal;
+	s.lightmapUV = vec2(0.0);
+	if (a.lu == HAS_NORMAL && b.lu == HAS_NORMAL && c.lu == HAS_NORMAL) {
+		vec3 m = w.x * unpackSnorm4x8(a.lv).xyz + w.y * unpackSnorm4x8(b.lv).xyz + w.z * unpackSnorm4x8(c.lv).xyz;
+		if (dot(m, m) > 0.01)
+			s.smoothNormal = normalize(m);
+	} else {
+		s.lightmapUV = w.x * uintBitsToFloat(uvec2(a.lu, a.lv)) + w.y * uintBitsToFloat(uvec2(b.lu, b.lv)) +
+			w.z * uintBitsToFloat(uvec2(c.lu, c.lv));
+	}
+	s.tint = (w.x * unpackUnorm4x8(a.colour) + w.y * unpackUnorm4x8(b.colour) + w.z * unpackUnorm4x8(c.colour)).rgb;
 	s.lightmap = triangles[tri].lightmap;
 	s.flags = m.flags;
 	s.vertexAlpha = w.x * unpackUnorm4x8(a.colour).a + w.y * unpackUnorm4x8(b.colour).a + w.z * unpackUnorm4x8(c.colour).a;
@@ -163,15 +178,29 @@ float highlight(vec3 n, vec3 l, vec3 v, float gloss) {
 // Light arriving straight from the sun or moon and from the lamps.
 // flatN is the triangle's normal and n the bumped one: nothing lights the back of the triangle.
 // gloss > 0 also adds to shine the highlights seen from v.
-vec3 direct(vec3 p, vec3 flatN, vec3 n, vec3 v, float gloss, inout vec3 shine) {
+vec3 direct(vec3 p, vec3 flatN, vec3 n, vec3 v, float gloss, int sunRays, inout vec3 shine) {
 	vec3 light = vec3(0.0);
 
 	// Sun or moon, as a disk about a degree across
-	vec3 toSun = normalize(push.sunDir.xyz + (vec3(rnd(), rnd(), rnd()) - 0.5) * 0.02);
-	float facing = dot(n, toSun);
-	if (facing > 0.0 && dot(flatN, toSun) > 0.0 && !occluded(p, toSun, 100000.0)) {
-		light += push.sunColour.rgb * facing * 2.0;
-		shine += push.sunColour.rgb * facing * 2.0 * highlight(n, toSun, v, gloss);
+	for (int i = 0; i < sunRays; i++) {
+		// denoising, the same points of the disk every frame: nothing averages the grain of a
+		// jittered ray, and the few fixed ones still give a shadow a soft edge
+		vec3 jitter;
+		if ((push.flags & NO_DENOISE) != 0u) {
+			jitter = (vec3(rnd(), rnd(), rnd()) - 0.5) * 0.02;
+		} else {
+			uint k = sampleIndex * uint(sunRays) + uint(i);
+			float a = float(k) * 2.3999632, r = 0.01 * sqrt(fract(0.5 + float(k) * 0.618034));
+			vec3 t = normalize(cross(abs(push.sunDir.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0), push.sunDir.xyz));
+			jitter = (t * cos(a) + cross(normalize(push.sunDir.xyz), t) * sin(a)) * r;
+		}
+		vec3 toSun = normalize(push.sunDir.xyz + jitter);
+		float facing = dot(n, toSun);
+		if (facing > 0.0 && dot(flatN, toSun) > 0.0 && !occluded(p, toSun, 100000.0)) {
+			vec3 arriving = push.sunColour.rgb * facing * 2.0 / float(sunRays);
+			light += arriving;
+			shine += arriving * highlight(n, toSun, v, gloss);
+		}
 	}
 
 	{		// at every hour: the map's rooms are lit by them
@@ -225,7 +254,7 @@ vec3 indirect(vec3 p, vec3 n) {
 		p += n * 0.1;
 		through *= linear(s.texel.rgb);
 		vec3 unused = vec3(0.0);
-		light += through * direct(p, n, n, n, 0.0, unused);
+		light += through * direct(p, n, n, n, 0.0, 1, unused);
 	}
 	return light;
 }
@@ -251,7 +280,7 @@ vec3 flashes(vec3 p, vec3 flatN, vec3 n) {
 }
 
 vec3 shade(Surface s, vec3 p, vec3 dir) {
-	lastFlash = vec3(0.0);
+	lastFlash = lastDirect = vec3(0.0);
 	if (push.mode == 1u) {		// the game's baked lightmaps, for comparison
 		int layers = textureSize(lightmaps, 0).z;
 		if (int(s.lightmap) >= layers)
@@ -270,7 +299,9 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 		s.uv = parallaxed(s, flatN, dir);
 		s.texel = textureLod(textures[nonuniformEXT(s.texture)], s.uv, 0.0);
 	}
-	vec3 n = (push.flags & FLAG_BUMPS) != 0u ? bumped(s, flatN) : flatN;
+	// lit by the model's own normals, or a hand shows its every polygon
+	vec3 side = dot(s.smoothNormal, flatN) < 0.0 ? -s.smoothNormal : s.smoothNormal;
+	vec3 n = (push.flags & FLAG_BUMPS) != 0u ? bumped(s, side) : side;
 	float gloss = 0.0, open = 1.0;
 	if (mapped && (push.flags & FLAG_SPECULAR) != 0u) {
 		float g = mapAt(s, MAP_SPECULAR, s.uv).r;
@@ -280,16 +311,20 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 		open = mapAt(s, MAP_OCCLUSION, s.uv).r;		// for light from all around, not the sun's
 	p += flatN * 0.1;
 	vec3 shine = vec3(0.0);
-	vec3 diffuse = direct(p, flatN, n, -dir, gloss, shine) + indirect(p, n) * open;
-	lastFlash = linear(s.texel.rgb) * flashes(p, flatN, n);
-	return linear(s.texel.rgb) * diffuse + shine;
+	vec3 fromLights = linear(s.texel.rgb) * direct(p, side, n, -dir, gloss, 2, shine) + shine;
+	vec3 fromAround = linear(s.texel.rgb) * indirect(p, n) * open;
+	lastFlash = linear(s.texel.rgb) * flashes(p, side, n);
+	if ((push.flags & NO_DENOISE) != 0u)		// earlier frames are added up whole
+		return fromAround + fromLights;
+	lastDirect = fromLights;
+	return fromAround;
 }
 
 int kindOf(vec3 normal) { return int(length(normal) + 0.5); }
 
 // of what trace() last found: distance (negative for sky), surface normal and surface colour
 float hit;
-vec3 hitNormal, hitAlbedo, hitFlash;
+vec3 hitNormal, hitAlbedo, hitFlash, hitDirect;
 
 // A triangle that moves says so where a still one has its lightmap: 1, or 2 for the weapon's
 float kindOfTriangle(uint tri) {
@@ -315,7 +350,7 @@ vec3 trace(vec3 origin, vec3 dir) {
 	hit = -1.0;
 	hitNormal = vec3(0.0);
 	hitAlbedo = vec3(1.0);
-	hitFlash = vec3(0.0);
+	hitFlash = hitDirect = vec3(0.0);
 	if (rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT) {
 		dist = rayQueryGetIntersectionTEXT(q, true);
 		hit = dist;
@@ -323,8 +358,10 @@ vec3 trace(vec3 origin, vec3 dir) {
 		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
 		colour = shade(s, origin + dir * dist, dir);
 		hitFlash = lastFlash;
+		hitDirect = lastDirect;
 		// its length says what moves: see rt_denoise.comp
-		hitNormal = (dot(s.normal, dir) > 0.0 ? -s.normal : s.normal) * kindOfTriangle(tri);
+		vec3 face = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
+		hitNormal = (dot(s.smoothNormal, face) < 0.0 ? -s.smoothNormal : s.smoothNormal) * kindOfTriangle(tri);
 		hitAlbedo = linear(s.texel.rgb);
 	}
 
@@ -351,10 +388,13 @@ vec3 trace(vec3 origin, vec3 dir) {
 	}
 	for (int i = count - 1; i >= 0; i--) {
 		Surface s = surfaceAt(hits[i], bary[i]);
+		if (kindOfTriangle(hits[i]) > 1.5)		// a mark, in the colour the game gives it
+			s.texel.rgb *= s.tint;
 		float alpha = s.texel.a * s.vertexAlpha;
 		if (alpha > 0.01) {
 			colour = mix(colour, shade(s, origin + dir * at[i], dir), alpha);
 			hitFlash = mix(hitFlash, lastFlash, alpha);
+			hitDirect = mix(hitDirect, lastDirect, alpha);
 			hitAlbedo = mix(hitAlbedo, linear(s.texel.rgb), alpha);
 		}
 	}
@@ -368,8 +408,9 @@ void main() {
 	seed = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + push.frame * 26699u;
 
 	uint samples = max(push.flags >> 8, 1u);
-	vec3 sum = vec3(0.0), albedo = vec3(0.0), flash = vec3(0.0);
+	vec3 sum = vec3(0.0), albedo = vec3(0.0), flash = vec3(0.0), lit = vec3(0.0);
 	for (uint i = 0u; i < samples; i++) {
+		sampleIndex = i;
 		// denoising: the same points of the pixel every frame, or textures shimmer as their
 		// colour changes with where the ray lands
 		vec2 offset = (push.flags & NO_DENOISE) != 0u ? vec2(rnd(), rnd())
@@ -379,6 +420,7 @@ void main() {
 		sum += trace(push.origin.xyz, dir);
 		albedo += hitAlbedo;
 		flash += hitFlash;
+		lit += hitDirect;
 		if (i == 0u) {
 			float depth = hit < 0.0 ? -1.0 : hit * dot(dir, push.forward.xyz);
 			// the weapon's pixels are marked for the host: see rt_core.h
@@ -391,6 +433,8 @@ void main() {
 	// an 8 bit image: store the square root, and divide by exactly what will be read back
 	vec3 stored = floor(sqrt(albedo) * 255.0 + 0.5) / 255.0;
 	imageStore(albedoImage, pixel, vec4(stored, 1.0));
-	imageStore(flashImage, pixel, vec4(flash / float(samples), 1.0));
+	// alpha: how bright the sun and lamps' share is, for the exposure
+	imageStore(flashImage, pixel, vec4((lit + flash) / float(samples),
+		dot(lit / float(samples), vec3(0.299, 0.587, 0.114))));
 	imageStore(noisy, pixel, vec4(sum / float(samples) / (stored * stored), 1.0));
 }

@@ -23,6 +23,7 @@ models, effects, marks, sky and HUD are drawn over it as before. See docs/ray-tr
 
 #include "../rtworld/rt_core.h"
 #include "../rtworld/rt_entities.h"
+#include "../rtworld/rt_moving.h"
 
 #define MAX_RT_LAMPS 256
 
@@ -42,9 +43,12 @@ static struct {
 	float exposure;
 	// the moving triangles, gathered each frame
 	unsigned char *movingVerts;
-	uint32_t *movingIndices[4], *movingTriangles[4], *allIndices, *allTriangles;
-	uint32_t numMovingVerts, count[4];
-	struct { const shader_t *shader; uint32_t material, holes; } seen[RT_MAX_MATERIALS];
+	uint32_t *movingIndices[5], *movingTriangles[5], *allIndices, *allTriangles;
+	uint32_t numMovingVerts, count[5];
+	struct { const shader_t *shader; uint32_t material, group; } seen[RT_MAX_MATERIALS];
+	// the average colour of the additive pictures of effects, for the light they give off
+	struct { const image_t *image; float colour[2][3]; } glows[256];		// by alpha or not
+	int numGlows;
 	int numSeen;
 	byte taken[MAX_DRAWSURFS];
 	// the first person weapon, kept from the pass that draws it for the next trace of the world
@@ -53,6 +57,7 @@ static struct {
 	qboolean weaponTraced;		// this frame's picture has it
 	float tanX, tanY;			// of the world's view
 	float heldFlashes[RT_MAX_FLASHES][8];		// of the weapon's pass, as heldVerts
+	float (*heldNormals)[3];		// and its normals, along the view too
 	int numHeldFlashes;
 } rt;
 
@@ -89,9 +94,10 @@ void R_RT_Unload( void ) {
 	free( rt.heldVerts );
 	free( rt.heldIndices );
 	free( rt.heldTriangles );
+	free( rt.heldNormals );
 	free( rt.allIndices );
 	free( rt.allTriangles );
-	for ( int i = 0; i < 4; i++ ) {
+	for ( int i = 0; i < 5; i++ ) {
 		free( rt.movingIndices[i] );
 		free( rt.movingTriangles[i] );
 	}
@@ -220,6 +226,12 @@ static uint32_t SurfaceIndex( const msurface_t *surface, int i ) {
 		: ( (const srfStaticModel_t *)surface->data )->mesh->indexes[i];
 }
 
+static void SetNormal( unsigned char *vert, const vec3_t normal ) {
+	const uint32_t packed[2] = { RT_HAS_NORMAL, RT_PackNormal( normal ) };
+
+	Com_Memcpy( vert + 20, packed, 8 );
+}
+
 // Gathers the world's triangles, textures, sun and lamps and hands them to the tracer
 static void LoadWorld( void ) {
 	static const unsigned char grey[4] = { 128, 128, 128, 255 };
@@ -321,8 +333,17 @@ static void LoadWorld( void ) {
 				VectorMA( point, v[2], prop->axis[2], point );
 				Com_Memcpy( vert, point, 12 );
 				Com_Memcpy( vert + 12, prop->mesh->st[j].st, 8 );
-				Com_Memset( vert + 20, 0, 8 );
 				Com_Memset( vert + 28, 255, 4 );
+				{
+					vec3_t own, normal;
+
+					R_VaoUnpackNormal( own, prop->mesh->verts[j].normal );
+					VectorScale( prop->axis[0], own[0], normal );
+					VectorMA( normal, own[1], prop->axis[1], normal );
+					VectorMA( normal, own[2], prop->axis[2], normal );
+					VectorNormalize( normal );
+					SetNormal( vert, normal );
+				}
 			}
 		}
 		numVerts += SurfaceVerts( surface );
@@ -384,7 +405,7 @@ static void LoadWorld( void ) {
 /* ------------------------------------------------------------------ what moves */
 
 // The tracer's material for a model's shader, or -1 if GL is to go on drawing it
-static int MovingMaterial( const shader_t *shader, uint32_t *holes ) {
+static int MovingMaterial( const shader_t *shader, uint32_t *group ) {
 	const shaderStage_t *stage = ColourStage( shader );
 	uint32_t flags, texture = 0;
 	rtTexture_t pixels;
@@ -392,23 +413,25 @@ static int MovingMaterial( const shader_t *shader, uint32_t *holes ) {
 
 	for ( i = 0; i < rt.numSeen; i++ ) {
 		if ( rt.seen[i].shader == shader ) {
-			*holes = rt.seen[i].holes;
+			*group = rt.seen[i].group;
 			return rt.seen[i].material;
 		}
 	}
 	if ( !stage || shader->isSky || ( shader->surfaceFlags & SURF_NODRAW ) || rt.numSeen == RT_MAX_MATERIALS )
 		return -1;
 	flags = MaterialFlags( shader, stage );
-	if ( flags & 4 )
-		return -1;		// see-through
+	// of what is see-through, only marks: blended over the surface they lie on, and lit with it
+	if ( ( flags & 4 ) && ( !shader->polygonOffset || ( stage->stateBits & ( GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS ) ) !=
+			( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA ) ) )
+		return -1;
 	if ( ReadImage( stage->bundle[TB_COLORMAP].image[0], &pixels ) ) {
 		texture = RT_AddTexture( &pixels );
 		free( (void *)pixels.data );
 	}
 	rt.seen[rt.numSeen].shader = shader;
-	rt.seen[rt.numSeen].holes = ( flags & 3 ) != 0;
+	rt.seen[rt.numSeen].group = ( flags & 4 ) ? 4 : ( flags & 3 ) ? 1 : 0;
 	rt.seen[rt.numSeen].material = RT_AddMaterial( texture, flags );
-	*holes = ( flags & 3 ) != 0;
+	*group = rt.seen[rt.numSeen].group;
 	return rt.seen[rt.numSeen++].material;
 }
 
@@ -417,7 +440,7 @@ Poses a model's surface into tess as GL would to draw it, and says where it is. 
 material, or -1 for what stays with GL: sprites, beams, see-through surfaces and the like.
 */
 static int Pose( const drawSurf_t *drawSurf, const trRefEntity_t **entity, orientationr_t *orientation,
-		uint32_t *holes ) {
+		uint32_t *group ) {
 	const surfaceType_t type = *drawSurf->surface;
 	int entityNum, fogNum, dlighted, pshadowed, material;
 	shader_t *shader;
@@ -430,7 +453,7 @@ static int Pose( const drawSurf_t *drawSurf, const trRefEntity_t **entity, orien
 	*entity = &backEnd.refdef.entities[entityNum];
 	if ( ( *entity )->e.renderfx & RF_CROSSHAIR )
 		return -1;
-	material = MovingMaterial( shader, holes );
+	material = MovingMaterial( shader, group );
 	if ( material < 0 )
 		return -1;
 
@@ -439,7 +462,13 @@ static int Pose( const drawSurf_t *drawSurf, const trRefEntity_t **entity, orien
 	R_RotateForEntity( *entity, &backEnd.viewParms, orientation );
 	backEnd.or = *orientation;
 	RB_BeginSurface( shader, 0, 0 );
-	rb_surfaceTable[type]( drawSurf->surface );
+	{	// its own normals, whether or not GL's shader reads them
+		const uint32_t attribs = tess.shader->vertexAttribs;
+
+		tess.shader->vertexAttribs |= ATTR_NORMAL;
+		rb_surfaceTable[type]( drawSurf->surface );
+		tess.shader->vertexAttribs = attribs;
+	}
 	backEnd.refdef.floatTime += (double)( *entity )->e.shaderTime;
 	return material;
 }
@@ -450,6 +479,17 @@ static void Posed( const orientationr_t *orientation, int i, vec3_t point ) {
 	VectorMA( orientation->origin, v[0], orientation->axis[0], point );
 	VectorMA( point, v[1], orientation->axis[1], point );
 	VectorMA( point, v[2], orientation->axis[2], point );
+}
+
+// of the posed surface's vertex
+static void PosedNormal( const orientationr_t *orientation, int i, vec3_t normal ) {
+	vec3_t own;
+
+	R_VaoUnpackNormal( own, tess.normal[i] );
+	VectorScale( orientation->axis[0], own[0], normal );
+	VectorMA( normal, own[1], orientation->axis[1], normal );
+	VectorMA( normal, own[2], orientation->axis[2], normal );
+	VectorNormalize( normal );
 }
 
 static void Vertex( unsigned char *vert, const vec3_t point, const float *st ) {
@@ -506,15 +546,15 @@ static qboolean HoldWeapon( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
 		const trRefEntity_t *entity;
 		orientationr_t orientation;
-		uint32_t holes, base;
+		uint32_t kind, base;
 		int entityNum, fogNum, dlighted, pshadowed, material;
 		shader_t *shader;
 
 		R_DecomposeSort( drawSurfs[i].sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
 		if ( entityNum == REFENTITYNUM_WORLD || !( backEnd.refdef.entities[entityNum].e.renderfx & RF_DEPTHHACK ) )
 			continue;
-		material = Pose( &drawSurfs[i], &entity, &orientation, &holes );
-		if ( material < 0 )
+		material = Pose( &drawSurfs[i], &entity, &orientation, &kind );
+		if ( material < 0 || kind == 4 )
 			continue;
 
 		if ( rt.numHeldVerts + tess.numVertexes <= MAX_HELD_VERTS &&
@@ -528,6 +568,15 @@ static qboolean HoldWeapon( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				local[0] = DotProduct( point, view->or.axis[0] );
 				local[1] = DotProduct( point, view->or.axis[1] ) * stretchX;
 				local[2] = DotProduct( point, view->or.axis[2] ) * stretchY;
+				{	// stretched as the triangles are, a normal turns the other way
+					vec3_t normal;
+
+					PosedNormal( &orientation, j, normal );
+					rt.heldNormals[rt.numHeldVerts][0] = DotProduct( normal, view->or.axis[0] );
+					rt.heldNormals[rt.numHeldVerts][1] = DotProduct( normal, view->or.axis[1] ) / stretchX;
+					rt.heldNormals[rt.numHeldVerts][2] = DotProduct( normal, view->or.axis[2] ) / stretchY;
+					VectorNormalize( rt.heldNormals[rt.numHeldVerts] );
+				}
 				Vertex( rt.heldVerts + (size_t)rt.numHeldVerts++ * 32, local, tess.texCoords[j] );
 			}
 			for ( j = 0; j + 2 < tess.numIndexes; j += 3, rt.numHeldIndexes += 3 ) {
@@ -555,13 +604,72 @@ static qboolean HoldWeapon( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	return qtrue;
 }
 
+// The average colour of a picture, each texel weighted by its alpha if that scales what it adds
+static qboolean GlowColour( const image_t *image, qboolean byAlpha, vec3_t colour ) {
+	int i, j, k;
+
+	for ( i = 0; i < rt.numGlows; i++ )
+		if ( rt.glows[i].image == image )
+			break;
+	if ( i == rt.numGlows ) {
+		rtTexture_t pixels;
+		float sum[2][3] = { { 0 } };
+
+		if ( i == ARRAY_LEN( rt.glows ) || !ReadImage( image, &pixels ) )
+			return qfalse;
+		for ( j = 0; j < pixels.width * pixels.height; j++ ) {
+			const byte *texel = (const byte *)pixels.data + j * 4;
+
+			for ( k = 0; k < 3; k++ ) {
+				sum[0][k] += texel[k] / 255.0f;
+				sum[1][k] += texel[k] / 255.0f * ( texel[3] / 255.0f );
+			}
+		}
+		for ( k = 0; k < 3; k++ ) {
+			rt.glows[i].colour[0][k] = sum[0][k] / ( pixels.width * pixels.height );
+			rt.glows[i].colour[1][k] = sum[1][k] / ( pixels.width * pixels.height );
+		}
+		free( (void *)pixels.data );
+		rt.glows[i].image = image;
+		rt.numGlows++;
+	}
+	VectorCopy( rt.glows[i].colour[byAlpha != 0], colour );
+	return qtrue;
+}
+
+// An effect's polygon that adds light to the picture lights what is around it too
+static void EffectLight( const srfPoly_t *poly, const shader_t *shader, float (*flashes)[8], int *numFlashes ) {
+	const shaderStage_t *stage = ColourStage( shader );
+	float points[8][3], light[8];
+	vec3_t colour;
+	float tint[4] = { 0 };
+	int i, k, numPoints;
+	qboolean byAlpha;
+
+	if ( !stage || ( stage->stateBits & GLS_DSTBLEND_BITS ) != GLS_DSTBLEND_ONE || poly->numVerts < 3 )
+		return;
+	byAlpha = ( stage->stateBits & GLS_SRCBLEND_BITS ) == GLS_SRCBLEND_SRC_ALPHA;
+	if ( !GlowColour( stage->bundle[TB_COLORMAP].image[0], byAlpha, colour ) )
+		return;
+	numPoints = MIN( poly->numVerts, 8 );
+	for ( i = 0; i < numPoints; i++ )
+		VectorCopy( poly->verts[i].xyz, points[i] );
+	for ( i = 0; i < poly->numVerts; i++ )
+		for ( k = 0; k < 4; k++ )
+			tint[k] += poly->verts[i].modulate[k] / ( 255.0f * poly->numVerts );
+	for ( k = 0; k < 3; k++ )
+		colour[k] *= tint[k] * ( byAlpha ? tint[3] : 1.0f );
+	if ( RT_GlowLight( (const float (*)[3])points, numPoints, colour, light ) )
+		RT_AddLight( flashes, numFlashes, RT_MAX_FLASHES, light );
+}
+
 /*
 Takes the models in the view out of GL's list and hands their triangles, posed as GL would have
 drawn them, to the tracer, along with the weapon kept from the last frame.
 */
 static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	const viewParms_t *view = &backEnd.viewParms;
-	uint32_t numIndexes[4] = { 0 }, numTris = 0;
+	uint32_t numIndexes[5] = { 0 }, numTris = 0;
 	float flashes[RT_MAX_FLASHES][8];
 	int numFlashes = 0;
 	int i, j, group;
@@ -579,6 +687,10 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		VectorMA( point, local[1], view->or.axis[1], point );
 		VectorMA( point, local[2], view->or.axis[2], point );
 		Com_Memcpy( vert, point, 12 );
+		VectorScale( view->or.axis[0], rt.heldNormals[i][0], point );
+		VectorMA( point, rt.heldNormals[i][1], view->or.axis[1], point );
+		VectorMA( point, rt.heldNormals[i][2], view->or.axis[2], point );
+		SetNormal( vert, point );
 	}
 	Com_Memcpy( rt.movingIndices[2], rt.heldIndices, rt.numHeldIndexes * 4 );
 	Com_Memcpy( rt.movingTriangles[2], rt.heldTriangles, rt.numHeldIndexes / 3 * 8 );
@@ -604,17 +716,52 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 		Flash( flashes[numFlashes++], light->origin, light->radius, light->color );
 	}
-	RT_SetFlashes( flashes[0], numFlashes );
 
 	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
 		const trRefEntity_t *entity;
 		orientationr_t orientation;
-		uint32_t holes, base;
-		const int material = Pose( &drawSurfs[i], &entity, &orientation, &holes );
+		uint32_t kind, base;
+		int material;
 
+		if ( *drawSurfs[i].surface == SF_POLY ) {
+			const srfPoly_t *poly = (const srfPoly_t *)drawSurfs[i].surface;
+			int entityNum, fogNum, dlighted, pshadowed;
+			shader_t *shader;
+
+			R_DecomposeSort( drawSurfs[i].sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
+			material = MovingMaterial( shader, &kind );
+			if ( material < 0 || kind != 4 ) {		// GL draws it
+				EffectLight( poly, shader, flashes, &numFlashes );
+				continue;
+			}
+			if ( rt.numMovingVerts + poly->numVerts > RT_MOVING_VERTS ||
+					numTris + poly->numVerts - 2 > RT_MOVING_TRIS )
+				continue;
+			base = rt.numMovingVerts;
+			for ( j = 0; j < poly->numVerts; j++ ) {
+				unsigned char *vert = rt.movingVerts + (size_t)rt.numMovingVerts++ * 32;
+
+				Vertex( vert, poly->verts[j].xyz, poly->verts[j].st );
+				Com_Memcpy( vert + 28, poly->verts[j].modulate, 4 );
+			}
+			for ( j = 0; j + 2 < poly->numVerts; j++, numTris++ ) {
+				uint32_t *out = rt.movingIndices[4] + numIndexes[4];
+				uint32_t *tri = rt.movingTriangles[4] + numIndexes[4] / 3 * 2;
+
+				out[0] = base;
+				out[1] = base + j + 1;
+				out[2] = base + j + 2;
+				tri[0] = material;
+				tri[1] = RT_KIND_MOVING;
+				numIndexes[4] += 3;
+			}
+			rt.taken[i] = 1;
+			continue;
+		}
+		material = Pose( &drawSurfs[i], &entity, &orientation, &kind );
 		if ( material < 0 )
 			continue;
-		group = ( entity->e.renderfx & RF_THIRD_PERSON ) ? 3 : holes ? 1 : 0;
+		group = ( entity->e.renderfx & RF_THIRD_PERSON ) ? 3 : kind;
 
 		if ( rt.numMovingVerts + tess.numVertexes <= RT_MOVING_VERTS &&
 				numTris + tess.numIndexes / 3 <= RT_MOVING_TRIS ) {
@@ -622,8 +769,12 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			for ( j = 0; j < tess.numVertexes; j++ ) {
 				vec3_t point;
 
+				vec3_t normal;
+
 				Posed( &orientation, j, point );
-				Vertex( rt.movingVerts + (size_t)rt.numMovingVerts++ * 32, point, tess.texCoords[j] );
+				Vertex( rt.movingVerts + (size_t)rt.numMovingVerts * 32, point, tess.texCoords[j] );
+				PosedNormal( &orientation, j, normal );
+				SetNormal( rt.movingVerts + (size_t)rt.numMovingVerts++ * 32, normal );
 			}
 			for ( j = 0; j + 2 < tess.numIndexes; j += 3, numTris++ ) {
 				uint32_t *out = rt.movingIndices[group] + numIndexes[group];
@@ -641,7 +792,9 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		Posing_Done();
 	}
 
-	for ( group = 0, numTris = 0; group < 4; group++ ) {
+	RT_SetFlashes( flashes[0], numFlashes );
+
+	for ( group = 0, numTris = 0; group < 5; group++ ) {
 		rt.count[group] = numIndexes[group] / 3;
 		Com_Memcpy( rt.allIndices + numTris * 3, rt.movingIndices[group], numIndexes[group] * 4 );
 		Com_Memcpy( rt.allTriangles + numTris * 2, rt.movingTriangles[group], rt.count[group] * 8 );
@@ -834,7 +987,7 @@ static void Start( void ) {
 	rt.movingVerts = malloc( (size_t)RT_MOVING_VERTS * 32 );
 	rt.allIndices = malloc( (size_t)RT_MOVING_TRIS * 12 );
 	rt.allTriangles = malloc( (size_t)RT_MOVING_TRIS * 8 );
-	for ( int i = 0; i < 4; i++ ) {
+	for ( int i = 0; i < 5; i++ ) {
 		rt.movingIndices[i] = malloc( (size_t)RT_MOVING_TRIS * 12 );
 		rt.movingTriangles[i] = malloc( (size_t)RT_MOVING_TRIS * 8 );
 		if ( !rt.movingIndices[i] || !rt.movingTriangles[i] )
@@ -843,8 +996,10 @@ static void Start( void ) {
 	rt.heldVerts = malloc( (size_t)MAX_HELD_VERTS * 32 );
 	rt.heldIndices = malloc( (size_t)MAX_HELD_INDEXES * 4 );
 	rt.heldTriangles = malloc( (size_t)MAX_HELD_INDEXES / 3 * 8 );
+	rt.heldNormals = malloc( (size_t)MAX_HELD_VERTS * sizeof( *rt.heldNormals ) );
 	if ( !rt.movingVerts || !rt.allIndices || !rt.allTriangles || !rt.heldVerts || !rt.heldIndices ||
-			!rt.heldTriangles )
+			!rt.heldTriangles ||
+			!rt.heldNormals )
 		RT_Fail( "out of memory" );
 	CreateComposite();
 

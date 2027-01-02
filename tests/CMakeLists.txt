@@ -162,6 +162,8 @@ add_test(NAME gsc_notify COMMAND test_gsc_notify)
 set(RTWORLD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../code/rtworld)
 iocod_test(rt_sun ${RTWORLD_DIR}/rt_sun.c)
 target_include_directories(test_rt_sun PRIVATE ${RTWORLD_DIR})
+iocod_test(rt_moving ${RTWORLD_DIR}/rt_moving.c)
+target_include_directories(test_rt_moving PRIVATE ${RTWORLD_DIR})
 
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)

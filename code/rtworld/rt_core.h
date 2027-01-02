@@ -95,10 +95,10 @@ uint32_t RT_AddTexture(const rtTexture_t *texture);
 uint32_t RT_AddMaterial(uint32_t texture, uint32_t flags);
 // The triangles that move, for the frames traced from now on. verts is laid out as the scene's,
 // indices count from its start, triangles holds a material and a kind for each. count is how many
-// are solid, with holes, the weapon's, and the player's own body (not seen, but it casts shadows
-// and bounces light), in that order.
+// are solid, with holes, the weapon's, the player's own body (not seen, but it casts shadows and
+// bounces light), and marks blended over what they lie on, in that order.
 void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
-	const uint32_t *triangles, const uint32_t count[4]);
+	const uint32_t *triangles, const uint32_t count[5]);
 // The short lived lights of the frames traced from now on, laid out as the scene's lamps. Their
 // light has no grain and is not kept from frame to frame.
 void RT_SetFlashes(const float *flashes, uint32_t count);

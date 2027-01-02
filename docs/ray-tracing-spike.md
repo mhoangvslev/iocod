@@ -87,12 +87,18 @@ Known gaps in the game:
 - No material maps (Laigter) yet.
 - Thin wires are fainter.
 - At night trees and bushes glow against the sky, and a wall beside a lamp can turn bright orange.
+- Shadows are sharper than the baked ones, branch shadows most: nothing blurs them.
 
 ## Props and models
 The map's placed props are in the traced scene from the start. Soldiers, vehicles, weapons and
 other models are gathered every frame: the renderer poses them as it would for drawing, and their
 triangles are copied after the map's and built into structures of their own. GL no longer draws
-them. Sprites, effects and see-through surfaces are still GL's.
+them. Sprites, effects and see-through surfaces are still GL's, except marks.
+
+Moving models and props are lit by their own vertex normals (flat faces showed on hands). Marks,
+such as bullet holes (`polygonOffset` and alpha blended), are traced as layers over what they lie on,
+so they take its light; GL had drawn them at their picture's own brightness, glowing at night. A mark
+darker than the wall's own picture is therefore darker than the wall.
 
 The first person weapon is drawn in a later pass of its own, without the world and with its own
 field of view. That pass keeps its triangles as seen from the eye, stretched to the world's field of
@@ -100,8 +106,7 @@ view, and the next picture of the world traces them, so the world lights and sha
 pose is therefore one frame old. It has its own mask so that it is drawn over a wall it pokes into. The tracer marks the gun's pixels in the depth it
 returns, and the weapon's pass writes their depth so that the muzzle flash stays behind the gun.
 Against a wall the part of the gun inside it is lit wrongly. Gaps: a model outside the view casts no shadow,
-the texture's animation and second stages (shine, detail) are dropped, and shadows of moving models
-lag a few frames behind.
+and the texture's animation and second stages (shine, detail) are dropped.
 
 A surface counts as see-through when its picture is blended by its alpha, wherever the shader
 sorts: decals and terrain blends sort with the solid surfaces they lie on, and taken as solid they
@@ -135,11 +140,17 @@ has the lowest error, but changes more between frames. On a GeForce RTX 5070 Ti 
 (fast), 8.4 (balanced) or 10.7 (high) at 1920x1080, before any cost of passing pictures from Vulkan.
 It is not part of the build.
 
-## Gunfire and your own shadow
+## Gunfire, effects and your own shadow
 The renderer's dynamic lights (explosions, effect lights) are traced as short lived lamps, with one
-shadow ray each and left out of the frame-to-frame smoothing, so they have no grain and do not
-linger. A shot from your own weapon adds one for 60 ms at the muzzle when ray tracing is on; the
-light of the weapon's pass is carried to the world's picture with the gun, a frame late.
+shadow ray each. A shot from your own weapon adds one for 60 ms at the muzzle when ray tracing is on;
+the light of the weapon's pass is carried to the world's picture with the gun, a frame late.
+
+Most stock effects that glow have no light element of their own (the MG42's flash, the grenade's
+fire). So every additive effect polygon gives one off too (`rt_moving.c`): from its middle, in the
+average colour of its picture times its tint, reaching ten times its half width (96 to 600 units).
+Small and nearly black ones give none, and sprites close together make one light, as strong as the
+brightest. At most 32 lights a frame; the weakest give way. These numbers are chosen by eye, not
+measured from anything.
 
 The player's own body is normally left out of the view. With ray tracing cgame poses it in first
 person too and marks it `RF_THIRD_PERSON` (`CG_BodyShadowOnly`, `tests/test_own_body.c`). It is listed for tracing
@@ -150,7 +161,13 @@ ignore it. GL never draws it.
 A few rays per pixel leave grain, so `rt_denoise.comp` runs after the tracer. It finds where each
 surface was on the last frame and mixes in what it held, rejecting pixels that face another way or
 lie in another plane, then blurs the light three times between pixels of the same surface. The
-surface's colour is taken out first and put back last, so textures stay sharp. A change of light
+surface's colour is taken out first and put back last, so textures stay sharp.
+
+Only sky and bounced light go through that. The sun's, the lamps' and the short lived lights are
+traced along the same rays every frame, have no grain, and are added afterwards: reused from earlier
+frames, a moving shadow trailed behind what cast it. The sun gets its soft edge from a few fixed
+points of its disk. A still camera keeps 64 frames of the rest (1024 before, long enough to see
+what had moved away). With `r_rtDenoise 0` everything is added up together, as before. A change of light
 (the hour, a setting) starts again. In the viewer on `mp_carentan`, 2 rays a pixel with the camera
 walking: the error against a 256 ray picture fell from 41 to 27 (root mean square, 0 to 255), and
 the picture is no longer 28 levels too dark on average, as single noisy frames were.

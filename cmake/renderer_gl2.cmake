@@ -56,6 +56,7 @@ if(VULKAN_HEADERS)
     list(APPEND RENDERER_GL2_SOURCES
         ${SOURCE_DIR}/rtworld/rt_core.c
         ${SOURCE_DIR}/rtworld/rt_entities.c
+        ${SOURCE_DIR}/rtworld/rt_moving.c
         ${SOURCE_DIR}/rtworld/rt_sun.c)
 else()
     message(STATUS "No Vulkan headers: building without ray tracing")

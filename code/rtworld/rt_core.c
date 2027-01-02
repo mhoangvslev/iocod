@@ -537,11 +537,11 @@ static void Rebuild(const remade_t *r, VkAccelerationStructureTypeKHR type,
 // What the host writes for the moving triangles, and the structures made from it
 static struct {
 	int enabled;
-	uint32_t firstVert, firstTri, numVerts, count[4], numStatic;
+	uint32_t firstVert, firstTri, numVerts, count[5], numStatic;
 	buffer_t verts, indices, triangles, materials, instances;
 	unsigned char *vertData, *indexData, *triangleData, *materialData;
 	VkAccelerationStructureInstanceKHR *instanceData;
-	remade_t bottom[4], top;
+	remade_t bottom[5], top;
 } moving;
 
 typedef struct {
@@ -702,7 +702,7 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 		moving.numStatic = numInstances;
 		memcpy(moving.instanceData, instances, numInstances * sizeof(instances[0]));
 
-		for (group = 0; group < 4; group++) {
+		for (group = 0; group < 5; group++) {
 			geometry = MovingGeometry(g, group);
 			Remade(&moving.bottom[group], VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
 				&geometry, RT_MOVING_TRIS);
@@ -1059,8 +1059,8 @@ uint32_t RT_AddMaterial(uint32_t texture, uint32_t flags) {
 }
 
 void RT_SetMoving(const void *verts, uint32_t numVerts, const uint32_t *indices,
-		const uint32_t *triangles, const uint32_t count[4]) {
-	const uint32_t numTris = count[0] + count[1] + count[2] + count[3];
+		const uint32_t *triangles, const uint32_t count[5]) {
+	const uint32_t numTris = count[0] + count[1] + count[2] + count[3] + count[4];
 	uint32_t *out = (uint32_t *)moving.indexData, i;
 
 	if (!moving.enabled || numVerts > RT_MOVING_VERTS || numTris > RT_MOVING_TRIS)
@@ -1085,7 +1085,8 @@ void RT_SetFlashes(const float *flashes, uint32_t count) {
 
 // Copies the moving triangles in behind the scene's and builds what holds them
 static void RecordMoving(void) {
-	const uint32_t numTris = moving.count[0] + moving.count[1] + moving.count[2] + moving.count[3];
+	const uint32_t numTris = moving.count[0] + moving.count[1] + moving.count[2] + moving.count[3] +
+		moving.count[4];
 	VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
 	VkAccelerationStructureGeometryKHR geometry;
 	uint32_t numInstances = moving.numStatic, first = moving.firstTri;
@@ -1109,7 +1110,7 @@ static void RecordMoving(void) {
 		vkCmdCopyBuffer(rtCmd, moving.triangles.buffer, loaded->triangles.buffer, 1, &copy);
 		WAIT();
 	}
-	for (group = 0; group < 4; group++) {
+	for (group = 0; group < 5; group++) {
 		VkAccelerationStructureInstanceKHR *in = &moving.instanceData[numInstances];
 
 		if (!moving.count[group])
@@ -1120,7 +1121,7 @@ static void RecordMoving(void) {
 		memset(in, 0, sizeof(*in));
 		in->transform.matrix[0][0] = in->transform.matrix[1][1] = in->transform.matrix[2][2] = 1;
 		in->instanceCustomIndex = first;
-		in->mask = group == 3 ? 8 : group == 2 ? 4 : 1;
+		in->mask = group == 4 ? 2 : group == 3 ? 8 : group == 2 ? 4 : 1;
 		in->flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
 		in->accelerationStructureReference = moving.bottom[group].address;
 		numInstances++;
