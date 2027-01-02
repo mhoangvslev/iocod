@@ -198,6 +198,20 @@ static void TestPlace(void) {
 	CHECK(state.velocity[0] == 0 && state.velocity[1] == 5 && state.velocity[2] == 0);
 }
 
+// another player's muzzle: a bone of the posed weapon, in that player's frame
+static void TestTagPlace(void) {
+	vec3_t at = { 100, 200, 30 };
+	vec3_t turned[3] = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };	// facing +y
+	vec3_t tag = { 20, 2, 40 };
+	vec3_t tagAxis[3] = { { 0, 0, 1 }, { 0, 1, 0 }, { -1, 0, 0 } };	// muzzle up
+	vec3_t origin, axis[3];
+
+	FX_TagPlace(at, turned, tag, tagAxis, origin, axis);
+	CHECK(origin[0] == 98 && origin[1] == 220 && origin[2] == 70);
+	CHECK(axis[0][0] == 0 && axis[0][1] == 0 && axis[0][2] == 1);
+	CHECK(axis[1][0] == -1 && axis[1][1] == 0 && axis[1][2] == 0);
+}
+
 // a muzzle flash file often only names the effect that draws it
 static efxEffect_t runner, sprites;
 static int spawned, spawnedAt;
@@ -270,6 +284,7 @@ int main(void) {
 	TestSmokeCloud();
 	TestRunner();
 	TestPlace();
+	TestTagPlace();
 	TestEvenDistribution();
 	TestNames();
 	TestCountAndLife();

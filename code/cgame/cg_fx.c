@@ -158,6 +158,13 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 	}
 }
 
+void CG_PlayFxFile( const char *path, const vec3_t origin, vec3_t axis[3] ) {
+	char	full[MAX_QPATH];
+
+	FX_EffectPath( path, full, sizeof( full ) );
+	CG_SpawnFx( full, origin, axis, cg.time, 0, full, 0 );
+}
+
 void CG_PlayFx( int handle, const vec3_t origin, const vec3_t forward ) {
 	const char	*name;
 	vec3_t		axis[3];

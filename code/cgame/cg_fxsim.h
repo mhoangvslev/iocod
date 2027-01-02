@@ -59,6 +59,10 @@ void FX_Place( fxState_t *state, const vec3_t origin, vec3_t axis[3] );
 typedef const efxEffect_t *(*fxLoad_t)( const char *path );	// NULL if there is none
 typedef void (*fxSpawn_t)( const efxEffect_t *effect, const efxPrim_t *prim, int time );
 
+// Where a bone of a model is in the world, the model standing at origin along axis
+void FX_TagPlace( const vec3_t origin, vec3_t axis[3], const vec3_t tagOrigin, vec3_t tagAxis[3],
+	vec3_t outOrigin, vec3_t outAxis[3] );
+
 // Calls spawn for each primitive of the effect and of the effects it runs, at the time it
 // starts. What load returns has to stay in place until the walk ends.
 void FX_Walk( const char *path, int time, fxLoad_t load, fxSpawn_t spawn, fxRandom_t rnd );
