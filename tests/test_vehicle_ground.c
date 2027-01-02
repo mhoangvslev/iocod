@@ -50,6 +50,71 @@ static void Fit( float yaw, vec3_t origin, vec3_t angles ) {
 	CHECK( origin[0] == 100 && origin[1] == 200 && angles[YAW] == yaw );
 }
 
+// a made-up xmodel and its parts: the jeep's wheels, then filler where a real one
+// carries its collision triangles, more of it than a whole read would take
+static byte		model[300000], parts[1024];
+static int		len;
+
+static void U8( int v ) { parts[len++] = (byte)v; }
+static void U16( int v ) { U8( v ); U8( v >> 8 ); }
+static void F32( float f ) {
+	union { float f; unsigned int i; } u;
+
+	u.f = f;
+	U16( u.i & 0xffff );
+	U16( u.i >> 16 );
+}
+static void Str( const char *s ) {
+	do {
+		U8( *s );
+	} while ( *s++ );
+}
+
+static void ModelFiles( void ) {
+	int		i, k, modelLen;
+
+	Jeep();
+	U16( 0x0E );
+	for ( i = 0; i < 6; i++ ) {
+		F32( 0 );
+	}
+	F32( 100 ); Str( "jeep_lod0" );
+	F32( 0 ); Str( "" );
+	F32( 0 ); Str( "" );
+	modelLen = len;
+	memcpy( model, parts, modelLen );
+
+	len = 0;
+	U16( 0x0E );
+	U16( 4 );		// bones with a parent
+	U16( 1 );		// roots
+	for ( i = 1; i < 5; i++ ) {
+		U8( 0 );
+		F32( bones[i].wTrans[0] ); F32( bones[i].wTrans[1] ); F32( 0 );
+		U16( 0 ); U16( 0 ); U16( 0 );
+	}
+	for ( i = 0; i < 5; i++ ) {
+		Str( bones[i].name );
+		for ( k = 0; k < 6; k++ ) {
+			F32( 0 );
+		}
+	}
+	Stub_AddData( "xmodel/jeep", model, sizeof( model ) );
+	Stub_AddData( "xmodelparts/jeep_lod0", parts, len );
+}
+
+static void FitsAModelReadFromItsFiles( void ) {
+	vec3_t	origin, angles;
+
+	ModelFiles();
+	slopeX = 0.1f;
+	hits = 100;
+	VectorSet( origin, 100, 200, 90 );
+	VectorSet( angles, 0, 0, 0 );
+	G_FitVehicleModelToGround( origin, angles, "xmodel/jeep", 5, 1 );
+	CHECK( fabs( angles[PITCH] + 5.71f ) < 0.05f && fabs( origin[2] - 50 ) < 0.05f );
+}
+
 int main( void ) {
 	vec3_t	origin, angles;
 
@@ -78,5 +143,7 @@ int main( void ) {
 	VectorSet( origin, 100, 200, 90 );
 	G_FitVehicleToGround( origin, angles, bones, 1, 5, 1 );
 	CHECK( origin[2] == 90 );
+
+	FitsAModelReadFromItsFiles();
 	return TEST_RESULT();
 }

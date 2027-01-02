@@ -2,7 +2,9 @@
 #include "g_vehicle_ground.h"
 
 #define	MAX_WHEELS		16
-#define	MAX_MODEL_FILE	131072		/* an xmodel may carry collision triangles */
+/* Only the start of an xmodel is needed, and with its collision triangles a
+ * whole one runs to hundreds of KB.  A parts file is far smaller than this. */
+#define	MAX_MODEL_READ	16384
 
 /*
 The stock game lays a parked vehicle on the least squares plane through the
@@ -68,15 +70,14 @@ void G_FitVehicleToGround( vec3_t origin, vec3_t angles, const xmBone_t *bones, 
 	angles[ROLL] = RAD2DEG( atan( b ) );
 }
 
-// a whole small file from the game's search path; returns its length or 0
+// the start of a file from the game's search path; returns the bytes read
 static int ReadModelFile( const char *path, byte *buf ) {
 	fileHandle_t	f = 0;
 	int				len;
 
 	len = trap_FS_FOpenFile( path, &f, FS_READ );
-	if ( len <= 0 || len > MAX_MODEL_FILE ) {
-		len = 0;
-	} else {
+	len = Com_Clamp( 0, MAX_MODEL_READ, len );
+	if ( len ) {
 		trap_FS_Read( buf, len, f );
 	}
 	if ( f ) {
@@ -87,7 +88,7 @@ static int ReadModelFile( const char *path, byte *buf ) {
 
 void G_FitVehicleModelToGround( vec3_t origin, vec3_t angles, const char *model,
 		int passEntityNum, int contentMask ) {
-	static byte	buf[MAX_MODEL_FILE];
+	static byte	buf[MAX_MODEL_READ];
 	xmBone_t	bones[XMODEL_MAX_BONES];
 	char		lods[XMODEL_MAX_LODS][MAX_QPATH];
 	vec3_t		mins, maxs;
