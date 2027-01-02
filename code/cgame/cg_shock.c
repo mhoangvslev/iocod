@@ -26,6 +26,8 @@ void CG_ShockParse( const char *text, cgShock_t *shock ) {
 	int					i;
 
 	memset( shock, 0, sizeof( *shock ) );
+	shock->blendTime = ShockMsec( text, "cg_shock_screenBlendTime" );
+	shock->blendFade = ShockMsec( text, "cg_shock_screenBlendFadeTime" );
 	shock->kickPeriod = ShockMsec( text, "cg_shock_viewKickPeriod" );
 	shock->kickRadius = ShockValue( text, "cg_shock_viewKickRadius" );
 	shock->kickFade = ShockMsec( text, "cg_shock_viewKickFadeTime" );
@@ -115,4 +117,15 @@ void CG_ShockVolumes( const cgShock_t *shock, int elapsed, int duration, float v
 	for ( i = 0; i < SA_NUM_CHANNELS; i++ ) {
 		volume[i] = 1 + ( shock->volume[i] - 1 ) * f;
 	}
+}
+
+int CG_ShockBlend( const cgShock_t *shock, int elapsed, int duration ) {
+	if ( elapsed < 0 || elapsed >= duration ) {
+		return 0;
+	}
+	return (int)( shock->blendTime * ShockLeft( duration - elapsed, shock->blendFade ) );
+}
+
+float CG_ShockBlendAlpha( int blendTime, int frametime ) {
+	return blendTime > 0 ? (float)pow( 0.01, (double)frametime / blendTime ) : 0;
 }

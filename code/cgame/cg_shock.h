@@ -6,6 +6,8 @@
 #include "../qcommon/bg_soundalias.h"
 
 typedef struct {
+	int			blendTime;			// ms a frame stays visible over the ones after it
+	int			blendFade;			// ms over which that shortens at the end
 	int			kickPeriod;			// ms between points of the view's sway
 	float		kickRadius;			// how far it sways, as a slope
 	int			kickFade;			// ms over which the sway dies down at the end
@@ -26,6 +28,9 @@ void CG_ShockKick( const cgShock_t *shock, int elapsed, int duration, float kick
 float CG_ShockSensitivity( const cgShock_t *shock, int elapsed, int duration );
 // whether the ringing plays
 qboolean CG_ShockLoop( const cgShock_t *shock, int elapsed, int duration );
+// the blur: ms a frame stays visible, and how opaque it is drawn after frametime
+int CG_ShockBlend( const cgShock_t *shock, int elapsed, int duration );
+float CG_ShockBlendAlpha( int blendTime, int frametime );
 // how loud each sound alias channel is, 1 when not shocked
 void CG_ShockVolumes( const cgShock_t *shock, int elapsed, int duration, float volume[SA_NUM_CHANNELS] );
 
