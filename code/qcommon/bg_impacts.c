@@ -108,6 +108,12 @@ const char *BG_SurfaceName( int surfaceFlags ) {
 		surfaceNames[surface - 1] : "default";
 }
 
+const char *BG_SoundSurfaceName( int surfaceFlags ) {
+	const char	*name = BG_SurfaceName( surfaceFlags );
+
+	return !strcmp( name, "asphalt" ) ? "asphault" : name;
+}
+
 qboolean BG_BlastFallback( char *out, int size, const char *alias ) {
 	const char	*surface = strstr( alias, "_explode_" );
 
@@ -152,11 +158,7 @@ qboolean BG_BulletImpactAlias( char *out, int size, int parm, qboolean victim ) 
 	} else if ( surface == IMPACT_SILENT ) {
 		return qfalse;
 	} else {
-		name = BG_SurfaceName( surface << 20 );
-		// as the stock sound tables spell it
-		if ( !strcmp( name, "asphalt" ) ) {
-			name = "asphault";
-		}
+		name = BG_SoundSurfaceName( surface << 20 );
 	}
 	Com_sprintf( out, size, "bullet_%s_%s", large ? "large" : "small", name );
 	return qtrue;

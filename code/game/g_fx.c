@@ -120,7 +120,7 @@ void G_FxExplode( struct gentity_s *missile, const vec3_t normal, int surfaceFla
 	if ( !alias[0] && ( !Q_stricmp( missile->explosionType, "grenade" ) ||
 			!Q_stricmp( missile->explosionType, "rocket" ) ) ) {
 		Com_sprintf( type, sizeof( type ), "%s_explode_%s", missile->explosionType,
-			BG_SurfaceName( surfaceFlags ) );
+			BG_SoundSurfaceName( surfaceFlags ) );
 		alias = type;
 	}
 

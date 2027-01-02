@@ -26,6 +26,8 @@ const char *BG_ImpactEffect( const impactTable_t *table, const char *type, int s
 
 // "default" where the map names none
 const char *BG_SurfaceName( int surfaceFlags );
+// the same as a sound alias spells it: the stock tables have "asphault"
+const char *BG_SoundSurfaceName( int surfaceFlags );
 // the alias to play instead of a blast's that a surface does not have
 qboolean BG_BlastFallback( char *out, int size, const char *alias );
 

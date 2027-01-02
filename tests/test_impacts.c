@@ -40,5 +40,8 @@ int main(void) {
 		CHECK( !BG_BlastFallback( alias, sizeof( alias ), "grenade_explode_default" ) );
 		CHECK( !BG_BlastFallback( alias, sizeof( alias ), "satchel_bounce" ) );
 	}
+	// every sound asks for asphalt as the stock tables spell it
+	CHECK( !strcmp( BG_SoundSurfaceName( SURFACE( 22 ) ), "asphault" ) );
+	CHECK( !strcmp( BG_SoundSurfaceName( SURFACE( 21 ) ), "wood" ) );
 	return TEST_RESULT();
 }
