@@ -49,6 +49,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
 #include "g_scr_startup.h"
+#include "g_scr_math.h"
 #include "g_scr_persist.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -4797,6 +4798,7 @@ static int GScr_Fn_GetNumPlayers( gsc_Context *ctx )
 static void G_Scr_RegisterFunctions( void )
 {
     /* Output */
+    G_Scr_RegisterMath( g_scrCtx );
     gsc_register_function( g_scrCtx, NULL, "print",        GScr_Fn_Print );
     gsc_register_function( g_scrCtx, NULL, "println",      GScr_Fn_Print );
     gsc_register_function( g_scrCtx, NULL, "iprintln",     GScr_Fn_IPrintLn );
@@ -5227,6 +5229,7 @@ void G_Scr_Init( int restart )
     g_scrCtx     = NULL;
     g_scrActive  = qfalse;
     g_scrSources = NULL;
+    G_Scr_HoldLevelMain( NULL );
     G_Scr_ResetRefs();
     Com_Memset( g_scrEntityObjAlive, 0, sizeof( g_scrEntityObjAlive ) );
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
@@ -5274,7 +5277,7 @@ void G_Scr_Init( int restart )
     opts.unknown_builtin          = G_Scr_UnknownBuiltin;
     opts.verbose                  = 0;
     opts.main_memory_size         = 192 * 1024 * 1024; /* mostly script threads */
-    opts.temp_memory_size         = 16 * 1024 * 1024; /* 16 MB */
+    opts.temp_memory_size         = 128 * 1024 * 1024; /* the largest stock level scripts need more than 16 MB */
     opts.string_table_memory_size = 8  * 1024 * 1024; /*  8 MB */
     opts.default_self             = "self";
     opts.max_threads              = 1024; /* ~70 KB each; mp_foy needs over 128 */
@@ -5386,7 +5389,12 @@ void G_Scr_Init( int restart )
 
     /* Map main(), then gametype main(), then CodeCallback_StartGameType(),
        which calls level.callbackStartGameType() */
-    G_Scr_RunLevelMains( g_scrCtx, plan.mapScript, mapOk, plan.gametypeScript, gametypeOk );
+    // a level script reads level.player, so it waits for the player
+    if ( plan.mode == G_SCR_MODE_LEVEL ) {
+        G_Scr_HoldLevelMain( mapOk ? plan.mapScript : NULL );
+    } else {
+        G_Scr_RunLevelMains( g_scrCtx, plan.mapScript, mapOk, plan.gametypeScript, gametypeOk );
+    }
 
     if ( g_scrCallbackFile[0] ) {
         G_Scr_ExecCallback( "CodeCallback_StartGameType" );
@@ -5762,6 +5770,7 @@ void G_Scr_PlayerBegin( int clientNum )
     }
 
     G_Scr_Hud_SendAllToClient( clientNum );
+    G_Scr_RunHeldLevelMain( g_scrCtx );
     G_Scr_NotifyPlayer( clientNum, "begin", 0 );
 
     /* Run woken threads immediately so the script can open menus

@@ -24,14 +24,17 @@ Read from the maintainer's retail copy (CoD and UO) on 2027-01-01, stock packs o
 - **Level entities:** SP maps hold AI actors and spawners (`actor_*`, up to about 230 in a map), path and cover nodes (`node_*`, about 35,000 `node_pathnode` in all) and vehicle paths (`info_vehicle_node`). None of these classes is in an MP map.
 
 ## What iocod has today
-Read at `b43943c`.
+Read on 2027-01-02.
 
 - One game source for all modes. Movement, weapons, damage, vehicles and the script VM are the parts SP would reuse.
 - A map outside `maps/mp/` with its own `maps/<name>.gsc` starts without a gametype or the MP callbacks ([scripting.md](scripting.md#level-startup)).
-- Stock single player scripts do not run yet (load tried on 2027-01-01). `training` takes the level script path, then `animscripts/face` fails to compile at an array element behind a cast, `(float)animSet["weight"][i]`, which disables the level's scripts. UO's `bastogne1` stops while loading with `G_Alloc: failed on allocation`, before scripts start.
+- `training`, the first mission, loads. Its level script waits for the first player, as missions read `level.player` in their first lines.
+- Of 766 stock CoD1 scripts outside `maps/mp/`, all compile except the two Stalingrad ones, which needed more than 16 MB of compile memory (the limit is now 128 MB). Files were compiled one by one, so calls between them are unchecked. UO scripts are not measured.
+- UO's `bastogne1` stopped while loading with `G_Alloc: failed on allocation` (tried 2027-01-01, not since).
 - The UI refuses `startSinglePlayer`. `GT_SINGLE_PLAYER` and `ui_singlePlayerActive` are left over from Quake 3 and are not CoD SP.
 - `BG_ParseWeaponDef` reads `weapons/sp` before `weapons/mp` in every mode. Stock names do not collide, but a mod's could.
-- Of the 215 builtins that only SP scripts call, about 10 are registered.
+- Most builtins that only SP scripts call are missing. `training` and the 45 scripts it reaches call 33 missing functions and 88 missing methods (measured on CoD1, 2027-01-02, before the math functions and `getaiarray` were added). Most are AI: path nodes (`getnode`, `setgoalnode`), actor animation (`setflaggedanimknoball` and its family, `orientmode`, `trackscriptstate`) and spawning. Also objectives, `saveGame` and `getkeybinding`.
+- `getaiarray` returns an empty array: actors placed in a map are inert points.
 
 ## Designing for both
 Guidance for MP work now. It asks for no SP features.

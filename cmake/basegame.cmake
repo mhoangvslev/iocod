@@ -86,6 +86,7 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/g_respawn.c
     ${SOURCE_DIR}/game/g_damage_trigger.c
     ${SOURCE_DIR}/game/g_scr_startup.c
+    ${SOURCE_DIR}/game/g_scr_math.c
     ${SOURCE_DIR}/game/g_ai.c
     ${SOURCE_DIR}/game/g_vehicle_def.c
     ${SOURCE_DIR}/game/g_vehicle_hull.c

@@ -26,7 +26,13 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 
 - The server's `mapname` keeps the `mp/` of a multiplayer map, which is how the two are told apart.
 - `G_Scr_IsActive` means scripts are running; `G_Scr_HasGametype` means a gametype also owns spawning and respawning. Use the second for anything a gametype takes over from the engine.
-- Level scripts are for single player ([single-player.md](single-player.md)). No stock single player map has been checked for what it still misses, and it is not measured how retail single player calls into its scripts beyond the map script.
+- A level script's `main` is held until the first player is in (`G_Scr_HoldLevelMain`), because missions read `level.player` in their first lines. On a server with no player it does not run; `testclient` brings one in.
+- Level scripts are for single player ([single-player.md](single-player.md)). What a mission still misses is listed there; it is not measured how retail single player calls into its scripts beyond the map script.
+
+## Syntax and math builtins
+
+- The script engine (our fork, `code/thirdparty/libgsc`) takes `do { } while ( );`, treats `in` as an ordinary name, and lets a parameter be named twice (the later argument wins). Stock CoD1 mission scripts use all three (`tests/test_gsc_syntax.c`).
+- `sin`, `cos` and `asin` work in degrees. They, `vectordot`, `anglestoright`, `anglestoup`, `randomfloatrange` and `getaiarray` are in `code/game/g_scr_math.c` (`tests/test_scr_builtins.c`).
 
 ## Moving entities
 
