@@ -121,6 +121,7 @@ void R_StoreXModelBindPose( qhandle_t modelHandle,
 /* Store per-vertex local skinning data for CPU re-skinning.
  * Called by R_RegisterXModel after XModel_LoadSurfs. */
 void R_StoreXModelSkinData( qhandle_t modelHandle, xmSkinData_t *data );
+void R_ShutdownXModels( void );
 
 /* Evaluate animation at 'frame', CPU-skin all vertices and update mdvTags.
  * Safe to call every frame before AddRefEntityToScene. */

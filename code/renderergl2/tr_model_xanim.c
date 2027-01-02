@@ -72,11 +72,47 @@ void R_StoreXModelBindPose( qhandle_t modelHandle,
    CPU skinning data storage
    =========================================================================== */
 
+static void R_FreeSkinData( int idx )
+{
+    xmSkinData_t *data = s_skinData[idx];
+    int i;
+
+    if ( !data ) return;
+    for ( i = 0; i < data->numSurfaces; i++ ) {
+        ri.Free( data->surfs[i].verts );
+    }
+    ri.Free( data->surfs );
+    ri.Free( data );
+    s_skinData[idx] = NULL;
+}
+
 void R_StoreXModelSkinData( qhandle_t modelHandle, xmSkinData_t *data )
 {
     int idx = (int)modelHandle;
     if ( idx < 0 || idx >= BIND_TABLE_SIZE ) return;
+    R_FreeSkinData( idx );
     s_skinData[idx] = data;
+}
+
+/* The zone outlives the renderer, and the next map's models take the same
+   handles, so everything kept per model has to go here. */
+void R_ShutdownXModels( void )
+{
+    int i;
+
+    for ( i = 0; i < BIND_TABLE_SIZE; i++ ) {
+        R_FreeSkinData( i );
+        if ( s_bindPose[i] ) {
+            ri.Free( s_bindPose[i] );
+            s_bindPose[i] = NULL;
+        }
+        if ( s_curPose[i] ) {
+            ri.Free( s_curPose[i] );
+            s_curPose[i] = NULL;
+        }
+        s_bindCount[i] = 0;
+        s_curCount[i] = 0;
+    }
 }
 
 static void R_CachePoseForModel( int idx, const xmBone_t *bones, int numBones )
