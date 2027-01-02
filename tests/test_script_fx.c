@@ -136,8 +136,12 @@ int main(void) {
 			memset(&weapon, 0, sizeof(weapon));
 			memset(&missile, 0, sizeof(missile));
 			strcpy(weapon.projectileModel, "xmodel/test_nade");
+			strcpy(weapon.projTrailEffect, "fx/x/trail.efx");
 			strcpy(weapon.projExplosionType, "grenade");
 			G_FxMissile(&missile, &weapon);
+			// the client is told which effect follows it
+			CHECK(missile.s.modelindex2 > 0);
+			CHECK(!strcmp(configstring[CS_EFFECTS + missile.s.modelindex2 - 1], "fx/x/trail.efx"));
 			CHECK(modelCount == 1 && missile.s.modelindex == 1);
 			CHECK(!strcmp(models[1], "xmodel/test_nade"));
 			CHECK(!strcmp(missile.explosionType, "grenade"));

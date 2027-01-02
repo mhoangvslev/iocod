@@ -253,6 +253,20 @@ int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( c
 	return registerShader( image );
 }
 
+// The stock trail emitters give no density that takes effect: retail makes a child
+// every 12 ms while the rocket flies, those of one frame in one place
+int FX_TrailDue( int *last, int now ) {
+	int		count;
+
+	for ( count = 0; *last < now && count < 64; count++ ) {
+		*last += 12;
+	}
+	if ( *last < now ) {
+		*last = now;
+	}
+	return count;
+}
+
 void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, int index, int count ) {
 	if ( !( prim->spawnFlags & EFXS_EVENDISTRIBUTION ) || !prim->delay.set || count < 1 ) {
 		return;

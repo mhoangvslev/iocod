@@ -117,3 +117,17 @@ Other players' weapons play `worldFlashEffect` at the `tag_flash` of the weapon 
 - Your own casing is drawn with the view model, relative to the camera, and does not collide (`code/client/cl_flash.c`).
 - Other players' casings are world effects that bounce by the file's `bounce` and come to lie (`FX_Bounce`, `tests/test_fxsim.c`).
 - Not done: the landing sound (the `Sound` primitive is not played). The emitter's `size` scales the model (0.15 for a rifle casing). Third-person casings looked dark and small in a first check and have not been compared with retail.
+
+## Rocket trails
+
+A weapon file's `projTrailEffect` follows its rocket: the server puts the effect's handle in the missile's `modelindex2`, and the client plays it from `CG_FxTrail` while the missile is drawn.
+
+Read from the stock UO engine and cgame modules by disassembly; not watched in the running game:
+
+- The file is played once where the rocket appears, so a plain particle in it (the Panzerschreck's and bazooka's haze) stays at the launch point. Only its `Emitter` (`emitfx`) follows the rocket, and stops when the rocket does.
+- An emitter has a default `density` of 10 and `variance` of 1 and is meant to spawn by distance. Bolted to an entity it compares against its world origin instead, so in practice it spawns one child every 12 ms, all children due in a frame at the rocket's place in that frame. iocod does the same (`FX_TrailDue`), with at most 64 after a stall.
+- Each child is played along the direction the rocket set out in.
+
+`projectileDLight` adds a light at the rocket in retail, but no code was found that gives it `projectileRed`, `Green` and `Blue`, which would leave it black. iocod adds none until a light is seen in retail.
+
+The Panzerfaust's world model (`xmodel/weapon_panzerfaust_ammo`) has no `tag_flash`. Its `worldFlashEffect` then plays at the body's `tag_weapon_right`, the hand that holds it. Where retail puts it has not been measured.

@@ -35,6 +35,9 @@ int FX_SpawnCount( const efxPrim_t *prim, fxRandom_t rnd );
 void FX_SpawnParticle( fxParticle_t *particle, const efxPrim_t *prim, const vec3_t origin,
 	vec3_t axis[3], int time, fxRandom_t rnd );
 
+// How many children of a trail are due by now; *last is when the latest one was
+int FX_TrailDue( int *last, int now );
+
 // With evenDistribution, sets when the index'th of count particles of one play is born
 void FX_SpreadDelay( fxParticle_t *particle, const efxPrim_t *prim, int time, int index, int count );
 

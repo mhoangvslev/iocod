@@ -322,7 +322,22 @@ static void TestSmokeCloud(void) {
 	CHECK(!FX_IsSmokeCloudPuff(grenade, prim));		// an ember
 }
 
+// retail adds a rocket's smoke every 12 ms of flight, all due ones at once
+static void TestTrail(void) {
+	int last = 1000;
+
+	CHECK(FX_TrailDue(&last, 1000) == 0);	// the frame it appears
+	CHECK(FX_TrailDue(&last, 1016) == 2);
+	CHECK(last == 1024);
+	CHECK(FX_TrailDue(&last, 1020) == 0);
+	CHECK(FX_TrailDue(&last, 1120) == 8);
+	// a long stall does not flood the effect pool
+	CHECK(FX_TrailDue(&last, 60000) == 64);
+	CHECK(last >= 60000);
+}
+
 int main(void) {
+	TestTrail();
 	TestTailFacesViewer();
 	TestSmokeCloud();
 	TestRunner();

@@ -255,24 +255,31 @@ static const cgFireEffects_t *CG_FireEffects( const char *weapon ) {
 	return fire;
 }
 
-// plays an effect at a bone of the weapon model, just posed on the body which stands at ent
-static void CG_PlayAtBone( const char *effect, qhandle_t gun, const refEntity_t *ent, const char *bone ) {
+// plays an effect at a bone of a model just posed on the body which stands at ent.
+// False if the model has no such bone
+static qboolean CG_PlayAtBone( const char *effect, qhandle_t model, const refEntity_t *ent,
+		const char *bone ) {
 	orientation_t	tag;
 	vec3_t			origin, axis[3], body[3];
 
-	if ( !effect[0] || !trap_R_LerpTag( &tag, gun, 0, 0, 0, bone ) ) {
-		return;
+	if ( !effect[0] || !trap_R_LerpTag( &tag, model, 0, 0, 0, bone ) ) {
+		return qfalse;
 	}
 	AxisCopy( (vec3_t *)ent->axis, body );
 	FX_TagPlace( ent->origin, body, tag.origin, tag.axis, origin, axis );
 	CG_PlayFxFile( effect, origin, axis );
+	return qtrue;
 }
 
-static void CG_AddFireEffects( qhandle_t gun, const refEntity_t *ent, const char *weapon ) {
+static void CG_AddFireEffects( qhandle_t gun, qhandle_t body, const refEntity_t *ent,
+		const char *weapon ) {
 	const cgFireEffects_t	*fire = CG_FireEffects( weapon );
 
 	if ( fire ) {
-		CG_PlayAtBone( fire->flash, gun, ent, "tag_flash" );
+		// the Panzerfaust's world model has no tag_flash, and its launch smoke must show
+		if ( !CG_PlayAtBone( fire->flash, gun, ent, "tag_flash" ) ) {
+			CG_PlayAtBone( fire->flash, body, ent, "tag_weapon_right" );
+		}
 		CG_PlayAtBone( fire->shell, gun, ent, "tag_brass" );
 	}
 }
@@ -312,7 +319,7 @@ static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, 
 		ent.hModel = m->models[i];
 		trap_R_AddRefEntityToScene( &ent );
 		if ( fired && !Q_stricmp( m->character.parts[i].tag, "tag_weapon_right" ) ) {
-			CG_AddFireEffects( m->models[i], &ent, m->character.weapon );
+			CG_AddFireEffects( m->models[i], m->models[0], &ent, m->character.weapon );
 		}
 	}
 }
