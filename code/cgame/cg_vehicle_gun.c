@@ -51,7 +51,7 @@ qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
 		aimed[num].modelindex = es->modelindex;
 		aimed[num].handle = trap_R_RegisterModel( va( "%s%d", name, num ) );
 	}
-	trap_R_AimXModel( aimed[num].handle, aim );
+	trap_R_AimXModel( aimed[num].handle, 0, 0, aim );
 	return aimed[num].handle;
 }
 
