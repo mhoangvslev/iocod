@@ -5142,6 +5142,10 @@ void _UI_Init( qboolean inGameLoad ) {
 	uiInfo.uiDC.renderScene = &trap_R_RenderScene;
 	uiInfo.uiDC.registerFont = &trap_R_RegisterFont;
 	uiInfo.uiDC.ownerDrawItem = &UI_OwnerDraw;
+#ifdef STANDALONE
+	uiInfo.uiDC.screenDraw = &trap_DrawScreen;
+	uiInfo.uiDC.screenKey = &trap_ScreenKey;
+#endif
 	uiInfo.uiDC.getValue = &UI_GetValue;
 	uiInfo.uiDC.ownerDrawVisible = &UI_OwnerDrawVisible;
 	uiInfo.uiDC.runScript = &UI_RunMenuScript;

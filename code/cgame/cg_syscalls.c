@@ -521,6 +521,14 @@ qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw ) {
 	return syscall( CG_R_XANIMDELTA, anim, offset, yaw );
 }
 
+void trap_GetHudState( hudState_t *state ) {
+	syscall( CG_GETHUDSTATE, state );
+}
+
+qboolean trap_DrawScreen( const char *name ) {
+	return syscall( CG_DRAWSCREEN, name );
+}
+
 void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles ) {
 	syscall( CG_R_AIMXMODELPOSE, model, anim, PASSFLOAT( frame ), angles );
 }

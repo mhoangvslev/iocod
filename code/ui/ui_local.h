@@ -999,6 +999,10 @@ void			trap_CIN_SetExtents (int handle, int x, int y, int w, int h);
 int				trap_RealTime(qtime_t *qtime);
 void			trap_R_RemapShader( const char *oldShader, const char *newShader, const char *timeOffset );
 qboolean		trap_VerifyCDKey( const char *key, const char *chksum);
+#ifdef STANDALONE
+qboolean		trap_DrawScreen( const char *name );
+qboolean		trap_ScreenKey( const char *name, int key, qboolean down );
+#endif
 int				trap_PC_AddGlobalDefine( char *string );
 int				trap_PC_LoadSource( const char *filename );
 int				trap_PC_FreeSource( int handle );

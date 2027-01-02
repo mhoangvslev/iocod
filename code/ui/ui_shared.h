@@ -398,6 +398,11 @@ typedef struct {
   qhandle_t cursor;
 	float FPS;
 
+
+	// an override may take a menu over by name; qfalse leaves it to stock
+	qboolean (*screenDraw)(const char *name);
+	qboolean (*screenKey)(const char *name, int key, qboolean down);
+
 } displayContextDef_t;
 
 const char *String_Alloc(const char *p);
