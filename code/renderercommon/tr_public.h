@@ -138,6 +138,8 @@ typedef struct {
 	                                  qhandle_t legsAnim, float legsFrame,
 	                                  qhandle_t torsoAnim, float torsoFrame,
 	                                  const char *torsoRootBone );
+	// draw the saved frame over this one, then save the result
+	void      (*BlendSavedScreen)( float alpha );
 } refexport_t;
 
 //

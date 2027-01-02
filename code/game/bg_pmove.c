@@ -2149,6 +2149,43 @@ void PM_CheckFootstep( int old, qboolean footstep ) {
 	}
 }
 
+#ifdef STANDALONE
+/*
+===============
+PM_LadderSteps
+
+Retail UO 1.51 (game 0x2000B960): on a ladder and off the ground the walk cycle
+follows the climbing speed, and each step sounds like the ladder, or metal if
+its surface has no type. The event carries that type.
+===============
+*/
+static void PM_LadderSteps( void ) {
+	qboolean	walking = ( pm->cmd.buttons & BUTTON_WALKING ) != 0;
+	float		rate;
+	int			old, type = 0;
+	vec3_t		end;
+	trace_t		trace;
+
+	if ( pm->ps->pm_type >= PM_DEAD ) {
+		return;
+	}
+	// the run and walk speed scales are 1 and 0.4
+	rate = pm->ps->velocity[2] / ( 95.25f * ( walking ? 0.4f : 1.0f ) ) * ( walking ? 0.35f : 0.45f );
+	old = pm->ps->bobCycle;
+	pm->ps->bobCycle = (int)( old + rate * pml.msec ) & 255;
+
+	if ( !( ( ( old + 64 ) ^ ( pm->ps->bobCycle + 64 ) ) & 128 ) ) {
+		return;
+	}
+	VectorMA( pm->ps->origin, -31.0f, pml.ladderNormal, end );
+	pm->trace( &trace, pm->ps->origin, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask );
+	if ( trace.fraction < 1.0f ) {
+		type = ( trace.surfaceFlags >> 20 ) & 31;
+	}
+	BG_AddPredictableEventToPlayerstate( EV_FOOTSTEP_METAL, type ? type : 13, pm->ps );
+}
+#endif
+
 /*
 ===============
 PM_Footsteps
@@ -2171,6 +2208,11 @@ static void PM_Footsteps( void ) {
 		if ( pm->ps->powerups[PW_INVULNERABILITY] ) {
 			PM_ContinueLegsAnim( LEGS_IDLECR );
 		}
+#ifdef STANDALONE
+		if ( pm->ps->pm_flags & PMF_ON_LADDER ) {
+			PM_LadderSteps();
+		}
+#endif
 		// airborne leaves position in cycle intact, but doesn't advance
 		if ( pm->waterlevel > 1 ) {
 			PM_ContinueLegsAnim( LEGS_SWIM );

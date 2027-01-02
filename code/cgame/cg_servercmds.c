@@ -1221,6 +1221,10 @@ static void CG_ServerCommand( void ) {
 		CG_FormatScriptMessage( CG_Argv( 3 ), cg.pickupHint, sizeof( cg.pickupHint ) );
 		return;
 	}
+	if ( !strcmp( cmd, "shock" ) ) {
+		CG_LoadShock( CG_Argv(1) );
+		return;
+	}
 #endif
 
 	if ( !strcmp( cmd, "cp" ) ) {
@@ -1255,6 +1259,9 @@ static void CG_ServerCommand( void ) {
 		trap_S_StartLocalSound( cgs.media.talkSound, CHAN_LOCAL_SOUND );
 		Q_strncpyz( text, CG_Argv(1), MAX_SAY_TEXT );
 		CG_RemoveChatEscapeChar( text );
+#ifdef STANDALONE
+		CG_TranslateChat( text, sizeof( text ) );
+#endif
 		CG_Printf( "%s\n", text );
 		return;
 	}
@@ -1263,6 +1270,9 @@ static void CG_ServerCommand( void ) {
 		trap_S_StartLocalSound( cgs.media.talkSound, CHAN_LOCAL_SOUND );
 		Q_strncpyz( text, CG_Argv(1), MAX_SAY_TEXT );
 		CG_RemoveChatEscapeChar( text );
+#ifdef STANDALONE
+		CG_TranslateChat( text, sizeof( text ) );
+#endif
 		CG_AddToTeamChat( text );
 		CG_Printf( "%s\n", text );
 		return;

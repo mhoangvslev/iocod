@@ -41,6 +41,9 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_vehicle_def.h"
 #include "g_sound.h"
 #include "g_fx.h"
+#include "g_scr_say.h"
+#include "g_scr_shock.h"
+#include "bg_headicon.h"
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
@@ -1581,6 +1584,19 @@ void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSiz
     }
 }
 
+// the player's headicon and headiconteam, for entityState_t.generic1
+int G_Scr_HeadIcon( int clientNum )
+{
+    char icon[MAX_QPATH], team[16];
+
+    G_Scr_ClientString( clientNum, "headicon", icon, sizeof( icon ) );
+    if ( !icon[0] ) {
+        return 0;
+    }
+    G_Scr_ClientString( clientNum, "headiconteam", team, sizeof( team ) );
+    return BG_PackHeadIcon( G_FindConfigstringIndex( icon, CS_HEADICONS, MAX_HEADICONS, qfalse ), team );
+}
+
 static int GScr_Field_GetScore( gsc_Context *ctx )
 {
     gentity_t *ent = G_Scr_GetSelf( ctx );
@@ -2618,23 +2634,25 @@ static int GScr_Meth_SetClientDvar( gsc_Context *ctx )       { return GScr_Meth_
 static int GScr_Meth_FreezeControls( gsc_Context *ctx )      { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_Shellshock( gsc_Context *ctx )
 {
-    gentity_t *ent = G_Scr_GetSelf( ctx );
-    float      duration;
-
-    if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    /* arg 0: shellshock name (ignored for now, CoD1 has named presets) */
-    duration = gsc_get_float( ctx, 1 );
-    if ( duration < 0.0f ) duration = 0.0f;
-    ent->client->ps.shellshockDuration = (int)( duration * 1000.0f );
-    ent->client->ps.shellshockTime = level.time + ent->client->ps.shellshockDuration;
+    if ( gsc_numargs( ctx ) < 2 ) return 0;
+    G_ScrShock( G_Scr_GetSelf( ctx ), gsc_get_string( ctx, 0 ), gsc_get_float( ctx, 1 ) );
     return 0;
 }
 static int GScr_Meth_DisableWeapon( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_EnableWeapon( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_SetEnterTime( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_PingPlayer( gsc_Context *ctx )          { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_SayAll( gsc_Context *ctx )              { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_SayTeam( gsc_Context *ctx )             { return G_Scr_NoopReturn0( ctx ); }
+static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize );
+static int G_Scr_Say( gsc_Context *ctx, int mode )
+{
+    char msg[ MAX_STRING_CHARS ];
+
+    G_Scr_BuildMessage( ctx, msg, sizeof( msg ) );
+    G_ScrSay( G_Scr_GetSelf( ctx ), mode, msg );
+    return 0;
+}
+static int GScr_Meth_SayAll( gsc_Context *ctx )              { return G_Scr_Say( ctx, SAY_ALL ); }
+static int GScr_Meth_SayTeam( gsc_Context *ctx )             { return G_Scr_Say( ctx, SAY_TEAM ); }
 static int GScr_Meth_SetViewModel( gsc_Context *ctx )
 {
     int         entNum;
@@ -4377,7 +4395,12 @@ static int GScr_Fn_PrecacheMenu( gsc_Context *ctx )
     return 0;
 }
 static int GScr_Fn_PrecacheStatusIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
-static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
+static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx )
+{
+    if ( gsc_numargs( ctx ) < 1 ) return 0;
+    G_FindConfigstringIndex( (char *)gsc_get_string( ctx, 0 ), CS_HEADICONS, MAX_HEADICONS, qtrue );
+    return 0;
+}
 static int GScr_Fn_PrecacheItem( gsc_Context *ctx ) { (void)ctx; return 0; }
 /* Nothing drives yet, but a map that names a vehicle the data lacks is told so */
 static int GScr_Fn_PrecacheVehicle( gsc_Context *ctx )
