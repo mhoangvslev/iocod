@@ -315,7 +315,7 @@ void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
    =========================================================================== */
 
 void R_UpdatePlayerPose( qhandle_t modelHandle, const xmPosePart_t *legs,
-                         const xmPosePart_t *torso )
+                         const xmPosePart_t *torso, const xmTurn_t *turn )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -328,6 +328,9 @@ void R_UpdatePlayerPose( qhandle_t modelHandle, const xmPosePart_t *legs,
 
     XModel_BlendedPlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legs, torso,
                               workBones );
+    if ( turn ) {
+        XModel_PlayerTurn( workBones, numBones, turn );
+    }
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
 }

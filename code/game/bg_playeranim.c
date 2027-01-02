@@ -729,6 +729,139 @@ void BG_PlayerAnimBlend( playerAnimTrack_t *track, playerAnimPose_t *pose, int t
 	track->blendTime = time;
 }
 
+#ifdef STANDALONE
+
+// how fast the legs and the chest, and the chest's pitch, swing
+#define PA_SWING_SPEED		0.2f
+#define PA_PITCH_SPEED		0.15f
+
+static float PA_Wrap( float angle ) {
+	angle = (float)fmod( angle + 180.0f, 360.0f );
+	return ( angle < 0 ? angle + 360.0f : angle ) - 180.0f;
+}
+
+// toward dest, once it is more than tolerance away, never more than most behind
+static void PA_Swing( float *angle, qboolean *swinging, float dest, float tolerance,
+		float most, float speed, int dt ) {
+	float d, step;
+
+	if ( !*swinging ) {
+		if ( fabs( PA_Wrap( *angle - dest ) ) <= tolerance ) {
+			return;
+		}
+		*swinging = qtrue;
+	}
+	d = PA_Wrap( dest - *angle );
+	step = (float)fabs( d ) * 0.05f;
+	step = dt * ( step > 0.5f ? step : 0.5f ) * speed;
+	if ( fabs( d ) <= step ) {
+		*angle = dest;
+		*swinging = qfalse;
+	} else {
+		*angle += d > 0 ? step : -step;
+	}
+	d = PA_Wrap( dest - *angle );
+	if ( d > most ) {
+		*angle = dest - most;
+	} else if ( d < -most ) {
+		*angle = dest + most;
+	}
+}
+
+void BG_PlayerAnimTurn( playerAnimTrack_t *track, const playerAnimInput_t *in,
+		float pitch, int time ) {
+	float		yaw = in->yaw, moveDir = 0, torso, torsoMost = 90, legs, tilt;
+	float		speed = (float)sqrt( in->velocity[0] * in->velocity[0]
+		+ in->velocity[1] * in->velocity[1] );
+	qboolean	prone = ( in->eFlags & EF_PRONE ) != 0;
+	int			dt = time - track->turnTime;
+
+	// which way they move, from the way they face: backing is facing away
+	if ( in->onGround && speed > 5 ) {
+		moveDir = PA_Wrap( (float)( atan2( in->velocity[1], in->velocity[0] )
+			* 180.0 / M_PI ) - yaw );
+		if ( fabs( moveDir ) > 90.5f ) {
+			moveDir = PA_Wrap( moveDir + 180 );
+		}
+		moveDir = moveDir > 90 ? 90 : moveDir < -90 ? -90 : moveDir;
+	}
+
+	torso = yaw + 0.3f * moveDir;
+	if ( prone || ( in->eFlags & EF_ADS ) ) {
+		torso = yaw;
+	} else if ( track->action == PAA_FIRE ) {
+		torso = yaw;
+		torsoMost = 45;
+	}
+	// a strafe has an animation of its own
+	legs = track->state.strafe ? yaw : yaw + moveDir;
+
+	tilt = PA_Wrap( pitch ) * 0.6f;
+	tilt = tilt > 45 ? 45 : tilt < -45 ? -45 : tilt;
+
+	// not seen for a while: there already
+	if ( !track->turnTime || dt < 0 || dt > 1000 ) {
+		track->turnTime = time;
+		track->legsYaw = legs;
+		track->torsoYaw = torso;
+		track->torsoPitch = tilt;
+		track->legsSwinging = track->torsoSwinging = track->pitchSwinging = qfalse;
+		return;
+	}
+	track->turnTime = time;
+
+	if ( speed >= PA_STILL_SPEED ) {
+		track->legsSwinging = track->torsoSwinging = qtrue;
+	}
+	PA_Swing( &track->torsoYaw, &track->torsoSwinging, torso, 0, torsoMost,
+		PA_SWING_SPEED, dt );
+	if ( prone ) {
+		track->legsYaw = legs;
+		track->legsSwinging = qfalse;
+	} else {
+		if ( track->state.strafe ) {
+			track->legsSwinging = qfalse;
+		}
+		PA_Swing( &track->legsYaw, &track->legsSwinging, legs,
+			track->legsSwinging || track->state.strafe ? 0.0f : 40.0f, 150,
+			PA_SWING_SPEED, dt );
+	}
+	PA_Swing( &track->torsoPitch, &track->pitchSwinging, tilt, 0, 45, PA_PITCH_SPEED, dt );
+}
+
+static void PA_Bone( playerAnimBones_t *bones, int bone, float pitch, float yaw ) {
+	bones->angles[bone][PITCH] = pitch;
+	bones->angles[bone][YAW] = yaw;
+}
+
+// the shares the retail game module gives each bone
+void BG_PlayerAnimBones( const playerAnimTrack_t *track, int eFlags, float yaw, float pitch,
+		playerAnimBones_t *bones ) {
+	float	twist = PA_Wrap( track->torsoYaw - track->legsYaw );
+	float	look = PA_Wrap( yaw - track->torsoYaw );
+	float	tilt = track->torsoPitch;
+
+	memset( bones, 0, sizeof( *bones ) );
+	pitch = PA_Wrap( pitch );
+	if ( eFlags & EF_PRONE ) {
+		float radians = (float)( twist * M_PI / 180.0 );
+
+		tilt = PA_Wrap( tilt ) * ( tilt > 0 ? 0.5f : 0.25f );
+		PA_Bone( bones, PAB_BACK_MID, 0, 0.1f * twist );
+		PA_Bone( bones, PAB_BACK_UP, tilt, 0.8f * twist );
+		bones->offset[0] = -( 1.0f - (float)cos( radians ) ) * 24.0f;
+		bones->offset[1] = -12.0f * (float)sin( radians );
+	} else {
+		PA_Bone( bones, PAB_BACK_LOW, 0.2f * tilt, 0.4f * twist );
+		PA_Bone( bones, PAB_BACK_MID, 0.3f * tilt, 0.4f * twist );
+		PA_Bone( bones, PAB_BACK_UP, 0.5f * tilt, 0.2f * twist );
+	}
+	PA_Bone( bones, PAB_NECK, 0.3f * ( pitch - tilt ), 0.3f * look );
+	PA_Bone( bones, PAB_HEAD, 0.7f * ( pitch - tilt ), 0.7f * look );
+}
+
+#endif // STANDALONE
+
 int BG_PlayerAnimLength( int numFrames, int frameRate ) {
 	// a single frame is a pose, with no length of its own
 	return frameRate > 0 && numFrames > 1 ? numFrames * 1000 / frameRate : 0;
