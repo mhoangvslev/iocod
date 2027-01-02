@@ -23,8 +23,10 @@ Cvars:
 ===========================================================================
 */
 #include "client.h"
+#include "cl_flash.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
+#include "../qcommon/bg_gunsway_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
 #include "cl_reloadsound.h"
 #include "../qcommon/bg_spread_cod1.h"
@@ -115,6 +117,7 @@ static clWeapon_t cl_weapon;
 
 /* Recoil; kept apart from cl_weapon so a switch does not jerk the aim */
 static weaponKick_t s_kick;
+static gunSway_t    s_sway;
 
 /* Hands the script chose with setViewmodel() (the uniform's sleeves).
  * Empty: the weapon file's handModel, which has bare arms. */
@@ -429,6 +432,7 @@ static void FireRound( qboolean inAds )
         CL_BoltSoundQueue( cl.snap.ps.clientNum, cl_weapon.def.rechamberSound, NULL,
             cls.realtime + BG_WeaponBoltDelayMsec( &cl_weapon.def ) );
     }
+    CL_FlashFire( cl_weapon.def.viewFlashEffect, cl.serverTime );
 
     {
         float rnd[4];
@@ -498,6 +502,7 @@ static void CL_WeaponThink( void )
     /* the dead and spectators have no weapon to work */
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
+        Com_Memset( &s_sway, 0, sizeof(s_sway) );
         cl_weapon.loopFiring = qfalse;
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
         return;
@@ -769,10 +774,13 @@ static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t
 static void DrawReticle( void )
 {
     const weaponDef_t *d = &cl_weapon.def;
-    float scale, spread, fov, fovY, ofs, ofsY, side;
+    float scale, spread, fov, fovY, ofs, ofsY, side, gone, size, drop;
     vec4_t color = { 1, 1, 1, 1 };
 
-    if ( cl_weapon.adsFrac > 0.0f ) return;
+    if ( cl_weapon.adsFrac >= 1.0f ) return;
+    /* shrunk to half as the sights rise, then the sights take over */
+    gone = BG_ReticleAdsFrac( d, cl_weapon.adsFrac, cl_weapon.adsRaising );
+    size = 1.0f - 0.5f * gone;
 
     scale = cl.snap.ps.stats[STAT_AIM_SPREAD];
     spread = BG_AimSpread( d, scale, ( cl.snap.ps.pm_flags & PMF_PRONE ) != 0,
@@ -792,22 +800,29 @@ static void DrawReticle( void )
     if ( ofsY < d->reticleMinOfs ) ofsY = d->reticleMinOfs;
     ofsY *= cls.glconfig.vidHeight / 480.0f;
 
-    /* it fades as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
+    ofs *= size;
+    ofsY *= size;
+    drop = d->adsAimPitch * 480.0f / fovY * gone * cls.glconfig.vidHeight / 480.0f;
+
+    /* the sides fade as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
     color[3] = 1.0f - scale / 255.0f;
     if ( color[3] < 0.7f ) color[3] = 0.7f;
 
     re.SetColor( color );
     if ( d->reticleSide[0] ) {
         qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
-        side = d->reticleSideSize;
+        side = d->reticleSideSize * size;
         /* the visible end of the picture points at the centre */
-        DrawReticlePic( 0, ofsY + side * 0.5f, side, 180, shader );
-        DrawReticlePic( -ofs - side * 0.5f, 0, side, 270, shader );
-        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 0, shader );
-        DrawReticlePic( ofs + side * 0.5f, 0, side, 90, shader );
+        DrawReticlePic( 0, drop + ofsY + side * 0.5f, side, 180, shader );
+        DrawReticlePic( -ofs - side * 0.5f, drop, side, 270, shader );
+        DrawReticlePic( 0, drop - ofsY - side * 0.5f, side, 0, shader );
+        DrawReticlePic( ofs + side * 0.5f, drop, side, 90, shader );
     }
     if ( d->reticleCenter[0] ) {
-        DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
+        color[3] = 1.0f;
+        re.SetColor( color );
+        DrawReticlePic( 0, drop, d->reticleCenterSize * size, 0,
+                        re.RegisterShaderNoMip( d->reticleCenter ) );
     }
     re.SetColor( NULL );
 }
@@ -905,49 +920,38 @@ static void CL_WeaponWalkSwing( vec3_t gunAngles )
     }
 }
 
-/*
- * CL_WeaponSway -- add idle sway to the viewmodel.
- *
- * Reference: GAME_MP_.c BG_CalculateWeaponPosition_Sway / BG_CalculateWeaponAngles
- *
- * Sway: slow sine-based idle drift scaled by weapon def sway parameters.
- * It scales down when ADS is active (adsBobFactor).
- */
-static void CL_WeaponSway( vec3_t viewAngles )
+/* The scope's picture, centred where the gun points: that is where shots go */
+static void DrawScope( const vec3_t view )
 {
-    float   swayScale, swayT;
-    float   adsMult;
+    float   w = (float)cls.glconfig.vidWidth, h = (float)cls.glconfig.vidHeight;
+    float   x, y;
+    vec3_t  gun;
+    vec4_t  black = { 0, 0, 0, 1 };
 
-    if ( !cl.snap.valid ) return;
+    BG_GunShotAngles( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                      view, s_kick.gunAngles, gun );
+    BG_GunScreenOfs( view, gun,
+                     BG_WeaponZoomFov( &cl_weapon.def, CL_WeaponBaseFov(),
+                                       cl_weapon.adsFrac, cl_weapon.adsRaising ),
+                     w, &x, &y );
 
-    /* ADS reduces bob/sway */
-    adsMult = 1.0f - cl_weapon.adsFrac * 0.8f;
-    if ( cl_weapon.def.adsBobFactor > 0.001f )
-        adsMult *= cl_weapon.def.adsBobFactor + ( 1.0f - cl_weapon.def.adsBobFactor ) * ( 1.0f - cl_weapon.adsFrac );
+    re.SetColor( NULL );
+    re.DrawStretchPic( x, y, w, h, 0, 0, 1, 1, cl_weapon.adsOverlay );
 
-    /* --- Idle sway --- */
-    {
-        float swayMax = cl_weapon.def.swayMaxAngle;
-        float swaySpd = cl_weapon.def.swayLerpSpeed;
-        if ( swayMax <= 0.0f ) swayMax = 1.0f;
-        if ( swaySpd <= 0.0f ) swaySpd = 1.0f;
-
-        swayScale = swayMax * adsMult;
-        swayT = (float)cls.realtime * 0.001f * swaySpd;
-
-        /* pitch sway */
-        viewAngles[PITCH] += (float)sin( swayT * 0.7f ) * swayScale *
-            ( cl_weapon.def.swayPitchScale > 0.0f ? cl_weapon.def.swayPitchScale : 0.04f );
-        /* yaw sway */
-        viewAngles[YAW] += (float)sin( swayT * 1.1f ) * swayScale *
-            ( cl_weapon.def.swayYawScale > 0.0f ? cl_weapon.def.swayYawScale : 0.03f );
-    }
+    /* the screen the picture has moved off */
+    re.SetColor( black );
+    if ( x > 0 ) re.DrawStretchPic( 0, 0, x, h, 0, 0, 1, 1, cls.whiteShader );
+    if ( x < 0 ) re.DrawStretchPic( w + x, 0, -x, h, 0, 0, 1, 1, cls.whiteShader );
+    if ( y > 0 ) re.DrawStretchPic( 0, 0, w, y, 0, 0, 1, 1, cls.whiteShader );
+    if ( y < 0 ) re.DrawStretchPic( 0, h + y, w, -y, 0, 0, 1, 1, cls.whiteShader );
+    re.SetColor( NULL );
 }
 
 void CL_DrawViewModel( stereoFrame_t stereo )
 {
     refdef_t    refdef;
-    vec3_t      viewAngles, gunAngles;
+    vec3_t      viewAngles, gunAngles, swayAngles;
+    float       swayRight, swayUp;
     vec3_t      axis[3];
     float       gunFov;
     float       animFrame;
@@ -968,13 +972,18 @@ void CL_DrawViewModel( stereoFrame_t stereo )
          BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) )
         return;
 
+    VectorCopy( cl.snap.ps.viewangles, viewAngles );
+    prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
+    ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
+
+    BG_GunSwayStep( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, ducked, prone,
+                    viewAngles, cls.realFrametime );
+    BG_GunSway( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                swayAngles, &swayRight, &swayUp );
+
     /* --- ADS overlay --- */
     if ( cl_weapon.adsActive && cl_weapon.adsFrac > 0.5f && cl_weapon.adsOverlay ) {
-        re.SetColor( NULL );
-        re.DrawStretchPic( 0, 0,
-                           (float)cls.glconfig.vidWidth,
-                           (float)cls.glconfig.vidHeight,
-                           0, 0, 1, 1, cl_weapon.adsOverlay );
+        DrawScope( viewAngles );
         /* When overlay is showing, skip the viewmodel */
         return;
     }
@@ -986,14 +995,10 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     /* --- Camera / view setup --- */
     ofsF = 0.0f; ofsR = 0.0f; ofsU = 0.0f;
 
-    VectorCopy( cl.snap.ps.viewangles, viewAngles );
     AnglesToAxis( viewAngles, axis );
 
     VectorCopy( cl.snap.ps.origin, cameraOrigin );
     cameraOrigin[2] += cl.snap.ps.viewheight;
-
-    prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
-    ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
 
     {
         const weaponDef_t *d = &cl_weapon.def;
@@ -1029,6 +1034,9 @@ void CL_DrawViewModel( stereoFrame_t stereo )
         ofsU *= keep;
     }
 
+    ofsR += swayRight;
+    ofsU += swayUp;
+
     ofsR += cl_gunX ? cl_gunX->value : 0.0f;
     ofsF += cl_gunY ? cl_gunY->value : 0.0f;
     ofsU += cl_gunZ ? cl_gunZ->value : 0.0f;
@@ -1038,9 +1046,8 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     VectorMA( modelOrigin, -ofsR, axis[1], modelOrigin );
     VectorMA( modelOrigin,  ofsU, axis[2], modelOrigin );
 
-    /* --- Idle sway of the view, then the weapon's own swing --- */
-    CL_WeaponSway( viewAngles );
-    VectorCopy( viewAngles, gunAngles );
+    /* --- the gun against the view: sway, recoil, then the walk swing --- */
+    VectorAdd( viewAngles, swayAngles, gunAngles );
     VectorAdd( gunAngles, s_kick.gunAngles, gunAngles );
     CL_WeaponWalkSwing( gunAngles );
 
@@ -1092,6 +1099,20 @@ void CL_DrawViewModel( stereoFrame_t stereo )
          !( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) &&
             BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) )
         AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis, cameraOrigin );
+
+    {
+        orientation_t tag;
+        vec3_t        flashOrigin, flashAxis[3];
+
+        if ( cl_weapon.gunModel && re.LerpTag( &tag, cl_weapon.gunModel, 0, 0, 0.0f, "tag_flash" ) ) {
+            VectorCopy( modelOrigin, flashOrigin );
+            VectorMA( flashOrigin, tag.origin[0], entityAxis[0], flashOrigin );
+            VectorMA( flashOrigin, tag.origin[1], entityAxis[1], flashOrigin );
+            VectorMA( flashOrigin, tag.origin[2], entityAxis[2], flashOrigin );
+            MatrixMultiply( tag.axis, entityAxis, flashAxis );
+            CL_FlashAdd( flashOrigin, flashAxis, refdef.viewaxis, cl.serverTime );
+        }
+    }
 
     re.RenderScene( &refdef );
 }

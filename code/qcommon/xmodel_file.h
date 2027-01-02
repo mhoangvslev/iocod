@@ -114,6 +114,10 @@ static ID_INLINE void xmR_quat( xmR_t *r, vec4_t q ) {
 int XModel_ReadParts( const byte *buf, int len, xmBone_t *bones, xmBoneBox_t *boxes,
                       int maxBones );
 
+// A vehicle's parts file saves tag_turret as it was modelled, which need not be
+// straight ahead.  Turns it, and what it carries, to a turret angle of zero.
+void XModel_RestTurret( xmBone_t *bones, int numBones );
+
 // The start of an xmodel file: its bounds and the names of its LODs.  Leaves the
 // reader after them.  False if it is not one or names no LOD.
 qboolean XModel_ReadLods( xmR_t *r, char names[XMODEL_MAX_LODS][MAX_QPATH], int *numLods,

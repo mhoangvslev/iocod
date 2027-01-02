@@ -4,6 +4,7 @@
 #include "q_shared.h"
 #include "xmodel_file.h"
 #include "xanim_file.h"
+#include "xpose.h"
 #include "test.h"
 
 static byte	file[1024];
@@ -84,6 +85,36 @@ static void ReadsTheLodNames( void ) {
 	CHECK( XModel_ReadLods( &r, names, &numLods, mins, maxs ) );
 	CHECK( numLods == 2 && !strcmp( names[0], "body_lod0" ) );
 	CHECK( mins[2] == 2.0f && maxs[0] == 3.0f );
+}
+
+// a Flak 88's skeleton is saved with its turret turned; at rest it points ahead
+static void RestsTheTurret( void ) {
+	xmBone_t	bones[3];
+	int			i;
+
+	memset( bones, 0, sizeof( bones ) );
+	strcpy( bones[0].name, "tag_body" );
+	strcpy( bones[1].name, "tag_turret" );
+	strcpy( bones[2].name, "tag_barrel" );
+	for ( i = 0; i < 3; i++ ) {
+		bones[i].parent = i - 1;
+		bones[i].lRot[0] = 1;
+	}
+	bones[1].lRot[0] = 0.98f;
+	bones[1].lRot[3] = -0.199f;
+	bones[1].lTrans[2] = 40;
+	bones[2].lTrans[0] = 100;
+	XModel_ComputeWorldBones( bones, 3 );
+	CHECK( bones[2].wTrans[1] < -30 );
+
+	XModel_RestTurret( bones, 3 );
+	CHECK( fabs( bones[2].wTrans[0] - 100 ) < 0.01f && fabs( bones[2].wTrans[1] ) < 0.01f );
+	CHECK( fabs( bones[2].wTrans[2] - 40 ) < 0.01f );
+	CHECK( bones[1].wRot[0] == 1 && bones[1].wRot[3] == 0 );
+
+	// a model with no turret is left alone
+	XModel_RestTurret( bones, 1 );
+	CHECK( bones[0].lRot[0] == 1 );
 }
 
 static int	allocations;
@@ -179,6 +210,7 @@ static void BlendsFromAHeldPose( void ) {
 }
 
 int main( void ) {
+	RestsTheTurret();
 	BlendsFromAHeldPose();
 	MixesTwoAnimations();
 	ReadsBonesBoundsAndClasses();

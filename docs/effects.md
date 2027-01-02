@@ -1,6 +1,6 @@
 # Effects
 
-Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). Script effects are drawn (see below); muzzle flashes and impacts are not.
+Retail's muzzle flashes, impacts, smoke, fire and explosions are described by `.efx` text files under `fx/`. `code/qcommon/bg_efx.c` reads them (`BG_ParseEfx`, tests in `tests/test_efx.c`). Script effects are drawn (see below); impacts and your own muzzle flash too (see below).
 
 ## File format
 
@@ -34,7 +34,7 @@ All 2198 files in the stock packs (the low detail copies included) read with not
 
 1. `loadfx` puts the file's name in a configstring (`CS_EFFECTS`, 128 names) and returns its handle (`code/game/g_fx.c`).
 2. `playfx(handle, origin [, forward])` raises the event `EV_PLAY_FX`, with the handle and the direction (up if none). The position is rounded to whole units.
-3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files.
+3. The client reads the file the first time it is played and draws it (`code/cgame/cg_fx.c`): `Particle` and `OrientedParticle` as sprites facing the viewer, `Tail` as a strip behind the movement, `Light` as a dynamic light, `FxRunner` by playing its `playfx` files. `Sound` plays one alias of its `sounds` list where the effect is, after its `delay` (`code/cgame/cg_fxsound.c`, `tests/test_fxsound.c`). Of the stock effects, 46 have one; none is reached by a grenade, rocket or bullet impact row, so those blasts and hits are not heard twice.
 
 A shader name is the name of a shader script in `fxshaders/*.shader`, which may draw an image of another name (`debree/debree_gib_brick_a` draws the concrete chunk). Every name in the stock impact and grenade effects has one (153 names over 37 effects). For a name without a script the client takes the image, relative to `gfx/efx_assets/` unless it starts with `gfx/`, as `$b/<image>` (blended by alpha, for `useAlpha`) or `$a/<image>` (added).
 
@@ -52,15 +52,16 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 
 ## Not done
 
-- `Line`, `Cylinder`, `Emitter` (and `emitfx`), `Sound`, `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
+- `Line`, `Cylinder`, `Emitter` (and `emitfx`), `CameraShake`, models, physics and child effects on death or impact. `OrientedParticle` does not yet lie along its direction.
 - `playfxontag` and `playloopedfx`.
 - Muzzle flashes, and bullet and explosion impacts (these need the surface that was hit).
 
 ## Explosions
 
 - Stock grenade and rocket weapon files leave `projExplosionEffect` empty. The effect comes from `fx/iw_impacts.csv`: lines of `type,surface,effect`, no header, `#` lines are comments (often quoted), a blank effect plays nothing. UO adds `fx/gmi_impacts.csv` with the same columns for mortars, smoke grenades and its own bullet types.
-- The row is `<projExplosionType>_explode` (that mapping is inferred from the names) for the surface hit, or `default` when there is none. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
+- The row is `<projExplosionType>_explode` for the surface hit, or `default` when there is none. Two types are named differently: `smoke` plays `smoke_grenade_explode` (so UO's smoke grenade, whose rows are only in `gmi_impacts.csv`) and `molotov` plays `molotov_explode_normal`. The pairing follows the order of the two name lists in the retail modules. Surfaces are bits 20 to 24 of the map's surface flags (`code/qcommon/bg_impacts.c`, `tests/test_impacts.c`).
 - A weapon file that does name a `projExplosionEffect` uses it instead.
+- The smoke grenade's effect is `grenadesmoke_generic.efx`: embers, a `Sound` primitive 2.2 s in (the hiss) and six `FxRunner`s whose particles keep the cloud up for about 30 s. It has not been compared with retail.
 - The server plays it with the same event as `playfx` (`tests/test_script_fx.c`). When a fuse runs out, the effect faces up.
 - Gaps: camera shake is not drawn; other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
 - Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
@@ -69,11 +70,15 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 ## Bullet impacts
 
 - A bullet plays `bullet_<weaponClass>_normal` from the impact tables where it hits (`G_FxBulletImpact`, `tests/test_script_fx.c`), through the same event as `playfx`. Multiplayer weapon files have no key that names the type: the mapping from class is inferred from the names, and `turret` is taken as `hmg` without evidence.
-- Not done: the `_reflect` rows (empty for most surfaces), and muzzle flashes and shell ejection, which belong on the `tag_flash` and `tag_brass` bones.
+- Not done: the `_reflect` rows (empty for most surfaces), other players' muzzle flashes, and shell ejection, which belongs on the `tag_brass` bone.
 
 ## Marks
 
 A `Decal` primitive leaves a mark on the surface the effect was played on, facing the effect's direction: bullet holes come from the bullet impact effects, scorch marks from the explosion effects. Its `size` is the mark's radius, its `life` how long it stays (20 to 30 seconds in the stock effects), and `rotation` and `alpha` apply once. The stock scripts for them (`fxshaders/impact.shader`) use `polygonOffset2`, which iocod treats as `polygonOffset`; their `perlight` stage (dynamic lights) is skipped, and `cullRange` is not applied. The mark list holds 256 polygons, after which the oldest go; how many marks retail keeps has not been measured.
 
 Marks need the renderer to find the surfaces under them. In a CoD map every surface is a triangle soup and every leaf of the tree lists every surface, so the renderer checks each surface's bounds against the mark and marks triangles whatever `r_marksOnTriangleMeshes` says (`tests/test_marks.c`).
+
+## Muzzle flash
+
+Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn, also those of effects the file runs (many stock flash files, the M1 Garand's among them, only name another one). Lights are not, so a shot does not light the room. Not yet drawn: `worldFlashEffect` (other players' weapons), a flash on vehicle and mounted guns, and `shellEjectEffect`, which uses 3D models.
 

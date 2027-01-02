@@ -11,6 +11,8 @@ cmake --build build -- -k 0
 
 The build and the tests download libmpg123 the first time; see [sound.md](sound.md#mp3).
 
+A 32-bit Linux build needs `gcc-multilib`, 32-bit SDL2 and `-DCMAKE_C_FLAGS="-m32 -msse -msse2"`. libmpg123's assembly files get the same C flags (`cmake/libraries/mpg123.cmake`). That build runs in CI only on `main`, so try it by hand after changing how a dependency is built.
+
 ## Third-party code
 Libraries under `code/thirdparty/` are git submodules, each pinned to an upstream release (`libgsc` to a commit in [our fork](https://github.com/mhoangvslev/gsc)): zlib, ogg, vorbis, opus, opusfile, the script engine `libgsc`, and the headers of SDL2, curl and OpenAL Soft. Clone with `git clone --recurse-submodules --shallow-submodules`. In an existing clone, and in every new worktree, run `git submodule update --init` after pulling or switching to a commit that has `.gitmodules`; run it again whenever a pin moves. Configuring stops with that command if a folder is empty.
 

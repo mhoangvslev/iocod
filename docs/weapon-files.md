@@ -235,9 +235,9 @@ Totals: 293 attributes, 191 parsed, 132 used.
 | `adsOverlayHeight` |  |  | game, client |
 | `adsBobFactor` | yes | yes | weapon state, game, client |
 | `adsViewBobMult` | yes |  | weapon state, game, client |
-| `adsAimPitch` |  |  | weapon state, game, client |
-| `adsCrosshairInFrac` |  |  | game, client |
-| `adsCrosshairOutFrac` |  |  | game, client |
+| `adsAimPitch` | yes |  | weapon state, game, client |
+| `adsCrosshairInFrac` | yes |  | game, client |
+| `adsCrosshairOutFrac` | yes |  | game, client |
 | `adsSensitivity` |  |  | game, client |
 | `adsReloadTransTime` |  |  | aim, game, client |
 | `adsTransBlendTime` |  |  | client |

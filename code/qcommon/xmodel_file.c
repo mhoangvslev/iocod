@@ -62,6 +62,18 @@ int XModel_ReadParts( const byte *buf, int len, xmBone_t *bones, xmBoneBox_t *bo
 	return numBones;
 }
 
+void XModel_RestTurret( xmBone_t *bones, int numBones ) {
+	int i;
+
+	for ( i = 0; i < numBones; i++ ) {
+		if ( !strcmp( bones[i].name, "tag_turret" ) ) {
+			bones[i].lRot[0] = 1.0f;
+			bones[i].lRot[1] = bones[i].lRot[2] = bones[i].lRot[3] = 0.0f;
+		}
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}
+
 qboolean XModel_ReadLods( xmR_t *r, char names[XMODEL_MAX_LODS][MAX_QPATH], int *numLods,
                           vec3_t mins, vec3_t maxs ) {
 	int i;
