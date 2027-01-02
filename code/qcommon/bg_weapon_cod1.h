@@ -238,6 +238,12 @@ typedef struct {
 	char  projectileModel[MAX_QPATH];
     char  loopFireSound[MAX_QPATH];   /* while a machine gun fires */
     char  stopFireSound[MAX_QPATH];   /* when it stops */
+    /* A machine gun fixed to the map (bg_turret.c) */
+    char  stance[16];           /* stand, duck or prone */
+    float leftArc, rightArc, topArc, bottomArc;
+    float fireHeat;             /* a shot's share of overheating */
+    float cooldownRate;         /* lost every 50 ms */
+    char  useHintString[64];
     char  deploySound[MAX_QPATH];
     char  breakdownSound[MAX_QPATH];
 } weaponDef_t;

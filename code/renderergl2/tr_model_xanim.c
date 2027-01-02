@@ -289,6 +289,25 @@ void R_UpdateXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
     R_SkinAndTagModel( idx, workBones, numBones );
 }
 
+/* a gun's model as it is aimed (pitch and yaw in model space) */
+void R_AimXModelPose( qhandle_t modelHandle, const vec3_t angles )
+{
+    int      idx = (int)modelHandle;
+    int      numBones;
+    xmBone_t workBones[XMODEL_MAX_BONES];
+
+    if ( idx < 0 || idx >= BIND_TABLE_SIZE ) return;
+    if ( !s_bindPose[idx] || s_bindCount[idx] <= 0 ) return;
+
+    numBones = s_bindCount[idx];
+
+    Com_Memcpy( workBones, s_bindPose[idx], sizeof(xmBone_t) * numBones );
+    XModel_ComputeWorldBones( workBones, numBones );
+    XModel_AimGun( workBones, numBones, angles );
+    R_CachePoseForModel( idx, workBones, numBones );
+    R_SkinAndTagModel( idx, workBones, numBones );
+}
+
 /* ===========================================================================
    R_UpdatePlayerPose
    The same for a player animation (pb_*), whose translations are offsets from

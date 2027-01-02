@@ -23,6 +23,7 @@ Cvars:
 ===========================================================================
 */
 #include "client.h"
+#include "../qcommon/bg_turret.h"
 #include "cl_flash.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
@@ -481,6 +482,13 @@ static void CL_WeaponThink( void )
     qboolean   wantFire, wantReload, wantMelee, wantAds;
     qboolean   canFire, shot, interrupted;
 
+    /* on a map's machine gun the weapon in hand waits, as on the server */
+    if ( cl.snap.valid && BG_TurretEntity( &cl.snap.ps ) ) {
+        cl_weapon.loopFiring = qfalse;
+        cl_weapon.adsFrac = 0.0f;
+        return;
+    }
+
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
         s_prevPmType = -1;
@@ -835,7 +843,7 @@ void CL_DrawWeaponHud( void )
     Cvar_Set( "cg_weaponClip",    show ? va( "%d", cl_weapon.clipAmmo )    : "" );
     Cvar_Set( "cg_weaponReserve", show ? va( "%d", cl_weapon.reserveAmmo ) : "" );
 
-    if ( show ) DrawReticle();
+    if ( show && !BG_TurretEntity( &cl.snap.ps ) ) DrawReticle();
 }
 
 /* ===========================================================================
@@ -967,6 +975,7 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     if ( !cl.snap.valid )                         return;
     if ( Cvar_VariableIntegerValue( "cg_thirdPerson" ) ) return;
     if ( cl.snap.ps.pm_type != 0 )                return;
+    if ( BG_TurretEntity( &cl.snap.ps ) )         return;
     /* a spent grenade or launcher tube is gone: its putaway only takes time */
     if ( cl_weapon.currentAnim == WA_DROP &&
          BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) )
