@@ -500,6 +500,9 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_S_ADDLOOPALIAS:
 		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
 		return 0;
+	case CG_S_SETALIASVOLUMES:
+		CL_SetAliasVolumes( VMA(1) );
+		return 0;
 #endif
 	case CG_FS_SEEK:
 		return FS_Seek( args[1], args[2], args[3] );

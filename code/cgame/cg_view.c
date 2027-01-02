@@ -107,7 +107,7 @@ static void CG_ApplyShock( const playerState_t *ps ) {
 	static qboolean	ringing;
 	vec3_t			*axis = cg.refdef.viewaxis;
 	vec3_t			forward, up;
-	float			kick[2];
+	float			kick[2], volume[SA_NUM_CHANNELS];
 	int				elapsed = CG_ShockElapsed( ps );
 	static qboolean	loaded;
 
@@ -127,6 +127,9 @@ static void CG_ApplyShock( const playerState_t *ps ) {
 		VectorNormalize( axis[1] );
 		CrossProduct( axis[0], axis[1], axis[2] );
 	}
+
+	CG_ShockVolumes( &shock, elapsed, ps->shellshockDuration, volume );
+	trap_S_SetAliasVolumes( volume );
 
 	if ( CG_ShockLoop( &shock, elapsed, ps->shellshockDuration ) ) {
 		trap_S_AddLoopAlias( ps->clientNum, cg.refdef.vieworg, "shellshock_loop" );

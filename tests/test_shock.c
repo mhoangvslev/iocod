@@ -9,6 +9,12 @@ static const char *preset =
 	"cg_shock_viewKickFadeTime \"3\"\n"
 	"cg_shock_sound \"1\"\n"
 	"cg_shock_soundLoopEndDelay \"-1.5\"\n"
+	"cg_shock_soundFadeInTime \".25\"\n"
+	"cg_shock_soundFadeOutTime \"2.5\"\n"
+	"cg_shock_soundModEndDelay \"-.75\"\n"
+	"cg_shock_volume_weapon \"0.5\"\n"
+	"cg_shock_volume_voice \"0.2\"\n"
+	"cg_shock_volume_announcer \"1\"\n"
 	"cg_shock_mouse \"1\"\n"
 	"cg_shock_mouse_sensitivityscale \"0.5\"\n"
 	"cg_shock_mouse_fadeTime \"2\"\n";
@@ -30,6 +36,7 @@ int main( void ) {
 	float		a[2], b[2];
 	int			t;
 	float		step = 0;
+	float		vol[SA_NUM_CHANNELS];
 
 	CG_ShockParse( preset, &s );
 	CHECK( s.sound && s.mouse );
@@ -57,6 +64,21 @@ int main( void ) {
 	CHECK( CG_ShockLoop( &s, 0, 10000 ) );
 	CHECK( CG_ShockLoop( &s, 8499, 10000 ) );
 	CHECK( !CG_ShockLoop( &s, 8500, 10000 ) );
+
+	// other sounds drop to the preset's volumes, and come back from 0.75 s
+	// before the end over 2.5 s
+	CG_ShockVolumes( &s, 125, 10000, vol );
+	CHECK( vol[SA_CHANNEL_WEAPON] == 0.75f );
+	CG_ShockVolumes( &s, 1000, 10000, vol );
+	CHECK( vol[SA_CHANNEL_WEAPON] == 0.5f && fabs( vol[SA_CHANNEL_VOICE] - 0.2f ) < 0.001f );
+	CHECK( vol[SA_CHANNEL_ANNOUNCER] == 1 );
+	CG_ShockVolumes( &s, 10500, 10000, vol );
+	CHECK( vol[SA_CHANNEL_WEAPON] == 0.75f );
+	CG_ShockVolumes( &s, 11750, 10000, vol );
+	CHECK( vol[SA_CHANNEL_WEAPON] == 1 );
+	// never shocked
+	CG_ShockVolumes( &s, 5000, 0, vol );
+	CHECK( vol[SA_CHANNEL_WEAPON] == 1 );
 
 	// no preset, no effect
 	CG_ShockParse( "", &off );
