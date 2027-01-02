@@ -137,7 +137,9 @@ void R_UpdateXModelPoseBlend( qhandle_t modelHandle,
  * tag_weapon, evaluate animation once, CPU-skin both models.
  * Render BOTH entities at the same origin/axis after calling this. */
 void R_UpdateDObjPose( qhandle_t handModel, qhandle_t gunModel,
-                        qhandle_t animHandle, float frame, qhandle_t overlayHandle, float overlayFrame );
+                        qhandle_t animHandle, float frame, qhandle_t overlayHandle, float overlayFrame,
+                        float fade );
+void R_HoldDObjPose( void );
 
 /* DObj-equivalent blended update: evaluate lower + upper anim tracks on the
  * combined skeleton and blend from torsoRootBone before skinning both models. */

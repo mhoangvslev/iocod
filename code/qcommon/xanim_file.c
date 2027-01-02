@@ -335,3 +335,22 @@ void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float 
 	}
 	XModel_ComputeWorldBones( bones, numBones );
 }
+
+void XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t ) {
+	int i, axis;
+
+	if ( t >= 1.0f ) {
+		return;
+	}
+	for ( i = 0; i < numBones; i++ ) {
+		vec4_t to;
+
+		Vector4Copy( bones[i].lRot, to );
+		Slerp( from[i].lRot, to, t, bones[i].lRot );
+		for ( axis = 0; axis < 3; axis++ ) {
+			bones[i].lTrans[axis] = from[i].lTrans[axis] +
+				t * ( bones[i].lTrans[axis] - from[i].lTrans[axis] );
+		}
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}
