@@ -68,6 +68,8 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/qcommon/bg_gunsway_cod1.c
         ${SOURCE_DIR}/qcommon/bg_reload_cod1.c
         ${SOURCE_DIR}/qcommon/bg_spread_cod1.c
+        ${SOURCE_DIR}/client/cl_flash.c
+        ${SOURCE_DIR}/cgame/cg_fxsim.c
         ${SOURCE_DIR}/client/cl_weapon_cod1.c
         ${SOURCE_DIR}/client/cl_reloadsound.c
         ${SOURCE_DIR}/client/cl_soundalias.c
