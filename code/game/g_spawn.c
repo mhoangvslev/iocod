@@ -685,6 +685,7 @@ qboolean G_ParseSpawnVars( void ) {
 		if ( level.numSpawnVars == MAX_SPAWN_VARS ) {
 			G_Error( "G_ParseSpawnVars: MAX_SPAWN_VARS" );
 		}
+		BG_FixSpawnValue( keyname, com_token );
 		level.spawnVars[ level.numSpawnVars ][0] = G_AddSpawnVarToken( keyname );
 		level.spawnVars[ level.numSpawnVars ][1] = G_AddSpawnVarToken( com_token );
 		level.numSpawnVars++;

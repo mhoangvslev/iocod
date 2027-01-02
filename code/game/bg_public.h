@@ -224,6 +224,10 @@ void Pmove (pmove_t *pmove);
 //===================================================================================
 
 
+// a map entity's value as the game wants it: a model's path with forward
+// slashes, which a few stock entities do not use
+void BG_FixSpawnValue( const char *key, char *value );
+
 // player_state->stats[] indexes
 // NOTE: may not have more than 16
 typedef enum {
