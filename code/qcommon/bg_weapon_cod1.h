@@ -223,6 +223,8 @@ typedef struct {
 	char  ammoIcon[MAX_QPATH];
 	char  modeIcon[MAX_QPATH];
 	char  modeName[64];
+	char  altWeapon[64];	/* the other fire mode, in the same slot */
+	char  altSwitchSound[64];
 
 	/* Effects */
 	char  viewFlashEffect[MAX_QPATH];
@@ -279,6 +281,8 @@ float BG_ReticleAdsFrac( const weaponDef_t *def, float adsFrac, qboolean raising
 static ID_INLINE float BG_AdsSensitivity( float adsFov, float baseFov ) {
 	return adsFov > 1.0f && baseFov > 1.0f ? adsFov / baseFov : 1.0f;
 }
+int BG_WeaponAltMsec( const weaponDef_t *old, const weaponDef_t *def );
+qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int meleeTime );
 float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );

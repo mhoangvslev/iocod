@@ -2,12 +2,12 @@
 
 Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapons/mp`), and what iocod does with it. The list and its order come from the field table in the stock game module (293 rows, each a name, an offset and a type), so it includes a few that no stock file sets.
 
-- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
+- **Parsed / used**: whether iocod's `BG_ParseWeaponDef` keeps the value, and whether other iocod code reads it. "Used" only means read somewhere, not that the behaviour matches. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right. `tests/test_weapon_docs.py` keeps both columns and the totals right.
 - **Stock readers**: found by searching the stock game and client modules for the field's offset. Treat it as a lead for where to look, not as proof: a common offset can match unrelated code. `weapon state`, `reload`, `aim` and `sprint` are the shared movement code, by address range; `game` and `client` are the rest of each module. The first fields have offsets too small to search for this way.
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 223 parsed, 212 used.
+Totals: 293 attributes, 225 parsed, 216 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Totals: 293 attributes, 223 parsed, 212 used.
 | `reloadStartSound` | yes | yes | shared, game, client |
 | `reloadEndSound` | yes | yes | shared, game, client |
 | `raiseSound` | yes | yes | weapon state, reload, aim, sprint, shared, game, client |
-| `altSwitchSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
+| `altSwitchSound` | yes | yes | weapon state, reload, aim, sprint, shared, game, client |
 | `putawaySound` | yes | yes | aim, shared, game, client |
 | `deploySound` | yes | yes | weapon state, reload, aim, shared, game, client |
 | `breakdownSound` | yes | yes | weapon state, reload, aim, shared, game, client |
@@ -157,8 +157,8 @@ Totals: 293 attributes, 223 parsed, 212 used.
 | `reloadEndTime` | yes | yes | reload, game, client |
 | `dropTime` | yes | yes | reload, game, client |
 | `raiseTime` | yes | yes | reload, game, client |
-| `altDropTime` | yes |  | reload, game, client |
-| `altRaiseTime` | yes |  | reload, game, client |
+| `altDropTime` | yes | yes | reload, game, client |
+| `altRaiseTime` | yes | yes | reload, game, client |
 | `fuseTime` | yes | yes | weapon state, reload, shared, game, client |
 | `moveSpeedScale` | yes | yes | shared, game, client |
 | `idleCrouchFactor` | yes | yes | weapon state, game, client |
@@ -198,7 +198,7 @@ Totals: 293 attributes, 223 parsed, 212 used.
 | `segmentedReload` | yes | yes | reload, aim, game, client |
 | `reloadAmmoAdd` | yes | yes | reload, game, client |
 | `reloadStartAdd` | yes | yes | reload, game, client |
-| `altWeapon` |  |  | game |
+| `altWeapon` | yes | yes | game |
 | `dropAmmoMin` | yes |  | game |
 | `dropAmmoMax` | yes |  | game |
 | `takedamage` |  |  | game, client |
@@ -314,7 +314,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | Attributes | Stock behaviour |
 |---|---|
 | `viewFlashEffect`, `worldFlashEffect` | Muzzle flash in the view and in the world. |
-| `altWeapon`, `altRaiseTime`, `altDropTime`, `altSwitchSound`, `modeName`, `modeIcon` | The fire mode key switches to `altWeapon` (BAR, FG42), timed by the `alt*Time` values. |
+| `modeName`, `modeIcon` | The fire mode's name and icon on the HUD (the switch itself is ported, see `weapons-and-damage.md`). |
 | `shellEjectEffect` | Played at `tag_brass` on each shot. |
 | `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
