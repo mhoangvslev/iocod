@@ -1527,6 +1527,7 @@ qboolean CG_DrawOldScoreboard( void );
 
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
+qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw );
 void CG_PlayerWeaponEvent( const centity_t *cent, int event );
 qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
@@ -1667,6 +1668,7 @@ void		trap_S_StopLoopingSound(int entnum);
 void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
 void		trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum );
 void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
+void		trap_S_SetAliasVolumes( const float *volume );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );
@@ -1707,6 +1709,11 @@ void		trap_R_AddAdditiveLightToScene( const vec3_t org, float intensity, float r
 int			trap_R_LightForPoint( vec3_t point, vec3_t ambientLight, vec3_t directedLight, vec3_t lightDir );
 void		trap_R_RenderScene( const refdef_t *fd );
 void		trap_R_SetColor( const float *rgba );	// NULL = 1,1,1,1
+#ifdef STANDALONE
+void		trap_R_BlendSavedScreen( float alpha );
+void		CG_ShockScreen( void );
+void		CG_LoadShock( const char *name );
+#endif
 void		trap_R_DrawStretchPic( float x, float y, float w, float h,
 			float s1, float t1, float s2, float t2, qhandle_t hShader );
 void		trap_R_DrawRotatePic2( float x, float y, float w, float h,

@@ -1733,6 +1733,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.RenderScene = RE_RenderScene;
 
 	re.SetColor = RE_SetColor;
+	re.BlendSavedScreen = RE_BlendSavedScreen;
 	re.DrawStretchPic  = RE_StretchPic;
 	re.DrawRotatePic2  = RE_RotatePic2;
 	re.DrawStretchRaw = RE_StretchRaw;

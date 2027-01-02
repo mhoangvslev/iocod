@@ -1595,6 +1595,8 @@ typedef struct {
 	image_t					*renderDepthImage;
 	image_t					*pshadowMaps[MAX_DRAWN_PSHADOWS];
 	image_t					*screenScratchImage;
+	image_t					*savedScreenImage;	// the last frame, for the blur
+	FBO_t					*savedScreenFbo;
 	image_t					*textureScratchImage[2];
 	image_t                 *quarterImage[2];
 	image_t					*calcLevelsImage;
@@ -2566,6 +2568,11 @@ typedef struct {
 } capShadowmapCommand_t;
 
 typedef struct {
+	int commandId;
+	float alpha;
+} blendScreenCommand_t;
+
+typedef struct {
 	int		commandId;
 	trRefdef_t	refdef;
 	viewParms_t	viewParms;
@@ -2589,7 +2596,8 @@ typedef enum {
 	RC_CLEARDEPTH,
 	RC_CAPSHADOWMAP,
 	RC_POSTPROCESS,
-	RC_EXPORT_CUBEMAPS
+	RC_EXPORT_CUBEMAPS,
+	RC_BLEND_SCREEN
 } renderCommand_t;
 
 
@@ -2628,6 +2636,7 @@ void R_AddCapShadowmapCmd( int dlight, int cubeSide );
 void R_AddPostProcessCmd (void);
 
 void RE_SetColor( const float *rgba );
+void RE_BlendSavedScreen( float alpha );
 void RE_StretchPic ( float x, float y, float w, float h,
 					  float s1, float t1, float s2, float t2, qhandle_t hShader );
 void RE_RotatePic2 ( float x, float y, float w, float h,
