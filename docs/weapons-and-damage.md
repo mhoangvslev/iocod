@@ -23,13 +23,16 @@ Standalone builds only, unless noted.
 - A `clipOnly` weapon with nothing left (a fired Panzerfaust, the last grenade) is taken from the player once the last shot's fire time is over, and the first weapon left comes up. Read from the stock UO game module, which does it as soon as the shot is made.
 - A `clipOnly` weapon keeps all its ammo in the clip, with no reserve, as the stock ammo count does: one Panzerfaust is one shot, and three frag grenades are three.
 - The Panzerfaust has no `emptyIdleAnim`; the view holds its last frame until the next weapon comes up, since a missing animation leaves the hands in their bind pose.
-- Not done: the stock game works the bolt again after a switch or melee cut it short, and ejects the case `rechamberBoltTime` into it. Here a switch simply ends it.
+- The case leaves `rechamberBoltTime` into the bolt (0.4 s for stock rifles; at once if the file gives none). A switch before that keeps it in, and the whole bolt is worked again, sound included, once the rifle is back up; until the case is out it cannot fire or melee. The last round leaves nothing to work. Read from the stock game module, not watched in the running game.
+- Not done: a reload that cuts into the bolt (here the bolt is worked first), and the ejected case itself.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
+- Pulling the trigger of an empty gun with no rounds left clicks and brings up the first weapon that has any, in slot order; with none it stays. Read from the stock game modules.
 
 ## Aiming down sights
 - The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not. A light machine gun differs, see below.
 - The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
-- Not done: `adsReloadTransTime` and the overlay's own timing.
+- The sights come down for a reload and back `adsReloadTransTime` before it ends (before the end of the closing move, when loading round by round). Players nearby hear `reloadEndSound` as that closing move starts. Read from the stock game module.
+- Not done: the overlay's own timing.
 
 ## Light machine guns
 Weapons of class `lmg` (the MG34) are set down before they can be used. Read from the stock UO game and client modules, not watched in the running game.
@@ -82,7 +85,6 @@ The BAR, FG42, MP44, PPSh and Thompson are two weapon files each, naming one ano
 - `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
 - `noPartialReload` needs room for a whole group, or an empty weapon.
 - An empty weapon reloads by itself once its fire time is over.
-- Not done: `rechamberBoltTime`.
 
 ## Melee and switching
 - `BG_MeleeStep`, from the stock `PM_Weapon`: one attack per press; the blow lands after `meleeDelay`, the weapon is busy for `meleeTime`, and it cuts a reload short. Damage is the weapon's `meleeDamage` plus 0 to 4; a weapon without it cannot melee.
@@ -167,6 +169,10 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 
 ## Picking up
 Looking at a weapon within use range shows what `+activate` would do, with the weapon's icon: "pick up" when its slot is free, "swap X for Y" when not, or its ammo when it is already carried and there is room. Stock picks this in `G_CheckForCursorHints` and carries it in the player state; iocod's server sends a `hint` command to the player when it changes, so the protocol is unchanged. Read from the game code; the icon's size and the text's place are not yet compared with stock, and stock's other hints (health, doors, ladders) and its fade are not done.
+
+Taking ammunition says "Picked up ammo for the …" ("Picked up … ammo" for grenades and other weapons that are their own ammunition), walking or by use. When none fits, only the use key is answered, with "Can't carry any more … ammo". A new weapon says nothing. The strings are the stock game's (`game.str`). Not done: the health message.
+
+Frag grenades of every side share one limit, as do smoke and flash grenades (`sharedAmmoCapName` and `sharedAmmoCap` in the weapon file). It applies to pickups, `giveWeapon`, `giveStartAmmo` and `giveMaxAmmo`; the scripts' `setWeaponSlotAmmo` and `setWeaponSlotClipAmmo` ignore it, which is how stock hands out spawn grenades. Read from the stock game module.
 
 A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
 

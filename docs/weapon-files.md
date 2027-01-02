@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 229 parsed, 221 used.
+Totals: 293 attributes, 233 parsed, 225 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -135,8 +135,8 @@ Totals: 293 attributes, 229 parsed, 221 used.
 | `clipName` | yes |  | game, client |
 | `maxAmmo` | yes | yes | game, client |
 | `clipSize` | yes | yes | game, client |
-| `sharedAmmoCapName` |  |  | game, client |
-| `sharedAmmoCap` |  |  | game, client |
+| `sharedAmmoCapName` | yes | yes | game, client |
+| `sharedAmmoCap` | yes | yes | game, client |
 | `damage` | yes | yes | shared, game, client |
 | `meleeDamage` | yes | yes | weapon state, game, client |
 | `damageInnerRadius` | yes | yes | game, client |
@@ -146,7 +146,7 @@ Totals: 293 attributes, 229 parsed, 221 used.
 | `meleeDelay` | yes | yes | weapon state, game, client |
 | `fireTime` | yes | yes | weapon state, reload, game, client |
 | `rechamberTime` | yes | yes | reload, game, client |
-| `rechamberBoltTime` |  |  | reload, game, client |
+| `rechamberBoltTime` | yes | yes | reload, game, client |
 | `holdFireTime` | yes | yes | reload, game, client |
 | `meleeTime` | yes | yes | weapon state, game, client |
 | `reloadTime` | yes | yes | reload, game, client |
@@ -239,7 +239,7 @@ Totals: 293 attributes, 229 parsed, 221 used.
 | `adsCrosshairInFrac` | yes | yes | game, client |
 | `adsCrosshairOutFrac` | yes | yes | game, client |
 | `adsSensitivity` |  |  | game, client |
-| `adsReloadTransTime` |  |  | aim, game, client |
+| `adsReloadTransTime` | yes | yes | aim, game, client |
 | `adsTransBlendTime` |  |  | client |
 | `adsGunKickPitchMin` | yes | yes | weapon state, game, client |
 | `adsGunKickPitchMax` | yes | yes | weapon state, game, client |
@@ -319,10 +319,10 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
 | `displayName`, `hudIcon`, `wideListIcon`, `killIcon`, `wideKillIcon` | Names and icons on the HUD and in obituaries; `wide*` doubles the width. |
-| `ammoName`, `clipName`, `sharedAmmoCap`, `sharedAmmoCapName` | Weapons of one name share reserve or magazine; a cap across a group (grenades: 3). |
-| `adsFire`, `adsReloadTransTime` | A Panzerfaust fired from the hip raises first; the sights come back for the last part of a reload. |
+| `ammoName`, `clipName` | Weapons of one name share reserve or magazine. |
+| `adsFire` | A Panzerfaust fired from the hip raises first. |
 | `dropAmmoMin/Max`, `doNotDrop`, `pickupModel`, `attachModel`, `radiantName` | What a dropped or placed weapon holds and looks like; the flamethrower's tank; the classname maps use. |
-| `adsViewErrorMin/Max`, `rechamberBoltTime`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; a delay within the bolt cycle; stronger sway when shell shocked. |
+| `adsViewErrorMin/Max`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; stronger sway when shell shocked. |
 | `ammoType`, `projectile{Count,Radius,Delay,SpacingMin,SpacingMax}`, `adsDeploy*`, `adsBreakdownAnim` | Tracer odds by class; the artillery binoculars. |
 
 ### Not for multiplayer infantry

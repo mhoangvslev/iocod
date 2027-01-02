@@ -626,8 +626,16 @@ static void ClicksWhenDry(void) {
 	CHECK(!BG_DryFireStep(&timer, 50, qtrue, 0, 5));
 }
 
+// the aimed clip of an action, where the file has one
+static void PicksTheAimedClip(void) {
+	CHECK(BG_PickClip(qfalse, 1, 2) == 1);
+	CHECK(BG_PickClip(qtrue, 1, 2) == 2);
+	CHECK(BG_PickClip(qtrue, 1, 0) == 1);
+}
+
 int main(void) {
 	ReadsAMapMachineGun();
+	PicksTheAimedClip();
 	ClicksWhenDry();
 	ReadsPickupSounds();
 	SoundsAMeleeSwing();

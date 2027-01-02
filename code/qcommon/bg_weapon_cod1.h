@@ -115,6 +115,7 @@ typedef struct {
 	int   semiAuto;           /* one shot for each pull of the trigger */
 	float fireTime;           /* seconds between shots */
 	float rechamberTime;
+	float rechamberBoltTime;	/* into the bolt, when the case leaves */
 	float holdFireTime;
 	int   cookOffHold;	/* the fuse runs only once cooking has started */
 	int   boltAction;
@@ -122,6 +123,7 @@ typedef struct {
 	float meleeTime;
 	float reloadTime;
 	float reloadEmptyTime;
+	float adsReloadTransTime; /* the sights come back this long before it ends */
 	float reloadAddTime;      /* time when ammo is added during reload */
 	float reloadStartTime;
 	float reloadStartAddTime;
@@ -207,6 +209,8 @@ typedef struct {
 	int   reloadAmmoAdd;      /* rounds in a group, 0: a whole magazine */
 	int   reloadStartAdd;     /* rounds that go in while getting ready */
 	int   clipOnly;           /* no spare magazines: thrown away when used up */
+	char  sharedAmmoCapName[MAX_QPATH];	/* weapons that count against one limit */
+	int   sharedAmmoCap;
 	int   noPartialReload;    /* only with room for a whole group */
 
 	/* Ammo */
@@ -289,6 +293,7 @@ int BG_WeaponAltMsec( const weaponDef_t *old, const weaponDef_t *def );
 qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int meleeTime );
 void BG_PlacedWeaponName( const char *classname, char *out, int size );
 qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int reserveAmmo );
+int BG_PickClip( qboolean aimed, int hip, int ads );
 float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );
@@ -330,6 +335,16 @@ const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act );
 float BG_WeaponAdsStep( const weaponDef_t *def, float adsFrac, int msec, qboolean raising );
 float BG_WeaponZoomFov( const weaponDef_t *def, float baseFov, float adsFrac, qboolean raising );
 int BG_WeaponFireMsec( const weaponDef_t *def );
+/* a bolt action's spent case: still in the chamber, and whether the weapon's
+ * timer is the one that works it out */
+typedef struct {
+	qboolean	unworked;
+	qboolean	working;
+} bolt_t;
+
+void BG_BoltShot( const weaponDef_t *def, bolt_t *bolt, int clipAmmo );
+// after the timer has run; true when a bolt cut short is started again
+qboolean BG_BoltStep( const weaponDef_t *def, bolt_t *bolt, int *weaponTime, qboolean ready );
 // is a bolt action being worked, with this much weapon time left?
 qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime );
 // msec from asking for another weapon until it can fire; old may be NULL

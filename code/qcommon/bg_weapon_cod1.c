@@ -315,6 +315,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "semiAuto"            ) ) WFINT( semiAuto           );
     else if ( !Q_stricmp( key, "fireTime"            ) ) WFFLT( fireTime           );
     else if ( !Q_stricmp( key, "rechamberTime"       ) ) WFFLT( rechamberTime      );
+    else if ( !Q_stricmp( key, "rechamberBoltTime"   ) ) WFFLT( rechamberBoltTime  );
     else if ( !Q_stricmp( key, "holdFireTime"        ) ) WFFLT( holdFireTime       );
     else if ( !Q_stricmp( key, "cookOffHold"         ) ) WFINT( cookOffHold        );
     else if ( !Q_stricmp( key, "boltAction"          ) ) WFINT( boltAction         );
@@ -322,6 +323,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
     else if ( !Q_stricmp( key, "reloadTime"          ) ) WFFLT( reloadTime         );
     else if ( !Q_stricmp( key, "reloadEmptyTime"     ) ) WFFLT( reloadEmptyTime    );
+    else if ( !Q_stricmp( key, "adsReloadTransTime"  ) ) WFFLT( adsReloadTransTime );
     else if ( !Q_stricmp( key, "reloadAddTime"       ) ) WFFLT( reloadAddTime      );
     else if ( !Q_stricmp( key, "reloadStartTime"     ) ) WFFLT( reloadStartTime    );
     else if ( !Q_stricmp( key, "reloadStartAddTime"  ) ) WFFLT( reloadStartAddTime );
@@ -401,6 +403,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "reloadStartAdd"      ) ) WFINT( reloadStartAdd     );
     else if ( !Q_stricmp( key, "noPartialReload"     ) ) WFINT( noPartialReload    );
     else if ( !Q_stricmp( key, "clipOnly"            ) ) WFINT( clipOnly           );
+    else if ( !Q_stricmp( key, "sharedAmmoCapName"   ) ) WFSTR( sharedAmmoCapName  );
+    else if ( !Q_stricmp( key, "sharedAmmoCap"       ) ) WFINT( sharedAmmoCap      );
 
     /* Ammo */
     else if ( !Q_stricmp( key, "maxAmmo"             ) ) WFINT( maxAmmo            );
@@ -530,6 +534,40 @@ int BG_WeaponBoltDelayMsec( const weaponDef_t *def ) {
 	return def->boltAction && def->rechamberSound[0] ? BG_Msec( def->fireTime ) : -1;
 }
 
+void BG_BoltShot( const weaponDef_t *def, bolt_t *bolt, int clipAmmo ) {
+	bolt->working = def->boltAction && def->rechamberTime > 0;
+	bolt->unworked = bolt->working && clipAmmo > 0;
+}
+
+/*
+ * As stock United Offensive: the case leaves rechamberBoltTime into the bolt.
+ * A switch before that leaves it in, and the whole bolt is worked again once
+ * the weapon is back up.
+ */
+qboolean BG_BoltStep( const weaponDef_t *def, bolt_t *bolt, int *weaponTime, qboolean ready ) {
+	int whole = BG_Msec( def->rechamberTime );
+	int out = BG_Msec( def->rechamberBoltTime );
+
+	if ( !def->boltAction || !whole ) {
+		bolt->unworked = bolt->working = qfalse;
+		return qfalse;
+	}
+	if ( bolt->working ) {
+		if ( *weaponTime <= ( out > 0 && out < whole ? whole - out : whole ) ) {
+			bolt->unworked = qfalse;
+		}
+		bolt->working = *weaponTime > 0;
+		return qfalse;
+	}
+	// 1 is a held semi-automatic trigger, waiting to be let go
+	if ( !bolt->unworked || *weaponTime > 1 || !ready ) {
+		return qfalse;
+	}
+	bolt->working = qtrue;
+	*weaponTime = whole;
+	return qtrue;
+}
+
 qboolean BG_WeaponRechambering( const weaponDef_t *def, int weaponTime ) {
 	return def->boltAction && weaponTime > 0 && weaponTime <= BG_Msec( def->rechamberTime );
 }
@@ -579,6 +617,11 @@ qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int 
 	}
 	*timer = 500;
 	return qtrue;
+}
+
+// an animation handle: the sights' one when aiming and there is one
+int BG_PickClip( qboolean aimed, int hip, int ads ) {
+	return aimed && ads ? ads : hip;
 }
 
 int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {

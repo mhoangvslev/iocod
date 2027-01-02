@@ -64,6 +64,29 @@ pickupHint_t G_PickupHint( const char *const *held, int numSlots, int current, i
 	return drop ? HINT_SWAP : HINT_TAKE;
 }
 
+int G_CappedAmmo( int have, int now, int others, int cap ) {
+	if ( cap <= 0 || now + others <= cap ) {
+		return now;
+	}
+	return cap - others > have ? cap - others : have;
+}
+
+// the stock game's words for it; walking over what fits no more says nothing
+void G_PickupMessage( char *out, int size, qboolean added, qboolean used,
+	qboolean clipOnly, const char *name ) {
+	const char	*key = NULL;
+
+	out[0] = '\0';
+	if ( added ) {
+		key = clipOnly ? "GAME_PICKUP_CLIPONLY_AMMO" : "GAME_PICKUP_AMMO";
+	} else if ( used ) {
+		key = "GAME_PICKUP_CANTCARRYMOREAMMO";
+	}
+	if ( key ) {
+		Com_sprintf( out, size, "%s\x15%s", key, name );
+	}
+}
+
 // the localized-string message of a hint; current is what a swap gives up
 void G_HintMessage( char *out, int size, pickupHint_t hint, const char *name,
 	const char *current ) {
@@ -100,6 +123,12 @@ int G_NextWeaponSlot( const char *const *held, const int *ammo, int numSlots ) {
 		}
 	}
 	return any;
+}
+
+int G_DrySwitchSlot( const char *const *held, const int *ammo, int numSlots ) {
+	int i = G_NextWeaponSlot( held, ammo, numSlots );
+
+	return i >= 0 && ammo[i] > 0 ? i : -1;
 }
 
 // a maximum of 0 is no maximum

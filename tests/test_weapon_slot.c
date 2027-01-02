@@ -85,8 +85,50 @@ static void HintMessages( void ) {
 	CHECK( !strcmp( out, "Press USE [{+activate}] to pickup the &&1 ammo\x15WEAPON_MP40" ) );
 }
 
+// what picking up ammunition says, as the stock game does
+static void PickupMessages( void ) {
+	char	out[128];
+
+	G_PickupMessage( out, sizeof( out ), qtrue, qfalse, qfalse, "WEAPON_MP40" );
+	CHECK( !strcmp( out, "GAME_PICKUP_AMMO\x15WEAPON_MP40" ) );
+	// grenades and other weapons that are their own ammunition
+	G_PickupMessage( out, sizeof( out ), qtrue, qtrue, qtrue, "WEAPON_M2FRAGGRENADE" );
+	CHECK( !strcmp( out, "GAME_PICKUP_CLIPONLY_AMMO\x15WEAPON_M2FRAGGRENADE" ) );
+	// full: only the use key is answered
+	G_PickupMessage( out, sizeof( out ), qfalse, qtrue, qfalse, "WEAPON_MP40" );
+	CHECK( !strcmp( out, "GAME_PICKUP_CANTCARRYMOREAMMO\x15WEAPON_MP40" ) );
+	G_PickupMessage( out, sizeof( out ), qfalse, qfalse, qfalse, "WEAPON_MP40" );
+	CHECK( !out[0] );
+}
+
+// grenades of every side count against one limit, as the stock game does
+static void SharedCap( void ) {
+	// one German and now two American frags would be 4 of at most 3
+	CHECK( G_CappedAmmo( 1, 3, 1, 3 ) == 2 );
+	CHECK( G_CappedAmmo( 0, 3, 0, 3 ) == 3 );
+	// others already fill it: nothing is added, and nothing taken away
+	CHECK( G_CappedAmmo( 0, 2, 3, 3 ) == 0 );
+	CHECK( G_CappedAmmo( 2, 3, 2, 3 ) == 2 );
+	// no shared limit
+	CHECK( G_CappedAmmo( 0, 8, 5, 0 ) == 8 );
+}
+
+// pulling a dry trigger brings up the next weapon that can fire, as stock does
+static void DrySwitch( void ) {
+	const char	*held[] = { "bar_mp", "", "colt_mp", "frag_mp", "", "", "" };
+	int			ammo[] = { 0, 0, 8, 2, 0, 0, 0 };
+	int			none[] = { 0, 0, 0, 0, 0, 0, 0 };
+
+	CHECK( G_DrySwitchSlot( held, ammo, 7 ) == 2 );
+	// nothing to shoot with: it stays in the hands
+	CHECK( G_DrySwitchSlot( held, none, 7 ) == -1 );
+}
+
 int main( void ) {
+	DrySwitch();
+	SharedCap();
 	HintMessages();
+	PickupMessages();
 	Hints();
 	PicksTheNextWeapon();
 	PicksUp();

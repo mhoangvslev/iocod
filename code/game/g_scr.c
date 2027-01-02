@@ -2206,6 +2206,14 @@ static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *w
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
     ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
     ent->client->weaponSlots[slotIdx].reserveAmmo = BG_WeaponReserve( wd, wd->startAmmo );
+    ent->client->weaponSlots[slotIdx].clipAmmo    =
+        G_SharedCapAmmo( ent->client, slotIdx, wd, 0, wd->clipSize );
+    /* a grenade there is no room for is not given at all */
+    if ( wd->clipOnly && wd->clipSize > 0 && !ent->client->weaponSlots[slotIdx].clipAmmo ) {
+        ent->client->weaponSlots[slotIdx].name[0] = '\0';
+        return -1;
+    }
+    memset( &ent->client->weaponSlots[slotIdx].bolt, 0, sizeof( bolt_t ) );
 
     return slotIdx;
 }
@@ -2303,14 +2311,13 @@ static int GScr_Meth_GiveMaxAmmo( gsc_Context *ctx )
     weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
-        ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
+        ent->client->weaponSlots[slot].clipAmmo    = G_SharedCapAmmo( ent->client,
+            slot, &wd, ent->client->weaponSlots[slot].clipAmmo, wd.clipSize );
         ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.maxAmmo );
-        if ( wd.clipOnly )
-            ent->client->weaponSlots[slot].clipAmmo = wd.clipSize;
         /* resend to client if this is the current weapon */
         if ( slot == ent->client->currentWeaponSlot ) {
             G_SendWeaponToClient( ent->s.number, weapName,
-                wd.clipSize, wd.maxAmmo );
+                ent->client->weaponSlots[slot].clipAmmo, wd.maxAmmo );
         }
     }
     return 0;
@@ -2328,7 +2335,8 @@ static int GScr_Meth_GiveStartAmmo( gsc_Context *ctx )
     weapName = G_Scr_GetOptionalStringArg( ctx, 0, "" );
     slot = G_FindWeaponSlot( ent->client, weapName );
     if ( slot >= 0 && BG_ParseWeaponDef( weapName, &wd ) ) {
-        ent->client->weaponSlots[slot].clipAmmo    = wd.clipSize;
+        ent->client->weaponSlots[slot].clipAmmo    = G_SharedCapAmmo( ent->client,
+            slot, &wd, ent->client->weaponSlots[slot].clipAmmo, wd.clipSize );
         ent->client->weaponSlots[slot].reserveAmmo = BG_WeaponReserve( &wd, wd.startAmmo );
     }
     return 0;
@@ -2507,6 +2515,7 @@ static int GScr_Meth_SetWeaponSlotWeapon( gsc_Context *ctx )
         ent->client->weaponSlots[slot].name[0] = '\0';
         return 0;
     }
+    memset( &ent->client->weaponSlots[slot].bolt, 0, sizeof( bolt_t ) );
     Q_strncpyz( ent->client->weaponSlots[slot].name, weapName,
                 sizeof( ent->client->weaponSlots[slot].name ) );
     if ( BG_ParseWeaponDef( weapName, &wd ) ) {

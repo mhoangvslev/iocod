@@ -90,6 +90,8 @@ typedef struct {
     qhandle_t   worldModel;
 
     qhandle_t   anims[WA_COUNT];
+    /* the last shot and the bolt have a clip from the hip and one on the sights */
+    qhandle_t   lastShot, adsLastShot, rechamber, adsRechamber;
     qboolean    loopFiring;     /* loopFireSound is playing */
     qboolean    deployed;       /* a machine gun is set down */
     int         currentAnim;
@@ -107,6 +109,7 @@ typedef struct {
 
     /* Fire timing */
     int         weaponTime;     /* msec until the weapon can fire again  */
+    bolt_t      bolt;           /* a bolt action's case still in         */
     melee_t     melee;
     int         dryFireTime;    /* until the next click of an empty weapon */
     grenade_t   grenade;
@@ -129,11 +132,39 @@ static gunPose_t    s_pose;
  * Empty: the weapon file's handModel, which has bare arms. */
 static char s_scriptHands[MAX_QPATH];
 
+#define COD1_UNWORKED_NUM 8
+
 /* Pending weapon switch: stores next weapon while drop anim plays */
 static char  s_pendingWeapon[64];
 static qboolean s_altSwitch;    /* it is only the other fire mode coming up */
 static int   s_pendingClipAmmo   = -1;
 static int   s_pendingReserveAmmo = -1;
+
+/* Weapons put away with their bolt still to work */
+static char s_unworked[COD1_UNWORKED_NUM][64];
+
+static int UnworkedSlot( const char *name )
+{
+    int i;
+
+    for ( i = 0; i < COD1_UNWORKED_NUM; i++ ) {
+        if ( !Q_stricmp( s_unworked[i], name ) ) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void RememberBolt( const char *name, qboolean unworked )
+{
+    int i = name[0] ? UnworkedSlot( name ) : -1;
+
+    if ( !unworked && i >= 0 ) {
+        s_unworked[i][0] = '\0';
+    } else if ( unworked && i < 0 && ( i = UnworkedSlot( "" ) ) >= 0 ) {
+        Q_strncpyz( s_unworked[i], name, sizeof( s_unworked[i] ) );
+    }
+}
 
 /* Track player state to detect spawns */
 static int  s_prevPmType  = -1;
@@ -223,6 +254,7 @@ void CL_GiveWeapon( const char *name )
         return;
     }
 
+    RememberBolt( cl_weapon.name, cl_weapon.bolt.unworked );
     Com_Memset( &cl_weapon, 0, sizeof(cl_weapon) );
     Q_strncpyz( cl_weapon.name, name, sizeof(cl_weapon.name) );
 
@@ -241,6 +273,7 @@ void CL_GiveWeapon( const char *name )
         }
     }
     d = &cl_weapon.def;
+    cl_weapon.bolt.unworked = UnworkedSlot( cl_weapon.name ) >= 0;
 
     /* Models */
     cl_weapon.gunModel   = LoadXModel( d->gunModel  );
@@ -264,6 +297,10 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_LAST_SHOT]    = LoadAnim( d->anims.lastShotAnim    );
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
     cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
+    cl_weapon.lastShot               = cl_weapon.anims[WA_LAST_SHOT];
+    cl_weapon.adsLastShot            = LoadAnim( d->anims.adsLastShotAnim );
+    cl_weapon.rechamber              = cl_weapon.anims[WA_RECHAMBER];
+    cl_weapon.adsRechamber           = LoadAnim( d->anims.adsRechamberAnim );
     cl_weapon.anims[WA_HOLDFIRE]     = LoadAnim( d->anims.holdFireAnim    );
     cl_weapon.anims[WA_ALT_DROP]     = LoadAnim( d->anims.altDropAnim      );
     cl_weapon.anims[WA_ALT_RAISE]    = LoadAnim( d->anims.altRaiseAnim     );
@@ -329,6 +366,7 @@ void CL_WeaponPickup( const char *name, int clipAmmo, int reserveAmmo )
     if ( cl_weapon.active && Q_stricmp( cl_weapon.name, name ) != 0 ) {
         /* Different weapon — queue the switch */
         if ( cl_weapon.anims[WA_DROP] ) {
+            cl_weapon.bolt.working = qfalse;
             Q_strncpyz( s_pendingWeapon, name, sizeof(s_pendingWeapon) );
             s_pendingClipAmmo    = clipAmmo;
             s_pendingReserveAmmo = reserveAmmo;
@@ -444,7 +482,9 @@ static void FireRound( qboolean inAds )
 
     if ( cl_weapon.clipAmmo == 0 ) {
         /* Last shot in the clip */
-        fireAnim = ( inAds && cl_weapon.anims[WA_ADS_FIRE] )
+        cl_weapon.anims[WA_LAST_SHOT] = BG_PickClip( inAds, cl_weapon.lastShot,
+                                                     cl_weapon.adsLastShot );
+        fireAnim = ( inAds && !cl_weapon.adsLastShot && cl_weapon.anims[WA_ADS_FIRE] )
                    ? WA_ADS_FIRE : WA_LAST_SHOT;
         if ( !cl_weapon.anims[fireAnim] )
             fireAnim = WA_FIRE;
@@ -531,6 +571,9 @@ static void CL_WeaponThink( void )
     curPmType = cl.snap.ps.pm_type;
     if ( curPmType == 0 && s_prevPmType != 0 ) {
         s_spawnSerial++;
+        Com_Memset( s_unworked, 0, sizeof( s_unworked ) );
+        cl_weapon.bolt.unworked = qfalse;
+        cl_weapon.name[0] = '\0';
         startWeap = ( cl_startWeapon && cl_startWeapon->string[0] )
                     ? cl_startWeapon->string : "";
         if ( startWeap[0] ) {
@@ -565,9 +608,11 @@ static void CL_WeaponThink( void )
     /* ---- Sights: reloading and meleeing lower them ---- */
     /* a machine gun's sights are up exactly while it is set down */
     cl_weapon.adsRaising = BG_WeaponDeploys( &cl_weapon.def ) ? cl_weapon.deployed :
-        wantAds && cl_weapon.reload.state == RELOAD_NONE && !cl_weapon.melee.time &&
+        wantAds && BG_ReloadSightsUp( &cl_weapon.def, &cl_weapon.reload ) &&
+        !cl_weapon.melee.time &&
         ( cl_weapon.def.rechamberWhileAds ||
-          !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) );
+          !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) ||
+          !cl_weapon.bolt.working );
     cl_weapon.adsFrac = BG_WeaponAdsStep( &cl_weapon.def, cl_weapon.adsFrac,
                                           cls.realFrametime, cl_weapon.adsRaising );
 
@@ -581,8 +626,8 @@ static void CL_WeaponThink( void )
     /* ---- Melee, timed as on the server; it cuts a reload short ---- */
     if ( cl_weapon.currentAnim != WA_RAISE && cl_weapon.currentAnim != WA_DROP &&
          cl_weapon.currentAnim != WA_ALT_DROP && cl_weapon.currentAnim != WA_ALT_RAISE ) {
-        if ( BG_MeleeStep( &cl_weapon.def, &cl_weapon.melee, cls.realFrametime, wantMelee )
-             & MELEE_EV_START ) {
+        if ( BG_MeleeStep( &cl_weapon.def, &cl_weapon.melee, cls.realFrametime, wantMelee &&
+                 !( cl_weapon.bolt.working && cl_weapon.bolt.unworked ) ) & MELEE_EV_START ) {
             Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
             if ( cl_weapon.anims[WA_MELEE] )
                 SetAnim( WA_MELEE );
@@ -593,6 +638,7 @@ static void CL_WeaponThink( void )
     /* ---- The trigger, timed as on the server ---- */
     canFire = cl_weapon.clipAmmo > 0 && cl_weapon.reload.state == RELOAD_NONE &&
         !cl_weapon.melee.time &&
+        ( cl_weapon.bolt.working || !cl_weapon.bolt.unworked ) &&
         BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) &&
         ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
           cl_weapon.currentAnim == WA_ADS_FIRE || cl_weapon.currentAnim == WA_RECHAMBER );
@@ -604,8 +650,17 @@ static void CL_WeaponThink( void )
                               wantFire, canFire );
     }
 
+    if ( shot ) {
+        BG_BoltShot( &cl_weapon.def, &cl_weapon.bolt, cl_weapon.clipAmmo - 1 );
+    } else if ( BG_BoltStep( &cl_weapon.def, &cl_weapon.bolt, &cl_weapon.weaponTime,
+            IsIdleAnim( cl_weapon.currentAnim ) && !cl_weapon.melee.time &&
+            cl_weapon.reload.state == RELOAD_NONE ) ) {
+        CL_BoltSoundQueue( cl.snap.ps.clientNum, cl_weapon.def.rechamberSound, NULL,
+            cls.realtime );
+    }
+
     if ( BG_DryFireStep( &cl_weapon.dryFireTime, cls.realFrametime,
-            wantFire && cl_weapon.currentAnim != WA_RAISE,
+            wantFire && cl_weapon.currentAnim != WA_RAISE && cl_weapon.weaponTime <= 1,
             cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) {
         CL_PlaySoundAlias( "player_out_of_ammo", NULL, 0 );
     }
@@ -641,8 +696,11 @@ static void CL_WeaponThink( void )
     /* a bolt action is worked once its fire time is over */
     if ( !shot && cl_weapon.anims[WA_RECHAMBER] &&
          BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) &&
+         cl_weapon.bolt.working &&
          ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
            cl_weapon.currentAnim == WA_ADS_FIRE ) ) {
+        cl_weapon.anims[WA_RECHAMBER] = BG_PickClip( cl_weapon.adsFrac > ADS_FIRE_FRAC,
+            cl_weapon.rechamber, cl_weapon.adsRechamber );
         SetAnim( WA_RECHAMBER );
     }
 
