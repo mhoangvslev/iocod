@@ -11,7 +11,7 @@
   - Not done: the stock game also scales the movement offsets out by twice the aim fraction, and adds its own bob and kick values on the sights. Sway is in `docs/weapons-and-damage.md`.
   - The view model has its own near plane, `r_znear_depthhack` 0.1 as in the stock game (the world keeps `r_znear` 4). With the world's, recoil on the sights brought the back of a gun past it and cut it open.
   - World and weapon are drawn at `cg_fov` (80, as in Call of Duty), zooming to the weapon's `adsZoomFov` on the sights. `cl_viewmodelFov` overrides the weapon's.
-- **Third-person character** (`cl_character_cod1.c`): a local test path for your own body, drawn only with `cg_thirdPerson`. Other players are drawn by cgame, below.
+- **Third-person character**: your own body, seen with `cg_thirdPerson` or once dead, is drawn by cgame as other players are, below, with the models the server's scripts gave you. Its weapon actions (fire, reload, melee, switch) are not animated.
 - Reload, melee, sights, lean and stance commands; CoD console font.
 - The compass turns with the map's `northyaw` key (server info `g_northYaw`). The dial is a damped spring as in the stock game (`cg_compass.c`, checked against United Offensive's cgame in `tests/test_compass.c`): it lags a turn, swings past and settles. It is rotated before it is stretched to the screen, so it keeps its shape on a wide screen; stock rotates screen pixels, which is the same at 4:3.
 
@@ -26,7 +26,7 @@ cgame (`cg_character.c`) poses the body with stock animations and skins every ot
 - **Empty tag** (heads, gear): each bone takes the pose of the body bone with the same name, and other bones follow their parent.
 - **Named tag** (the weapon, `tag_weapon_right`): the root bone goes to that bone of the body.
 
-The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`). The local third-person path still takes them as positions.
+The translations in a player animation are offsets from the model's bind pose, not positions: `pb_stand_alert` moves `bip01 pelvis` by about -2 in height from a bind height of 37, `pb_crouch_alert` by -22 and a prone one by -30. Taken as positions they sink the body to the waist (`XModel_OffsetPose`).
 
 A model's pose is held in the model, so each client registers its own copy (`xmodel/name?<client>`), and each dead body another (`?<64 + entity number>`).
 

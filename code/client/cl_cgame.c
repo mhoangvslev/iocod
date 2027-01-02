@@ -617,9 +617,6 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_RENDERSCENE:
 	{
 		refdef_t *refdef = VMA(1);
-#ifdef STANDALONE
-		CL_AddCharacterCod1Entities( refdef );
-#endif
 		re.RenderScene( refdef );
 		return 0;
 	}
