@@ -53,6 +53,12 @@ if [ "$mode" = retail ]; then
         dir=$(find "$game" -maxdepth 1 -iname "$SANDBOX_STILL" | head -n1)
         python3 -B /usr/local/bin/still.py /data "$SANDBOX_STILL" "$dir/zz_parity_still.pk3"
     fi
+    # --trace: apitrace's DLL next to the game records every drawing call
+    rm -f "$game/opengl32.dll" /session/game.trace
+    if [ -n "$SANDBOX_TRACE" ]; then
+        cp /opt/apitrace/win32/lib/wrappers/opengl32.dll "$game/"
+        export WINEDLLOVERRIDES="opengl32=n,b" TRACE_FILE='Z:\session\game.trace'
+    fi
     cd "$game"
     exec wine "${SANDBOX_EXE:-CoDUOMP.exe}" "$@"
 fi
@@ -71,4 +77,7 @@ fi
 exe=iocod
 [ "$mode" = server ] && exe=iocod-ded
 cd /build/Release
-exec "./$exe" +set fs_basepath /data +set fs_homepath /session/home "$@"
+trace=()
+rm -f /session/game.trace
+[ -z "$SANDBOX_TRACE" ] || trace=(/opt/apitrace/linux/bin/apitrace trace -o /session/game.trace)
+exec "${trace[@]}" "./$exe" +set fs_basepath /data +set fs_homepath /session/home "$@"
