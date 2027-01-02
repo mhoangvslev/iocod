@@ -12,6 +12,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_compass.c
     ${SOURCE_DIR}/cgame/cg_sprint.c
     ${SOURCE_DIR}/cgame/cg_stepsound.c
+    ${SOURCE_DIR}/cgame/cg_thirdperson.c
     ${SOURCE_DIR}/ui/ui_shared.c
     ${SOURCE_DIR}/game/bg_misc.c
     ${SOURCE_DIR}/game/bg_pmove.c
