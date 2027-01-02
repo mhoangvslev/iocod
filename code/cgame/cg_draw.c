@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "cg_local.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
+#include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #endif
 
@@ -2746,6 +2747,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 #endif      
 #ifdef STANDALONE
 			CG_DrawTurretHud();
+			CG_DrawVehicleGunHud();
 			if(stereoFrame == STEREO_CENTER && !BG_TurretEntity( &cg.predictedPlayerState ))
 #else
 			if(stereoFrame == STEREO_CENTER)

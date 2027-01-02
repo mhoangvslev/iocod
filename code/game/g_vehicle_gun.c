@@ -186,6 +186,12 @@ static void GunnerPlace( gentity_t *ent, vec3_t out ) {
 	FromGun( ent, tag[0], tag[1] - 24, tag[2], out );
 }
 
+void G_VehicleGunHint( gentity_t *player ) {
+	gentity_t	*gun = G_VehicleGunAimedAt( player );
+
+	BG_TurretHint( &player->client->ps, gun ? gun->s.number : 0 );
+}
+
 void G_VehicleGunMount( gentity_t *vehicle, gentity_t *player ) {
 	vehicleGun_t	*gun = GunOf( vehicle );
 	gclient_t		*client = player->client;

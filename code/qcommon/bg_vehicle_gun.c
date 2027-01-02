@@ -11,3 +11,9 @@ void BG_VehicleGunEye( const vec3_t gun, float yaw, vec3_t eye ) {
 	VectorMA( eye, -33, right, eye );
 	eye[2] += 69;
 }
+
+void BG_VehicleGunMark( float rects[2][4] ) {
+	static const float	stock[2][4] = { { 300, 240, 40, 2 }, { 319, 242, 2, 16 } };
+
+	memcpy( rects, stock, sizeof( stock ) );
+}

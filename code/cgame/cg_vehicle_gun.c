@@ -2,6 +2,7 @@
 
 #include "cg_local.h"
 #include "cg_vehicle_gun.h"
+#include "cg_scrmsg.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_vehicle_gun.h"
 
@@ -68,6 +69,34 @@ qboolean CG_VehicleGunView( void ) {
 	BG_VehicleGunEye( cent->lerpOrigin, cent->currentState.angles[YAW] + aim[YAW],
 		cg.refdef.vieworg );
 	return qtrue;
+}
+
+// the only such gun in the game
+#define HINT_STRING		"GMI_VEHICLE_FLAK88_HINT"
+
+void CG_DrawVehicleGunHud( void ) {
+	char	text[MAX_STRING_CHARS];
+	vec4_t	dark = { 0, 0, 0, 0.6f };
+	float	mark[2][4];
+	int		i, key;
+
+	if ( CG_OnVehicleGun() ) {
+		BG_VehicleGunMark( mark );
+		for ( i = 0; i < 2; i++ ) {
+			CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
+		}
+		return;
+	}
+	if ( !BG_TurretHinted( &cg.predictedPlayerState ) ) {
+		return;
+	}
+	key = trap_Key_GetKey( "+activate" );
+	// the string names the key with "%s"
+	CG_FormatScriptMessage( va( "%s\x15%s", HINT_STRING,
+		key > ' ' && key < 127 ? va( "%c", toupper( key ) ) : "+activate" ),
+		text, sizeof( text ) );
+	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
+		colorWhite );
 }
 
 #endif

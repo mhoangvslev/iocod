@@ -7,8 +7,14 @@
 
 int main( void ) {
 	vec3_t	gun = { -171, 5915, -7 }, eye;
+	float	mark[2][4];
 
 	BG_VehicleGunEye( gun, 281, eye );
 	CHECK( fabs( eye[0] + 146 ) < 1 && fabs( eye[1] - 5957 ) < 1 && fabs( eye[2] - 62 ) < 0.1f );
+
+	// the dark T at the middle of the screen, as stock draws it in 640x480
+	BG_VehicleGunMark( mark );
+	CHECK( mark[0][0] == 300 && mark[0][1] == 240 && mark[0][2] == 40 && mark[0][3] == 2 );
+	CHECK( mark[1][0] == 319 && mark[1][1] == 242 && mark[1][2] == 2 && mark[1][3] == 16 );
 	return TEST_RESULT();
 }

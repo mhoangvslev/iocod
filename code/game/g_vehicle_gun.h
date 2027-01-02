@@ -13,6 +13,8 @@ void	G_InitVehicleGun( struct gentity_s *vehicle, const char *vehicleType, float
 // the free gun this player is looking at and could get on, NULL for none
 struct gentity_s	*G_VehicleGunAimedAt( struct gentity_s *player );
 void	G_VehicleGunMount( struct gentity_s *vehicle, struct gentity_s *player );
+// tells the player's client which gun that is, for the hint
+void	G_VehicleGunHint( struct gentity_s *player );
 // off the gun if on one of these, and then returns qtrue
 int		G_VehicleGunDismount( struct gentity_s *player );
 
