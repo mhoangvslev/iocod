@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "bg_public.h"
 #include "bg_local.h"
 #include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_vehicle_seat.h"
 
 pmove_t		*pm;
 pml_t		pml;
@@ -2811,6 +2812,10 @@ static void PM_Turret( void ) {
 	pm->ps->stats[STAT_DEPLOY] = 0;
 	VectorClear( pm->ps->velocity );
 	PM_CheckDuck();
+	if ( BG_TurretSeat( pm->ps ) == SEAT_PASSENGER ) {
+		// sitting: shots and grenades leave from where the camera is
+		pm->ps->viewheight = PASSENGER_VIEWHEIGHT;
+	}
 	PM_DropTimers();
 }
 

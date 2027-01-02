@@ -1099,7 +1099,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
     int          events, melee, oldReload, *clip, *reserve;
 
     /* on a map's machine gun the weapon in hand waits, as it is */
-    if ( BG_TurretEntity( &client->ps ) ) {
+    if ( !BG_TurretHandsFree( &client->ps ) ) {
         client->ps.stats[STAT_DEPLOY] &= ~DEPLOY_LMG;
         return;
     }

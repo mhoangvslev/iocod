@@ -3,6 +3,7 @@
 #include "q_shared.h"
 #include "bg_public.h"
 #include "bg_turret.h"
+#include "bg_vehicle_seat.h"
 #include "test.h"
 
 static void Trace(trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs,
@@ -106,10 +107,23 @@ int main(void) {
 	Hold(500, 0, 127, BUTTON_STAND);
 	CHECK(ps.pm_flags & PMF_PRONE);
 
+	// a jeep's passenger keeps their weapon, and sees and shoots from sitting
+	Spawn(TURRET_STAND);
+	BG_TurretSetSeat(&ps, SEAT_PASSENGER);
+	CHECK(BG_TurretHandsFree(&ps));
+	Hold(500, 127, 127, 0);
+	CHECK(ps.origin[0] == 100 && ps.origin[2] == 30);
+	CHECK(ps.viewheight == 32);
+	BG_TurretSetSeat(&ps, SEAT_GUNNER);
+	CHECK(!BG_TurretHandsFree(&ps));
+	Spawn(TURRET_STAND);
+	CHECK(!BG_TurretHandsFree(&ps));	// a map's gun takes both hands
+
 	// off it, the player moves again
 	Spawn(TURRET_STAND);
 	BG_TurretDismount(&ps);
 	CHECK(!BG_TurretEntity(&ps));
+	CHECK(BG_TurretHandsFree(&ps));
 	Hold(200, 127, 0, 0);
 	CHECK(ps.origin[0] != 100 || ps.origin[1] != 0);
 

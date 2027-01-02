@@ -128,3 +128,5 @@ Each starts with a failing test.
 
 ## Open questions
 Client use of texture scroll; `quadBarrel`; how the damage switches and scales combine; the unit of `collisionDamage`; body lean limits; the engine sound curve.
+
+A jeep's passenger keeps their own weapon: fire, reload, aiming, grenades and melee, from an eye 32 above the seat (`BG_TurretHandsFree`). Others still see them holding it still.
