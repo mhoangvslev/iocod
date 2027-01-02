@@ -111,6 +111,8 @@ iocod_test(score_deaths ${SOURCE_DIR}/cgame/cg_scoredeaths.c)
 
 iocod_test(scr_message ${SOURCE_DIR}/cgame/cg_scrmsg.c)
 
+iocod_test(cg_hint ${SOURCE_DIR}/cgame/cg_hint.c)
+
 iocod_test(compass ${SOURCE_DIR}/cgame/cg_compass.c)
 
 iocod_test(nextbundle ${SOURCE_DIR}/renderercommon/tr_nextbundle.c)

@@ -7,7 +7,5 @@
 void	BG_VehicleGunEye( const vec3_t gun, float yaw, vec3_t eye );
 // the gunner's mark: two bars as x, y, width, height on a 640x480 screen
 void	BG_VehicleGunMark( float rects[2][4] );
-// the icon under the use hint, the same way
-void	BG_VehicleGunHintIcon( float rect[4] );
 
 #endif
