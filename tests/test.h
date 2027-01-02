@@ -18,3 +18,5 @@ void Stub_SetFile(const char *path, const char *contents);
 
 // further files, binary ones too; data must outlive the test
 void Stub_AddData(const char *path, const void *data, int len);
+
+void Stub_SetOtherFile(const char *path, const char *contents);
