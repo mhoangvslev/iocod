@@ -28,6 +28,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #endif
 #ifdef STANDALONE
 #include "cg_turret.h"
+#include "cg_guncamera.h"
 #include "cg_thirdperson.h"
 #include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
@@ -323,7 +324,8 @@ CG_OffsetThirdPersonView
 ===============
 */
 #define	FOCUS_DISTANCE	512
-static void CG_OffsetThirdPersonView( void ) {
+// lift: from cg.refdef.vieworg up to where the camera looks from
+static void CG_OffsetThirdPersonView( float lift ) {
 	vec3_t		view;
 	trace_t		trace;
 	static vec3_t	mins = { -4, -4, -4 };
@@ -337,7 +339,7 @@ static void CG_OffsetThirdPersonView( void ) {
 	float		forwardScale, sideScale;
 #endif
 
-	cg.refdef.vieworg[2] += cg.predictedPlayerState.viewheight;
+	cg.refdef.vieworg[2] += lift;
 
 #ifdef STANDALONE
 	// if dead, look at killer
@@ -805,6 +807,9 @@ Sets cg.refdef view values
 ===============
 */
 static int CG_CalcViewValues( void ) {
+#ifdef STANDALONE
+	gunCamera_t	camera;
+#endif
 	playerState_t	*ps;
 
 	memset( &cg.refdef, 0, sizeof( cg.refdef ) );
@@ -869,15 +874,20 @@ static int CG_CalcViewValues( void ) {
 	}
 
 #ifdef STANDALONE
-	// behind a map's machine gun the camera is the gun's
-	if ( CG_TurretView() || CG_VehicleGunView() || CG_VehicleSeatView() ) {
+	// behind a map's machine gun the camera is the gun's, unless seen from outside
+	CG_GunCamera( CG_TurretView(), cg.renderingThirdPerson, cg.predictedPlayerState.viewheight, &camera );
+	if ( camera.gunView || CG_VehicleGunView() || CG_VehicleSeatView() ) {
 		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
 		return CG_CalcFov();
 	}
 #endif
 	if ( cg.renderingThirdPerson ) {
 		// back away from character
-		CG_OffsetThirdPersonView();
+#ifdef STANDALONE
+		CG_OffsetThirdPersonView( camera.lift );
+#else
+		CG_OffsetThirdPersonView( cg.predictedPlayerState.viewheight );
+#endif
 	} else {
 		// offset for local bobbing and kicks
 		CG_OffsetFirstPersonView();
