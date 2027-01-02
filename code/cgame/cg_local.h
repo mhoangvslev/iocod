@@ -1095,6 +1095,10 @@ typedef struct {
 	/* CoD1 iprintln message queue */
 	char			iprintlnMsgs[IPRINTLN_HEIGHT][IPRINTLN_WIDTH+1];
 	int				iprintlnMsgTimes[IPRINTLN_HEIGHT];
+	// a kill message: the killer in iprintlnMsgs, then this icon and the dead
+	qhandle_t		iprintlnIcons[IPRINTLN_HEIGHT];
+	qboolean		iprintlnIconWide[IPRINTLN_HEIGHT];
+	char			iprintlnVictims[IPRINTLN_HEIGHT][MAX_QPATH];
 	int				iprintlnPos;
 	int				iprintlnLastPos;
 
@@ -1410,6 +1414,7 @@ void CG_PainEvent( centity_t *cent, int health );
 // cg_ents.c
 //
 void CG_SetEntitySoundPosition( centity_t *cent );
+void CG_SetFrameInterpolation( void );
 void CG_AddPacketEntities( void );
 void CG_Beam( centity_t *cent );
 void CG_AdjustPositionForMover(const vec3_t in, int moverNum, int fromTime, int toTime, vec3_t out, vec3_t angles_in, vec3_t angles_out);
@@ -1527,6 +1532,7 @@ qboolean CG_DrawOldScoreboard( void );
 
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
+qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw );
 void CG_PlayerWeaponEvent( const centity_t *cent, int event );
 qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
@@ -1667,6 +1673,7 @@ void		trap_S_StopLoopingSound(int entnum);
 void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
 void		trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum );
 void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
+void		trap_S_SetAliasVolumes( const float *volume );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );
@@ -1707,6 +1714,11 @@ void		trap_R_AddAdditiveLightToScene( const vec3_t org, float intensity, float r
 int			trap_R_LightForPoint( vec3_t point, vec3_t ambientLight, vec3_t directedLight, vec3_t lightDir );
 void		trap_R_RenderScene( const refdef_t *fd );
 void		trap_R_SetColor( const float *rgba );	// NULL = 1,1,1,1
+#ifdef STANDALONE
+void		trap_R_BlendSavedScreen( float alpha );
+void		CG_ShockScreen( void );
+void		CG_LoadShock( const char *name );
+#endif
 void		trap_R_DrawStretchPic( float x, float y, float w, float h,
 			float s1, float t1, float s2, float t2, qhandle_t hShader );
 void		trap_R_DrawRotatePic2( float x, float y, float w, float h,

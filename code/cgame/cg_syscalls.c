@@ -227,6 +227,10 @@ void	trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name )
 	syscall( CG_S_ADDLOOPALIAS, entityNum, origin, name );
 }
 
+void	trap_S_SetAliasVolumes( const float *volume ) {
+	syscall( CG_S_SETALIASVOLUMES, volume );
+}
+
 void	trap_S_StopLoopingSound( int entityNum ) {
 	syscall( CG_S_STOPLOOPINGSOUND, entityNum );
 }
@@ -301,6 +305,10 @@ void	trap_R_AddAdditiveLightToScene( const vec3_t org, float intensity, float r,
 
 void	trap_R_RenderScene( const refdef_t *fd ) {
 	syscall( CG_R_RENDERSCENE, fd );
+}
+
+void	trap_R_BlendSavedScreen( float alpha ) {
+	syscall( CG_R_BLENDSAVEDSCREEN, PASSFLOAT( alpha ) );
 }
 
 void	trap_R_SetColor( const float *rgba ) {

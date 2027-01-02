@@ -419,6 +419,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* HUD */
     else if ( !Q_stricmp( key, "hudIcon"             ) ) WFSTR( hudIcon            );
     else if ( !Q_stricmp( key, "ammoIcon"            ) ) WFSTR( ammoIcon           );
+    else if ( !Q_stricmp( key, "killIcon"            ) ) WFSTR( killIcon           );
+    else if ( !Q_stricmp( key, "wideKillIcon"        ) ) WFINT( wideKillIcon       );
     else if ( !Q_stricmp( key, "wideListIcon"        ) ) WFINT( wideListIcon       );
     else if ( !Q_stricmp( key, "modeIcon"            ) ) WFSTR( modeIcon           );
 
@@ -913,4 +915,33 @@ const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
 			? "melee_swing_large" : "melee_swing_small";
 	default:						return "";
 	}
+}
+
+const char *BG_KillIcon( const weaponDef_t *def, const char *mod, qboolean *wide ) {
+	static const struct { const char *mod, *icon; } icons[] = {
+		{ "MOD_MELEE", "killIconMelee" },
+		{ "MOD_HEAD_SHOT", "killIconHeadShot" },
+		{ "MOD_ARTILLERY", "gfx/icons/hud@artillery" },
+		{ "MOD_WATER", "killIconDrown" },
+		{ "MOD_CRUSH", "killIconCrush" },
+		{ "MOD_CRUSH_TANK", "killIconCrushTank" },
+		{ "MOD_CRUSH_JEEP", "killIconCrushJeep" },
+		{ "MOD_FALLING", "killIconFalling" },
+		{ "MOD_SUICIDE", "killIconSuicide" },
+		{ "MOD_TRIGGER_HURT", "killIconDied" },
+		{ "MOD_MELEE_BINOCULARS", "gfx/icons/hud@bino_owned" }
+	};
+	int		i;
+
+	*wide = qfalse;
+	for ( i = 0; i < ARRAY_LEN( icons ); i++ ) {
+		if ( !Q_stricmp( mod, icons[i].mod ) ) {
+			return icons[i].icon;
+		}
+	}
+	if ( !def || !def->killIcon[0] ) {
+		return "killIconDied";
+	}
+	*wide = def->wideKillIcon ? qtrue : qfalse;
+	return def->killIcon;
 }

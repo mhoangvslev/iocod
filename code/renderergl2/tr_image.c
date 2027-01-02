@@ -2874,6 +2874,12 @@ void R_CreateBuiltinImages( void ) {
 	R_CreateDlightImage();
 	R_CreateFogImage();
 
+	// without framebuffer objects the screen is copied, and has no alpha
+	tr.savedScreenImage = R_CreateImage("*savedScreen", NULL, glConfig.vidWidth, glConfig.vidHeight,
+		IMGTYPE_COLORALPHA, IMGFLAG_NO_COMPRESSION | IMGFLAG_CLAMPTOEDGE,
+		!glRefConfig.framebufferObject ? GL_RGB8 :
+		r_hdr->integer && glRefConfig.textureFloat ? GL_RGBA16F_ARB : GL_RGBA8);
+
 	if (glRefConfig.framebufferObject)
 	{
 		int width, height, hdrFormat, rgbFormat;

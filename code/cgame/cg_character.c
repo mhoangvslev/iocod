@@ -37,6 +37,7 @@ typedef struct {
 	playerAnimTrack_t	track;
 	int					action, actionTime;	// from this frame's events
 	int					firedTime;			// of the last shot
+	float				drawnYaw;			// the way the body was last drawn
 } cgPlayer_t;
 
 static cgPlayer_t			players[MAX_CLIENTS];
@@ -276,8 +277,10 @@ static void CG_AddFireEffects( qhandle_t gun, qhandle_t body, const refEntity_t 
 
 	if ( fire ) {
 		// the Panzerfaust's world model has no tag_flash, and its launch smoke must show
-		CG_PlayAtBone( fire->flash, gun, ent, "tag_flash", qtrue );
-		CG_PlayAtBone( fire->shell, gun, ent, "tag_brass", qfalse );
+		if ( !CG_PlayAtBone( fire->flash, gun, ent, "tag_flash" ) ) {
+			CG_PlayAtBone( fire->flash, body, ent, "tag_weapon_right" );
+		}
+		CG_PlayAtBone( fire->shell, gun, ent, "tag_brass" );
 	}
 }
 
@@ -289,6 +292,9 @@ static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, 
 	vec3_t		angles;
 	int			i;
 
+	if ( cent->currentState.number < MAX_CLIENTS ) {
+		players[cent->currentState.number].drawnYaw = yaw;
+	}
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
 	ent.renderfx = RF_LIGHTING_ORIGIN;
@@ -347,6 +353,23 @@ static qboolean CG_AddGunner( const centity_t *cent, const cgModels_t *m ) {
 	trap_R_BlendPlayerPose( m->models[0], anims, frames, weights );
 	// their hands are on the gun: the weapon they carry is not drawn
 	CG_AddPosed( cent, m, yaw, qfalse, qfalse );
+	return qtrue;
+}
+
+// Where the head of a living player's body is, in the model, as it was last
+// drawn, and the way the model faced.  None for your own body in first person.
+qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw ) {
+	const entityState_t	*es = &cent->currentState;
+	orientation_t		tag;
+
+	if ( es->number >= MAX_CLIENTS
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson )
+		|| !players[es->number].live.models[0]
+		|| !trap_R_LerpTag( &tag, players[es->number].live.models[0], 0, 0, 1.0f, "Bip01 Head" ) ) {
+		return qfalse;
+	}
+	VectorCopy( tag.origin, head );
+	*yaw = players[es->number].drawnYaw;
 	return qtrue;
 }
 

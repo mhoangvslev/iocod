@@ -1052,7 +1052,7 @@ void ClientThink_real( gentity_t *ent ) {
 
 #ifdef STANDALONE
 	// the stance, for the animation other players see
-	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS ) )
+	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS | EF_LADDER ) )
 		| BG_PlayerStanceFlags( client->ps.pm_flags, client->buttons );
 #endif
 
@@ -1364,6 +1364,10 @@ void ClientEndFrame( gentity_t *ent ) {
 	ent->client->ps.stats[STAT_HEALTH] = ent->health;	// FIXME: get rid of ent->health...
 
 	G_SetClientSound (ent);
+
+#ifdef STANDALONE
+	ent->client->ps.generic1 = G_Scr_HeadIcon( ent - g_entities );
+#endif
 
 	// set the latest infor
 	if (g_smoothClients.integer) {

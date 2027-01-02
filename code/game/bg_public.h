@@ -96,6 +96,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_LOCATIONS			(CS_PLAYERS+MAX_CLIENTS)
 #define CS_PARTICLES			(CS_LOCATIONS+MAX_LOCATIONS)
 #define MAX_SCRIPT_MENUS		32
+#define MAX_HEADICONS			32		// five bits, 0 is no icon
 #define CS_SCRIPT_MENUS			(CS_PARTICLES+MAX_LOCATIONS)
 // per client: what the player is made of, see bg_character.h
 #define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
@@ -106,7 +107,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define MAX_TURRETS				32
 #define BG_IsTurret( es )		( (es)->eType == ET_GENERAL && (es)->generic1 > 0 )
 #define CS_TURRETS				(CS_EFFECTS+MAX_SCRIPT_EFFECTS)	// each map machine gun's weapon file
-#define CS_MAX					(CS_TURRETS+MAX_TURRETS)
+#define CS_HEADICONS			(CS_TURRETS+MAX_TURRETS)	// precached head icons
+#define CS_MAX					(CS_HEADICONS+MAX_HEADICONS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
@@ -302,6 +304,8 @@ typedef enum {
 #define	EF_CROUCHING		0x00000002
 #define	EF_PRONE			0x00000200
 #define	EF_ADS				0x00000400		// aiming down the sights, or walking
+// the bit of EF_BOUNCE_HALF, which only missiles have
+#define	EF_LADDER			0x00000020		// climbing one
 #endif
 #define EF_AWARD_CAP		0x00000800		// draw the capture sprite
 #define	EF_TALK				0x00001000		// draw a talk balloon
