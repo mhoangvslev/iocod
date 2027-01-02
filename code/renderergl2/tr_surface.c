@@ -841,6 +841,34 @@ static void LerpMeshVertexes(mdvSurface_t *surf, float backlerp)
 }
 
 
+// the lights that can reach these vertexes of the entity being drawn
+static int RB_DlightsNear( int firstVert, int numVerts ) {
+	vec3_t	mins, maxs;
+	int		i, l, bits = 0;
+
+	if ( !backEnd.refdef.num_dlights ) {
+		return 0;
+	}
+	ClearBounds( mins, maxs );
+	for ( i = firstVert; i < firstVert + numVerts; i++ ) {
+		AddPointToBounds( tess.xyz[i], mins, maxs );
+	}
+	for ( l = 0; l < backEnd.refdef.num_dlights; l++ ) {
+		const dlight_t	*dl = &backEnd.refdef.dlights[l];
+
+		for ( i = 0; i < 3; i++ ) {
+			if ( dl->transformed[i] - dl->radius > maxs[i] || dl->transformed[i] + dl->radius < mins[i] ) {
+				break;
+			}
+		}
+		if ( i == 3 ) {
+			bits |= 1 << l;
+		}
+	}
+	return bits;
+}
+
+
 /*
 =============
 RB_SurfaceMesh
@@ -882,6 +910,7 @@ static void RB_SurfaceMesh(mdvSurface_t *surface) {
 	}
 
 	R_LightEntityVertexes( Doug, numVerts );
+	tess.dlightBits |= RB_DlightsNear( Doug, numVerts );
 
 	tess.numVertexes += surface->numVerts;
 
@@ -1344,6 +1373,7 @@ static void RB_SurfaceStaticModel( srfStaticModel_t *srf ) {
 	}
 
 	R_ColorStaticModel( srf, firstVert );
+	tess.dlightBits |= srf->dlightBits;
 
 	tess.numVertexes += mesh->numVerts;
 	tess.numIndexes += mesh->numIndexes;

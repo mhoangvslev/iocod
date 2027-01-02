@@ -121,11 +121,11 @@ static void TestAlphaDimsColour(void) {
 	CHECK(Near(s.alpha, 0.25f));
 	CHECK(Near(s.rgb[0], 0.25f) && Near(s.rgb[2], 0.25f));
 
-	// a light's colour is not faded by alpha, only weakened as retail's looks
+	// a light's colour is the file's: not faded by alpha, not weakened
 	CHECK(BG_ParseEfx("Light\n{\nlife 100\nalpha\n{\nstart 0.5\n}\n}\n", &e));
 	FX_SpawnParticle(&p, &e.prims[0], origin, up, 0, Random);
 	CHECK(FX_Evaluate(&p, 50, &s));
-	CHECK(Near(s.rgb[0], 0.25f) && Near(s.rgb[2], 0.25f));
+	CHECK(Near(s.rgb[0], 1.0f) && Near(s.rgb[2], 1.0f));
 }
 
 static void TestShaderChoice(void) {

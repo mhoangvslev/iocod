@@ -96,9 +96,11 @@ void trap_FS_Read(void *buffer, int len, fileHandle_t f) {
 }
 
 long FS_ReadFile(const char *qpath, void **buffer) {
-	(void)buffer;
 	if (!Stub_Contents(qpath)) {
 		return -1;
+	}
+	if (buffer) {
+		*buffer = (void *)Stub_Contents(qpath);	// FS_FreeFile is the test's
 	}
 	return (long)strlen(Stub_Contents(qpath));
 }
