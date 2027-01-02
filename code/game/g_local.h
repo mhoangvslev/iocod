@@ -648,6 +648,8 @@ qboolean G_SlotHoldsWeapon( const char *held, const char *name );
 void G_SendSlotWeapon( gentity_t *ent, int slot );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
+int G_Scr_HeadIcon( int clientNum );
+int G_FindConfigstringIndex( char *name, int start, int max, qboolean create );
 void G_DropCurrentWeapon( gentity_t *ent );
 int G_SharedCapAmmo( gclient_t *client, int slot, const weaponDef_t *wd,
 	int have, int now );

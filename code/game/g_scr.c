@@ -43,6 +43,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_fx.h"
 #include "g_scr_say.h"
 #include "g_scr_shock.h"
+#include "bg_headicon.h"
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
@@ -1580,6 +1581,19 @@ void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSiz
     if ( gsc_top( g_scrCtx ) > top ) {
         gsc_pop( g_scrCtx, gsc_top( g_scrCtx ) - top );
     }
+}
+
+// the player's headicon and headiconteam, for entityState_t.generic1
+int G_Scr_HeadIcon( int clientNum )
+{
+    char icon[MAX_QPATH], team[16];
+
+    G_Scr_ClientString( clientNum, "headicon", icon, sizeof( icon ) );
+    if ( !icon[0] ) {
+        return 0;
+    }
+    G_Scr_ClientString( clientNum, "headiconteam", team, sizeof( team ) );
+    return BG_PackHeadIcon( G_FindConfigstringIndex( icon, CS_HEADICONS, MAX_HEADICONS, qfalse ), team );
 }
 
 static int GScr_Field_GetScore( gsc_Context *ctx )
@@ -4380,7 +4394,12 @@ static int GScr_Fn_PrecacheMenu( gsc_Context *ctx )
     return 0;
 }
 static int GScr_Fn_PrecacheStatusIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
-static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
+static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx )
+{
+    if ( gsc_numargs( ctx ) < 1 ) return 0;
+    G_FindConfigstringIndex( (char *)gsc_get_string( ctx, 0 ), CS_HEADICONS, MAX_HEADICONS, qtrue );
+    return 0;
+}
 static int GScr_Fn_PrecacheItem( gsc_Context *ctx ) { (void)ctx; return 0; }
 /* Nothing drives yet, but a map that names a vehicle the data lacks is told so */
 static int GScr_Fn_PrecacheVehicle( gsc_Context *ctx )

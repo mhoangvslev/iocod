@@ -14,11 +14,17 @@ Retail behaviour was read from its client module, not run: the view sway, the mo
 
 Not done: reverb (`soundRoomType`, `soundWetLevel`), the turn speed limits (`mouse_max*speed`), the wider weapon sway (`swayShellShockScale` in weapon files), and the preset for someone watching the player (they get `default_mp`).
 
+## Head icons
+
+Scripts set `self.headicon` (a shader from `precacheHeadIcon`) and `self.headiconteam` (`allies`, `axis` or `none`). The server keeps the precached names in configstrings (`CS_HEADICONS`, up to 31) and packs the player's icon and team into `entityState_t.generic1` (`bg_headicon.h`), which the CoD gametypes do not otherwise use. The client floats the icon over the player; a team's icon is shown to that team and to spectators.
+
+The size and height of the icon are iocod's, not compared with retail.
+
 ## Quick chat
 
 `mp_QuickMessage` (bound to V in `default_mp.cfg`) opens `ui_mp/wm_quickmessage.menu`, whose entries open the five `quick*` script menus. A pick goes to the script as a `menuresponse` naming the menu the entry is in. The script plays the voice line and calls `sayAll` or `sayTeam` with a string key; the chat line carries it after `\x15` and each client translates it (`g_scr_say.c`, `CG_TranslateChat`).
 
-Not done: `pingPlayer` (the sender does not flash on the compass), the icon over the sender's head, `mp_quickmap`, and retail's letting the mouse keep turning while the menu is up (`cl_bypassMouseInput`). How retail draws the menu and the chat line has not been compared.
+Not done: `pingPlayer` (the sender does not flash on the compass), `mp_quickmap`, and retail's letting the mouse keep turning while the menu is up (`cl_bypassMouseInput`). How retail draws the menu and the chat line has not been compared.
 
 These menus have no `onESC` script and their footer says "Esc. Exit", so Escape closes a menu that has number keys and no `onESC`.
 
