@@ -1,6 +1,6 @@
 // Parts of the script layer that need no game state, so that they can be tested
 #include "../qcommon/q_shared.h"
-#include "../thirdparty/gsc/include/gsc.h"
+#include "../thirdparty/libgsc/include/gsc.h"
 
 int G_ModelIndex( char *name );
 

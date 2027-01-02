@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "tr_local.h"
+#include "../renderercommon/tr_projection.h"
 #include "tr_fbo.h"
 #include "tr_dsa.h"
 #include "../renderercommon/tr_rotatepic.h"
@@ -543,24 +544,22 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			{
 				if (depthRange)
 				{
-					if(backEnd.viewParms.stereoFrame != STEREO_CENTER)
+					if(isCrosshair)
 					{
-						if(isCrosshair)
-						{
-							if(oldDepthRange)
-							{
-								// was not a crosshair but now is, change back proj matrix
-								GL_SetProjectionMatrix( backEnd.viewParms.projectionMatrix );
-							}
-						}
-						else
-						{
-							viewParms_t temp = backEnd.viewParms;
+						GL_SetProjectionMatrix( backEnd.viewParms.projectionMatrix );
+					}
+					else
+					{
+						viewParms_t temp = backEnd.viewParms;
 
+						// no convergence in stereo: the gun is at the screen
+						if(backEnd.viewParms.stereoFrame != STEREO_CENTER)
 							R_SetupProjection(&temp, r_znear->value, 0, qfalse);
 
-							GL_SetProjectionMatrix( temp.projectionMatrix );
-						}
+						// it comes closer to the eye than the world's near plane
+						R_ProjectionDepth(temp.projectionMatrix,
+							r_znear_depthhack->value, temp.zFar);
+						GL_SetProjectionMatrix( temp.projectionMatrix );
 					}
 
 					if(!oldDepthRange)
@@ -568,10 +567,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				}
 				else
 				{
-					if(!wasCrosshair && backEnd.viewParms.stereoFrame != STEREO_CENTER)
-					{
-						GL_SetProjectionMatrix( backEnd.viewParms.projectionMatrix );
-					}
+					GL_SetProjectionMatrix( backEnd.viewParms.projectionMatrix );
 
 					qglDepthRange (0, 1);
 				}
@@ -599,6 +595,8 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 	// go back to the world modelview matrix
 
+	if (oldDepthRange)
+		GL_SetProjectionMatrix( backEnd.viewParms.projectionMatrix );
 	GL_SetModelviewMatrix( backEnd.viewParms.world.modelMatrix );
 
 	qglDepthRange (0, 1);

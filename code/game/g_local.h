@@ -27,6 +27,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_public.h"
 #ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_gunsway_cod1.h"
+#include "../qcommon/bg_kick_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
 #endif
 
@@ -113,6 +115,7 @@ struct gentity_s {
 	int			sound2to1;
 	int			soundPos2;
 	int			soundLoop;
+	gentity_t	*hull;			// a vehicle's collision
 	gentity_t	*parent;
 	gentity_t	*nextTrain;
 	gentity_t	*prevTrain;
@@ -305,6 +308,7 @@ struct gclient_s {
 	int			lastkilled_client;	// last client that this client killed
 	int			lasthurt_client;	// last client that damaged this client
 	int			lasthurt_mod;		// type of damage the client did
+	int			lasthurt_hitLoc;	// where it hit, for the killed callback
 
 	// timers
 	int			respawnTime;		// can respawn when time > this, force after g_forcerespwan
@@ -356,6 +360,10 @@ struct gclient_s {
 	// Cached weapon def to avoid re-parsing every shot
 	char		cachedWeaponName[64];
 	weaponDef_t	cachedWeaponDef;
+	float		adsFrac;		// how far up the sights are, 0 to 1
+	gunSway_t	gunSway;
+	weaponKick_t	gunKick;		// only the gun's part counts here
+	vec3_t		shotAngles;		// where this command's shot goes
 	float		aimSpreadScale;	// hip fire spread, 0..255
 	int			aimAngles[2];	// pitch and yaw of the last usercmd
 #endif
@@ -629,6 +637,7 @@ void SP_weapon_cod1( gentity_t *ent );
 void Touch_WeaponCod1( gentity_t *ent, gentity_t *other, trace_t *trace );
 float G_WeaponSpeedScale( gclient_t *client );
 void G_WeaponThink( gentity_t *ent, int msec );
+void G_SendSlotWeapon( gentity_t *ent, int slot );
 void G_UpdateAimSpread( gentity_t *ent, const usercmd_t *cmd, int msec );
 void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSize );
 void G_DropCurrentWeapon( gentity_t *ent );

@@ -626,9 +626,21 @@ static void R_GunBonesFromCombined( int numG, int total )
     }
 }
 
+/* the view model's pose as last drawn, and the one it is fading from */
+static xmBone_t s_dobjLast[ XMODEL_MAX_BONES * 2 ];
+static xmBone_t s_dobjHeld[ XMODEL_MAX_BONES * 2 ];
+static int      s_dobjLastCount, s_dobjHeldCount;
+
+void R_HoldDObjPose( void )
+{
+    Com_Memcpy( s_dobjHeld, s_dobjLast, sizeof(xmBone_t) * s_dobjLastCount );
+    s_dobjHeldCount = s_dobjLastCount;
+}
+
 void R_UpdateDObjPose( qhandle_t handModel, qhandle_t gunModel,
                         qhandle_t animHandle, float frame,
-                        qhandle_t overlayHandle, float overlayFrame )
+                        qhandle_t overlayHandle, float overlayFrame,
+                        float fade )
 {
     int handIdx = (int)handModel;
     int gunIdx  = (int)gunModel;
@@ -648,16 +660,24 @@ void R_UpdateDObjPose( qhandle_t handModel, qhandle_t gunModel,
     total = R_BuildDObjSkeleton( s_bindPose[handIdx], numH,
                                   numG > 0 ? s_bindPose[gunIdx] : NULL, numG );
 
-    if ( animHandle > 0 ) {
-        R_EvalXAnimBones( animHandle, frame, s_dobjWork, total );
+    /* the aiming animation plays with the weapon's: see XAnim_EvalMixed */
+    if ( animHandle > 0 && animHandle <= s_numAnims &&
+         overlayHandle > 0 && overlayHandle <= s_numAnims ) {
+        XAnim_EvalMixed( s_animTable[animHandle - 1], frame,
+                         s_animTable[overlayHandle - 1], overlayFrame, s_dobjWork, total );
+    } else if ( animHandle > 0 || overlayHandle > 0 ) {
+        R_EvalXAnimBones( animHandle > 0 ? animHandle : overlayHandle,
+                          animHandle > 0 ? frame : overlayFrame, s_dobjWork, total );
     } else {
         XModel_ComputeWorldBones( s_dobjWork, total );
     }
 
-    /* a second animation on top, replacing only the bones it has tracks for */
-    if ( overlayHandle > 0 ) {
-        R_EvalXAnimBones( overlayHandle, overlayFrame, s_dobjWork, total );
+    /* the same skeleton as the held pose's, or the weapon has changed */
+    if ( fade < 1.0f && total == s_dobjHeldCount ) {
+        XModel_BlendPose( s_dobjWork, s_dobjHeld, total, fade );
     }
+    Com_Memcpy( s_dobjLast, s_dobjWork, sizeof(xmBone_t) * total );
+    s_dobjLastCount = total;
 
     R_CachePoseForModel( handIdx, s_dobjWork, numH );
     R_SkinAndTagModel( handIdx, s_dobjWork, numH );

@@ -477,6 +477,10 @@ void G_FreeEntity( gentity_t *ed ) {
 
 	G_Scr_EntityFreed( ed );
 
+	if ( ed->hull ) {
+		G_FreeEntity( ed->hull );
+	}
+
 	memset (ed, 0, sizeof(*ed));
 	ed->classname = "freed";
 	ed->freetime = level.time;

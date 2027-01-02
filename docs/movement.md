@@ -55,6 +55,15 @@ A slope with a normal below 0.7 (steeper than about 45 degrees) cannot be stood 
 
 Retail UO 1.51 was run on `mp_foy` dm, pushing for 5 s into a snow bank at `setviewpos 4385 -2106 -20` with yaws 146, 131 and 161, sampling `viewpos` every 0.22 s. The eye stayed at height 30 to 32, with at most one footstep. Before this change iocod's eye went between 32 and 49 in the same place, with 12 to 23 footsteps and some short landings.
 
+Read from the retail UO 1.51 game module (`uo_game_mp_x86.dll`), and taken over:
+
+- On a slope too steep to stand on, the player counts as in the air and slides along it, with no walk cycle.
+- In the air there is no step up, except during a jump or going up a ladder.
+- A step is kept only when it gets further horizontally than the slide, by more than 0.001.
+- A landing that does no damage is silent up to 4 units of fall, a footstep up to 12, and a hard landing above.
+
+The rules above that treat a steep bank as a wall have no counterpart in what was read of retail. They are kept because the tests still need them.
+
 ## Gaps
 
 - A low steep lip (8 units high, 60 degrees) is not stepped over when moves are 16 ms or shorter. Retail was not checked.

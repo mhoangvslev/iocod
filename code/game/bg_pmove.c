@@ -1390,7 +1390,7 @@ static void PM_CrashLand( void ) {
 			}
 		} else if ( stepSound > 0 ) {
 			PM_AddEvent( EV_FALL_SHORT );
-		} else {
+		} else if ( fallHeight > 4.0f ) {
 			PM_AddEvent( PM_FootstepForSurface() );
 		}
 	}
@@ -2408,6 +2408,7 @@ static void PM_Weapon( void ) {
 	}
 
 	// check for item using
+#ifndef STANDALONE	// +activate sends this button, and CoD has no holdable items
 	if ( pm->cmd.buttons & BUTTON_USE_HOLDABLE ) {
 		if ( ! ( pm->ps->pm_flags & PMF_USE_ITEM_HELD ) ) {
 			if ( bg_itemlist[pm->ps->stats[STAT_HOLDABLE_ITEM]].giTag == HI_MEDKIT
@@ -2423,6 +2424,7 @@ static void PM_Weapon( void ) {
 	} else {
 		pm->ps->pm_flags &= ~PMF_USE_ITEM_HELD;
 	}
+#endif
 
 
 	// make weapon function

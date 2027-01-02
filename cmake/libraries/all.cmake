@@ -1,3 +1,8 @@
+include(utils/submodule)
+
+# The script engine, compiled into the client, server and game
+require_submodule(${SOURCE_DIR}/thirdparty/libgsc)
+
 include(libraries/curl)
 include(libraries/freetype)
 include(libraries/jpeg)

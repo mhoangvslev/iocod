@@ -390,6 +390,17 @@ static void TestActionSound(void) {
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
 }
 
+// a spent launcher's fire animation throws the tube away; going back to the
+// idle pose would put it in the hands again
+static void KeepsTheShotPoseWithNothingLeftAndNoEmptyPose(void) {
+	weaponDef_t def = {0};
+
+	CHECK(BG_WeaponHoldsShotPose(&def, 0));
+	CHECK(!BG_WeaponHoldsShotPose(&def, 1));
+	Q_strncpyz(def.anims.emptyIdleAnim, "empty", sizeof(def.anims.emptyIdleAnim));
+	CHECK(!BG_WeaponHoldsShotPose(&def, 0));
+}
+
 static void NamesItsExplosionEffect(void) {
 	weaponDef_t def;
 
@@ -424,7 +435,60 @@ static void LoopsTheFireSoundUntilTheFiringStops(void) {
 	CHECK(!BG_LoopFireStep(&weapon, &firing, qtrue, 70) && !firing);
 }
 
+// the stock game's grenade keeps 0.4 of its speed, and rests under 20 units a
+// second on ground no steeper than a normal of 0.7
+static void BouncesAGrenadeAsTheStockGame(void) {
+	vec3_t v = {300, 0, -400}, flat = {0, 0, 1}, steep = {0.8f, 0, 0.6f};
+	vec3_t slow = {30, 0, -30}, faster = {60, 0, -30}, out;
+
+	CHECK(!BG_GrenadeBounce(v, flat, out));
+	CHECK(fabs(out[0] - 120) < 0.01f && fabs(out[2] - 160) < 0.01f);
+	CHECK(BG_GrenadeBounce(slow, flat, out));		// 17 after the bounce
+	CHECK(!BG_GrenadeBounce(faster, flat, out));	// 27
+	CHECK(!BG_GrenadeBounce(slow, steep, out));		// it rolls on
+}
+
+// lowering the weapon, a melee or picking up a machine gun end a reload
+static void InterruptsAReload(void) {
+	static weaponDef_t d;
+
+	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qfalse));
+	CHECK(BG_ReloadInterrupted(&d, qtrue, qfalse, qfalse));
+	CHECK(BG_ReloadInterrupted(&d, qfalse, qtrue, qfalse));
+	strcpy(d.weaponClass, "lmg");
+	CHECK(BG_ReloadInterrupted(&d, qfalse, qfalse, qfalse));	// sights released
+	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qtrue));
+}
+
+// the stock client speeds a reload clip up or down to the weapon file's time
+static void FitsTheClipToTheWeaponsTime(void) {
+	// 121 frames at 30 a second is 4 s; the weapon reloads in 3
+	CHECK(fabs(BG_WeaponAnimFrame(1.5f, 3.0f, 121, 30) - 60) < 0.01f);
+	CHECK(fabs(BG_WeaponAnimFrame(3.0f, 3.0f, 121, 30) - 120) < 0.01f);
+	CHECK(fabs(BG_WeaponAnimFrame(9.0f, 3.0f, 121, 30) - 120) < 0.01f);
+	// no time in the file: the clip's own speed
+	CHECK(fabs(BG_WeaponAnimFrame(1.5f, 0.0f, 121, 30) - 45) < 0.01f);
+}
+
+// the hip reticle shrinks away over the first or last part of the sights' travel
+static void ShrinksTheReticle(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	def.adsCrosshairInFrac = 1.0f;
+	def.adsCrosshairOutFrac = 0.2f;
+	CHECK(fabs(BG_ReticleAdsFrac(&def, 0.25f, qtrue) - 0.25f) < 0.001f);
+	CHECK(BG_ReticleAdsFrac(&def, 0.5f, qfalse) == 0.0f);
+	CHECK(fabs(BG_ReticleAdsFrac(&def, 0.9f, qfalse) - 0.5f) < 0.001f);
+	def.adsCrosshairInFrac = 0.0f;
+	CHECK(BG_ReticleAdsFrac(&def, 0.9f, qtrue) == 0.0f);
+	CHECK(BG_ReticleAdsFrac(&def, 1.0f, qtrue) == 1.0f);
+}
+
 int main(void) {
+	BouncesAGrenadeAsTheStockGame();
+	ShrinksTheReticle();
+	FitsTheClipToTheWeaponsTime();
 	ReadsTheMachineGunSounds();
 	LoopsTheFireSoundUntilTheFiringStops();
 	ReadsSoundAliases();
@@ -441,6 +505,7 @@ int main(void) {
 	FiresAnAutomaticAtItsFireTime();
 	FiresASemiAutomaticOncePerPull();
 	WaitsWhenTheWeaponCannotFire();
+	KeepsTheShotPoseWithNothingLeftAndNoEmptyPose();
 	HoldsASemiAutomaticBroughtUpWithTheTriggerHeld();
 	CyclesABoltActionAfterItsFireTime();
 	SwitchesInTheOldDropAndTheNewRaiseTime();
@@ -455,5 +520,6 @@ int main(void) {
 	RejectsAMissingFile();
 	RejectsAFileWithoutTheHeader();
 	TestActionSound();
+	InterruptsAReload();
 	return TEST_RESULT();
 }

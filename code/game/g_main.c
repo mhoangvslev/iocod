@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#ifdef STANDALONE
+#include "g_vehicle_hull.h"
+#endif
 #include "g_scr.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
@@ -513,6 +516,9 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString();
+#ifdef STANDALONE
+	G_SolidVehicles();
+#endif
 
 	// general initialization
 	G_FindTeams();

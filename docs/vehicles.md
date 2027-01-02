@@ -11,6 +11,8 @@ What UO's vehicle definitions hold, how retail uses them, and what iocod does wi
 
 So every attribute below is read but **not implemented**.
 
+Players are stopped by a parked vehicle: `G_SolidVehicles` puts the brushes of the `script_vehicle_collmap` named after the vehicle's model on an unseen entity at the vehicle's origin and angles. Bullets pass through; what stops them in retail multiplayer is unverified. On `mp_foy` the collmaps are clip brushes around their own origin, with player and monster clip and no solid bit.
+
 ## Definition files
 One key and value text file for each vehicle in `vehicles/`, with a `VEHICLEFILE` header. The file name is the `vehicletype` that a map or `spawnVehicle` names. Retail ignores unknown keys, leaves missing ones at zero, and takes at most 64 files of under 8 KB each. The files ending `_mp` carry the full multiplayer set; multiplayer knows more keys (marked MP) than single player.
 
@@ -87,11 +89,10 @@ Types: W four wheels, T tank, A artillery, P plane, B boat. Retail's code has be
 
 ## Next steps
 Each starts with a failing test.
-1. The collision hull from `script_vehicle_collmap`, so that a parked vehicle is solid and can be hit.
-2. The script pieces the stock scripts need: `spawnVehicle`, `linkto`, `dodamage`, `setcontents`.
-3. Fixed guns (artillery): seats, aim limits, then firing, which needs projectiles.
-4. Vehicle damage and death.
-5. Driving on Jolt, once retail movement has been measured.
+1. The script pieces the stock scripts need: `spawnVehicle`, `linkto`, `dodamage`, `setcontents`.
+2. Fixed guns (artillery): seats, aim limits, then firing, which needs projectiles.
+3. Vehicle damage and death.
+4. Driving on Jolt, once retail movement has been measured.
 
 ## Open questions
 Client use of texture scroll; `quadBarrel`; how the damage switches and scales combine; the unit of `collisionDamage`; body lean limits; the engine sound curve.

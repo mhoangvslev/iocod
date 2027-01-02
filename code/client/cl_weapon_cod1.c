@@ -26,6 +26,7 @@ Cvars:
 #include "cl_flash.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
+#include "../qcommon/bg_gunsway_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
 #include "cl_reloadsound.h"
 #include "../qcommon/bg_spread_cod1.h"
@@ -69,6 +70,8 @@ static cvar_t *cl_gunZ;        /* up (+) / down (-)     */
 #define WA_BREAKDOWN    18
 #define WA_COUNT        19
 
+#define ANIM_FADE_SEC   0.1f /* from a reload into the idle pose */
+
 /* ===========================================================================
    Weapon state struct
    =========================================================================== */
@@ -86,6 +89,7 @@ typedef struct {
     qboolean    loopFiring;     /* loopFireSound is playing */
     qboolean    deployed;       /* a machine gun is set down */
     int         currentAnim;
+    qboolean    fading;         /* from the pose the renderer holds */
     int         animStartTime;
 
     /* Ammo */
@@ -113,6 +117,7 @@ static clWeapon_t cl_weapon;
 
 /* Recoil; kept apart from cl_weapon so a switch does not jerk the aim */
 static weaponKick_t s_kick;
+static gunSway_t    s_sway;
 
 /* Hands the script chose with setViewmodel() (the uniform's sleeves).
  * Empty: the weapon file's handModel, which has bare arms. */
@@ -165,11 +170,25 @@ static float StateDuration( int animSlot, float seconds )
     return seconds > 0 ? seconds : AnimDuration( animSlot );
 }
 
+static qboolean IsIdleAnim( int anim );
+
+static qboolean IsReloadAnim( int anim )
+{
+    return ( anim == WA_RELOAD || anim == WA_RELOAD_EMPTY ||
+             anim == WA_RELOAD_START || anim == WA_RELOAD_END );
+}
+
 static void SetAnim( int anim )
 {
     if ( cl_weapon.deployed && ( anim == WA_IDLE || anim == WA_EMPTY_IDLE ) &&
          cl_weapon.anims[WA_DEPLOYED] )
         anim = WA_DEPLOYED;
+    /* out of a reload the pose is crossfaded: the clips end a little off the
+     * idle pose, which the stock game shows as a jump */
+    cl_weapon.fading = IsReloadAnim( cl_weapon.currentAnim ) && IsIdleAnim( anim );
+    if ( cl_weapon.fading && re.HoldDObjPose ) {
+        re.HoldDObjPose();
+    }
     cl_weapon.currentAnim   = anim;
     cl_weapon.animStartTime = cls.realtime;
 }
@@ -460,7 +479,7 @@ static void CL_WeaponThink( void )
     const char *startWeap;
     usercmd_t *cmd;
     qboolean   wantFire, wantReload, wantMelee, wantAds;
-    qboolean   canFire, shot;
+    qboolean   canFire, shot, interrupted;
 
     /* ---- Spawn detection ---- */
     if ( !cl.snap.valid ) {
@@ -483,6 +502,7 @@ static void CL_WeaponThink( void )
     /* the dead and spectators have no weapon to work */
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
+        Com_Memset( &s_sway, 0, sizeof(s_sway) );
         cl_weapon.loopFiring = qfalse;
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
         return;
@@ -545,17 +565,10 @@ static void CL_WeaponThink( void )
                           cl_weapon.weaponTime ) ) {
         CL_PlaySoundAlias( cl_weapon.def.stopFireSound, NULL, 0 );
     }
-    if ( cl_weapon.loopFiring ) {
-        vec3_t eye;
-
-        VectorCopy( cl.snap.ps.origin, eye );
-        eye[2] += cl.snap.ps.viewheight;
-        CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
-    }
-
     /* ---- Reloading, run as on the server ---- */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time ||
-         ( BG_WeaponDeploys( &cl_weapon.def ) && !cl_weapon.deployed ) ) {
+    interrupted = BG_ReloadInterrupted( &cl_weapon.def, cl_weapon.currentAnim == WA_DROP,
+        cl_weapon.melee.time > 0, cl_weapon.deployed );
+    if ( interrupted ) {
         Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
     } else {
         ReloadAnim( BG_ReloadStep( &cl_weapon.def, &cl_weapon.reload,
@@ -565,9 +578,9 @@ static void CL_WeaponThink( void )
             BG_WeaponReady( &cl_weapon.def, cl_weapon.deployed, cl_weapon.adsFrac ) ) );
     }
     cl_weapon.attackHeld = wantFire;
-    /* lowering the weapon or meleeing cuts the sound of a reload or of the
-     * bolt; either that runs its time is left to ring out */
-    if ( cl_weapon.currentAnim == WA_DROP || cl_weapon.melee.time )
+    /* an interruption cuts the sound of a reload or of the bolt; either that
+     * runs its time is left to ring out */
+    if ( interrupted )
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
     else if ( cl_weapon.reload.state == RELOAD_NONE &&
               !( cl_weapon.def.boltAction && cl_weapon.weaponTime > 0 ) )
@@ -631,7 +644,8 @@ static void CL_WeaponThink( void )
         /* the next shot cuts the fire animation short */
         if ( shot ) {
             FireRound( cl_weapon.adsActive );
-        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) ) {
+        } else if ( ElapsedSec() >= AnimDuration( cl_weapon.currentAnim ) &&
+                    !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
@@ -653,7 +667,7 @@ static void CL_WeaponThink( void )
     case WA_LAST_SHOT:
         /* without an empty pose, hold the last frame: no animation at all
          * leaves the hands in their bind pose, across the view */
-        if ( cl_weapon.def.anims.emptyIdleAnim[0] &&
+        if ( !BG_WeaponHoldsShotPose( &cl_weapon.def, cl_weapon.clipAmmo ) &&
              ElapsedSec() >= AnimDuration( WA_LAST_SHOT ) ) {
             SetAnim( WA_EMPTY_IDLE );
         }
@@ -669,7 +683,7 @@ static void CL_WeaponThink( void )
         break;
 
     case WA_MELEE:
-        if ( ElapsedSec() >= AnimDuration( WA_MELEE ) ) {
+        if ( ElapsedSec() >= StateDuration( WA_MELEE, cl_weapon.def.meleeTime ) ) {
             SetAnim( cl_weapon.clipAmmo > 0 ? WA_IDLE : WA_EMPTY_IDLE );
         }
         break;
@@ -689,7 +703,7 @@ static void CL_WeaponThink( void )
  *
  * The frame of the current arms-and-weapon animation (idle, fire, reload...).
  *
- * Where they sit on screen is a second animation on top, moving tag_torso only:
+ * Where they sit on screen is a second animation, moving tag_torso only:
  * adsUp runs from the hip pose to the sight pose and adsDown back, so it is
  * needed at the hip too (CL_WeaponPoseAnim).
  */
@@ -704,6 +718,25 @@ static qhandle_t CL_WeaponPoseAnim( float *frame )
     return h;
 }
 
+/* the weapon file's time for an animation it is fitted to, else 0 */
+static float AnimSeconds( int anim )
+{
+    const weaponDef_t *d = &cl_weapon.def;
+
+    switch ( anim ) {
+    case WA_RELOAD:       return d->reloadTime;
+    case WA_RELOAD_EMPTY: return d->reloadEmptyTime > 0 ? d->reloadEmptyTime : d->reloadTime;
+    case WA_RELOAD_START: return d->reloadStartTime;
+    case WA_RELOAD_END:   return d->reloadEndTime;
+    case WA_RAISE:        return d->raiseTime;
+    case WA_DROP:         return d->dropTime;
+    case WA_MELEE:        return d->meleeTime;
+    case WA_DEPLOY:       return StateDuration( anim, d->adsTransInTime );
+    case WA_BREAKDOWN:    return StateDuration( anim, d->adsTransOutTime );
+    default:              return 0;
+    }
+}
+
 float CL_WeaponCurrentAnimFrame( void )
 {
     qhandle_t h;
@@ -716,22 +749,12 @@ float CL_WeaponCurrentAnimFrame( void )
     if ( nf < 1 ) nf = 1;
 
     elapsed = (float)( cls.realtime - cl_weapon.animStartTime ) / 1000.0f;
-    frame   = elapsed * (float)( re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
-    if ( frame < 0 ) frame = 0;
-
-    /* setting down and picking up take the weapon file's time, not the animation's */
-    if ( cl_weapon.currentAnim == WA_DEPLOY || cl_weapon.currentAnim == WA_BREAKDOWN ) {
-        float seconds = StateDuration( cl_weapon.currentAnim,
-            cl_weapon.currentAnim == WA_DEPLOY ? cl_weapon.def.adsTransInTime
-                                               : cl_weapon.def.adsTransOutTime );
-        frame = elapsed / seconds * (float)( nf - 1 );
-    }
-
     if ( IsIdleAnim( cl_weapon.currentAnim ) ) {
-        frame = ( nf > 1 ) ? (float)fmod( (double)frame, (double)nf ) : 0.0f;
-    } else {
-        if ( frame >= (float)nf ) frame = (float)( nf - 1 );
+        frame = elapsed * (float)( re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
+        return ( nf > 1 ) ? (float)fmod( (double)frame, (double)nf ) : 0.0f;
     }
+    frame = BG_WeaponAnimFrame( elapsed, AnimSeconds( cl_weapon.currentAnim ), nf,
+                                re.XAnimFramerate ? re.XAnimFramerate(h) : 30 );
     return frame;
 }
 
@@ -751,10 +774,13 @@ static void DrawReticlePic( float x, float y, float size, float angle, qhandle_t
 static void DrawReticle( void )
 {
     const weaponDef_t *d = &cl_weapon.def;
-    float scale, spread, fov, fovY, ofs, ofsY, side;
+    float scale, spread, fov, fovY, ofs, ofsY, side, gone, size, drop;
     vec4_t color = { 1, 1, 1, 1 };
 
-    if ( cl_weapon.adsFrac > 0.0f ) return;
+    if ( cl_weapon.adsFrac >= 1.0f ) return;
+    /* shrunk to half as the sights rise, then the sights take over */
+    gone = BG_ReticleAdsFrac( d, cl_weapon.adsFrac, cl_weapon.adsRaising );
+    size = 1.0f - 0.5f * gone;
 
     scale = cl.snap.ps.stats[STAT_AIM_SPREAD];
     spread = BG_AimSpread( d, scale, ( cl.snap.ps.pm_flags & PMF_PRONE ) != 0,
@@ -774,22 +800,29 @@ static void DrawReticle( void )
     if ( ofsY < d->reticleMinOfs ) ofsY = d->reticleMinOfs;
     ofsY *= cls.glconfig.vidHeight / 480.0f;
 
-    /* it fades as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
+    ofs *= size;
+    ofsY *= size;
+    drop = d->adsAimPitch * 480.0f / fovY * gone * cls.glconfig.vidHeight / 480.0f;
+
+    /* the sides fade as it opens (stock cg_crosshairAlpha 1, cg_crosshairAlphaMin 0.7) */
     color[3] = 1.0f - scale / 255.0f;
     if ( color[3] < 0.7f ) color[3] = 0.7f;
 
     re.SetColor( color );
     if ( d->reticleSide[0] ) {
         qhandle_t shader = re.RegisterShaderNoMip( d->reticleSide );
-        side = d->reticleSideSize;
+        side = d->reticleSideSize * size;
         /* the visible end of the picture points at the centre */
-        DrawReticlePic( 0, ofsY + side * 0.5f, side, 180, shader );
-        DrawReticlePic( -ofs - side * 0.5f, 0, side, 270, shader );
-        DrawReticlePic( 0, -ofsY - side * 0.5f, side, 0, shader );
-        DrawReticlePic( ofs + side * 0.5f, 0, side, 90, shader );
+        DrawReticlePic( 0, drop + ofsY + side * 0.5f, side, 180, shader );
+        DrawReticlePic( -ofs - side * 0.5f, drop, side, 270, shader );
+        DrawReticlePic( 0, drop - ofsY - side * 0.5f, side, 0, shader );
+        DrawReticlePic( ofs + side * 0.5f, drop, side, 90, shader );
     }
     if ( d->reticleCenter[0] ) {
-        DrawReticlePic( 0, 0, d->reticleCenterSize, 0, re.RegisterShaderNoMip( d->reticleCenter ) );
+        color[3] = 1.0f;
+        re.SetColor( color );
+        DrawReticlePic( 0, drop, d->reticleCenterSize * size, 0,
+                        re.RegisterShaderNoMip( d->reticleCenter ) );
     }
     re.SetColor( NULL );
 }
@@ -810,13 +843,15 @@ void CL_DrawWeaponHud( void )
    =========================================================================== */
 
 static void AddViewmodelEnt( qhandle_t hModel,
-                              const vec3_t origin, vec3_t axis[3] )
+                              const vec3_t origin, vec3_t axis[3], const vec3_t eye )
 {
     refEntity_t ent;
     Com_Memset( &ent, 0, sizeof(ent) );
     ent.reType   = RT_MODEL;
     ent.hModel   = hModel;
-    ent.renderfx = RF_DEPTHHACK;
+    /* a pass without the world; stock lights the hands and gun as one, at the eye */
+    ent.renderfx = RF_DEPTHHACK | RF_LIGHTING_ORIGIN | RF_MAP_LIGHT;
+    VectorCopy( eye, ent.lightingOrigin );
     VectorCopy( origin, ent.origin    );
     VectorCopy( origin, ent.oldorigin );
     AxisCopy( axis, ent.axis );
@@ -837,6 +872,19 @@ static float CL_WeaponBaseFov( void )
     float fov = Cvar_VariableValue( "cg_fov" );
 
     return fov > 1.0f ? fov : 80.0f;
+}
+
+/* Your machine gun's loop, added again every frame it fires.  cgame's frame
+ * starts by clearing the loops, so this has to come after it. */
+void CL_WeaponLoopSound( void )
+{
+    vec3_t eye;
+
+    if ( !cl_weapon.loopFiring || !cl.snap.valid )
+        return;
+    VectorCopy( cl.snap.ps.origin, eye );
+    eye[2] += cl.snap.ps.viewheight;
+    CL_AddLoopAlias( cl.snap.ps.clientNum, eye, cl_weapon.def.loopFireSound );
 }
 
 /* Called before cgame draws the world, so the world, the zoom and the gun of a
@@ -872,49 +920,38 @@ static void CL_WeaponWalkSwing( vec3_t gunAngles )
     }
 }
 
-/*
- * CL_WeaponSway -- add idle sway to the viewmodel.
- *
- * Reference: GAME_MP_.c BG_CalculateWeaponPosition_Sway / BG_CalculateWeaponAngles
- *
- * Sway: slow sine-based idle drift scaled by weapon def sway parameters.
- * It scales down when ADS is active (adsBobFactor).
- */
-static void CL_WeaponSway( vec3_t viewAngles )
+/* The scope's picture, centred where the gun points: that is where shots go */
+static void DrawScope( const vec3_t view )
 {
-    float   swayScale, swayT;
-    float   adsMult;
+    float   w = (float)cls.glconfig.vidWidth, h = (float)cls.glconfig.vidHeight;
+    float   x, y;
+    vec3_t  gun;
+    vec4_t  black = { 0, 0, 0, 1 };
 
-    if ( !cl.snap.valid ) return;
+    BG_GunShotAngles( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                      view, s_kick.gunAngles, gun );
+    BG_GunScreenOfs( view, gun,
+                     BG_WeaponZoomFov( &cl_weapon.def, CL_WeaponBaseFov(),
+                                       cl_weapon.adsFrac, cl_weapon.adsRaising ),
+                     w, &x, &y );
 
-    /* ADS reduces bob/sway */
-    adsMult = 1.0f - cl_weapon.adsFrac * 0.8f;
-    if ( cl_weapon.def.adsBobFactor > 0.001f )
-        adsMult *= cl_weapon.def.adsBobFactor + ( 1.0f - cl_weapon.def.adsBobFactor ) * ( 1.0f - cl_weapon.adsFrac );
+    re.SetColor( NULL );
+    re.DrawStretchPic( x, y, w, h, 0, 0, 1, 1, cl_weapon.adsOverlay );
 
-    /* --- Idle sway --- */
-    {
-        float swayMax = cl_weapon.def.swayMaxAngle;
-        float swaySpd = cl_weapon.def.swayLerpSpeed;
-        if ( swayMax <= 0.0f ) swayMax = 1.0f;
-        if ( swaySpd <= 0.0f ) swaySpd = 1.0f;
-
-        swayScale = swayMax * adsMult;
-        swayT = (float)cls.realtime * 0.001f * swaySpd;
-
-        /* pitch sway */
-        viewAngles[PITCH] += (float)sin( swayT * 0.7f ) * swayScale *
-            ( cl_weapon.def.swayPitchScale > 0.0f ? cl_weapon.def.swayPitchScale : 0.04f );
-        /* yaw sway */
-        viewAngles[YAW] += (float)sin( swayT * 1.1f ) * swayScale *
-            ( cl_weapon.def.swayYawScale > 0.0f ? cl_weapon.def.swayYawScale : 0.03f );
-    }
+    /* the screen the picture has moved off */
+    re.SetColor( black );
+    if ( x > 0 ) re.DrawStretchPic( 0, 0, x, h, 0, 0, 1, 1, cls.whiteShader );
+    if ( x < 0 ) re.DrawStretchPic( w + x, 0, -x, h, 0, 0, 1, 1, cls.whiteShader );
+    if ( y > 0 ) re.DrawStretchPic( 0, 0, w, y, 0, 0, 1, 1, cls.whiteShader );
+    if ( y < 0 ) re.DrawStretchPic( 0, h + y, w, -y, 0, 0, 1, 1, cls.whiteShader );
+    re.SetColor( NULL );
 }
 
 void CL_DrawViewModel( stereoFrame_t stereo )
 {
     refdef_t    refdef;
-    vec3_t      viewAngles, gunAngles;
+    vec3_t      viewAngles, gunAngles, swayAngles;
+    float       swayRight, swayUp;
     vec3_t      axis[3];
     float       gunFov;
     float       animFrame;
@@ -935,13 +972,18 @@ void CL_DrawViewModel( stereoFrame_t stereo )
          BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) )
         return;
 
+    VectorCopy( cl.snap.ps.viewangles, viewAngles );
+    prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
+    ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
+
+    BG_GunSwayStep( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, ducked, prone,
+                    viewAngles, cls.realFrametime );
+    BG_GunSway( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                swayAngles, &swayRight, &swayUp );
+
     /* --- ADS overlay --- */
     if ( cl_weapon.adsActive && cl_weapon.adsFrac > 0.5f && cl_weapon.adsOverlay ) {
-        re.SetColor( NULL );
-        re.DrawStretchPic( 0, 0,
-                           (float)cls.glconfig.vidWidth,
-                           (float)cls.glconfig.vidHeight,
-                           0, 0, 1, 1, cl_weapon.adsOverlay );
+        DrawScope( viewAngles );
         /* When overlay is showing, skip the viewmodel */
         return;
     }
@@ -953,14 +995,10 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     /* --- Camera / view setup --- */
     ofsF = 0.0f; ofsR = 0.0f; ofsU = 0.0f;
 
-    VectorCopy( cl.snap.ps.viewangles, viewAngles );
     AnglesToAxis( viewAngles, axis );
 
     VectorCopy( cl.snap.ps.origin, cameraOrigin );
     cameraOrigin[2] += cl.snap.ps.viewheight;
-
-    prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
-    ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
 
     {
         const weaponDef_t *d = &cl_weapon.def;
@@ -996,6 +1034,9 @@ void CL_DrawViewModel( stereoFrame_t stereo )
         ofsU *= keep;
     }
 
+    ofsR += swayRight;
+    ofsU += swayUp;
+
     ofsR += cl_gunX ? cl_gunX->value : 0.0f;
     ofsF += cl_gunY ? cl_gunY->value : 0.0f;
     ofsU += cl_gunZ ? cl_gunZ->value : 0.0f;
@@ -1005,51 +1046,21 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     VectorMA( modelOrigin, -ofsR, axis[1], modelOrigin );
     VectorMA( modelOrigin,  ofsU, axis[2], modelOrigin );
 
-    /* --- Idle sway of the view, then the weapon's own swing --- */
-    CL_WeaponSway( viewAngles );
-    VectorCopy( viewAngles, gunAngles );
+    /* --- the gun against the view: sway, recoil, then the walk swing --- */
+    VectorAdd( viewAngles, swayAngles, gunAngles );
     VectorAdd( gunAngles, s_kick.gunAngles, gunAngles );
     CL_WeaponWalkSwing( gunAngles );
 
     AnglesToAxis( gunAngles, entityAxis );
 
-    /* --- DObj pose evaluation (must happen before tag_ads query) --- */
+    /* --- DObj pose evaluation --- */
     if ( re.UpdateDObjPose && ( cl_weapon.handModel || cl_weapon.gunModel ) ) {
         float     poseFrame;
         qhandle_t poseAnim = CL_WeaponPoseAnim( &poseFrame );
 
         re.UpdateDObjPose( cl_weapon.handModel, cl_weapon.gunModel,
-                           curAnim, animFrame, poseAnim, poseFrame );
-    }
-
-    /* --- tag_ads camera offset ---
-     *
-     * CoD1 ADS works by repositioning the viewmodel so that the tag_ads bone
-     * (the iron-sight / optic alignment point) sits exactly at the camera
-     * origin.  We query the bone's local-space position from the current
-     * animated pose, then shift modelOrigin by -(tag_ads_pos) * adsFrac
-     * so the transition is smooth.
-     *
-     * The pose bones are stored in model-local space (root at origin), so
-     * the returned tag->origin is the bone's offset from model origin.
-     * We need to rotate that offset into world space using entityAxis before
-     * subtracting it from modelOrigin.
-     */
-    /* a machine gun's own animations place it: it is not brought to the eye */
-    if ( cl_weapon.adsFrac > 0.0f && re.LerpTag && !BG_WeaponDeploys( &cl_weapon.def ) ) {
-        orientation_t tagAds;
-        qhandle_t     tagModel = cl_weapon.gunModel ? cl_weapon.gunModel : cl_weapon.handModel;
-
-        Com_Memset( &tagAds, 0, sizeof(tagAds) );
-        if ( re.LerpTag( &tagAds, tagModel, 0, 0, 0.0f, "tag_ads" ) ) {
-            /* tagAds.origin is in model-local space; rotate to world */
-            vec3_t tagWorld;
-            tagWorld[0] =  DotProduct( tagAds.origin, entityAxis[0] );
-            tagWorld[1] = -DotProduct( tagAds.origin, entityAxis[1] );
-            tagWorld[2] =  DotProduct( tagAds.origin, entityAxis[2] );
-            /* Shift model so tag_ads lands at camera origin */
-            VectorMA( modelOrigin, -cl_weapon.adsFrac, tagWorld, modelOrigin );
-        }
+                           curAnim, animFrame, poseAnim, poseFrame,
+                           cl_weapon.fading ? ElapsedSec() / ANIM_FADE_SEC : 1.0f );
     }
 
     if ( cl_animDebug && cl_animDebug->integer )
@@ -1082,12 +1093,12 @@ void CL_DrawViewModel( stereoFrame_t stereo )
 
     re.ClearScene();
     if ( cl_weapon.handModel )
-        AddViewmodelEnt( cl_weapon.handModel, modelOrigin, entityAxis );
+        AddViewmodelEnt( cl_weapon.handModel, modelOrigin, entityAxis, cameraOrigin );
     /* the last grenade has left the hand, whatever the animation still does */
     if ( cl_weapon.gunModel &&
          !( !Q_stricmp( cl_weapon.def.weaponType, "grenade" ) &&
             BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) )
-        AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis );
+        AddViewmodelEnt( cl_weapon.gunModel,  modelOrigin, entityAxis, cameraOrigin );
 
     {
         orientation_t tag;
@@ -1247,6 +1258,11 @@ void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum 
         Q_strncpyz( cache[i].name, weapon, sizeof( cache[i].name ) );
         memset( &cache[i].def, 0, sizeof( cache[i].def ) );
         BG_ParseWeaponDef( weapon, &cache[i].def );
+    }
+    /* a shot is only heard of now and then: allow for the snapshot it rides in */
+    if ( act == WEAPON_ACT_FIRE && cache[i].def.loopFireSound[0] ) {
+        CL_LoopFireShot( entnum, cache[i].def.loopFireSound, cache[i].def.stopFireSound,
+            origin, cls.realtime + BG_WeaponFireMsec( &cache[i].def ) + 150 );
     }
     alias = BG_WeaponActionSound( &cache[i].def, act );
     if ( !alias[0] ) {

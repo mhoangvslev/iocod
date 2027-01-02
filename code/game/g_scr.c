@@ -46,7 +46,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "bg_character.h"
-#include "../thirdparty/gsc/include/gsc.h"
+#include "../thirdparty/libgsc/include/gsc.h"
 
 extern char *modNames[];
 
@@ -2908,6 +2908,13 @@ static int GScr_Meth_FinishPlayerDamage( gsc_Context *ctx )
     }
     if ( gsc_numargs( ctx ) > 7 && gsc_get_type( ctx, 7 ) == GSC_TYPE_VECTOR ) {
         gsc_get_vec3( ctx, 7, dir );
+    }
+
+    ent->client->lasthurt_hitLoc = HITLOC_NONE;
+    if ( gsc_numargs( ctx ) > 8 && ( gsc_get_type( ctx, 8 ) == GSC_TYPE_STRING
+            || gsc_get_type( ctx, 8 ) == GSC_TYPE_INTERNED_STRING ) ) {
+        ent->client->lasthurt_hitLoc =
+            G_GetHitLocationIndexFromString( gsc_get_string( ctx, 8 ) );
     }
 
     G_ApplyDamage( ent, inflictor, attacker,

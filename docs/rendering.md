@@ -28,11 +28,41 @@ How much of the disc is covered is measured with an occlusion query, one frame l
 ## Static models
 - `misc_model` and `misc_gamemodel` without a `targetname` are placed by the renderer from the map's entity string (`R_LoadCod1StaticModels` in `tr_bsp_cod1.c`), v59 maps only. They are world surfaces (`SF_STATICMODEL`) that share their model's vertexes, so they need no entity and no `refEntity_t`. `modelscale` and `modelscale_vec` are applied.
 - The server frees the same props (`SP_static_model`), so the two rules must stay the same.
-- They are frustum culled one by one. No dynamic lights or decals on them. Frame time with them has not been measured.
+- They are frustum culled one by one. No dynamic lights or decals on them. Their lighting is computed once, when the map loads. Frame time with them has not been measured.
 
 ## Models and animation
-- **XModel v14** (`tr_model_xmodel.c`): converted to the MD3 path. LOD 0 only, one bone per vertex, no tangents, fullbright.
+- **XModel v14** (`tr_model_xmodel.c`): converted to the MD3 path. LOD 0 only, one bone per vertex, no tangents, lit per vertex (below).
 - **XAnim v14** (`tr_model_xanim.c`): CPU skinning, legs and torso blend, hand and gun pose. Root motion and note tracks are discarded. Pose data appears to be shared by all instances of a model.
+
+## Model lighting
+Stock has no light grid. It lights every xmodel with OpenGL fixed-function lighting, per vertex, and multiplies the texture by the result, with no x2 and no minimum light on the view weapon or players. The colour is `ambient + sum(ambient_i + diffuse_i * max(0, N.L_i))` over at most eight lights, clamped to 1. `renderercommon/tr_modellight.c` computes it (unit test `modellight`), `renderergl2/tr_model_light.c` writes it into the vertex colours on the CPU. `r_modelLighting 0` draws models fullbright, as do maps that are not v59 or have no lights. The view weapon is drawn by the client in a pass without the world, so it asks for the map's lights with `RF_MAP_LIGHT`; menu models stay unlit. Static props are lit while the map loads, before `tr.world` is set.
+
+This was read from the stock executable and cgame and checked against the data of `mp_foy` and `mp_carentan`. "Stock" below means that, not a measurement on screen.
+
+**BSP lumps** (as in [maps-and-collision.md](maps-and-collision.md), length then offset):
+
+| Lump | Content |
+| --- | --- |
+| 21 leafs | int[9]: cluster at 0 (negative: solid), first light index at byte 28, count at 32 |
+| 19 light indices | int16 per entry. -1 as a leaf's first entry: the leaf sees sky. At most 15 lights a leaf |
+| 30 lights | 72 bytes: int type; float colour[3], position[3], direction[3], a, b, c; int e; 16 zero bytes |
+| 32 visibility cache | 8192 buckets of 32 slots of 12 bytes |
+
+**Light types:** 1 sun (direction points to the sun, stored colour unused); 2 point, attenuation 1/d²; 3 point, 1/(a d); 4 point, 1/(b + a d²); 5 spot, 1/d², cone cosine a, exponent b; 7 spot, 1/(b + a d²), cone cosine c, exponent e. A spot shines along minus its direction. A point or spot light adds ambient 0.1 and diffuse 0.8 of its colour; there is no radius limit.
+
+**Worldspawn:** `ambient` (above 2 it is in bytes, times 4/255), `_color`, `sunlight` (default 1), `diffuseFraction` (0.5), `suncolor`, `sundiffusecolor` (default `suncolor`); colours are divided by their largest part. Ambient is `_color * ambient`. With `F = sunlight - ambient`, the sun is `suncolor * (1 - diffuseFraction) * F` and the sky is `sundiffusecolor * diffuseFraction * F`. The sun's direction is the type 1 light's. Stock halves all of this when overbright is on (fullscreen), which looks the same apart from clipping; iocod always uses the windowed values. iocod's renderer applies an overbright factor even in a window, so the vertex colours are written times `tr.identityLight`; without that every model is twice as bright as stock.
+
+Compared with stock on `mp_foy` with that scaling: view gun, hands and a tank were within about 3 levels of 255 at four spots.
+
+**Sky fill:** scaled by how much sky is visible, never below 0.25 in a leaf that sees sky. Normally a light from above (ambient 0.75, diffuse 0.25) and one from below (diffuse -0.25), so a normal gets `sky * (0.75 + 0.25 N.z)`. In a leaf with more than eight lights it is one light from above, 0.5 and 0.5.
+
+**Choosing eight:** by luminance times attenuation at the sample point times visibility, dropping those under 0.02. The downward sky light always has a slot.
+
+**Visibility:** taken from the eight corners around the sample point on a 32 x 32 x 64 grid with its origin at -131072, blended trilinearly. Corners in walls, or cut off from the sample point, are left out; their weight goes to the sun or is spread over the rest. Slot: uint32 key, byte state (0 empty, 1 valid, 2 cut off), byte sky[5] (one per `r_diffuseSunSteps`; the default 3 reads `sky[2]`), uint16 mask (bit i: the leaf's i-th light is visible; bit 15: some sky). Key: `(((iy << 10) | (ix & 0x3ff)) << 12) | (cluster & 0xfff)`, cluster of the sample point. Bucket: `(revbytes(iz) + iy * 0xC41 - ix * 0xC3D) & 0x1fff`, where `revbytes` reverses the bits of each byte. A corner the map does not hold is traced when first needed (mask `0x2001`) and stored.
+
+**Where a model is sampled** (one sample, not smoothed over time): view hands and gun together at the eye; players and corpses 32 units up standing, 20 crouched, 12 prone; other entities at their origin; map props at the centre of their bounds.
+
+**Gaps:** dynamic lights still use the renderer's own pass, not stock's extra hardware light. Lean does not move the view weapon's sample point. The CPU cost has not been measured.
 
 ## Other
 - CoD font `.dat` files (`code/renderercommon/tr_font.c` ~375).

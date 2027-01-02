@@ -1,7 +1,7 @@
 # Scripting and server
 
-## GSC VM (`code/thirdparty/gsc`)
-Vendored, then changed: object references, notify, limit options, a hook for unknown builtins, larger stack, frame and object limits. Unary minus negates, and floats turn into text with `%g` (30, 0.5); vectors still print two decimals (`tests/test_script_number.c`).
+## GSC VM (`code/thirdparty/libgsc`)
+A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed from upstream: object references, notify, limit options, a hook for unknown builtins, larger stack, frame and object limits. Unary minus negates, and floats turn into text with `%g` (30, 0.5); vectors still print two decimals (`tests/test_script_number.c`).
 - A thread resumes in the frame its `waittill` event is delivered, and a loop that waits for the same event again also gets the others already sent. What a thread sends to itself arrives the next frame (`tests/test_gsc_notify.c`).
 - `thread f()` runs the new thread up to its first wait before the caller goes on, as retail scripts expect (`tests/test_gsc_notify.c`).
 - `(int)x` truncates and `(float)x` converts, as the UO Domination script needs (`tests/test_script_number.c`).
@@ -12,7 +12,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
 - Gametypes: dm, tdm, hq, sd, re, bel and UO's dom (`g_scr_startup.c`). Anything else runs dm, including UO's ctf and bas for now.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
-- The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
+- The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|weapon|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
 - Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
@@ -63,6 +63,7 @@ Vendored, then changed: object references, notify, limit options, a hook for unk
 - Empty: precaches, effects, ambient and entity sounds, objective state, score updates, weapon enable and disable, team chat, among others.
 - Damage passes the weapon the attacker holds, not the one that did the damage (a grenade may name the rifle).
 - The killed callback runs on the next script frame, after the damage callback has finished, so the stock damage log also records the killing hit as a hit on a live player.
+- Deaths are counted by the gametype script (`self.deaths++` in its killed callback), not by the engine. A server with no gametype script counts none.
 - Objectives are stored but not sent to clients. `exitLevel` only restarts the map. `shellshock` ignores its preset.
 - A debug workaround for `game["menu_team"]` is still in the code.
 

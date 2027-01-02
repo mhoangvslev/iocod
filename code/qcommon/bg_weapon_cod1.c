@@ -315,6 +315,9 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "adsZoomFov"          ) ) WFFLT( adsZoomFov         );
     else if ( !Q_stricmp( key, "adsZoomInFrac"       ) ) WFFLT( adsZoomInFrac      );
     else if ( !Q_stricmp( key, "adsZoomOutFrac"      ) ) WFFLT( adsZoomOutFrac     );
+    else if ( !Q_stricmp( key, "adsCrosshairInFrac"  ) ) WFFLT( adsCrosshairInFrac );
+    else if ( !Q_stricmp( key, "adsCrosshairOutFrac" ) ) WFFLT( adsCrosshairOutFrac );
+    else if ( !Q_stricmp( key, "adsAimPitch"         ) ) WFFLT( adsAimPitch        );
     else if ( !Q_stricmp( key, "adsBobFactor"        ) ) WFFLT( adsBobFactor       );
     else if ( !Q_stricmp( key, "adsViewBobMult"      ) ) WFFLT( adsViewBobMult     );
     else if ( !Q_stricmp( key, "adsSpread"           ) ) WFFLT( adsSpread          );
@@ -587,12 +590,22 @@ qboolean BG_WeaponStep( const weaponDef_t *def, int *weaponTime, int msec,
 	return qtrue;
 }
 
+// after the last shot: with no empty pose, the end of the fire animation stays
+qboolean BG_WeaponHoldsShotPose( const weaponDef_t *def, int clipAmmo ) {
+	return clipAmmo <= 0 && !def->anims.emptyIdleAnim[0];
+}
+
 qboolean BG_WeaponDeploys( const weaponDef_t *def ) {
 	return !Q_stricmp( def->weaponClass, "lmg" );
 }
 
 qboolean BG_WeaponReady( const weaponDef_t *def, qboolean deployed, float adsFrac ) {
 	return !BG_WeaponDeploys( def ) || ( deployed && adsFrac >= 0.99f );
+}
+
+qboolean BG_ReloadInterrupted( const weaponDef_t *def, qboolean dropping, qboolean melee,
+	qboolean deployed ) {
+	return dropping || melee || ( BG_WeaponDeploys( def ) && !deployed );
 }
 
 // the loop lasts from a shot until the weapon is ready again with no next one
@@ -602,6 +615,29 @@ qboolean BG_LoopFireStep( const weaponDef_t *def, qboolean *firing, qboolean sho
 
 	*firing = def->loopFireSound[0] && ( shot || ( was && weaponTime > 0 ) );
 	return was && !*firing;
+}
+
+// the stock UO game's bounce: the reflected velocity, and whether it rests here
+qboolean BG_GrenadeBounce( const vec3_t velocity, const vec3_t normal, vec3_t out ) {
+	VectorMA( velocity, -2 * DotProduct( velocity, normal ), normal, out );
+	VectorScale( out, 0.4f, out );
+	return normal[2] > 0.7f && VectorLength( out ) < 20;
+}
+
+float BG_ReticleAdsFrac( const weaponDef_t *def, float adsFrac, qboolean raising ) {
+	float part = raising ? def->adsCrosshairInFrac : def->adsCrosshairOutFrac;
+
+	if ( part <= 0 ) {
+		return adsFrac >= 1.0f ? 1.0f : 0.0f;
+	}
+	return Com_Clamp( 0.0f, 1.0f, ( adsFrac - ( 1.0f - part ) ) / part );
+}
+
+// as the stock client: a clip with a time in the weapon file is played to fit it
+float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps ) {
+	float frame = seconds > 0 ? elapsed / seconds * ( numFrames - 1 ) : elapsed * fps;
+
+	return Com_Clamp( 0, numFrames > 1 ? numFrames - 1 : 0, frame );
 }
 
 // a weapon has just come up: a trigger held through the raise counts as used

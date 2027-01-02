@@ -3103,7 +3103,7 @@ void CL_Frame ( int msec ) {
 	SCR_UpdateScreen();
 
 #ifdef STANDALONE
-	CL_BoltSoundFrame( cls.realtime );
+	CL_WeaponSoundFrame( cls.realtime );
 #endif
 
 	// update audio
@@ -3318,6 +3318,7 @@ void CL_InitRef( void ) {
 	ri.Hunk_FreeTempMemory = Hunk_FreeTempMemory;
 
 	ri.CM_ClusterPVS = CM_ClusterPVS;
+	ri.CM_BoxTrace = CM_BoxTrace;
 	ri.CM_DrawDebugSurface = CM_DrawDebugSurface;
 
 	ri.FS_ReadFile = FS_ReadFile;
