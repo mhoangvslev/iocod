@@ -1052,7 +1052,7 @@ void ClientThink_real( gentity_t *ent ) {
 
 #ifdef STANDALONE
 	// the stance, for the animation other players see
-	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS ) )
+	client->ps.eFlags = ( client->ps.eFlags & ~( EF_CROUCHING | EF_PRONE | EF_ADS | EF_LADDER ) )
 		| BG_PlayerStanceFlags( client->ps.pm_flags, client->buttons );
 #endif
 

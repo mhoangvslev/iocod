@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 235 parsed, 227 used.
+Totals: 293 attributes, 237 parsed, 229 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -192,8 +192,8 @@ Totals: 293 attributes, 235 parsed, 227 used.
 | `wideListIcon` | yes | yes | game, client |
 | `adsFire` |  |  | weapon state, reload, aim, game, client |
 | `doNotDrop` |  |  | game |
-| `killIcon` |  |  | game, client |
-| `wideKillIcon` |  |  | game, client |
+| `killIcon` | yes | yes | game, client |
+| `wideKillIcon` | yes | yes | game, client |
 | `noPartialReload` | yes | yes | reload, game, client |
 | `segmentedReload` | yes | yes | reload, aim, game, client |
 | `reloadAmmoAdd` | yes | yes | reload, game, client |
@@ -318,7 +318,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | `shellEjectEffect` | Played at `tag_brass` on each shot. |
 | `projectileModel`, `projTrailEffect`, `projExplosionSound`, `projectileSound`, `projectileDLight`, `cloth` | Rocket and grenade model, trail, sounds and light; `cloth` gives the satchel a soft bounce sound. |
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
-| `displayName`, `hudIcon`, `wideListIcon`, `killIcon`, `wideKillIcon` | Names and icons on the HUD and in obituaries; `wide*` doubles the width. |
+| `displayName`, `hudIcon`, `wideListIcon` | Name and icon on the HUD; `wide*` doubles the width. |
 | `ammoName`, `clipName` | Weapons of one name share reserve or magazine. |
 | `adsFire` | A Panzerfaust fired from the hip raises first. |
 | `dropAmmoMin/Max`, `doNotDrop`, `pickupModel`, `attachModel`, `radiantName` | What a dropped or placed weapon holds and looks like; the flamethrower's tank; the classname maps use. |
