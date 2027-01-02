@@ -47,6 +47,9 @@ iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
+iocod_test(vehicle_ground ${SOURCE_DIR}/game/g_vehicle_ground.c ${SOURCE_DIR}/qcommon/xmodel_file.c
+    ${SOURCE_DIR}/qcommon/xpose.c)
+target_compile_definitions(test_vehicle_ground PRIVATE QAGAME)
 
 iocod_test(vehicle_hull ${SOURCE_DIR}/game/g_vehicle_hull.c)
 target_compile_definitions(test_vehicle_hull PRIVATE QAGAME)
