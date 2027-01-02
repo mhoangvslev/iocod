@@ -66,6 +66,10 @@ The rules above that treat a steep bank as a wall have no counterpart in what wa
 
 ## Gaps
 
+- Creeping out of a narrow steep spot is slower than in retail. On `mp_foy` at `setviewpos 4021 -973 45`, holding forward, retail gets free after 1.3 to 3.1 s (run to run, at 40 to 55 fps). iocod with 16 ms moves takes 2.6 s at yaw -82 and is still there after 5 s at yaw -97. Both are silent. Removing any one of iocod's own steep-bank rules, or starting the ground trace 0.25 higher as retail does (`uo_game_mp_x86.dll` `0x2000a230`), did not change it.
+- Drift along a wall while pushing into it grows with the length of a move. It matches retail at like frame rates.
+- Retail slows friction's stop speed by 0.3 after a hard landing. iocod does so when prone instead.
+
 - A low steep lip (8 units high, 60 degrees) is not stepped over when moves are 16 ms or shorter. Retail was not checked.
 - Prone limits pitch but not yaw.
 - Fall damage heights are hard-coded.
