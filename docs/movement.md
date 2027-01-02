@@ -64,6 +64,12 @@ Read from the retail UO 1.51 game module (`uo_game_mp_x86.dll`), and taken over:
 
 The rules above that treat a steep bank as a wall have no counterpart in what was read of retail. They are kept because the tests still need them.
 
+## Ladder sounds
+
+Retail UO 1.51, read from `uo_game_mp_x86.dll` (`PM_Footsteps` `0x2000B960`, not measured in a run). On a ladder and off the ground the walk cycle moves by the climbing speed: `vz / (95.25 * speed scale) * rate` a millisecond, scale 1 and rate 0.45 running, 0.4 and 0.35 walking. Each half cycle is a step of the ladder's surface type, or metal if it has none (`PM_LadderSteps`, `tests/test_ladder_steps.c`). The event's parameter carries the type, since the client has no ground to probe.
+
+Retail also takes the walking rate and walk sound while leaning. iocod does not yet.
+
 ## Gaps
 
 - Creeping out of a narrow steep spot depends on frame rate. On `mp_foy` at `setviewpos 4021 -973 45`, a player clip brush about 29 units wide holds the player until they have crept sideways past it. The creep is what one move's acceleration leaves after friction, so it is slower with shorter moves. A headless replay of iocod gave 12 units/s at 50 ms moves and 4 units/s at 16 ms (not free within 5 s). At 20 fps retail and iocod both creep at 13 to 15 units/s. At 56 fps retail crept at 9 units/s and got free after 3.3 to 3.6 s; iocod could not be run that fast in the same setup, so the difference at high frame rates is open. No movement rule was found to cause it.
