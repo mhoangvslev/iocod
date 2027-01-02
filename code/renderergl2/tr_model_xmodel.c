@@ -490,9 +490,12 @@ qhandle_t R_RegisterXModel( const char *name, model_t *mod )
 	xmBone_t	*bones;
 	int			 numBones;
 	mdvModel_t	*mdvModel;
+	qboolean	 restTurret;
 
-	/* "?<n>" asks for a copy of the model with its own pose */
+	/* "?<n>" asks for a copy of the model with its own pose, and "?turret" for a
+	 * vehicle, whose turret stands at the game's angle instead of the saved one */
 	Q_strncpyz( path, name, sizeof( path ) );
+	restTurret = strstr( path, "?turret" ) != NULL;
 	if ( strchr( path, '?' ) ) {
 		*strchr( path, '?' ) = '\0';
 	}
@@ -529,6 +532,9 @@ qhandle_t R_RegisterXModel( const char *name, model_t *mod )
 		ri.Free( bones );
 		mod->type = MOD_BAD;
 		return 0;
+	}
+	if ( restTurret ) {
+		XModel_RestTurret( bones, numBones );
 	}
 
 	mod->type    = MOD_MESH;
