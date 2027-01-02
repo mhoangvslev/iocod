@@ -133,6 +133,24 @@ int main( void )
 		 "b() { level.n++; }\n" );
 	CHECK( numSeen == 1 && seen[0] == 3 );
 
+	// an endon only ends on what is sent after it: stock threads first end the
+	// earlier one with a notify and then register for the next one
+	Run( "main() { level thread gunner(1); wait 0.1; level thread gunner(2); }\n"
+		 "gunner(n) { level notify(\"new\"); level endon(\"new\"); wait 0.2; record(n); }\n" );
+	CHECK( numSeen == 1 && seen[0] == 2 );
+
+	// the same for what a thread it started sent before the endon
+	Run( "main() { level thread a(); }\n"
+		 "a() { level thread b(); level endon(\"y\"); wait 0.1; record(1); }\n"
+		 "b() { level notify(\"y\"); }\n" );
+	CHECK( numSeen == 1 );
+
+	// but one sent after the event that woke it, by somebody else, does end it
+	Run( "main() { level thread listen(); wait 0.1;\n"
+		 "  level notify(\"hit\", 1); level notify(\"stop\"); level notify(\"hit\", 2); }\n"
+		 "listen() { for (;;) { level waittill(\"hit\", n); record(n); level endon(\"stop\"); } }\n" );
+	CHECK( numSeen == 1 );
+
 	// escapes in string literals, as the stock logPrint calls use them
 	Run( "main() { recordtext(\"K;a\\n\"); }\n" );
 	CHECK( !strcmp( text, "K;a\n" ) );
