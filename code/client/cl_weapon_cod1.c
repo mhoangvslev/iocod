@@ -608,7 +608,8 @@ static void CL_WeaponThink( void )
     /* ---- Sights: reloading and meleeing lower them ---- */
     /* a machine gun's sights are up exactly while it is set down */
     cl_weapon.adsRaising = BG_WeaponDeploys( &cl_weapon.def ) ? cl_weapon.deployed :
-        wantAds && cl_weapon.reload.state == RELOAD_NONE && !cl_weapon.melee.time &&
+        wantAds && BG_ReloadSightsUp( &cl_weapon.def, &cl_weapon.reload ) &&
+        !cl_weapon.melee.time &&
         ( cl_weapon.def.rechamberWhileAds ||
           !BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) ||
           !cl_weapon.bolt.working );

@@ -868,7 +868,7 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
     qboolean raising = BG_WeaponDeploys( wd )
         ? ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) != 0
         : ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) &&
-          client->reload.state == RELOAD_NONE && !client->melee.time &&
+          BG_ReloadSightsUp( wd, &client->reload ) && !client->melee.time &&
           ( wd->rechamberWhileAds || !BG_WeaponRechambering( wd, client->weaponTime ) ||
             !client->weaponSlots[client->currentWeaponSlot].bolt.working );
 
@@ -1086,6 +1086,11 @@ void G_WeaponThink( gentity_t *ent, int msec )
         events = BG_ReloadStep( &wd, &client->reload, clip, reserve, msec,
             ( client->buttons & BUTTON_RELOAD ) != 0, pulled,
             client->weaponTime == 0 && ready );
+        /* the closing move of a round by round reload; their own client
+         * plays it for the reloader */
+        if ( events & RELOAD_EV_END ) {
+            G_OthersSound( ent, wd.reloadEndSound );
+        }
         if ( events & RELOAD_EV_DONE ) {
             trap_SendServerCommand( ent->s.number, va( "wa %d %d", *clip, *reserve ) );
         }

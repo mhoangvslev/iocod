@@ -8,7 +8,7 @@ Everything the stock United Offensive multiplayer game does for each thing a pla
 |---|---|---|
 | Fire | `fireSound`, `lastShotSound`; view and world muzzle flash; `shellEjectEffect` on `tag_brass` (`lastShotEjectEffect` for the last); `adsFireAnim` / `adsLastShotAnim` when more than 0.75 up; bullet impact effect and sound by surface; tracers; torso animation by weapon | shell ejection, tracers of others |
 | Bolt | `rechamberSound`; `rechamberAnim` or `adsRechamberAnim`; the case leaves after `rechamberBoltTime`; a cut bolt is worked again; no third-person animation | the case itself |
-| Reload | `reloadSound`, `reloadEmptySound`, `reloadStartSound`, `reloadEndSound`; sights drop until `adsReloadTransTime` before the end; one third-person animation by weapon | `adsReloadTransTime`, others hearing the end sound |
+| Reload | `reloadSound`, `reloadEmptySound`, `reloadStartSound`, `reloadEndSound`; sights drop until `adsReloadTransTime` before the end; one third-person animation by weapon | done |
 | Melee | `melee_swing_large` or `_small`, `melee_hit`; nothing on a wall | done |
 | Raise, put away | `raiseSound` and `putawaySound` (default `weap_raise`, silent `weap_putaway`); a pull-out pose for others | pull-out pose |
 | Sights | overlay sized `adsOverlayWidth`×`Height`, shown in the last `adsZoomInFrac`; no sound; others see ads poses and hear walking steps | overlay size and timing not checked |

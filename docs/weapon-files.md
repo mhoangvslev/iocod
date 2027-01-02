@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 232 parsed, 224 used.
+Totals: 293 attributes, 233 parsed, 225 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -239,7 +239,7 @@ Totals: 293 attributes, 232 parsed, 224 used.
 | `adsCrosshairInFrac` | yes | yes | game, client |
 | `adsCrosshairOutFrac` | yes | yes | game, client |
 | `adsSensitivity` |  |  | game, client |
-| `adsReloadTransTime` |  |  | aim, game, client |
+| `adsReloadTransTime` | yes | yes | aim, game, client |
 | `adsTransBlendTime` |  |  | client |
 | `adsGunKickPitchMin` | yes | yes | weapon state, game, client |
 | `adsGunKickPitchMax` | yes | yes | weapon state, game, client |
@@ -320,7 +320,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | `adsViewBobMult`, `adsOverlayWidth/Height` | View bob while moving on the sights; the size of a scope's picture in 640×480 units. |
 | `displayName`, `hudIcon`, `wideListIcon`, `killIcon`, `wideKillIcon` | Names and icons on the HUD and in obituaries; `wide*` doubles the width. |
 | `ammoName`, `clipName` | Weapons of one name share reserve or magazine. |
-| `adsFire`, `adsReloadTransTime` | A Panzerfaust fired from the hip raises first; the sights come back for the last part of a reload. |
+| `adsFire` | A Panzerfaust fired from the hip raises first. |
 | `dropAmmoMin/Max`, `doNotDrop`, `pickupModel`, `attachModel`, `radiantName` | What a dropped or placed weapon holds and looks like; the flamethrower's tank; the classname maps use. |
 | `adsViewErrorMin/Max`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; stronger sway when shell shocked. |
 | `ammoType`, `projectile{Count,Radius,Delay,SpacingMin,SpacingMax}`, `adsDeploy*`, `adsBreakdownAnim` | Tracer odds by class; the artillery binoculars. |

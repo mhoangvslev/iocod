@@ -323,6 +323,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "meleeTime"           ) ) WFFLT( meleeTime          );
     else if ( !Q_stricmp( key, "reloadTime"          ) ) WFFLT( reloadTime         );
     else if ( !Q_stricmp( key, "reloadEmptyTime"     ) ) WFFLT( reloadEmptyTime    );
+    else if ( !Q_stricmp( key, "adsReloadTransTime"  ) ) WFFLT( adsReloadTransTime );
     else if ( !Q_stricmp( key, "reloadAddTime"       ) ) WFFLT( reloadAddTime      );
     else if ( !Q_stricmp( key, "reloadStartTime"     ) ) WFFLT( reloadStartTime    );
     else if ( !Q_stricmp( key, "reloadStartAddTime"  ) ) WFFLT( reloadStartAddTime );
