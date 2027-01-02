@@ -15,4 +15,15 @@ void CG_GroundProbe( const vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t end )
 // missile event, qfalse for other weapons
 qboolean CG_BlastAlias( char *out, int size, int weapon, int ownSound );
 
+// The aliases a movement event plays, NULL where there is none
+typedef struct {
+	const char	*surface;	// a kind for CG_StepAlias, off with cg_footsteps
+	const char	*gear;		// the rattle of the kit
+	const char	*extra;
+} cgMoveSound_t;
+
+// qfalse for events that are not movement. sprinting is only known for the
+// own player, eventParm of a landing is the damage taken.
+qboolean CG_MoveSounds( cgMoveSound_t *out, int event, qboolean sprinting, int eventParm );
+
 #endif

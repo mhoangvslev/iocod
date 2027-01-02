@@ -76,7 +76,19 @@ cgame turns the footstep and fall events into `step_run_<surface>` and `land_<su
 
 The same bits overlap Quake 3's `SURF_METALSTEPS` and `SURF_NOSTEPS`, so on CoD maps `SURF_NOSTEPS` (`clipshot` in retail) still suppresses the footstep event.
 
-Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there. A sprinting player's own steps are `step_sprint_<surface>` with `gear_rattle_sprint` ([movement.md](movement.md#seen-and-heard)); the other `gear_rattle_*` are not used.
+Retail on the ground makes footstep events only for a standing player who is not walking: walking, crouching and prone are silent, as here. This was read from the movement code in the retail game DLL. Retail plays `step_walk_*` while the sights are coming up, and in water by stance (`step_walk_water`, `step_prone_*`); iocod always plays `step_run_water` there.
+
+What each movement event plays, read from the event switch in the retail cgame (`cg_stepsound.c`, `CG_MoveSounds`):
+
+| Event | On the surface | Also |
+|---|---|---|
+| running step | `step_run_<surface>` | `gear_rattle_run` |
+| sprinting step (own player only here) | `step_sprint_<surface>` | `gear_rattle_sprint` |
+| jump | `step_sprint_<surface>` | `gear_rattle_sprint` |
+| landing | `land_<surface>` | `land_damage` if the fall hurt |
+| into and out of water | | `player_water_in`, `player_water_out` |
+
+`cg_footsteps 0` silences the surface sound only. Retail also plays `gear_rattle_walk` with walking and prone steps, which iocod does not make yet, and `movement_foliage` when moving through foliage (not done: nothing here sends that event).
 
 ## Loop sounds
 

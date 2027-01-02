@@ -546,6 +546,28 @@ static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
 #endif
 
 #ifdef STANDALONE
+// the sounds of a step, jump, landing or splash. qfalse for other events.
+static qboolean CG_MovementSound( centity_t *cent, int event ) {
+	entityState_t	*es = &cent->currentState;
+	const float		*origin = es->number == cg.predictedPlayerState.clientNum ? NULL : cent->lerpOrigin;
+	cgMoveSound_t	s;
+
+	if ( !CG_MoveSounds( &s, event, es->number == cg.predictedPlayerState.clientNum
+			&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ), es->eventParm ) ) {
+		return qfalse;
+	}
+	if ( s.surface && cg_footsteps.integer ) {
+		CG_SurfaceSound( cent, s.surface );
+	}
+	if ( s.gear ) {
+		trap_S_PlayAlias( s.gear, (float *)origin, es->number );
+	}
+	if ( s.extra ) {
+		trap_S_PlayAlias( s.extra, (float *)origin, es->number );
+	}
+	return qtrue;
+}
+
 // the end of a grenade or rocket
 static void CG_BlastSound( const entityState_t *es, const vec3_t origin ) {
 	char	name[MAX_QPATH];
@@ -598,16 +620,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FOOTSTEP:
 		DEBUGNAME("EV_FOOTSTEP");
 #ifdef STANDALONE
-		if (cg_footsteps.integer) {
-			// only the own player's state says whether it sprints
-			if ( es->number == cg.predictedPlayerState.clientNum
-				&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ) ) {
-				CG_SurfaceSound( cent, "step_sprint" );
-				trap_S_PlayAlias( "gear_rattle_sprint", NULL, es->number );
-			} else {
-				CG_SurfaceSound( cent, "step_run" );
-			}
-		}
+		CG_MovementSound( cent, event );
 		break;
 #endif
 		if (cg_footsteps.integer) {
@@ -618,9 +631,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FOOTSTEP_METAL:
 		DEBUGNAME("EV_FOOTSTEP_METAL");
 #ifdef STANDALONE
-		if (cg_footsteps.integer) {
-			CG_SurfaceSound( cent, "step_run" );
-		}
+		CG_MovementSound( cent, event );
 		break;
 #endif
 		if (cg_footsteps.integer) {
@@ -634,6 +645,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		if (cg_footsteps.integer) {
 			trap_S_PlayAlias( "step_run_water", cent->lerpOrigin, es->number );
 		}
+		trap_S_PlayAlias( "gear_rattle_run", cent->lerpOrigin, es->number );
 		break;
 #endif
 		if (cg_footsteps.integer) {
@@ -660,9 +672,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FALL_SHORT:
 		DEBUGNAME("EV_FALL_SHORT");
 #ifdef STANDALONE
-		CG_SurfaceSound( cent, "land" );
-#endif
+		CG_MovementSound( cent, event );
+#else
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.landSound );
+#endif
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
 			// smooth landing z changes
 			cg.landChange = -8;
@@ -672,10 +685,11 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FALL_MEDIUM:
 		DEBUGNAME("EV_FALL_MEDIUM");
 #ifdef STANDALONE
-		CG_SurfaceSound( cent, "land" );
-#endif
+		CG_MovementSound( cent, event );
+#else
 		// use normal pain sound
 		trap_S_StartSound( NULL, es->number, CHAN_VOICE, CG_CustomSound( es->number, "*pain100_1.wav" ) );
+#endif
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
 			// smooth landing z changes
 			cg.landChange = -16;
@@ -685,9 +699,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FALL_FAR:
 		DEBUGNAME("EV_FALL_FAR");
 #ifdef STANDALONE
-		CG_SurfaceSound( cent, "land" );
-#endif
+		CG_MovementSound( cent, event );
+#else
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, CG_CustomSound( es->number, "*fall1.wav" ) );
+#endif
 		cent->pe.painTime = cg.time;	// don't play a pain sound right after this
 		if ( clientNum == cg.predictedPlayerState.clientNum ) {
 			// smooth landing z changes
@@ -776,6 +791,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_JUMP:
 		DEBUGNAME("EV_JUMP");
+#ifdef STANDALONE
+		CG_MovementSound( cent, event );
+		break;
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_VOICE, CG_CustomSound( es->number, "*jump1.wav" ) );
 		break;
 	case EV_TAUNT:
@@ -810,18 +829,34 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 #endif
 	case EV_WATER_TOUCH:
 		DEBUGNAME("EV_WATER_TOUCH");
+#ifdef STANDALONE
+		CG_MovementSound( cent, event );
+		break;
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.watrInSound );
 		break;
 	case EV_WATER_LEAVE:
 		DEBUGNAME("EV_WATER_LEAVE");
+#ifdef STANDALONE
+		CG_MovementSound( cent, event );
+		break;
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.watrOutSound );
 		break;
 	case EV_WATER_UNDER:
 		DEBUGNAME("EV_WATER_UNDER");
+#ifdef STANDALONE
+		CG_MovementSound( cent, event );
+		break;
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.watrUnSound );
 		break;
 	case EV_WATER_CLEAR:
 		DEBUGNAME("EV_WATER_CLEAR");
+#ifdef STANDALONE
+		CG_MovementSound( cent, event );
+		break;
+#endif
 		trap_S_StartSound (NULL, es->number, CHAN_AUTO, CG_CustomSound( es->number, "*gasp.wav" ) );
 		break;
 
