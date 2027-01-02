@@ -12,6 +12,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - `setmodel` on a script entity sets the model the clients draw. A `script_model` is also solid by its model's collision triangles ([maps-and-collision.md](maps-and-collision.md)).
 - Gametypes: dm, tdm, hq, sd, re, bel and UO's dom (`g_scr_startup.c`). Anything else runs dm, including UO's ctf and bas for now.
 - `getTime()` is the level's time in milliseconds, as stock scripts expect: they measure the map time limit as `(getTime() - level.starttime) / 1000` seconds (`g_scr_time.c`).
+- A server run from the game client shares the `g_gametype` cvar with it, so the client game leaves the cvar alone there (`cg_gametype.c`). On a remote server it sets the cvar to a number for the menus, as Quake III did.
 - Callbacks: connect, spawn, disconnect, damage, killed; notifies `begin`, `menuresponse` and `trigger` (below).
 - The `testclient` server command drives server-side players through the same connect, menu response and usercmd paths as a real one (`add`, `<n> menu|move|buttons|weapon|look|aim|goto|walk|status|remove`). No client code runs. With `developer 1` it prints the server commands each receives.
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
@@ -27,7 +28,13 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 
 - The server's `mapname` keeps the `mp/` of a multiplayer map, which is how the two are told apart.
 - `G_Scr_IsActive` means scripts are running; `G_Scr_HasGametype` means a gametype also owns spawning and respawning. Use the second for anything a gametype takes over from the engine.
-- Level scripts are for single player ([single-player.md](single-player.md)). No stock single player map has been checked for what it still misses, and it is not measured how retail single player calls into its scripts beyond the map script.
+- A level script's `main` is held until the first player is in (`G_Scr_HoldLevelMain`), because missions read `level.player` in their first lines. On a server with no player it does not run; `testclient` brings one in.
+- Level scripts are for single player ([single-player.md](single-player.md)). What a mission still misses is listed there; it is not measured how retail single player calls into its scripts beyond the map script.
+
+## Syntax and math builtins
+
+- The script engine (our fork, `code/thirdparty/libgsc`) takes `do { } while ( );`, treats `in` as an ordinary name, and lets a parameter be named twice (the later argument wins). Stock CoD1 mission scripts use all three (`tests/test_gsc_syntax.c`).
+- `sin`, `cos` and `asin` work in degrees. They, `vectordot`, `anglestoright`, `anglestoup`, `randomfloatrange`, `getaiarray`, `getspawnerarray` and `getspawnerteamarray` are in `code/game/g_scr_math.c` (`tests/test_scr_builtins.c`).
 
 ## Moving entities
 

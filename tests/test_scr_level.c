@@ -29,6 +29,22 @@ int main( void ) {
 	G_Scr_RunLevelMains( NULL, "map", qfalse, "gametype", qtrue );
 	CHECK( !strcmp( ran, "gametype:main " ) );
 
+	// a level script reads the player, so it waits for the first one, and runs once
+	ran[0] = 0;
+	G_Scr_HoldLevelMain( "level" );
+	CHECK( ran[0] == 0 );
+	G_Scr_RunHeldLevelMain( NULL );
+	CHECK( !strcmp( ran, "level:main " ) );
+	G_Scr_RunHeldLevelMain( NULL );
+	CHECK( !strcmp( ran, "level:main " ) );
+
+	// a new map forgets one still waiting
+	ran[0] = 0;
+	G_Scr_HoldLevelMain( "level" );
+	G_Scr_HoldLevelMain( NULL );
+	G_Scr_RunHeldLevelMain( NULL );
+	CHECK( ran[0] == 0 );
+
 	memset( &s, 0, sizeof( s ) );
 	G_Scr_SetModelState( &s, qfalse, "xmodel/bunker" );
 	CHECK( s.modelindex == 7 );

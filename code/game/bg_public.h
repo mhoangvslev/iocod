@@ -304,6 +304,8 @@ typedef enum {
 #define	EF_CROUCHING		0x00000002
 #define	EF_PRONE			0x00000200
 #define	EF_ADS				0x00000400		// aiming down the sights, or walking
+// the bit of EF_BOUNCE_HALF, which only missiles have
+#define	EF_LADDER			0x00000020		// climbing one
 #endif
 #define EF_AWARD_CAP		0x00000800		// draw the capture sprite
 #define	EF_TALK				0x00001000		// draw a talk balloon
