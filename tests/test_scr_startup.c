@@ -37,11 +37,6 @@ int main( void ) {
 	// United Offensive's Domination
 	G_ScrPlanStartup( "mp/mp_carentan", "DOM", Exists, &s );
 	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/dom" ) );
-	// its CTF and Base Assault do not play yet, so they run dm
-	G_ScrPlanStartup( "mp/mp_carentan", "ctf", Exists, &s );
-	CHECK( !strcmp( s.gametype, "dm" ) );
-	G_ScrPlanStartup( "mp/mp_carentan", "bas", Exists, &s );
-	CHECK( !strcmp( s.gametype, "dm" ) );
 
 	// a multiplayer map without a script of its own is still multiplayer
 	present = "maps/mp_custom";
@@ -73,6 +68,12 @@ int main( void ) {
 	G_ScrPlanStartup( "maps\\training.bsp", "dm", Exists, &s );
 	CHECK( s.mode == G_SCR_MODE_LEVEL );
 	CHECK( !strcmp( s.mapName, "training" ) );
+
+	// UO's round-based modes run their own scripts
+	G_ScrPlanStartup( "mp/mp_foy", "ctf", Exists, &s );
+	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/ctf" ) );
+	G_ScrPlanStartup( "mp/mp_foy", "BAS", Exists, &s );
+	CHECK( !strcmp( s.gametypeScript, "maps/mp/gametypes/bas" ) );
 
 	return TEST_RESULT();
 }
