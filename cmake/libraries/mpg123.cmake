@@ -35,6 +35,9 @@ if(NOT MPG123_FOUND)
         set(BUILD_LIBOUT123 OFF)
         set(BUILD_PROGRAMS OFF)
         set(BUILD_SHARED_LIBS OFF)
+        # its assembly files need the C flags that pick the target, such as
+        # -m32, or they are assembled for the build machine
+        set(CMAKE_ASM_FLAGS "${CMAKE_C_FLAGS} ${CMAKE_ASM_FLAGS}")
         add_subdirectory(${mpg123_SOURCE_DIR}/ports/cmake ${mpg123_BINARY_DIR}/lib EXCLUDE_FROM_ALL)
     endfunction()
     add_mpg123()
