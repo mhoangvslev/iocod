@@ -90,6 +90,8 @@ typedef struct {
     qhandle_t   worldModel;
 
     qhandle_t   anims[WA_COUNT];
+    /* the last shot and the bolt have a clip from the hip and one on the sights */
+    qhandle_t   lastShot, adsLastShot, rechamber, adsRechamber;
     qboolean    loopFiring;     /* loopFireSound is playing */
     qboolean    deployed;       /* a machine gun is set down */
     int         currentAnim;
@@ -264,6 +266,10 @@ void CL_GiveWeapon( const char *name )
     cl_weapon.anims[WA_LAST_SHOT]    = LoadAnim( d->anims.lastShotAnim    );
     cl_weapon.anims[WA_EMPTY_IDLE]   = LoadAnim( d->anims.emptyIdleAnim   );
     cl_weapon.anims[WA_RECHAMBER]    = LoadAnim( d->anims.rechamberAnim   );
+    cl_weapon.lastShot               = cl_weapon.anims[WA_LAST_SHOT];
+    cl_weapon.adsLastShot            = LoadAnim( d->anims.adsLastShotAnim );
+    cl_weapon.rechamber              = cl_weapon.anims[WA_RECHAMBER];
+    cl_weapon.adsRechamber           = LoadAnim( d->anims.adsRechamberAnim );
     cl_weapon.anims[WA_HOLDFIRE]     = LoadAnim( d->anims.holdFireAnim    );
     cl_weapon.anims[WA_ALT_DROP]     = LoadAnim( d->anims.altDropAnim      );
     cl_weapon.anims[WA_ALT_RAISE]    = LoadAnim( d->anims.altRaiseAnim     );
@@ -444,7 +450,9 @@ static void FireRound( qboolean inAds )
 
     if ( cl_weapon.clipAmmo == 0 ) {
         /* Last shot in the clip */
-        fireAnim = ( inAds && cl_weapon.anims[WA_ADS_FIRE] )
+        cl_weapon.anims[WA_LAST_SHOT] = BG_PickClip( inAds, cl_weapon.lastShot,
+                                                     cl_weapon.adsLastShot );
+        fireAnim = ( inAds && !cl_weapon.adsLastShot && cl_weapon.anims[WA_ADS_FIRE] )
                    ? WA_ADS_FIRE : WA_LAST_SHOT;
         if ( !cl_weapon.anims[fireAnim] )
             fireAnim = WA_FIRE;
@@ -643,6 +651,8 @@ static void CL_WeaponThink( void )
          BG_WeaponRechambering( &cl_weapon.def, cl_weapon.weaponTime ) &&
          ( IsIdleAnim( cl_weapon.currentAnim ) || cl_weapon.currentAnim == WA_FIRE ||
            cl_weapon.currentAnim == WA_ADS_FIRE ) ) {
+        cl_weapon.anims[WA_RECHAMBER] = BG_PickClip( cl_weapon.adsFrac > ADS_FIRE_FRAC,
+            cl_weapon.rechamber, cl_weapon.adsRechamber );
         SetAnim( WA_RECHAMBER );
     }
 

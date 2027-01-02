@@ -581,6 +581,11 @@ qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int 
 	return qtrue;
 }
 
+// an animation handle: the sights' one when aiming and there is one
+int BG_PickClip( qboolean aimed, int hip, int ads ) {
+	return aimed && ads ? ads : hip;
+}
+
 int BG_WeaponReserve( const weaponDef_t *def, int ammo ) {
 	return def->clipOnly ? 0 : ammo;
 }

@@ -289,6 +289,7 @@ int BG_WeaponAltMsec( const weaponDef_t *old, const weaponDef_t *def );
 qboolean BG_WeaponCanSwitchMode( const weaponDef_t *def, int weaponTime, int meleeTime );
 void BG_PlacedWeaponName( const char *classname, char *out, int size );
 qboolean BG_DryFireStep( int *timer, int msec, qboolean held, int clipAmmo, int reserveAmmo );
+int BG_PickClip( qboolean aimed, int hip, int ads );
 float BG_WeaponAnimFrame( float elapsed, float seconds, int numFrames, int fps );
 void BG_WeaponRaised( const weaponDef_t *def, int *weaponTime,
 	qboolean triggerHeld );

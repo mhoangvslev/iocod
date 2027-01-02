@@ -6,15 +6,15 @@ Everything the stock United Offensive multiplayer game does for each thing a pla
 
 | Action | Stock | iocod lacks |
 |---|---|---|
-| Fire | `fireSound`, `lastShotSound`; view and world muzzle flash; `shellEjectEffect` on `tag_brass` (`lastShotEjectEffect` for the last); `adsFireAnim` / `adsLastShotAnim` when more than 0.75 up; bullet impact effect and sound by surface; tracers; torso animation by weapon | shell ejection, `adsLastShotAnim`, tracers of others |
-| Bolt | `rechamberSound`; `rechamberAnim` or `adsRechamberAnim`; the case leaves after `rechamberBoltTime`; a cut bolt is worked again; no third-person animation | `adsRechamberAnim`, `rechamberBoltTime` and the case, working a cut bolt again |
+| Fire | `fireSound`, `lastShotSound`; view and world muzzle flash; `shellEjectEffect` on `tag_brass` (`lastShotEjectEffect` for the last); `adsFireAnim` / `adsLastShotAnim` when more than 0.75 up; bullet impact effect and sound by surface; tracers; torso animation by weapon | shell ejection, tracers of others |
+| Bolt | `rechamberSound`; `rechamberAnim` or `adsRechamberAnim`; the case leaves after `rechamberBoltTime`; a cut bolt is worked again; no third-person animation | `rechamberBoltTime` and the case, working a cut bolt again |
 | Reload | `reloadSound`, `reloadEmptySound`, `reloadStartSound`, `reloadEndSound`; sights drop until `adsReloadTransTime` before the end; one third-person animation by weapon | `adsReloadTransTime`, others hearing the end sound |
 | Melee | `melee_swing_large` or `_small`, `melee_hit`; nothing on a wall | done |
 | Raise, put away | `raiseSound` and `putawaySound` (default `weap_raise`, silent `weap_putaway`); a pull-out pose for others | pull-out pose |
 | Sights | overlay sized `adsOverlayWidth`×`Height`, shown in the last `adsZoomInFrac`; no sound; others see ads poses and hear walking steps | overlay size and timing not checked |
 | Fire mode | `altSwitchSound`, `altDropAnim`, `altRaiseAnim`; sound only for others | others hearing it (needs an event) |
 | Grenade, satchel | `pullbackSound` and `holdFireAnim`; cooking plays `us_grenade_lever` and pulses the crosshair; bounce and explosion by surface; `projectileModel`; 3 grenades and 3 smokes shared | crosshair pulse, the shared caps |
-| Rocket, Panzerfaust | projectile model, trail, light, `projectileSound` (silent in stock's files), gone after 15 s; the Panzerfaust's next weapon comes up with no put away | trail, model, light |
+| Rocket, Panzerfaust | projectile model, trail, light, `projectileSound` (silent in stock's files), gone after 15 s; the Panzerfaust's next weapon comes up with no put away | trail, light (the model is drawn) |
 | Dry trigger | `player_out_of_ammo` every 500 ms while held, then a switch | the switch away |
 | Bullets passing | `whizby` at the closest point of a path within 140 units of the view | done in the soldier work (tracers and whizby), not in this stack |
 | Picking up | see [weapons-and-damage.md](weapons-and-damage.md#picking-up): prompt with icon, `pickupSound`, `ammoPickupSound`, "Picked up ammo for..." messages | the messages, other hints (health, doors, ladders) |
