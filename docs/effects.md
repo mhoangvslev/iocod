@@ -82,3 +82,13 @@ Marks need the renderer to find the surfaces under them. In a CoD map every surf
 
 Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn, also those of effects the file runs (many stock flash files, the M1 Garand's among them, only name another one). Lights are not, so a shot does not light the room. Not yet drawn: `worldFlashEffect` (other players' weapons), a flash on vehicle and mounted guns, and `shellEjectEffect`, which uses 3D models.
 
+
+## Smoke shaped by the map (idea, not started)
+
+The owner noted this for later on 2027-01-02; it is not planned work yet. Retail does not do it. The reference is the smoke grenade of Counter-Strike 2:
+
+- The cloud is made of voxels that fill the open space from where the grenade lies, so it follows walls and openings instead of being a fixed shape.
+- The server works out the fill and the clients only draw it, so every player gets the same cover.
+- Billows throw shadow on each other.
+
+For iocod this means sending the shape of the cloud to clients, which changes the network protocol and so waits for the owner. Still to be decided: whether the fill only changes what is drawn, or also what players and bots can see through.
