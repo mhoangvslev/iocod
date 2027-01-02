@@ -73,11 +73,15 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 ## UO needs
 
 - **Gametypes:** `dom` starts and players respawn; capturing has not been tried. Two UO modes do not play yet:
-  - `ctf` needs `map_restart(true)`, which keeps `game[]` across the restart. Without it `level.roundstarttime` is never set and the first respawn fails.
+  - `ctf` failed without `map_restart(true)`: `level.roundstarttime` was never set and the first respawn failed. The builtin exists now (see Rounds); `ctf` has not been tried since.
   - `bas` also needs it, and killed players never respawn: `Respawn()` waits for a `respawn_<team>` notification that does not reach it. Cause unknown.
 - **Builtins:** an earlier text match found the 66 stock UO `maps/mp` scripts calling 164 builtins, with 110 missing. That count is out of date: HUD and menu builtins are now registered. It needs re-measuring.
 - **Seen on `mp_foy` `dm` with no player:** `precachevehicle`, `precacheShellshock` and `settakedamage` are missing.
 - **Limits:** `mp_foy` needed more script threads and objects. With 64 player slots it also needs a larger `com_hunkMegs`.
+
+## Rounds
+
+`map_restart(true)` restarts the map and keeps `game[]` and each player's `pers[]`; `map_restart(false)` and `maprestart()` keep neither. The restart reloads the game module, so `G_Scr_Shutdown` writes the two to `script_persist.dat` in the game folder and the next `G_Scr_Init` reads it once (`g_scr_persist.c`). `game[]` is back before any script runs, `pers[]` before the player's `CodeCallback_PlayerConnect`. Numbers, strings, vectors and arrays are kept, entities, HUD elements and functions are not, and all of it has to fit in 64 KB.
 
 ## Respawning
 

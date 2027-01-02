@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_weapons.c -- events and effects dealing with weapons
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_turret.h"
+#endif
 
 /*
 ==========================
@@ -1554,6 +1557,12 @@ void CG_NextWeapon_f( void ) {
 	if ( cg.snap->ps.pm_flags & PMF_FOLLOW ) {
 		return;
 	}
+#ifdef STANDALONE
+	if ( BG_TurretSeat( &cg.snap->ps ) ) {
+		trap_SendClientCommand( "vseat 1" );
+		return;
+	}
+#endif
 
 	cg.weaponSelectTime = cg.time;
 	original = cg.weaponSelect;
@@ -1590,6 +1599,12 @@ void CG_PrevWeapon_f( void ) {
 	if ( cg.snap->ps.pm_flags & PMF_FOLLOW ) {
 		return;
 	}
+#ifdef STANDALONE
+	if ( BG_TurretSeat( &cg.snap->ps ) ) {
+		trap_SendClientCommand( "vseat -1" );
+		return;
+	}
+#endif
 
 	cg.weaponSelectTime = cg.time;
 	original = cg.weaponSelect;
