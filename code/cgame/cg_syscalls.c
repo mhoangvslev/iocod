@@ -495,10 +495,9 @@ float trap_R_XAnimDistance( qhandle_t anim ) {
 	return fi.f;
 }
 
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		qhandle_t torsoAnim, float torsoFrame ) {
-	syscall( CG_R_UPDATEXMODELPOSE, model, legsAnim, PASSFLOAT( legsFrame ), torsoAnim,
-		PASSFLOAT( torsoFrame ) );
+void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
+		const xmPosePart_t *torso ) {
+	syscall( CG_R_UPDATEXMODELPOSE, model, legs, torso );
 }
 
 void trap_R_AimXModel( qhandle_t model, const vec3_t angles ) {

@@ -194,6 +194,17 @@ static int AnimFrame( const char *name, int start, qboolean loop, float *frame )
 	return handle;
 }
 
+// a part of the pose, with what it is crossfading from, as cgame draws it
+static void PosePart( const char *name, int start, qboolean loop, const char *from,
+		int fromAt, qboolean fromLoop, float blend, xmPosePart_t *part ) {
+	memset( part, 0, sizeof( *part ) );
+	part->anim = AnimFrame( name, start, loop, &part->frame );
+	part->blend = blend;
+	if ( blend < 1.0f && from ) {
+		part->from = AnimFrame( from, level.time - fromAt, fromLoop, &part->fromFrame );
+	}
+}
+
 static qboolean IsTarget( const gentity_t *ent ) {
 	return ent->inuse && ent->client && ent->client->pers.connected == CON_CONNECTED
 		&& ent->client->sess.sessionTeam != TEAM_SPECTATOR
@@ -254,6 +265,7 @@ void G_HitboxFrame( void ) {
 		// every frame, as the animations move on whether or not anyone shoots
 		BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
 		BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
+		BG_PlayerAnimBlend( &p->track, &pose, level.time, MoveSpeed );
 	}
 }
 
@@ -268,15 +280,17 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 	static xmBone_t		posed[XMODEL_MAX_BONES], part[XMODEL_MAX_BONES];
 	static char			name[64];
 	vec3_t				ends[2], angles, forward, right, up, offset;
-	float				legsFrame, torsoFrame;
-	int					legs, torso, i;
+	xmPosePart_t		legs, torso;
+	int					i;
 
 	BG_PlayerAnimPose( &animScript, &p->track, level.time, AnimTime, &pose );
 	BG_PlayerAnimPace( &p->track, &pose, level.time, MoveSpeed );
-	legs = AnimFrame( pose.legs, pose.legsStart, pose.legsLoop, &legsFrame );
-	torso = AnimFrame( pose.torso, pose.torsoStart, pose.torsoLoop, &torsoFrame );
-	XModel_PlayerPose( body->bones, body->numBones, EvalAnim, legs, legsFrame, torso, torsoFrame,
-		posed );
+	BG_PlayerAnimBlend( &p->track, &pose, level.time, MoveSpeed );
+	PosePart( pose.legs, pose.legsStart, pose.legsLoop, pose.fromLegs, pose.fromLegsTime,
+		pose.fromLegsLoop, pose.legsBlend, &legs );
+	PosePart( pose.torso, pose.torsoStart, pose.torsoLoop, pose.fromTorso, pose.fromTorsoTime,
+		pose.fromTorsoLoop, pose.torsoBlend, &torso );
+	XModel_BlendedPlayerPose( body->bones, body->numBones, EvalAnim, &legs, &torso, posed );
 
 	VectorClear( angles );
 	angles[YAW] = ent->s.apos.trBase[YAW];

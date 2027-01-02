@@ -22,6 +22,33 @@ static void Stand( qhandle_t anim, float frame, xmBone_t *bones, int numBones ) 
 	VectorSet( bones[0].lTrans, -1, 2, -2 );
 }
 
+// animation 1 lifts every bone by 2, animation 2 by 10
+static void Lift( qhandle_t anim, float frame, xmBone_t *bones, int numBones ) {
+	int i;
+
+	for ( i = 0; i < numBones; i++ ) {
+		VectorSet( bones[i].lTrans, 0, 0, anim == 1 ? 2 : 10 );
+	}
+}
+
+// crossfading: the legs and the torso each part of the way from their last one
+static void BlendsTwoPoses( void ) {
+	xmBone_t		bind[2], out[2];
+	xmPosePart_t	legs = { 2, 0, 1, 0, 0.5f }, torso = { 2, 0, 1, 0, 0.25f };
+
+	Bone( &bind[0], "bip01 pelvis", -1, 0, 0, 30 );
+	Bone( &bind[1], "bip01 spine", 0, 0, 0, 5 );
+	XModel_BlendedPlayerPose( bind, 2, Lift, &legs, &torso, out );
+	CHECK( out[0].lTrans[2] == 36 );
+	CHECK( out[1].lTrans[2] == 9 );
+	CHECK( out[1].wTrans[2] == 45 );
+
+	// done blending, the new animation alone
+	legs.blend = torso.blend = 1.0f;
+	XModel_BlendedPlayerPose( bind, 2, Lift, &legs, &torso, out );
+	CHECK( out[0].lTrans[2] == 40 && out[1].lTrans[2] == 15 );
+}
+
 int main( void ) {
 	xmBone_t	body[3], head[3], gun[2];
 	const float	half = (float)sqrt( 0.5 );
@@ -81,6 +108,8 @@ int main( void ) {
 	CHECK( body[0].lTrans[2] == 10 );
 	CHECK( body[1].lTrans[2] == 7 );
 	CHECK( body[2].lTrans[2] == 8 && body[2].lRot[3] == half );
+
+	BlendsTwoPoses();
 
 	return TEST_RESULT();
 }

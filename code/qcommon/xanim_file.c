@@ -180,36 +180,6 @@ void XAnim_Free( xaAnim_t *anim, xaRelease_t release ) {
 	release( anim );
 }
 
-// spherical interpolation between two unit quaternions, by the shorter way
-static void Slerp( const vec4_t a, const vec4_t b, float t, vec4_t out ) {
-	float	dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-	float	sign = dot < 0.0f ? -1.0f : 1.0f;
-	float	s0, s1, len;
-	int		i;
-
-	dot *= sign;
-	if ( dot > 0.9995f ) {
-		s0 = 1.0f - t;
-		s1 = t;
-	} else {
-		float theta = (float)acos( (double)dot );
-
-		s0 = (float)( sin( (double)( ( 1.0f - t ) * theta ) ) / sin( (double)theta ) );
-		s1 = (float)( sin( (double)( t * theta ) ) / sin( (double)theta ) );
-	}
-	for ( i = 0; i < 4; i++ ) {
-		out[i] = s0 * a[i] + s1 * sign * b[i];
-	}
-	len = out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3];
-	if ( len > 0.0f ) {
-		float inv = 1.0f / (float)sqrt( (double)len );
-
-		for ( i = 0; i < 4; i++ ) {
-			out[i] *= inv;
-		}
-	}
-}
-
 // the last key at or before a frame, or -1; *lerp is how far on to the next
 static int KeyAt( const int *frames, int numKeys, int frame, float fraction, float *lerp ) {
 	int lo = 0, hi = numKeys - 1, key = -1;
@@ -262,7 +232,7 @@ int XAnim_Eval( const xaAnim_t *anim, float fframe, xmBone_t *bones, int numBone
 				key = KeyAt( part->rotTrack.frames, part->rotTrack.numKeys, frame, fraction,
 					&lerp );
 				if ( key >= 0 && lerp > 0.0f ) {
-					Slerp( part->rotTrack.rots[key], part->rotTrack.rots[key + 1], lerp,
+					Quat_Slerp( part->rotTrack.rots[key], part->rotTrack.rots[key + 1], lerp,
 						bones[j].lRot );
 				} else if ( key >= 0 ) {
 					Vector4Copy( part->rotTrack.rots[key], bones[j].lRot );
@@ -323,7 +293,7 @@ void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float 
 				vec4_t from;
 
 				Vector4Copy( bones[i].lRot, from );
-				Slerp( from, other[i].lRot, 0.5f, bones[i].lRot );
+				Quat_Slerp( from, other[i].lRot, 0.5f, bones[i].lRot );
 			} else {
 				Vector4Copy( other[i].lRot, bones[i].lRot );
 			}
@@ -336,25 +306,6 @@ void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float 
 			} else {
 				VectorCopy( other[i].lTrans, bones[i].lTrans );
 			}
-		}
-	}
-	XModel_ComputeWorldBones( bones, numBones );
-}
-
-void XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t ) {
-	int i, axis;
-
-	if ( t >= 1.0f ) {
-		return;
-	}
-	for ( i = 0; i < numBones; i++ ) {
-		vec4_t to;
-
-		Vector4Copy( bones[i].lRot, to );
-		Slerp( from[i].lRot, to, t, bones[i].lRot );
-		for ( axis = 0; axis < 3; axis++ ) {
-			bones[i].lTrans[axis] = from[i].lTrans[axis] +
-				t * ( bones[i].lTrans[axis] - from[i].lTrans[axis] );
 		}
 	}
 	XModel_ComputeWorldBones( bones, numBones );

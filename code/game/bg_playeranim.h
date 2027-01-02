@@ -139,6 +139,17 @@ typedef struct {
 	float				speed;		// units a second
 	int					paceTime;
 	double				legsClock, torsoClock;	// msec of animation played
+	// the crossfade from one animation to the next
+	int					stance;		// EF_CROUCHING and EF_PRONE
+	int					blendStance;	// at the last crossfade
+	int					stanceTime;	// when it last changed, 0 if never
+	int					blendTime;	// of the last call
+	struct {
+		const char	*name, *from;
+		int			at, fromAt;		// msec into the animation
+		qboolean	loop, fromLoop;
+		int			start, length;	// of the crossfade, msec
+	} blend[2];						// legs, torso
 } playerAnimTrack_t;
 
 // the animations to pose a skeleton with
@@ -146,6 +157,11 @@ typedef struct {
 	const char	*legs, *torso;
 	int			legsStart, torsoStart;	// msec
 	qboolean	legsLoop, torsoLoop;	// else held on the last frame
+	// what each is crossfading from, where it had got to, and how far along
+	const char	*fromLegs, *fromTorso;
+	int			fromLegsTime, fromTorsoTime;	// msec into the animation
+	qboolean	fromLegsLoop, fromTorsoLoop;
+	float		legsBlend, torsoBlend;			// 1 when done
 } playerAnimPose_t;
 
 // follows a live player: movement on the ground, jumps and landings
@@ -168,6 +184,11 @@ void		BG_PlayerAnimPose( const playerAnimScript_t *script, playerAnimTrack_t *tr
 // their starts so that BG_PlayerAnimFrame gives the frame.  Call after
 // BG_PlayerAnimPose; moveSpeed gives the speed an animation was made for.
 void		BG_PlayerAnimPace( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
+				float (*moveSpeed)( const char *name ) );
+
+// Crossfades a pose from the animations last given, over the times retail
+// takes.  Call after BG_PlayerAnimPace for the same time.
+void		BG_PlayerAnimBlend( playerAnimTrack_t *track, playerAnimPose_t *pose, int time,
 				float (*moveSpeed)( const char *name ) );
 
 // the speed of an animation which travels distance in numFrames, 0 if it does not

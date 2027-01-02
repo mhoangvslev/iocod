@@ -51,8 +51,4 @@ int			XAnim_Eval( const xaAnim_t *anim, float frame, xmBone_t *bones, int numBon
 void		XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float bFrame,
 				xmBone_t *bones, int numBones );
 
-
-// Moves `bones` back toward the pose `from`: t is 0 for all of `from`, 1 for none.
-void		XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t );
-
 #endif

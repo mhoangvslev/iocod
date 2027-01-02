@@ -58,6 +58,10 @@ The durations that the script leaves out, and the 500 ms, are iocod's choice and
 
 A looping animation plays at the player's speed divided by the speed it was made for, as both retail modules (`game_mp` and `cgame_mp`, read by disassembly) do. The made-for speed is the whole distance `tag_origin` travels in the xanim's delta track, over the animation's length; nothing in the script sets it. The rate is at least 0.1 and at most 2 for animations made for more than 150 units a second, 3 under 20, and `3 - (speed - 20) / 130` between. An animation which does not travel plays at rate 1. Changing animation keeps the place in the cycle (`BG_PlayerAnimPace`). The client and the server each keep their own place, so the legs the server poses can be out of step with those drawn. Retail's separate rule for climbing (height only, up to 4) is not done.
 
+### Changing animation
+
+Neither retail module plays a transition between stances in multiplayer; both crossfade (read by disassembly). A movement animation comes in over 120 ms, coming to a stop takes 250 and one standing pose to another 170; the stock script sets 100 for a jump and 50 for a landing. Going down or getting up stretches whatever changes to fill 400 ms. `BG_PlayerAnimBlend` does this for cgame and for hit detection. The animation left behind is held where it was, and a change during a crossfade starts from the animation, not from the mixed pose. Weapon actions start at once. Where the retail server advances its blend weights was not confirmed.
+
 ### Death
 
 The server sets one of three death animation numbers and the time of death (`entityState.time2`) before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries them and the stance. The animation runs from that time, so a body first seen later lies still. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death).

@@ -199,30 +199,42 @@ static float CG_MoveSpeed( const char *name ) {
 		trap_R_XAnimFramerate( anim ) );
 }
 
-// an animation and its frame, since start; looping or held on the last frame
-static qhandle_t CG_AnimFrame( const char *name, int start, qboolean loop, float *frame ) {
+// an animation and its frame, msec into it; looping or held on the last frame
+static qhandle_t CG_AnimFrame( const char *name, int at, qboolean loop, float *frame ) {
 	qhandle_t	anim = trap_R_RegisterXAnim( name );
 
-	*frame = BG_PlayerAnimFrame( cg.time, start, loop, trap_R_XAnimNumFrames( anim ),
+	*frame = BG_PlayerAnimFrame( at, 0, loop, trap_R_XAnimNumFrames( anim ),
 		trap_R_XAnimFramerate( anim ) );
 	return anim;
 }
 
+// a part of the pose, with what it is crossfading from
+static void CG_PosePart( const char *name, int start, qboolean loop, const char *from,
+		int fromAt, qboolean fromLoop, float blend, xmPosePart_t *part ) {
+	memset( part, 0, sizeof( *part ) );
+	part->anim = CG_AnimFrame( name, cg.time - start, loop, &part->frame );
+	part->blend = blend;
+	if ( blend < 1.0f && from ) {
+		// held where it had got to
+		part->from = CG_AnimFrame( from, fromAt, fromLoop, &part->fromFrame );
+	}
+}
+
 static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
-		const char *legs, int legsStart, qboolean legsLoop,
-		const char *torso, int torsoStart, qboolean torsoLoop ) {
-	refEntity_t	ent;
-	vec3_t		angles;
-	qhandle_t	legsAnim, torsoAnim;
-	float		legsFrame, torsoFrame;
-	int			i;
+		const playerAnimPose_t *pose ) {
+	refEntity_t		ent;
+	vec3_t			angles;
+	xmPosePart_t	legs, torso;
+	int				i;
 
 	if ( !m->character.numParts || !m->models[0] ) {
 		return;
 	}
-	legsAnim = CG_AnimFrame( legs, legsStart, legsLoop, &legsFrame );
-	torsoAnim = CG_AnimFrame( torso, torsoStart, torsoLoop, &torsoFrame );
-	trap_R_UpdateXModelPose( m->models[0], legsAnim, legsFrame, torsoAnim, torsoFrame );
+	CG_PosePart( pose->legs, pose->legsStart, pose->legsLoop, pose->fromLegs,
+		pose->fromLegsTime, pose->fromLegsLoop, pose->legsBlend, &legs );
+	CG_PosePart( pose->torso, pose->torsoStart, pose->torsoLoop, pose->fromTorso,
+		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
+	trap_R_UpdateXModelPose( m->models[0], &legs, &torso );
 
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
@@ -293,10 +305,12 @@ void CG_DrawCharacter( centity_t *cent ) {
 			return;
 		}
 		if ( body->choice.legs ) {
-			CG_AddCharacter( cent, &body->body,
-				body->choice.legs, body->time, qfalse,
-				body->choice.torso ? body->choice.torso : body->choice.legs,
-				body->time, qfalse );
+			memset( &pose, 0, sizeof( pose ) );
+			pose.legs = body->choice.legs;
+			pose.torso = body->choice.torso ? body->choice.torso : body->choice.legs;
+			pose.legsStart = pose.torsoStart = body->time;
+			pose.legsBlend = pose.torsoBlend = 1.0f;
+			CG_AddCharacter( cent, &body->body, &pose );
 		}
 		return;
 	}
@@ -313,8 +327,8 @@ void CG_DrawCharacter( centity_t *cent ) {
 	}
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
 	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
-	CG_AddCharacter( cent, &p->live, pose.legs, pose.legsStart, pose.legsLoop,
-		pose.torso, pose.torsoStart, pose.torsoLoop );
+	BG_PlayerAnimBlend( &p->track, &pose, cg.time, CG_MoveSpeed );
+	CG_AddCharacter( cent, &p->live, &pose );
 }
 
 #endif // STANDALONE
