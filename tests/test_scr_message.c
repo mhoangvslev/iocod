@@ -16,10 +16,10 @@ const char *Localize_GetString( const char *key ) {
 	return key;
 }
 
-static int loadedGame;
+static char loaded[512];
 
 void Localize_LoadFile( const char *name ) {
-	loadedGame |= !strcmp( name, "game.str" );
+	Q_strcat( loaded, sizeof( loaded ), va( " %s ", name ) );
 }
 
 // F is bound to use; nothing is bound to +jump
@@ -45,7 +45,7 @@ static const char *Chat( const char *line ) {
 int main( void ) {
 	// the server's own messages, such as picking up ammunition
 	CG_LoadScriptMessages();
-	CHECK( loadedGame );
+	CHECK( strstr( loaded, " game.str " ) != NULL );
 	CHECK( !strcmp( Format( "MPSCRIPT_CONNECTED\x15" "Soap" ), "Soap Connected" ) );
 	// an argument is translated too, and extra ones follow
 	CHECK( !strcmp( Format( "TWO\x15" "WEAPON_BAR\x15" "x\x15" "!" ), "BAR and x.!" ) );
@@ -59,5 +59,16 @@ int main( void ) {
 	CHECK( !strcmp( Format( "[{+jump}]!" ), "+jump!" ) );
 	CHECK( !strcmp( Chat( "Soap: \x15" "WEAPON_BAR" ), "Soap: BAR" ) );
 	CHECK( !strcmp( Chat( "Soap: WEAPON_BAR" ), "Soap: WEAPON_BAR" ) );	// typed by a player
+	// the files the stock multiplayer scripts' keys are in
+	{
+		static const char *files[] = { "mpscript", "gmi_mp", "quickmessage",
+			"gmi_quickmessage", "sd", "re", "re_obj", "tdm", "dm" };
+		int i;
+
+		CG_LoadScriptMessages();
+		for ( i = 0; i < ARRAY_LEN( files ); i++ ) {
+			CHECK( strstr( loaded, va( " %s.str ", files[i] ) ) != NULL );
+		}
+	}
 	return TEST_RESULT();
 }
