@@ -422,6 +422,24 @@ static void CG_Item( centity_t *cent ) {
 
 //============================================================================
 
+#ifdef STANDALONE
+// a thrown grenade or a rocket, nose along its flight and rolling
+static void CG_Projectile( const centity_t *cent ) {
+	const entityState_t	*s1 = &cent->currentState;
+	refEntity_t			ent;
+
+	memset( &ent, 0, sizeof( ent ) );
+	VectorCopy( cent->lerpOrigin, ent.origin );
+	VectorCopy( cent->lerpOrigin, ent.oldorigin );
+	ent.hModel = cgs.gameModels[s1->modelindex];
+	if ( VectorNormalize2( s1->pos.trDelta, ent.axis[0] ) == 0 ) {
+		ent.axis[0][2] = 1;
+	}
+	RotateAroundDirection( ent.axis, s1->pos.trType != TR_STATIONARY ? cg.time / 4 : s1->time );
+	trap_R_AddRefEntityToScene( &ent );
+}
+#endif
+
 /*
 ===============
 CG_Missile
@@ -441,6 +459,15 @@ static void CG_Missile( centity_t *cent ) {
 
 	// calculate the axis
 	VectorCopy( s1->angles, cent->lerpAngles);
+
+#ifdef STANDALONE
+	// the server names the weapon file's projectile model; none of the Quake
+	// trail, light or sound goes with it
+	if ( s1->modelindex ) {
+		CG_Projectile( cent );
+		return;
+	}
+#endif
 
 	// add trails
 	if ( weapon->missileTrailFunc ) 

@@ -83,7 +83,8 @@ iocod_test(fog ${SOURCE_DIR}/game/g_fog.c)
 iocod_test(scr_level ${SOURCE_DIR}/game/g_scr_level.c)
 target_include_directories(test_scr_level PRIVATE ${SOURCE_DIR}/thirdparty/libgsc/include)
 iocod_test(impacts ${SOURCE_DIR}/qcommon/bg_impacts.c)
-iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c ${SOURCE_DIR}/qcommon/bg_impacts.c)
+iocod_test(script_fx ${SOURCE_DIR}/game/g_fx.c ${SOURCE_DIR}/qcommon/bg_impacts.c
+	${SOURCE_DIR}/game/g_sound.c)
 target_compile_definitions(test_script_fx PRIVATE QAGAME)
 iocod_test(scr_cvar ${SOURCE_DIR}/cgame/cg_scrcvar.c)
 
