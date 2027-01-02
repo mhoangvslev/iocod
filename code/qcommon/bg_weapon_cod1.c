@@ -837,6 +837,10 @@ const char *BG_WeaponActionSound( const weaponDef_t *def, weaponAct_t act ) {
 		return def->segmentedReload && def->reloadStartTime && def->reloadStartSound[0]
 			? def->reloadStartSound : def->reloadSound;
 	case WEAPON_ACT_SWITCH:			return def->raiseSound;
+	// hardcoded in the stock game: rifles and launchers swing heavier
+	case WEAPON_ACT_MELEE:
+		return def->rifleBullet || BG_MissileWeapon( def->weaponType ) == WP_ROCKET_LAUNCHER
+			? "melee_swing_large" : "melee_swing_small";
 	default:						return "";
 	}
 }

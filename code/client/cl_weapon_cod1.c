@@ -581,6 +581,7 @@ static void CL_WeaponThink( void )
             Com_Memset( &cl_weapon.reload, 0, sizeof( cl_weapon.reload ) );
             if ( cl_weapon.anims[WA_MELEE] )
                 SetAnim( WA_MELEE );
+            CL_PlaySoundAlias( BG_WeaponActionSound( &cl_weapon.def, WEAPON_ACT_MELEE ), NULL, 0 );
         }
     }
 
