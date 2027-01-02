@@ -129,18 +129,32 @@ static const shaderStage_t *ColourStage( const shader_t *shader ) {
 	return NULL;
 }
 
+// Whether GL draws a surface at its picture's own brightness, as it does lamp shades
+static qboolean Unlit( const shader_t *shader, const shaderStage_t *stage ) {
+	int i;
+
+	if ( !stage || shader->lightmapIndex >= 0 ||
+			( stage->rgbGen != CGEN_IDENTITY && stage->rgbGen != CGEN_IDENTITY_LIGHTING ) )
+		return qfalse;
+	for ( i = 0; i < MAX_SHADER_STAGES && shader->stages[i] && shader->stages[i]->active; i++ )
+		if ( shader->stages[i]->bundle[TB_COLORMAP].isLightmap || shader->stages[i]->bundle[TB_LIGHTMAP].isLightmap )
+			return qfalse;
+	return qtrue;
+}
+
 static uint32_t MaterialFlags( const shader_t *shader, const shaderStage_t *stage ) {
 	const uint32_t atest = stage ? stage->stateBits & GLS_ATEST_BITS : 0;
+	const uint32_t glow = Unlit( shader, stage ) ? 8 : 0;
 
 	if ( atest == GLS_ATEST_LT_80 )
-		return 2;		// the mask is inverted
+		return 2 | glow;	// the mask is inverted
 	if ( atest )
-		return 1;		// cut out
+		return 1 | glow;	// cut out
 	// decals and terrain blends sort with the solid surfaces they lie on
 	if ( stage && ( stage->stateBits & ( GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS ) ) ==
 			( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA ) )
-		return 4;
-	return shader->sort > SS_SEE_THROUGH ? 4 : 0;		// blended
+		return 4 | glow;
+	return ( shader->sort > SS_SEE_THROUGH ? 4 : 0 ) | glow;		// blended
 }
 
 static qboolean ReadImage( const image_t *image, rtTexture_t *texture ) {
@@ -318,7 +332,7 @@ static void LoadWorld( void ) {
 		for ( i = 0; i < count; i++ ) {
 			const msurface_t *surface = &world->surfaces[i];
 
-			if ( !InScene( world, i ) || ( materials[materialOf[i] * 2 + 1] == 4 ) != pass )
+			if ( !InScene( world, i ) || ( ( materials[materialOf[i] * 2 + 1] & 4 ) != 0 ) != pass )
 				continue;
 			for ( j = 0; j + 2 < SurfaceIndexes( surface ); j += 3, numIndexes += 3 ) {
 				indices[numIndexes] = vertexOf[i] + SurfaceIndex( surface, j );
@@ -383,16 +397,16 @@ static int MovingMaterial( const shader_t *shader, uint32_t *holes ) {
 	if ( !stage || shader->isSky || ( shader->surfaceFlags & SURF_NODRAW ) || rt.numSeen == RT_MAX_MATERIALS )
 		return -1;
 	flags = MaterialFlags( shader, stage );
-	if ( flags == 4 )
+	if ( flags & 4 )
 		return -1;		// see-through
 	if ( ReadImage( stage->bundle[TB_COLORMAP].image[0], &pixels ) ) {
 		texture = RT_AddTexture( &pixels );
 		free( (void *)pixels.data );
 	}
 	rt.seen[rt.numSeen].shader = shader;
-	rt.seen[rt.numSeen].holes = flags != 0;
+	rt.seen[rt.numSeen].holes = ( flags & 3 ) != 0;
 	rt.seen[rt.numSeen].material = RT_AddMaterial( texture, flags );
-	*holes = flags != 0;
+	*holes = ( flags & 3 ) != 0;
 	return rt.seen[rt.numSeen++].material;
 }
 

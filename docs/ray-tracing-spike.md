@@ -109,8 +109,9 @@ fought with them (signs in fragments, snow in hard triangles).
 
 ## Light indoors and fog
 Two bounces bring far too little light in through a window, and rooms came out nearly black. The
-map's lamps therefore stay on by day (at 0.6 of their night strength, as the game's lightmaps have
-them at every hour) and a little light reaches every surface (0.12 of the sky's). The map's fog,
+map's lamps therefore stay on at every hour, as the game's lightmaps have them, and a little light
+reaches every surface (0.2 of the sky's). What GL draws unlit (lamp shades, whose shader stage takes
+no light) is traced at the same brightness. The map's fog,
 which the scripts set, is laid over the traced picture as GL lays it over what it draws, dimmed with
 the sky at other hours.
 

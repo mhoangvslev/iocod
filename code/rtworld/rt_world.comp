@@ -38,6 +38,7 @@ layout(push_constant) uniform Push {
 } push;
 
 const uint MASK_ALPHA = 1u, MASK_INVERTED = 2u;
+const uint GLOWS = 8u;		// a material drawn at its own brightness
 const uint FLAG_BOUNCE = 1u, FLAG_BUMPS = 2u, FLAG_SPECULAR = 4u, FLAG_OCCLUSION = 8u, FLAG_PARALLAX = 16u;
 // Laigter's maps, as offsets from the first one the material names
 const uint MAP_NORMAL = 0u, MAP_SPECULAR = 1u, MAP_OCCLUSION = 2u, MAP_PARALLAX = 3u;
@@ -46,9 +47,7 @@ const int PARALLAX_STEPS = 8;
 const int BOUNCES = 2;
 // Light from all around that reaches even where no ray finds the sky, as a share of the sky's.
 // Without it rooms are nearly black: two bounces bring far too little in through a window.
-const float FILL = 0.12;
-// The lamps by day, of their strength at night: the map's rooms are lit by them at every hour
-const float DAY_LAMPS = 0.6;
+const float FILL = 0.2;
 const uint RAY_SOLID = 1u, RAY_BLEND = 2u, RAY_WEAPON = 4u;
 
 uint seed;
@@ -169,8 +168,7 @@ vec3 direct(vec3 p, vec3 flatN, vec3 n, vec3 v, float gloss, inout vec3 shine) {
 		shine += push.sunColour.rgb * facing * 2.0 * highlight(n, toSun, v, gloss);
 	}
 
-	{
-		float lampScale = mix(DAY_LAMPS, 1.0, push.up.w);
+	{		// at every hour: the map's rooms are lit by them
 		for (uint i = 0u; i < push.lampCount; i++) {
 			vec3 to = lamps[i].posRadius.xyz - p;
 			float dist = length(to), radius = lamps[i].posRadius.w;
@@ -181,7 +179,7 @@ vec3 direct(vec3 p, vec3 flatN, vec3 n, vec3 v, float gloss, inout vec3 shine) {
 			// stop short of the lamp: its own fitting is around it
 			if (f > 0.0 && dot(flatN, l) > 0.0 && !occluded(p, l, max(dist - 8.0, 0.1))) {
 				float fall = 1.0 - dist / radius;
-				vec3 arriving = linear(lamps[i].colour.rgb) * vec3(1.0, 0.75, 0.45) * (fall * fall * f * 3.0 * lampScale);
+				vec3 arriving = linear(lamps[i].colour.rgb) * vec3(1.0, 0.75, 0.45) * (fall * fall * f * 3.0);
 				light += arriving;
 				shine += arriving * highlight(n, l, v, gloss);
 			}
@@ -232,6 +230,11 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 		if (int(s.lightmap) >= layers)
 			return linear(s.texel.rgb);
 		return linear(s.texel.rgb * textureLod(lightmaps, vec3(s.lightmapUV, float(s.lightmap)), 0.0).rgb * 2.0);
+	}
+	if ((s.flags & GLOWS) != 0u) {
+		// drawn unlit: what the exposure and tone curve will turn back into the picture's colour
+		vec3 shown = linear(s.texel.rgb);
+		return shown / (1.0 - 0.25 * shown) / max(push.sunDir.w, 0.001);
 	}
 	vec3 flatN = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
 	bool mapped = (s.flags >> 8) != 0u;
