@@ -62,6 +62,8 @@ Each play picks one row among those in range of the listener, weighted by `proba
 - A bolt-action weapon (`boltAction` 1) plays `rechamberSound` `fireTime` after a shot, hip or aimed, as the bolt is worked. Your own does not after the last round; another player's does, since the event does not carry the clip.
 
 ### Where this differs from the stock game
+Melee sounds are in no weapon file: the stock client and server hold the alias names (read from the game code, not heard in the running game). `melee_swing_large` for weapons with `rifleBullet` and for launchers, `melee_swing_small` for the rest, when the swing begins; `melee_hit` from the victim when the blow lands on a player, and nothing on a wall. iocod's server sends the hit as it sends a script's `playSound`, where stock uses an entity event.
+
 On purpose: a reload or bolt sound stops when the reload or the bolt is interrupted, by switching weapons, a melee, death or, for a machine gun, releasing the sights. The stock game lets it play to its end (for a machine gun whose sights are released it also cancels the reload; read from the retail game code, its sound left running is inferred, not heard). A reload or bolt that runs its time is left to ring out. Sprinting does not interrupt a reload.
 
 ## MP3
@@ -98,9 +100,9 @@ The client engine handles both (`code/client/cl_soundalias.c`); cgame does not s
 
 ## Known gaps
 
-- Other players' melee and the end of their reload are silent, and their last round and empty reload sound like any other: the [weapon event](weapons-and-damage.md#what-other-players-are-told) does not carry the clip.
+- The end of another player's reload is silent, and their last round and empty reload sound like any other: the [weapon event](weapons-and-damage.md#what-other-players-are-told) does not carry the clip.
 - The fade times of `ambientPlay` and `ambientStop` are ignored, its volume is `s_musicvolume` rather than the alias's, and a script sound does not follow a moving entity.
-- Weapon sounds not played yet: `rechamberSound`, `pickupSound`, melee.
+- Weapon sounds not played yet: `rechamberSound`, `pickupSound`.
 - OpenAL caps the gain of a source at 1, so the loudest aliases are quieter than written. The `s_useOpenAL 0` mixer ignores pitch.
 - The menus' aliases are not loaded.
 - Master and slave volumes, and channels cutting each other off, are not done. Nothing was compared by ear with retail.

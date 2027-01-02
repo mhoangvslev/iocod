@@ -24,6 +24,7 @@ The weapon name is derived from the classname by stripping the leading
 #include "g_hitloc.h"
 #include "g_hitbox.h"
 #include "../qcommon/bg_weapon_cod1.h"
+#include "g_sound.h"
 #include "g_weaponslot.h"
 #include "../qcommon/bg_turret.h"
 #include "g_turret.h"
@@ -414,6 +415,16 @@ static void G_MeleeDamage( gentity_t *attacker, int damage )
 
     traceEnt = &g_entities[ tr.entityNum ];
     if ( !traceEnt->takedamage ) return;
+
+    /* a blow on a player is heard from them; a wall is silent, as in stock */
+    if ( traceEnt->client ) {
+        char command[MAX_STRING_CHARS];
+
+        if ( G_SoundCommand( command, sizeof( command ), "melee_hit",
+                traceEnt->s.number, traceEnt->r.currentOrigin ) ) {
+            trap_SendServerCommand( -1, command );
+        }
+    }
 
     /* the weapon file's meleeDamage + rand()%5 */
     G_Damage( traceEnt, attacker, attacker, forward, tr.endpos,

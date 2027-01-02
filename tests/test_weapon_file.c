@@ -387,7 +387,6 @@ static void TestActionSound(void) {
 	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_START), "weap_reload"));
 	CHECK(!strcmp(BG_WeaponActionSound(&d, WEAPON_ACT_SWITCH), "weap_raise"));
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_RELOAD_END)[0]);
-	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_MELEE)[0]);
 	CHECK(!BG_WeaponActionSound(&d, WEAPON_ACT_NONE)[0]);
 }
 
@@ -575,8 +574,25 @@ static void FindsThePlacedWeapon(void) {
 	CHECK(!strcmp(name, "nothing"));
 }
 
+// no weapon file names these; the stock game picks the swing by the weapon
+static void SoundsAMeleeSwing(void) {
+	weaponDef_t def;
+
+	memset(&def, 0, sizeof(def));
+	strcpy(def.weaponType, "bullet");
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_small"));
+	def.rifleBullet = 1;
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_large"));
+	def.rifleBullet = 0;
+	strcpy(def.weaponType, "projectile");
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_large"));
+	strcpy(def.weaponType, "grenade");
+	CHECK(!strcmp(BG_WeaponActionSound(&def, WEAPON_ACT_MELEE), "melee_swing_small"));
+}
+
 int main(void) {
 	ReadsAMapMachineGun();
+	SoundsAMeleeSwing();
 	FindsThePlacedWeapon();
 	SwitchesFireMode();
 	BouncesAGrenadeAsTheStockGame();
