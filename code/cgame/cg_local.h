@@ -1667,6 +1667,7 @@ void		trap_S_StopLoopingSound(int entnum);
 void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
 void		trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum );
 void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
+void		trap_S_SetAliasVolumes( const float *volume );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );

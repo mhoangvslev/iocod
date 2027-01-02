@@ -20,12 +20,23 @@ static int ShockMsec( const char *text, const char *name ) {
 }
 
 void CG_ShockParse( const char *text, cgShock_t *shock ) {
+	// in the order of saChannel_t
+	static const char	*channels[SA_NUM_CHANNELS] = { "auto", "menu", "weapon", "voice",
+		"item", "body", "local", "music", "announcer", "shellshock" };
+	int					i;
+
 	memset( shock, 0, sizeof( *shock ) );
 	shock->kickPeriod = ShockMsec( text, "cg_shock_viewKickPeriod" );
 	shock->kickRadius = ShockValue( text, "cg_shock_viewKickRadius" );
 	shock->kickFade = ShockMsec( text, "cg_shock_viewKickFadeTime" );
 	shock->sound = ShockValue( text, "cg_shock_sound" ) != 0;
 	shock->loopEndDelay = ShockMsec( text, "cg_shock_soundLoopEndDelay" );
+	shock->soundFadeIn = ShockMsec( text, "cg_shock_soundFadeInTime" );
+	shock->soundFadeOut = ShockMsec( text, "cg_shock_soundFadeOutTime" );
+	shock->soundEndDelay = ShockMsec( text, "cg_shock_soundModEndDelay" );
+	for ( i = 0; i < SA_NUM_CHANNELS; i++ ) {
+		shock->volume[i] = ShockValue( text, va( "cg_shock_volume_%s", channels[i] ) );
+	}
 	shock->mouse = ShockValue( text, "cg_shock_mouse" ) != 0;
 	shock->sensitivity = ShockValue( text, "cg_shock_mouse_sensitivityscale" );
 	shock->mouseFade = ShockMsec( text, "cg_shock_mouse_fadeTime" );
@@ -86,4 +97,22 @@ float CG_ShockSensitivity( const cgShock_t *shock, int elapsed, int duration ) {
 
 qboolean CG_ShockLoop( const cgShock_t *shock, int elapsed, int duration ) {
 	return shock->sound && elapsed >= 0 && elapsed < duration + shock->loopEndDelay;
+}
+
+void CG_ShockVolumes( const cgShock_t *shock, int elapsed, int duration, float volume[SA_NUM_CHANNELS] ) {
+	float	f = 0;
+	int		left, i;
+
+	// the ms of fade out still to go
+	left = duration + shock->soundEndDelay + shock->soundFadeOut - elapsed;
+	if ( shock->sound && duration > 0 && elapsed >= 0 && left > 0 ) {
+		if ( left < shock->soundFadeOut ) {
+			f = (float)left / shock->soundFadeOut;
+		} else {
+			f = elapsed < shock->soundFadeIn ? (float)elapsed / shock->soundFadeIn : 1;
+		}
+	}
+	for ( i = 0; i < SA_NUM_CHANNELS; i++ ) {
+		volume[i] = 1 + ( shock->volume[i] - 1 ) * f;
+	}
 }
