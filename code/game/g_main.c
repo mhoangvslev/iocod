@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "g_vehicle_hull.h"
 #endif
 #include "g_scr.h"
+#include "g_fx.h"
 #include "g_hitloc.h"
 #include "g_hitbox.h"
 
@@ -514,6 +515,12 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	ClearRegisteredItems();
 
+	// before the map's entities, which name effects as they spawn (the map guns'
+	// muzzle flashes); the scripts' loadfx adds to the same list
+#ifdef STANDALONE
+	G_FxReset();
+#endif
+
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString();
 #ifdef STANDALONE
@@ -561,7 +568,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 #endif
 
 	/* Initialise GSC scripting — must be last so all entities are spawned */
-	G_Scr_Init();
+	G_Scr_Init( restart );
 
 	G_Printf("G_InitGame Done.\n");
 }

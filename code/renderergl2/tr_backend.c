@@ -1252,6 +1252,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 		// add light flares on lights that aren't obscured
 		RB_RenderFlares();
+
+		RB_DrawSmoke();
 	}
 
 	if (glRefConfig.framebufferObject && tr.renderCubeFbo && backEnd.viewParms.targetFbo == tr.renderCubeFbo)
@@ -1889,6 +1891,51 @@ const void *RB_ExportCubemaps(const void *data)
 
 
 /*
+=============
+RB_BlendSavedScreen
+
+Draws the saved frame over what has been drawn, then saves the result.
+=============
+*/
+static const void *RB_BlendSavedScreen( const void *data ) {
+	const blendScreenCommand_t	*cmd = data;
+	FBO_t	*fbo;
+	vec4_t	color, corners;
+
+	// finish any 2D drawing if needed
+	if ( tess.numIndexes ) {
+		RB_EndSurface();
+	}
+	RB_SetGL2D();
+	fbo = glState.currentFBO;
+
+	if ( cmd->alpha > 0 ) {
+		VectorSet4( color, 1, 1, 1, cmd->alpha );
+		VectorSet4( corners, 0, 0, 1, 1 );
+		FBO_BlitFromTexture( tr.savedScreenImage, corners, NULL, fbo, NULL, NULL, color,
+			GLS_DEPTHTEST_DISABLE | GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+	}
+
+	if ( fbo && tr.savedScreenFbo ) {
+		// a blit also resolves a multisampled frame
+		FBO_FastBlit( fbo, NULL, tr.savedScreenFbo, NULL, GL_COLOR_BUFFER_BIT, GL_NEAREST );
+		// the alpha is used when it is drawn again
+		FBO_Bind( tr.savedScreenFbo );
+		qglColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE );
+		qglClearColor( 0, 0, 0, 1 );
+		qglClear( GL_COLOR_BUFFER_BIT );
+		qglColorMask( !backEnd.colorMask[0], !backEnd.colorMask[1], !backEnd.colorMask[2], !backEnd.colorMask[3] );
+		FBO_Bind( fbo );
+	} else {
+		GL_BindToTMU( tr.savedScreenImage, TB_COLORMAP );
+		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+	}
+
+	return (const void *)( cmd + 1 );
+}
+
+
+/*
 ====================
 RB_ExecuteRenderCommands
 ====================
@@ -1937,6 +1984,9 @@ void RB_ExecuteRenderCommands( const void *data ) {
 			break;
 		case RC_POSTPROCESS:
 			data = RB_PostProcess(data);
+			break;
+		case RC_BLEND_SCREEN:
+			data = RB_BlendSavedScreen(data);
 			break;
 		case RC_EXPORT_CUBEMAPS:
 			data = RB_ExportCubemaps(data);

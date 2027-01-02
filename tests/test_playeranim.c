@@ -1,5 +1,6 @@
 // mp/playeranim.script: parsing it and choosing an animation.  The script here
 // is made up, in the stock file's format.
+#include <math.h>
 #include "q_shared.h"
 #include "bg_public.h"
 #include "bg_playeranim.h"
@@ -381,6 +382,239 @@ static void TestEventActions( void ) {
 	CHECK( BG_PlayerAnimEventAction( EV_NONE ) == PAA_NONE );
 }
 
+// the speed the "run" animation was made for; others do not travel
+static float MoveSpeed( const char *name ) {
+	return strcmp( name, "run" ) && strcmp( name, "run_b" ) ? 0.0f : 100.0f;
+}
+
+// a player moving at speed, paced one step; returns how far legs and torso got
+static playerAnimPose_t Paced( playerAnimTrack_t *track, int time, float speed,
+		const char *anim ) {
+	playerAnimPose_t pose;
+
+	memset( &pose, 0, sizeof( pose ) );
+	pose.legs = pose.torso = anim;
+	pose.legsLoop = pose.torsoLoop = qtrue;
+	track->speed = speed;
+	BG_PlayerAnimPace( track, &pose, time, MoveSpeed );
+	return pose;
+}
+
+// playback follows the speed over the ground, as retail's does
+static void TestPace( void ) {
+	playerAnimTrack_t	track;
+	playerAnimPose_t	pose;
+
+	// units a second, from the distance and the length
+	CHECK( BG_PlayerAnimSpeed( 49.9f, 31, 30 ) == 49.0f );
+	CHECK( BG_PlayerAnimSpeed( 100.0f, 16, 30 ) == 200.0f );
+	CHECK( BG_PlayerAnimSpeed( 0.0f, 31, 30 ) == 0.0f );
+	CHECK( BG_PlayerAnimSpeed( 10.0f, 1, 30 ) == 0.0f );
+
+	CHECK( BG_PlayerAnimRate( 98.0f, 49.0f ) == 2.0f );
+	CHECK( BG_PlayerAnimRate( 190.0f, 0.0f ) == 1.0f );		// made standing still
+	CHECK( BG_PlayerAnimRate( 0.0f, 100.0f ) == 0.1f );
+	CHECK( BG_PlayerAnimRate( 900.0f, 232.0f ) == 2.0f );	// fast ones, at most double
+	CHECK( BG_PlayerAnimRate( 900.0f, 19.0f ) == 3.0f );	// very slow ones, triple
+	CHECK( fabs( BG_PlayerAnimRate( 900.0f, 85.0f ) - 2.5f ) < 0.001f );
+
+	memset( &track, 0, sizeof( track ) );
+	pose = Paced( &track, 1000, 150, "run" );
+	CHECK( pose.legsStart == 0 && pose.torsoStart == 0 );
+	// half as fast again as the animation: 300 msec of it in 200
+	pose = Paced( &track, 1200, 150, "run" );
+	CHECK( 1200 - pose.legsStart == 1300 && 1200 - pose.torsoStart == 1300 );
+	// posing twice at one time moves nothing on
+	pose = Paced( &track, 1200, 150, "run" );
+	CHECK( 1200 - pose.legsStart == 1300 );
+	// another movement animation carries on from the same place in the cycle
+	pose = Paced( &track, 1300, 100, "run_b" );
+	CHECK( 1300 - pose.legsStart == 1400 );
+	// standing plays at its own rate
+	pose = Paced( &track, 1400, 0, "stand" );
+	CHECK( 1400 - pose.legsStart == 1500 );
+	// one not seen for a while starts over
+	pose = Paced( &track, 9000, 150, "run" );
+	CHECK( pose.legsStart == 0 );
+
+	// what plays once keeps its own start and rate
+	memset( &pose, 0, sizeof( pose ) );
+	pose.legs = pose.torso = "run";
+	pose.legsStart = pose.torsoStart = 8800;
+	BG_PlayerAnimPace( &track, &pose, 9100, MoveSpeed );
+	CHECK( pose.legsStart == 8800 && pose.torsoStart == 8800 );
+}
+
+// one snapshot's blend: the torso follows the legs
+static playerAnimPose_t Blended( playerAnimTrack_t *track, int time, const char *anim,
+		int stance ) {
+	playerAnimPose_t pose;
+
+	memset( &pose, 0, sizeof( pose ) );
+	pose.legs = pose.torso = anim;
+	pose.legsLoop = pose.torsoLoop = qtrue;
+	track->stance = stance;
+	BG_PlayerAnimBlend( track, &pose, time, MoveSpeed );
+	return pose;
+}
+
+// how long a change of animation takes, as retail's
+static void TestBlend( void ) {
+	playerAnimTrack_t	track;
+	playerAnimPose_t	pose;
+
+	memset( &track, 0, sizeof( track ) );
+	pose = Blended( &track, 1000, "stand", 0 );
+	CHECK( pose.legsBlend == 1.0f && pose.torsoBlend == 1.0f );
+
+	// setting off takes 120 msec, from where the last animation was
+	Blended( &track, 1300, "stand", 0 );
+	pose = Blended( &track, 1400, "run", 0 );
+	CHECK( pose.legsBlend == 0.0f && !strcmp( pose.fromLegs, "stand" ) );
+	CHECK( pose.fromLegsTime == 1300 );
+	pose = Blended( &track, 1460, "run", 0 );
+	CHECK( pose.legsBlend == 0.5f && pose.torsoBlend == 0.5f );
+	pose = Blended( &track, 1520, "run", 0 );
+	CHECK( pose.legsBlend == 1.0f );
+
+	// stopping takes 250
+	Blended( &track, 2000, "stand", 0 );
+	pose = Blended( &track, 2125, "stand", 0 );
+	CHECK( pose.legsBlend == 0.5f );
+	// one standing pose to another 170
+	Blended( &track, 2500, "stand_ads", 0 );
+	pose = Blended( &track, 2585, "stand_ads", 0 );
+	CHECK( pose.legsBlend == 0.5f );
+
+	// going down takes 400, and what changes meanwhile ends with it
+	Blended( &track, 3000, "crouch", EF_CROUCHING );
+	pose = Blended( &track, 3200, "crouch", EF_CROUCHING );
+	CHECK( pose.legsBlend == 0.5f );
+	Blended( &track, 3300, "run", EF_CROUCHING );
+	pose = Blended( &track, 3350, "run", EF_CROUCHING );
+	CHECK( pose.legsBlend == 0.5f );
+	// and so does getting up
+	Blended( &track, 4000, "stand", 0 );
+	pose = Blended( &track, 4100, "stand", 0 );
+	CHECK( pose.legsBlend == 0.25f );
+
+	// not seen for a while: nothing to come from
+	pose = Blended( &track, 9000, "run", 0 );
+	CHECK( pose.legsBlend == 1.0f );
+
+	// a shot starts at once; the way back from it is blended
+	memset( &pose, 0, sizeof( pose ) );
+	pose.legs = "run";
+	pose.torso = "shoot";
+	pose.legsLoop = qtrue;
+	pose.torsoStart = 9100;
+	BG_PlayerAnimBlend( &track, &pose, 9100, MoveSpeed );
+	CHECK( pose.torsoBlend == 1.0f && pose.legsBlend == 1.0f );
+	pose = Blended( &track, 9200, "run", 0 );
+	CHECK( pose.torsoBlend == 0.0f && !strcmp( pose.fromTorso, "shoot" ) );
+	CHECK( pose.legsBlend == 1.0f );
+}
+
+static qboolean Near( float a, float b ) {
+	return fabs( a - b ) < 0.01f;
+}
+
+static qboolean Bends( const float *angles, float pitch, float yaw ) {
+	return Near( angles[PITCH], pitch ) && Near( angles[YAW], yaw ) && angles[ROLL] == 0;
+}
+
+// how far each bone turns, from the retail game module's numbers
+static void TestBones( void ) {
+	playerAnimTrack_t	track;
+	playerAnimBones_t	bones;
+
+	memset( &track, 0, sizeof( track ) );
+	track.legsYaw = 10;
+	track.torsoYaw = 20;
+	track.torsoPitch = 15;
+	BG_PlayerAnimBones( &track, 0, 30, 40, &bones );
+	CHECK( Bends( bones.angles[PAB_BACK_LOW], 3, 4 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_MID], 4.5f, 4 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_UP], 7.5f, 2 ) );
+	CHECK( Bends( bones.angles[PAB_NECK], 7.5f, 3 ) );
+	CHECK( Bends( bones.angles[PAB_HEAD], 17.5f, 7 ) );
+	CHECK( bones.offset[0] == 0 && bones.offset[1] == 0 );
+
+	// lying down the chest takes the turn, and half the pitch
+	track.legsYaw = 30;
+	track.torsoYaw = 90;
+	BG_PlayerAnimBones( &track, EF_PRONE, 30, 40, &bones );
+	CHECK( Bends( bones.angles[PAB_BACK_LOW], 0, 0 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_MID], 0, 6 ) );
+	CHECK( Bends( bones.angles[PAB_BACK_UP], 7.5f, 48 ) );
+	CHECK( Near( bones.offset[0], -12 ) && Near( bones.offset[1], -10.392f ) );
+}
+
+// one snapshot of a player turning and aiming
+static void Turn( playerAnimTrack_t *track, int time, int eFlags, float north, float east,
+		float yaw, float pitch ) {
+	playerAnimInput_t in;
+
+	memset( &in, 0, sizeof( in ) );
+	in.eFlags = eFlags;
+	in.velocity[0] = east;
+	in.velocity[1] = north;
+	in.yaw = yaw;
+	in.onGround = qtrue;
+	BG_PlayerAnimTrack( &parsed, track, &in, time );
+	BG_PlayerAnimTurn( track, &in, pitch, time );
+}
+
+// legs and chest swing after the view, each at their own pace
+static void TestTurn( void ) {
+	playerAnimTrack_t	track;
+	int					t;
+
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 0, 90, 0 );
+	CHECK( track.legsYaw == 90 && track.torsoYaw == 90 && track.torsoPitch == 0 );
+
+	// standing, a small turn leaves the feet where they are
+	for ( t = 1050; t <= 2000; t += 50 ) {
+		Turn( &track, t, 0, 0, 0, 120, 0 );
+	}
+	CHECK( track.legsYaw == 90 );
+	CHECK( Near( track.torsoYaw, 120 ) );
+	// a big one brings them round
+	for ( ; t <= 4000; t += 50 ) {
+		Turn( &track, t, 0, 0, 0, 170, 0 );
+	}
+	CHECK( Near( track.legsYaw, 170 ) );
+	// the step: the distance, a twentieth of it, at a fifth of that a msec
+	Turn( &track, t, 0, 0, 0, 270, 0 );
+	CHECK( Near( track.torsoYaw, 220 ) );
+	// never more than 90 behind
+	Turn( &track, t + 1, 0, 0, 0, 390, 0 );
+	CHECK( Near( track.torsoYaw, 300 ) );
+
+	// the chest takes three fifths of the pitch, 45 degrees at most
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 0, 90, 50 );
+	CHECK( Near( track.torsoPitch, 30 ) );
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 0, 90, -85 );
+	CHECK( Near( track.torsoPitch, -45 ) );
+
+	// running at an angle turns the legs that way and the chest a little
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 100, -100, 90, 0 );
+	CHECK( Near( track.legsYaw, 135 ) );
+	CHECK( Near( track.torsoYaw, 103.5f ) );
+	// backing away they face away from it
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, -100, 100, 90, 0 );
+	CHECK( Near( track.legsYaw, 135 ) );
+	// a strafe has its own animation
+	memset( &track, 0, sizeof( track ) );
+	Turn( &track, 1000, 0, 0, 100, 90, 0 );
+	CHECK( Near( track.legsYaw, 90 ) );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -479,6 +713,10 @@ int main( void ) {
 	TestActions();
 	TestEventActions();
 	TestFrames();
+	TestPace();
+	TestBlend();
+	TestBones();
+	TestTurn();
 
 	return TEST_RESULT();
 }

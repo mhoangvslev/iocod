@@ -1454,7 +1454,11 @@ void R_Register( void )
 	r_drawBuffer = ri.Cvar_Get( "r_drawBuffer", "GL_BACK", CVAR_CHEAT );
 	r_lockpvs = ri.Cvar_Get ("r_lockpvs", "0", CVAR_CHEAT);
 	r_noportals = ri.Cvar_Get ("r_noportals", "0", CVAR_CHEAT);
+#ifdef STANDALONE
+	r_shadows = ri.Cvar_Get( "cg_shadows", "0", CVAR_CHEAT );	// as retail: no shadow
+#else
 	r_shadows = ri.Cvar_Get( "cg_shadows", "1", 0 );
+#endif
 
 	r_marksOnTriangleMeshes = ri.Cvar_Get("r_marksOnTriangleMeshes", "0", CVAR_ARCHIVE);
 
@@ -1631,6 +1635,7 @@ void RE_Shutdown( qboolean destroyWindow ) {
 	if ( tr.registered ) {
 		R_IssuePendingRenderCommands();
 		R_ShutDownQueries();
+		R_ShutdownSmoke();
 		if (glRefConfig.framebufferObject)
 			FBO_Shutdown();
 		R_DeleteTextures();
@@ -1726,6 +1731,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.RenderScene = RE_RenderScene;
 
 	re.SetColor = RE_SetColor;
+	re.BlendSavedScreen = RE_BlendSavedScreen;
 	re.DrawStretchPic  = RE_StretchPic;
 	re.DrawRotatePic2  = RE_RotatePic2;
 	re.DrawStretchRaw = RE_StretchRaw;
@@ -1735,17 +1741,24 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.RemapShader = R_RemapShader;
 	re.GetEntityToken = R_GetEntityToken;
 	re.inPVS = R_inPVS;
+	re.AddSmokeToScene = RE_AddSmokeToScene;
 
 	re.TakeVideoFrame = RE_TakeVideoFrame;
 
 	/* CoD1 xanim + CPU skinning (defined in tr_model_xanim.c) */
 	{
-		extern void      R_UpdatePlayerPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		                                     qhandle_t torsoAnim, float torsoFrame );
+		extern void      R_UpdatePlayerPose( qhandle_t model, const xmPosePart_t *legs,
+		                                     const xmPosePart_t *torso, const xmTurn_t *turn );
 		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
+		extern void      R_AimXModelPose( qhandle_t model, qhandle_t anim, float frame,
+		                                  const vec3_t angles );
+		extern void      R_BlendPlayerPose( qhandle_t model, const int *anims,
+		                                    const float *frames, const float *weights );
+		extern qboolean  R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
 		extern int       R_XAnimNumFrames  ( qhandle_t h );
 		extern int       R_XAnimFramerate  ( qhandle_t h );
+		extern float     R_XAnimDistance   ( qhandle_t h );
 		extern void      R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame );
 		extern void      R_UpdateDObjPose  ( qhandle_t hand, qhandle_t gun, qhandle_t anim, float frame,
 		                                    qhandle_t overlay, float overlayFrame, float fade );
@@ -1760,9 +1773,13 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		                                        const char *torsoRootBone );
 		re.UpdatePlayerPose = R_UpdatePlayerPose;
 		re.AttachXModelPose = R_AttachXModelPose;
+		re.AimXModelPose    = R_AimXModelPose;
+		re.BlendPlayerPose  = R_BlendPlayerPose;
+		re.XAnimDelta       = R_XAnimDelta;
 		re.RegisterXAnim    = R_RegisterXAnim;
 		re.XAnimNumFrames   = R_XAnimNumFrames;
 		re.XAnimFramerate   = R_XAnimFramerate;
+		re.XAnimDistance    = R_XAnimDistance;
 		re.UpdateXModelPose = R_UpdateXModelPose;
 		re.UpdateDObjPose   = R_UpdateDObjPose;
 		re.HoldDObjPose     = R_HoldDObjPose;

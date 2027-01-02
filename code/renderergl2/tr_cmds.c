@@ -602,6 +602,25 @@ void RE_EndFrame( int *frontEndMsec, int *backEndMsec ) {
 
 /*
 =============
+RE_BlendSavedScreen
+=============
+*/
+void RE_BlendSavedScreen( float alpha ) {
+	blendScreenCommand_t	*cmd;
+
+	if ( !tr.registered ) {
+		return;
+	}
+	cmd = R_GetCommandBuffer( sizeof( *cmd ) );
+	if ( !cmd ) {
+		return;
+	}
+	cmd->commandId = RC_BLEND_SCREEN;
+	cmd->alpha = alpha;
+}
+
+/*
+=============
 RE_TakeVideoFrame
 =============
 */

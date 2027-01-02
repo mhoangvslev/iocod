@@ -2,11 +2,17 @@
 // (CS_CHARACTERS): the body, posed as mp/playeranim.script says for what the
 // player is doing, and the head, gear and weapon skinned on that pose.
 #include "cg_local.h"
+#include "cg_turret.h"
+#include "cg_vehicle_gun.h"
+#include "cg_ownbody.h"
 
 #ifdef STANDALONE
 
 #include "../game/bg_character.h"
 #include "../game/bg_playeranim.h"
+#include "cg_fxsim.h"
+#include "cg_fx.h"
+#include "../qcommon/bg_weapon_cod1.h"
 
 #define	ANIM_SCRIPT_SIZE	65536
 
@@ -30,6 +36,8 @@ typedef struct {
 	cgModels_t			live;
 	playerAnimTrack_t	track;
 	int					action, actionTime;	// from this frame's events
+	int					firedTime;			// of the last shot
+	float				drawnYaw;			// the way the body was last drawn
 } cgPlayer_t;
 
 static cgPlayer_t			players[MAX_CLIENTS];
@@ -190,31 +198,96 @@ static int CG_AnimTime( const char *name ) {
 	return BG_PlayerAnimLength( trap_R_XAnimNumFrames( anim ), trap_R_XAnimFramerate( anim ) );
 }
 
-// an animation and its frame, since start; looping or held on the last frame
-static qhandle_t CG_AnimFrame( const char *name, int start, qboolean loop, float *frame ) {
+// the speed an animation was made for, from how far it travels
+static float CG_MoveSpeed( const char *name ) {
 	qhandle_t	anim = trap_R_RegisterXAnim( name );
 
-	*frame = BG_PlayerAnimFrame( cg.time, start, loop, trap_R_XAnimNumFrames( anim ),
+	return BG_PlayerAnimSpeed( trap_R_XAnimDistance( anim ), trap_R_XAnimNumFrames( anim ),
+		trap_R_XAnimFramerate( anim ) );
+}
+
+// an animation and its frame, msec into it; looping or held on the last frame
+static qhandle_t CG_AnimFrame( const char *name, int at, qboolean loop, float *frame ) {
+	qhandle_t	anim = trap_R_RegisterXAnim( name );
+
+	*frame = BG_PlayerAnimFrame( at, 0, loop, trap_R_XAnimNumFrames( anim ),
 		trap_R_XAnimFramerate( anim ) );
 	return anim;
 }
 
-static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
-		const char *legs, int legsStart, qboolean legsLoop,
-		const char *torso, int torsoStart, qboolean torsoLoop ) {
-	refEntity_t	ent;
-	vec3_t		angles;
-	qhandle_t	legsAnim, torsoAnim;
-	float		legsFrame, torsoFrame;
-	int			i;
+// a part of the pose, with what it is crossfading from
+static void CG_PosePart( const char *name, int start, qboolean loop, const char *from,
+		int fromAt, qboolean fromLoop, float blend, xmPosePart_t *part ) {
+	memset( part, 0, sizeof( *part ) );
+	part->anim = CG_AnimFrame( name, cg.time - start, loop, &part->frame );
+	part->blend = blend;
+	if ( blend < 1.0f && from ) {
+		// held where it had got to
+		part->from = CG_AnimFrame( from, fromAt, fromLoop, &part->fromFrame );
+	}
+}
 
-	if ( !m->character.numParts || !m->models[0] ) {
+// what the held weapon shows others when it fires, read once per weapon
+typedef struct {
+	char	weapon[CHARACTER_MAX_TAG];
+	char	flash[MAX_QPATH], shell[MAX_QPATH];
+} cgFireEffects_t;
+
+static const cgFireEffects_t *CG_FireEffects( const char *weapon ) {
+	static cgFireEffects_t	cache[64];
+	static int				count;
+	static weaponDef_t		def;
+	cgFireEffects_t			*fire;
+	int						i;
+
+	for ( i = 0; i < count; i++ ) {
+		if ( !Q_stricmp( cache[i].weapon, weapon ) ) {
+			return &cache[i];
+		}
+	}
+	if ( count == ARRAY_LEN( cache ) || !BG_ParseWeaponDef( weapon, &def ) ) {
+		return NULL;
+	}
+	fire = &cache[count++];
+	Q_strncpyz( fire->weapon, weapon, sizeof( fire->weapon ) );
+	Q_strncpyz( fire->flash, def.worldFlashEffect, sizeof( fire->flash ) );
+	Q_strncpyz( fire->shell, def.shellEjectEffect, sizeof( fire->shell ) );
+	return fire;
+}
+
+// plays an effect at a bone of the weapon model, just posed on the body which stands at ent
+static void CG_PlayAtBone( const char *effect, qhandle_t gun, const refEntity_t *ent, const char *bone ) {
+	orientation_t	tag;
+	vec3_t			origin, axis[3], body[3];
+
+	if ( !effect[0] || !trap_R_LerpTag( &tag, gun, 0, 0, 0, bone ) ) {
 		return;
 	}
-	legsAnim = CG_AnimFrame( legs, legsStart, legsLoop, &legsFrame );
-	torsoAnim = CG_AnimFrame( torso, torsoStart, torsoLoop, &torsoFrame );
-	trap_R_UpdateXModelPose( m->models[0], legsAnim, legsFrame, torsoAnim, torsoFrame );
+	AxisCopy( (vec3_t *)ent->axis, body );
+	FX_TagPlace( ent->origin, body, tag.origin, tag.axis, origin, axis );
+	CG_PlayFxFile( effect, origin, axis );
+}
 
+static void CG_AddFireEffects( qhandle_t gun, const refEntity_t *ent, const char *weapon ) {
+	const cgFireEffects_t	*fire = CG_FireEffects( weapon );
+
+	if ( fire ) {
+		CG_PlayAtBone( fire->flash, gun, ent, "tag_flash" );
+		CG_PlayAtBone( fire->shell, gun, ent, "tag_brass" );
+	}
+}
+
+// the body and what hangs on it, as last posed, facing yaw; armed: with the
+// weapon in their hand; fired: it has just gone off
+static void CG_AddPosed( const centity_t *cent, const cgModels_t *m, float yaw, qboolean armed,
+		qboolean fired ) {
+	refEntity_t	ent;
+	vec3_t		angles;
+	int			i;
+
+	if ( cent->currentState.number < MAX_CLIENTS ) {
+		players[cent->currentState.number].drawnYaw = yaw;
+	}
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
 	ent.renderfx = RF_LIGHTING_ORIGIN;
@@ -225,11 +298,12 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 	ent.lightingOrigin[2] += ( cent->currentState.eFlags & EF_PRONE ) ? 12
 		: ( cent->currentState.eFlags & EF_CROUCHING ) ? 20 : 32;
 	VectorClear( angles );
-	angles[YAW] = cent->lerpAngles[YAW];
+	angles[YAW] = yaw;
 	AnglesToAxis( angles, ent.axis );
 
 	for ( i = 0; i < m->character.numParts; i++ ) {
-		if ( !m->models[i] ) {
+		if ( !m->models[i]
+				|| ( !armed && !Q_stricmp( m->character.parts[i].tag, "tag_weapon_right" ) ) ) {
 			continue;
 		}
 		if ( i ) {
@@ -237,7 +311,59 @@ static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
 		}
 		ent.hModel = m->models[i];
 		trap_R_AddRefEntityToScene( &ent );
+		if ( fired && !Q_stricmp( m->character.parts[i].tag, "tag_weapon_right" ) ) {
+			CG_AddFireEffects( m->models[i], &ent, m->character.weapon );
+		}
 	}
+}
+
+// yaw is the way the legs face; turn bends the bones from there to the aim
+static void CG_AddCharacter( const centity_t *cent, const cgModels_t *m,
+		const playerAnimPose_t *pose, float yaw, const playerAnimBones_t *turn, qboolean fired ) {
+	xmPosePart_t	legs, torso;
+
+	if ( !m->character.numParts || !m->models[0] ) {
+		return;
+	}
+	CG_PosePart( pose->legs, pose->legsStart, pose->legsLoop, pose->fromLegs,
+		pose->fromLegsTime, pose->fromLegsLoop, pose->legsBlend, &legs );
+	CG_PosePart( pose->torso, pose->torsoStart, pose->torsoLoop, pose->fromTorso,
+		pose->fromTorsoTime, pose->fromTorsoLoop, pose->torsoBlend, &torso );
+	trap_R_UpdateXModelPose( m->models[0], &legs, &torso, turn );
+	CG_AddPosed( cent, m, yaw, qtrue, fired );
+}
+
+// a player on a fixed gun is posed by the gun, not by the script
+static qboolean CG_AddGunner( const centity_t *cent, const cgModels_t *m ) {
+	qhandle_t	anims[GUNNER_CLIPS];
+	float		frames[GUNNER_CLIPS], weights[GUNNER_CLIPS], yaw;
+
+	if ( !m->character.numParts || !m->models[0]
+			|| ( !CG_TurretGunner( cent, anims, frames, weights, &yaw )
+				&& !CG_VehicleGunner( cent, anims, frames, weights, &yaw ) ) ) {
+		return qfalse;
+	}
+	trap_R_BlendPlayerPose( m->models[0], anims, frames, weights );
+	// their hands are on the gun: the weapon they carry is not drawn
+	CG_AddPosed( cent, m, yaw, qfalse, qfalse );
+	return qtrue;
+}
+
+// Where the head of a living player's body is, in the model, as it was last
+// drawn, and the way the model faced.  None for your own body in first person.
+qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw ) {
+	const entityState_t	*es = &cent->currentState;
+	orientation_t		tag;
+
+	if ( es->number >= MAX_CLIENTS
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson )
+		|| !players[es->number].live.models[0]
+		|| !trap_R_LerpTag( &tag, players[es->number].live.models[0], 0, 0, 1.0f, "Bip01 Head" ) ) {
+		return qfalse;
+	}
+	VectorCopy( tag.origin, head );
+	*yaw = players[es->number].drawnYaw;
+	return qtrue;
 }
 
 // An event about what another player does with their weapon.  Events are read
@@ -246,22 +372,27 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 	const entityState_t	*es = &cent->currentState;
 	cgPlayer_t			*p;
 
-	// your own shots are the client's business
-	if ( es->number >= MAX_CLIENTS || es->number == cg.snap->ps.clientNum
-		|| ( es->eFlags & EF_DEAD ) ) {
+	// in first person your own body is not drawn
+	if ( es->number >= MAX_CLIENTS || ( es->eFlags & EF_DEAD )
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	p = CG_CharacterForClient( es->clientNum );
 	p->action = BG_PlayerAnimEventAction( event );
 	p->actionTime = cg.time;
+	if ( event == EV_FIRE_WEAPON ) {
+		p->firedTime = cg.time;
+	}
 }
 
 void CG_DrawCharacter( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
-	// your own body is drawn by the client; only watch how you move, for your death
+	// your own body is drawn only when seen from outside, but how you move is
+	// watched in first person too, for your death
 	qboolean			own = es->number == cg.snap->ps.clientNum;
 	playerAnimInput_t	in;
 	playerAnimPose_t	pose;
+	playerAnimBones_t	turn;
 	cgPlayer_t			*p;
 
 	if ( es->eFlags & EF_NODRAW ) {
@@ -283,10 +414,12 @@ void CG_DrawCharacter( centity_t *cent ) {
 			return;
 		}
 		if ( body->choice.legs ) {
-			CG_AddCharacter( cent, &body->body,
-				body->choice.legs, body->time, qfalse,
-				body->choice.torso ? body->choice.torso : body->choice.legs,
-				body->time, qfalse );
+			memset( &pose, 0, sizeof( pose ) );
+			pose.legs = body->choice.legs;
+			pose.torso = body->choice.torso ? body->choice.torso : body->choice.legs;
+			pose.legsStart = pose.torsoStart = body->time;
+			pose.legsBlend = pose.torsoBlend = 1.0f;
+			CG_AddCharacter( cent, &body->body, &pose, cent->lerpAngles[YAW], NULL, qfalse );
 		}
 		return;
 	}
@@ -294,16 +427,23 @@ void CG_DrawCharacter( centity_t *cent ) {
 	p = CG_CharacterForClient( es->clientNum );
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
-	if ( own ) {
+	if ( !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	if ( p->action && p->actionTime == cg.time ) {
 		BG_PlayerAnimAction( &animScript, &p->track, p->action, cg.time );
 		p->action = PAA_NONE;
 	}
+	BG_PlayerAnimTurn( &p->track, &in, cent->lerpAngles[PITCH], cg.time );
 	BG_PlayerAnimPose( &animScript, &p->track, cg.time, CG_AnimTime, &pose );
-	CG_AddCharacter( cent, &p->live, pose.legs, pose.legsStart, pose.legsLoop,
-		pose.torso, pose.torsoStart, pose.torsoLoop );
+	BG_PlayerAnimPace( &p->track, &pose, cg.time, CG_MoveSpeed );
+	BG_PlayerAnimBlend( &p->track, &pose, cg.time, CG_MoveSpeed );
+	// on a gun the script's pose is tracked but not shown
+	if ( CG_AddGunner( cent, &p->live ) ) {
+		return;
+	}
+	BG_PlayerAnimBones( &p->track, in.eFlags, in.yaw, cent->lerpAngles[PITCH], &turn );
+	CG_AddCharacter( cent, &p->live, &pose, p->track.legsYaw, &turn, p->firedTime == cg.time );
 }
 
 #endif // STANDALONE

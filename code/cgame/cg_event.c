@@ -24,6 +24,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #ifdef STANDALONE
+#include "cg_turret.h"
+#endif
+#ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
 #endif
 #include "cg_stepsound.h"
@@ -529,15 +532,21 @@ void CG_PainEvent( centity_t *cent, int health ) {
 
 
 #ifdef STANDALONE
-// "step_run" or "land" for whatever the entity stands on
-static void CG_SurfaceSound( centity_t *cent, const char *kind ) {
+// "step_run" or "land" for the surface type given, or else the one the entity
+// stands on
+static void CG_SurfaceSound( centity_t *cent, const char *kind, int type ) {
 	entityState_t	*es = &cent->currentState;
 	vec3_t			mins, maxs, end;
 	trace_t			trace;
 	char			name[MAX_QPATH];
 
-	CG_GroundProbe( cent->lerpOrigin, mins, maxs, end );
-	CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
+	if ( type ) {
+		// a ladder step: there is no ground to probe
+		trace.surfaceFlags = type << 20;
+	} else {
+		CG_GroundProbe( cent->lerpOrigin, mins, maxs, end );
+		CG_Trace( &trace, cent->lerpOrigin, mins, maxs, end, es->number, MASK_PLAYERSOLID );
+	}
 
 	CG_StepAlias( name, sizeof( name ), kind, trace.surfaceFlags );
 	trap_S_PlayAlias( name,
@@ -557,7 +566,9 @@ static qboolean CG_MovementSound( centity_t *cent, int event ) {
 		return qfalse;
 	}
 	if ( s.surface && cg_footsteps.integer ) {
-		CG_SurfaceSound( cent, s.surface );
+		// a ladder step names its surface, there being no ground to probe
+		CG_SurfaceSound( cent, s.surface,
+			event == EV_FOOTSTEP_METAL ? cent->currentState.eventParm : 0 );
 	}
 	if ( s.gear ) {
 		trap_S_PlayAlias( s.gear, (float *)origin, es->number );
@@ -975,6 +986,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
 #ifdef STANDALONE
+		if ( BG_IsTurret( es ) ) {
+			CG_TurretFire( cent );
+			break;
+		}
 		CG_PlayerWeaponEvent( cent, EV_FIRE_WEAPON );
 		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_FIRE ) ) {
 			break;
@@ -1184,6 +1199,13 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			CG_MissileHitWall( es->weapon, es->clientNum, position, dir, IMPACTSOUND_DEFAULT );
 		}
 		break;
+
+#ifdef STANDALONE
+	case EV_BULLET:
+		DEBUGNAME("EV_BULLET");
+		CG_BulletTracer( es->origin2, es->pos.trBase, es->otherEntityNum, es->eventParm );
+		break;
+#endif
 
 	case EV_BULLET_HIT_WALL:
 		DEBUGNAME("EV_BULLET_HIT_WALL");

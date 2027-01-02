@@ -23,13 +23,16 @@ Standalone builds only, unless noted.
 - A `clipOnly` weapon with nothing left (a fired Panzerfaust, the last grenade) is taken from the player once the last shot's fire time is over, and the first weapon left comes up. Read from the stock UO game module, which does it as soon as the shot is made.
 - A `clipOnly` weapon keeps all its ammo in the clip, with no reserve, as the stock ammo count does: one Panzerfaust is one shot, and three frag grenades are three.
 - The Panzerfaust has no `emptyIdleAnim`; the view holds its last frame until the next weapon comes up, since a missing animation leaves the hands in their bind pose.
-- Not done: the stock game works the bolt again after a switch or melee cut it short, and ejects the case `rechamberBoltTime` into it. Here a switch simply ends it.
+- The case leaves `rechamberBoltTime` into the bolt (0.4 s for stock rifles; at once if the file gives none). A switch before that keeps it in, and the whole bolt is worked again, sound included, once the rifle is back up; until the case is out it cannot fire or melee. The last round leaves nothing to work. Read from the stock game module, not watched in the running game.
+- Not done: a reload that cuts into the bolt (here the bolt is worked first), and the ejected case itself.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
+- Pulling the trigger of an empty gun with no rounds left clicks and brings up the first weapon that has any, in slot order; with none it stays. Read from the stock game modules.
 
 ## Aiming down sights
 - The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not. A light machine gun differs, see below.
 - The zoom (`BG_WeaponZoomFov`), read from the stock UO cgame, covers only the last `adsZoomInFrac` of the way up, and is gone over the first `adsZoomOutFrac` of the way down. World and weapon use the same field of view, worked out before either is drawn.
-- Not done: `adsReloadTransTime` and the overlay's own timing.
+- The sights come down for a reload and back `adsReloadTransTime` before it ends (before the end of the closing move, when loading round by round). Players nearby hear `reloadEndSound` as that closing move starts. Read from the stock game module.
+- Not done: the overlay's own timing.
 
 ## Light machine guns
 Weapons of class `lmg` (the MG34) are set down before they can be used. Read from the stock UO game and client modules, not watched in the running game.
@@ -49,7 +52,7 @@ Not done:
 - The yaw is centred on the view at deploy time, also when already prone (stock uses the body's direction), and pitch on level.
 - Walking speed and no melee while picking the gun up.
 - Bots do not know to deploy, and other players are not shown doing it.
-- Map machine guns (`misc_mg42`) are a separate system.
+- Map machine guns (`misc_mg42`) are a separate system: [map-guns.md](map-guns.md).
 
 ## Sway
 `bg_gunsway_cod1.c`, read from the code of the stock UO game (not measured in the running game). It turns the gun against the view, never the camera or the user command.
@@ -58,6 +61,13 @@ Not done:
 - **Turn lag:** the `sway*` values, blended to the `adsSway*` ones. The view's change since the last frame, held within `swayMaxAngle`, times `PitchScale`/`YawScale` is the angle the gun trails by, and times `HorizScale`/`VertScale` how far it moves. Both approach by `swayLerpSpeed`. A weapon with an `adsOverlayReticle` does not lag on the sights. The side of the shift is inferred.
 - **Shots:** from the hip they go along the view. Once the sights are on their way up they go where the gun points: view plus idle, turn lag and gun kick (a shot's own kick counts from the next one). Server and client each roll their own kick and step the lag at their own rate, as stock's do, so the drawn gun and the shot can differ a little. A scope's picture is drawn at that point. Melee follows the view.
 - Not done: shellshock scaling.
+
+## Fire modes
+The BAR, FG42, MP44, PPSh and Thompson are two weapon files each, naming one another in `altWeapon`. Read from the stock UO code; not watched in the running game.
+
+- `weapalt` (bound to `m` by the stock defaults) puts the other file in the same slot, which keeps its ammo. It takes `altDropTime` plus the new file's `altRaiseTime`, cancels a reload, and is refused during a shot, a raise or a melee. The slot remembers the mode, so a drop and `getWeaponSlotWeapon` give its name, and `hasWeapon` and pickups know both.
+- The view model plays `altDropAnim` fitted to `altDropTime`, with `altSwitchSound`.
+- Not done: other players do not hear the switch (that needs a new entity event), the `modeName` and `modeIcon` HUD, and `weapnext` between modes was not traced in stock.
 
 ## Recoil
 `bg_kick_cod1.c`, read from the stock UO modules and executable.
@@ -75,7 +85,6 @@ Not done:
 - `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
 - `noPartialReload` needs room for a whole group, or an empty weapon.
 - An empty weapon reloads by itself once its fire time is over.
-- Not done: `rechamberBoltTime`.
 
 ## Melee and switching
 - `BG_MeleeStep`, from the stock `PM_Weapon`: one attack per press; the blow lands after `meleeDelay`, the weapon is busy for `meleeTime`, and it cuts a reload short. Damage is the weapon's `meleeDamage` plus 0 to 4; a weapon without it cannot melee.
@@ -159,6 +168,14 @@ Read from the stock UO `PM_Weapon`, and timed the same on server and client.
 - Not done: a player who dies or switches weapons with the pin out keeps the grenade; the stock game's cooking sound and the fuse on the HUD.
 
 ## Picking up
+Looking at a weapon within use range shows what `+activate` would do, with the weapon's icon: "pick up" when its slot is free, "swap X for Y" when not, or its ammo when it is already carried and there is room. Stock picks this in `G_CheckForCursorHints` and carries it in the player state; iocod's server sends a `hint` command to the player when it changes, so the protocol is unchanged. Read from the game code; the icon's size and the text's place are not yet compared with stock, and stock's other hints (health, doors, ladders) and its fade are not done.
+
+Taking ammunition says "Picked up ammo for the …" ("Picked up … ammo" for grenades and other weapons that are their own ammunition), walking or by use. When none fits, only the use key is answered, with "Can't carry any more … ammo". A new weapon says nothing. The strings are the stock game's (`game.str`). Not done: the health message.
+
+Frag grenades of every side share one limit, as do smoke and flash grenades (`sharedAmmoCapName` and `sharedAmmoCap` in the weapon file). It applies to pickups, `giveWeapon`, `giveStartAmmo` and `giveMaxAmmo`; the scripts' `setWeaponSlotAmmo` and `setWeaponSlotClipAmmo` ignore it, which is how stock hands out spawn grenades. Read from the stock game module.
+
+A weapon placed in a map is an entity of class `mpweapon_<name>`, and stock maps can leave off the `_mp` that the weapon file has (`mpweapon_bazooka` is `weapons/mp/bazooka_mp`). iocod takes the `_mp` file when there is one, and the name as written otherwise: a single player file of the short name would give other ammo, damage and model.
+
 
 From the stock UO game module (`Touch_Item`, `BG_CanItemBeGrabbed`, `Pickup_Weapon`), by disassembly.
 
@@ -189,3 +206,18 @@ From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; n
 
 - A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.
 - Not measured on retail: the throw speed, the bounce and the two times.
+
+## Tracers and whiz-by
+
+The server sends every player's bullet that hits something to all players (`EV_BULLET`: muzzle, end, shooter, and whether a machine gun fired it or it hit a player). Each client then decides for itself, as the retail cgame does (read by disassembly):
+
+- Whiz-by (`whizby`): if the bullet's line passes within 140 units of the camera, at least 64 units from each end, it is heard from 16 units back along the line. The shooter never hears it.
+- Tracer, by chance per bullet (`gfx/misc/tracer`): a streak flying from the muzzle at `cg_tracerSpeed` 4500 that stops one length short of the impact; shorter shots have none. A hit on a player draws one still streak somewhere along the shot instead, if it is 100 units or more.
+
+| Cvar (cheat) | Rifle, pistol, SMG | Machine guns (`...lmg`) |
+|---|---|---|
+| `cg_tracerchance` | 0.4 | 0.7 |
+| `cg_tracerwidth` | 0.8 | 1.6 |
+| `cg_tracerlength` | 160 | 220 |
+
+`cg_tracerchance 0` turns off whiz-by too for the guns it covers. Not done: the muzzle is taken a little below the eye rather than at the weapon's flash tag, the still streak lasts one frame, retail's night scaling (`cg_tracernightscale`), and vehicle guns.

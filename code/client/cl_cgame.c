@@ -379,6 +379,12 @@ rescan:
 		                 argc >= 4 ? atoi(Cmd_Argv(3)) : -1 );
 		return qfalse;  // don't pass to cgame
 	}
+	// CoD1: the other fire mode of the weapon in hand
+	if ( !strcmp( cmd, "weaponalt" ) ) {
+		extern void CL_WeaponAltSwitch( const char *name, int clipAmmo, int reserveAmmo );
+		CL_WeaponAltSwitch( Cmd_Argv(1), atoi(Cmd_Argv(2)), atoi(Cmd_Argv(3)) );
+		return qfalse;
+	}
 	// CoD1: the script's setViewmodel(), the hands to draw
 	if ( !strcmp( cmd, "viewmodel" ) ) {
 		CL_WeaponSetHands( Cmd_Argv( 1 ) );
@@ -494,6 +500,12 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_S_ADDLOOPALIAS:
 		CL_AddLoopAlias( args[1], VMA(2), VMA(3) );
 		return 0;
+	case CG_R_BLENDSAVEDSCREEN:
+		re.BlendSavedScreen( VMF(1) );
+		return 0;
+	case CG_S_SETALIASVOLUMES:
+		CL_SetAliasVolumes( VMA(1) );
+		return 0;
 #endif
 	case CG_FS_SEEK:
 		return FS_Seek( args[1], args[2], args[3] );
@@ -603,6 +615,8 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_ADDPOLYTOSCENE:
 		re.AddPolyToScene( args[1], args[2], VMA(3), 1 );
 		return 0;
+	case CG_R_ADDSMOKETOSCENE:
+		return re.AddSmokeToScene( VMA(1) );
 	case CG_R_ADDPOLYSTOSCENE:
 		re.AddPolyToScene( args[1], args[2], VMA(3), args[4] );
 		return 0;
@@ -617,9 +631,6 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_RENDERSCENE:
 	{
 		refdef_t *refdef = VMA(1);
-#ifdef STANDALONE
-		CL_AddCharacterCod1Entities( refdef );
-#endif
 		re.RenderScene( refdef );
 		return 0;
 	}
@@ -639,12 +650,22 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return re.XAnimNumFrames( args[1] );
 	case CG_R_XANIMFRAMERATE:
 		return re.XAnimFramerate( args[1] );
+	case CG_R_XANIMDISTANCE:
+		return FloatAsInt( re.XAnimDistance( args[1] ) );
 	case CG_R_UPDATEXMODELPOSE:
-		re.UpdatePlayerPose( args[1], args[2], VMF(3), args[4], VMF(5) );
+		re.UpdatePlayerPose( args[1], VMA(2), VMA(3), VMA(4) );
 		return 0;
 	case CG_R_ATTACHXMODELPOSE:
 		re.AttachXModelPose( args[1], args[2], VMA(3) );
 		return 0;
+	case CG_R_AIMXMODELPOSE:
+		re.AimXModelPose( args[1], args[2], VMF(3), VMA(4) );
+		return 0;
+	case CG_R_BLENDPLAYERPOSE:
+		re.BlendPlayerPose( args[1], VMA(2), VMA(3), VMA(4) );
+		return 0;
+	case CG_R_XANIMDELTA:
+		return re.XAnimDelta( args[1], VMA(2), VMA(3) );
 #endif
 	case CG_R_MODELBOUNDS:
 		re.ModelBounds( args[1], VMA(2), VMA(3) );

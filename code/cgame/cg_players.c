@@ -22,6 +22,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 // cg_players.c -- handle the media and animation for player entities
 #include "cg_local.h"
+#ifdef STANDALONE
+#include "../game/bg_headicon.h"
+#endif
 
 char	*cg_customSoundNames[MAX_CUSTOM_SOUNDS] = {
 	"*death1.wav",
@@ -1950,6 +1953,42 @@ static void CG_PlayerFloatSprite( centity_t *cent, qhandle_t shader ) {
 
 
 
+#ifdef STANDALONE
+// self.headicon of a living player, if this viewer's team may see it
+static void CG_HeadIcon( centity_t *cent ) {
+	const char	*name;
+	int			icon;
+	refEntity_t	ent;
+	vec3_t		angles, axis[3], head;
+	qboolean	hasHead;
+
+	if ( cent->currentState.eFlags & EF_DEAD ) {
+		return;
+	}
+	icon = BG_VisibleHeadIcon( cent->currentState.generic1, cg.snap->ps.persistant[PERS_TEAM] );
+	if ( !icon ) {
+		return;
+	}
+	name = CG_ConfigString( CS_HEADICONS + icon );
+	if ( !name[0] ) {
+		return;
+	}
+	memset( &ent, 0, sizeof( ent ) );
+	VectorClear( angles );
+	hasHead = CG_CharacterHead( cent, head, &angles[YAW] );
+	AnglesToAxis( angles, axis );
+	BG_HeadIconOrigin( cent->lerpOrigin, axis, hasHead ? head : NULL, ent.origin );
+	ent.reType = RT_SPRITE;
+	ent.customShader = trap_R_RegisterShader( name );
+	ent.radius = HEADICON_RADIUS;
+	if ( cent->currentState.number == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) {
+		ent.renderfx = RF_THIRD_PERSON;		// only show in mirrors
+	}
+	memset( ent.shaderRGBA, 255, sizeof( ent.shaderRGBA ) );
+	trap_R_AddRefEntityToScene( &ent );
+}
+#endif
+
 /*
 ===============
 CG_PlayerSprites
@@ -2285,8 +2324,9 @@ void CG_Player( centity_t *cent ) {
 	ci = &cgs.clientinfo[ clientNum ];
 
 #ifdef STANDALONE
-	// players are CoD models; your own body is drawn by the client
+	// players are CoD models, your own included
 	CG_DrawCharacter( cent );
+	CG_HeadIcon( cent );
 	return;
 #endif
 

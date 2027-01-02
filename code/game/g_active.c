@@ -22,6 +22,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //
 
 #include "g_local.h"
+#ifdef STANDALONE
+#include "../qcommon/bg_weapon_cod1.h"
+#include "../qcommon/bg_turret.h"
+#include "g_vehicle_gun.h"
+#include "g_vehicle_seat.h"
+#include "g_turret.h"
+#endif
 #include "g_scr.h"
 #include "g_respawn.h"
 #include "bg_playeranim.h"
@@ -769,6 +776,59 @@ void SendPendingPredictableEvents( playerState_t *ps ) {
 	}
 }
 
+#ifdef STANDALONE
+/* CoD1 activate: the nearest usable entity the player faces.
+ * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
+ * Uses proximity box (128 units) + view angle check (dot >= 0.76),
+ * NOT a line-of-sight raycast. */
+static gentity_t *G_ActivateTarget( gentity_t *ent ) {
+	gclient_t	*client = ent->client;
+	vec3_t		forward, eyeOrg;
+	gentity_t	*best = NULL;
+	float		bestDist = 128.0f;
+	int			i;
+
+	AngleVectors( client->ps.viewangles, forward, NULL, NULL );
+	VectorCopy( client->ps.origin, eyeOrg );
+	eyeOrg[2] += client->ps.viewheight;
+
+	/* Find nearest usable entity within 128 units + facing check */
+	for ( i = 0; i < level.num_entities; i++ ) {
+		gentity_t *check = &g_entities[i];
+		vec3_t     delta, dir;
+		float      dist, dot;
+
+		if ( !check->inuse || !check->use ) continue;
+		if ( check == ent ) continue;
+		// walked into, not used
+		if ( check->touch == Touch_Multi ) continue;
+
+		VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
+		// a machine gun is aimed at by its receiver, and from behind
+		if ( BG_IsTurret( &check->s ) ) {
+			vec3_t	aimPoint;
+
+			if ( !G_TurretCanUse( check, ent, aimPoint ) ) continue;
+			VectorSubtract( aimPoint, eyeOrg, delta );
+		}
+		dist = VectorLength( delta );
+		if ( dist > 128.0f || dist < 1.0f ) continue;
+
+		VectorCopy( delta, dir );
+		VectorNormalize( dir );
+		dot = DotProduct( forward, dir );
+		if ( dot < 0.76f ) continue; /* must be roughly facing it */
+
+		if ( dist < bestDist ) {
+			bestDist = dist;
+			best = check;
+		}
+	}
+
+	return best;
+}
+#endif
+
 /*
 ==============
 ClientThink
@@ -1068,47 +1128,48 @@ void ClientThink_real( gentity_t *ent ) {
 	 * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
 	 * Uses proximity box (128 units) + view angle check (dot >= 0.76),
 	 * NOT a line-of-sight raycast. */
+	// out of a jeep or tank
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && G_VehicleSeatLeave( ent ) ) {
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
+	// off the Flak 88
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && G_VehicleGunDismount( ent ) ) {
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
+	// the use key also gets a gunner off their machine gun
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && BG_TurretEntity( &client->ps ) ) {
+		G_TurretDismount( ent );
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
 	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
 	     client->ps.pm_type == PM_NORMAL ) {
-		vec3_t		forward, eyeOrg;
-		gentity_t	*best = NULL;
-		float		bestDist = 128.0f;
-		int			i;
+		gentity_t	*gun = G_VehicleGunAimedAt( ent );
 
-		AngleVectors( client->ps.viewangles, forward, NULL, NULL );
-		VectorCopy( client->ps.origin, eyeOrg );
-		eyeOrg[2] += client->ps.viewheight;
+		if ( gun ) {
+			G_VehicleGunMount( gun, ent );
+			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+		} else if ( ( gun = G_VehicleSeatAimedAt( ent ) ) != NULL ) {
+			G_VehicleSeatEnter( gun, ent );
+			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+		}
+	}
 
-		/* Find nearest usable entity within 128 units + facing check */
-		for ( i = 0; i < level.num_entities; i++ ) {
-			gentity_t *check = &g_entities[i];
-			vec3_t     delta, dir;
-			float      dist, dot;
+	{
+		gentity_t	*target = client->ps.pm_type == PM_NORMAL &&
+			!( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) &&
+			!BG_TurretEntity( &client->ps ) ? G_ActivateTarget( ent ) : NULL;
 
-			if ( !check->inuse || !check->use ) continue;
-			if ( check == ent ) continue;
-			// walked into, not used
-			if ( check->touch == Touch_Multi ) continue;
-
-			VectorSubtract( check->r.currentOrigin, eyeOrg, delta );
-			dist = VectorLength( delta );
-			if ( dist > 128.0f || dist < 1.0f ) continue;
-
-			VectorCopy( delta, dir );
-			VectorNormalize( dir );
-			dot = DotProduct( forward, dir );
-			if ( dot < 0.76f ) continue; /* must be roughly facing it */
-
-			if ( dist < bestDist ) {
-				bestDist = dist;
-				best = check;
+		G_UpdatePickupHint( ent, target );
+		if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) &&
+		     client->ps.pm_type == PM_NORMAL ) {
+			if ( target ) {
+				target->use( target, ent, ent );
 			}
+			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
 		}
-
-		if ( best ) {
-			best->use( best, ent, ent );
-		}
-		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
 	}
 #endif
 
@@ -1240,6 +1301,10 @@ void ClientEndFrame( gentity_t *ent ) {
 		SpectatorClientEndFrame( ent );
 		return;
 	}
+#ifdef STANDALONE
+	G_VehicleGunHint( ent );
+	G_VehicleSeatHint( ent );
+#endif
 
 	// turn off any expired powerups
 	for ( i = 0 ; i < MAX_POWERUPS ; i++ ) {
@@ -1299,6 +1364,10 @@ void ClientEndFrame( gentity_t *ent ) {
 	ent->client->ps.stats[STAT_HEALTH] = ent->health;	// FIXME: get rid of ent->health...
 
 	G_SetClientSound (ent);
+
+#ifdef STANDALONE
+	ent->client->ps.generic1 = G_Scr_HeadIcon( ent - g_entities );
+#endif
 
 	// set the latest infor
 	if (g_smoothClients.integer) {
