@@ -28,6 +28,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #endif
 #ifdef STANDALONE
 #include "cg_turret.h"
+#include "cg_thirdperson.h"
 #include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -235,19 +236,31 @@ CG_OffsetThirdPersonView
 */
 #define	FOCUS_DISTANCE	512
 static void CG_OffsetThirdPersonView( void ) {
-	vec3_t		forward, right, up;
 	vec3_t		view;
-	vec3_t		focusAngles;
 	trace_t		trace;
 	static vec3_t	mins = { -4, -4, -4 };
 	static vec3_t	maxs = { 4, 4, 4 };
 	vec3_t		focusPoint;
 	float		focusDist;
-	float		forwardScale, sideScale;
 	float		thirdPersonAngle;
+#ifndef STANDALONE
+	vec3_t		forward, right, up;
+	vec3_t		focusAngles;
+	float		forwardScale, sideScale;
+#endif
 
 	cg.refdef.vieworg[2] += cg.predictedPlayerState.viewheight;
 
+#ifdef STANDALONE
+	// if dead, look at killer
+	if ( cg.predictedPlayerState.stats[STAT_HEALTH] <= 0 ) {
+		cg.refdefViewAngles[YAW] = cg.predictedPlayerState.stats[STAT_DEAD_YAW];
+	}
+
+	thirdPersonAngle = cg_thirdPersonAngle.value;
+	CG_ThirdPersonCamera( cg.refdef.vieworg, cg.refdefViewAngles, thirdPersonAngle,
+		cg_thirdPersonRange.value, focusPoint, view );
+#else
 	VectorCopy( cg.refdefViewAngles, focusAngles );
 
 	// if dead, look at killer
@@ -277,6 +290,7 @@ static void CG_OffsetThirdPersonView( void ) {
 	sideScale = sin( thirdPersonAngle / 180 * M_PI );
 	VectorMA( view, -cg_thirdPersonRange.value * forwardScale, forward, view );
 	VectorMA( view, -cg_thirdPersonRange.value * sideScale, right, view );
+#endif
 
 	// trace a ray from the origin to the viewpoint to make sure the view isn't
 	// in a solid block.  Use an 8 by 8 block to prevent the view from near clipping anything
@@ -782,7 +796,8 @@ static int CG_CalcViewValues( void ) {
 	 * Offset: 16.0 units lateral, roll scaled to lean fraction.
 	 * Lean fraction is small (max 0.25 standing, 0.5 crouching) so
 	 * normalize to full visual range: roll=40*leanf, offset=64*leanf */
-	if ( ps->leanf != 0.0f ) {
+	// retail does not lean the third person camera
+	if ( ps->leanf != 0.0f && !cg.renderingThirdPerson ) {
 		vec3_t	right;
 		float	rollDeg, lateralOfs;
 

@@ -67,7 +67,13 @@ Neither retail module plays a transition between stances in multiplayer; both cr
 
 The legs and the chest each swing after the view (`BG_PlayerAnimTurn`), and the bones `back_low`, `back_mid`, `back_up`, `neck` and `head` share the turn and the pitch between them (`BG_PlayerAnimBones`), with the numbers of the retail game module, read by disassembly. Standing still, the feet stay until the view is 40 degrees off; moving at an angle turns them toward it, and backing turns them away from it; a strafe has its own animation. The chest takes three tenths of that turn and three fifths of the pitch, 45 degrees at most. The server does the same for hit detection. The movement direction comes from the velocity, so nothing more is sent. How retail combines these angles with the animation's rotations was not confirmed: iocod turns each bone about its joint in model space. Not done: lean (iocod has none), the tilt of a prone body on a slope, retail's limit on how fast the bone angles change, and climbing and mounted guns.
 
+### Third person camera
+
+As the retail cgame places it, read by disassembly (`CG_ThirdPersonCamera`): 8 units above the eye, then `cg_thirdPersonRange` (120) back along half the view pitch, looking at a point 512 ahead with the pitch capped at 45 down. `cg_thirdPersonAngle` swings the camera right round the player. Leaning does not move it. Stances differ only by the eye height. Not ported: retail starts from the gun on a mounted gun, pushes the camera to the surface near water, and adds shake and weapon sway.
+
 ### Death
+
+A dead player sees their body from behind, along the yaw toward the killer. The eyes it looks from are 8 units above the feet (`DEAD_VIEWHEIGHT`), read from the retail multiplayer game modules, which also show the follow camera and set its distance (`cg_thirdPersonRange`, 120 by default, which iocod now uses too). Retail lowers the eyes there at 180 units a second; iocod does it at once.
 
 The server sets one of three death animation numbers and the time of death (`entityState.time2`) before `Callback_PlayerKilled`, so the body made by `cloneplayer` carries them and the stance. The animation runs from that time, so a body first seen later lies still. cgame picks the script's line from that number and the client number, using the movement the player had before the shot pushed them, and plays it once on the body (the dead player entity is hidden while a body shows the same death).
 
