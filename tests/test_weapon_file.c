@@ -565,6 +565,11 @@ static void FindsThePlacedWeapon(void) {
 	BG_PlacedWeaponName("mpweapon_test", name, sizeof(name));
 	CHECK(!strcmp(name, "test_mp"));
 	Stub_SetOtherFile("weapons/sp/test", NULL);
+	// a whole name is not given a second "_mp" to look for
+	Stub_SetOtherFile("weapons/mp/test_mp_mp", "WEAPONFILE\\damage\\1");
+	BG_PlacedWeaponName("weapon_test_mp", name, sizeof(name));
+	CHECK(!strcmp(name, "test_mp"));
+	Stub_SetOtherFile("weapons/mp/test_mp_mp", NULL);
 	// with neither file, the class says what was asked for
 	BG_PlacedWeaponName("mpweapon_nothing", name, sizeof(name));
 	CHECK(!strcmp(name, "nothing"));

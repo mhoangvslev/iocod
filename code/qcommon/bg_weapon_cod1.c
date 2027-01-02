@@ -548,6 +548,11 @@ void BG_PlacedWeaponName( const char *classname, char *out, int size ) {
 	} else if ( !Q_stricmpn( classname, "weapon_", 7 ) ) {
 		classname += 7;
 	}
+	// a dropped weapon is named in full
+	if ( strlen( classname ) > 3 && !Q_stricmp( classname + strlen( classname ) - 3, "_mp" ) ) {
+		Q_strncpyz( out, classname, size );
+		return;
+	}
 	Com_sprintf( full, sizeof( full ), "%s_mp", classname );
 	Q_strncpyz( out, BG_ParseWeaponDef( full, &def ) ? full : classname, size );
 }
