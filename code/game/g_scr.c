@@ -48,6 +48,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_hud_handle.h"
+#include "g_hud_scale.h"
 #include "g_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
@@ -118,6 +119,7 @@ typedef struct {
     int           timerStartMs;
     int           timerLastValue;
     qboolean      moved;    /* x, y or alpha written since it was last sent */
+    hudScale_t    scaling;  /* scaleOverTime() */
 } G_ScrHudElem_t;
 
 static G_ScrHudElem_t g_scrHudElems[ G_SCR_MAX_HUDELEMS ];
@@ -3241,6 +3243,35 @@ static int GScr_Field_SetHudAlpha( gsc_Context *ctx )
     return 0;
 }
 
+/* scaleOverTime( seconds, width, height ): the new size is reached step by step */
+static int GScr_Meth_Hud_ScaleOverTime( gsc_Context *ctx )
+{
+    int             selfObjIdx;
+    G_ScrHudElem_t *hud = G_Scr_Hud_FromSelf( ctx, &selfObjIdx );
+
+    if ( !hud || gsc_numargs( ctx ) < 3 ) {
+        return 0;
+    }
+
+    G_HudScaleStart( &hud->scaling, level.time, gsc_get_float( ctx, 0 ), hud->width, hud->height,
+                     (int)gsc_get_float( ctx, 1 ), (int)gsc_get_float( ctx, 2 ) );
+    return 0;
+}
+
+static void G_Scr_Hud_UpdateScales( void )
+{
+    int i;
+
+    for ( i = 0; i < G_SCR_MAX_HUDELEMS; i++ ) {
+        G_ScrHudElem_t *hud = &g_scrHudElems[ i ];
+
+        if ( hud->inuse &&
+             G_HudScaleStep( &hud->scaling, level.time, &hud->width, &hud->height ) ) {
+            G_Scr_Hud_SendUpdate( hud );
+        }
+    }
+}
+
 static void G_Scr_Hud_SendMoved( void )
 {
     int i;
@@ -3474,6 +3505,7 @@ static int GScr_Meth_Hud_SetShader( gsc_Context *ctx )
         return 0;
     }
 
+    hud->scaling.msec = 0;
     shader = ( gsc_numargs( ctx ) > 0 ) ? gsc_get_string( ctx, 0 ) : "";
     Q_strncpyz( hud->shader, shader ? shader : "", sizeof( hud->shader ) );
 
@@ -5125,7 +5157,7 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( hudMethodsObj, "setvalue",      GScr_Meth_Hud_SetValue );
     G_Scr_AddMethod( hudMethodsObj, "fadeovertime",  GScr_Meth_Hud_FadeOverTime );
     G_Scr_AddMethod( hudMethodsObj, "moveovertime",  GScr_Meth_Hud_MoveOverTime );
-    G_Scr_AddMethod( hudMethodsObj, "scaleovertime", GScr_Meth_Hud_MoveOverTime );
+    G_Scr_AddMethod( hudMethodsObj, "scaleovertime", GScr_Meth_Hud_ScaleOverTime );
     G_Scr_AddMethod( hudMethodsObj, "destroy",       GScr_Meth_Hud_Destroy );
     G_Scr_AddMethod( hudMethodsObj, "delete",        GScr_Meth_Hud_Destroy );
     gsc_object_set_field( g_scrCtx, hudProxyObj, "__call" );
@@ -5562,6 +5594,7 @@ void G_Scr_Frame( float dt )
     G_Scr_RunMoves();   /* before the scripts, so movedone resumes them this frame */
     gsc_update( g_scrCtx, dt );
     G_Scr_Hud_UpdateTimers();
+    G_Scr_Hud_UpdateScales();
     G_Scr_Hud_SendMoved();
     G_Scr_PublishCharacters();
 }

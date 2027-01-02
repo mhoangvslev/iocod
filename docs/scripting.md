@@ -16,6 +16,7 @@ A submodule of [our fork of gsc](https://github.com/mhoangvslev/gsc), changed fr
 - Entity, player and HUD objects. Map entity keys reach scripts, typed by `radiant/keys.txt` and, for UO, `radiant/gmi_keys.txt`.
 - About 160 builtins are registered, of which about 35 are empty. An unknown builtin logs once and returns undefined.
 - Script menus, script HUD and client cvars are sent to the client. `setClientCvar` can set only the cvars on a safe list (see below).
+- `scaleOverTime(seconds, width, height)` grows an element to the new size, sent ten times a second (`g_hud_scale.c`), as the bomb's progress bar does. `moveOverTime` still jumps to the end.
 
 ## Level startup
 
