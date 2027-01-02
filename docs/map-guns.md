@@ -37,7 +37,7 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 - `bg_gunner.c` picks the gunner's four clips and their weights. The clip names are fixed in it; `multiplayer.atr` is not read. The server uses them to place the gunner and for hit tests, cgame to draw the body, both from the gun's entity, so nothing more is sent. The gunner's own weapon is not drawn, as in retail.
 
 ## Not done
-- The icon in the use hint, and the gun's kill icon (no weapon icons are drawn).
+- The gun's kill icon.
 - The gunner's death on a gun is the usual one, and there is no blend into or out of the gunner pose.
 - The 0.1 s blend between the gun's clips, tracers (retail draws them for the MG42; the bullet tracer code covers them when it lands), and bullets going through things.
 - `setleftarc`, `setrightarc`, `setbottomarc`, `useby` and the `damage` notify.

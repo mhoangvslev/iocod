@@ -117,7 +117,10 @@ Known gaps: pain is not played; nor are turning on the spot, turrets and vehicle
 - Not implemented, so their default keys do nothing: `weapalt`, `mp_QuickMessage` (V), `mp_quickmap` (G).
 
 ## HUD (`code/cgame`)
-Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers and the cursor hint are skipped.
+Menu-driven HUD from `ui_mp/hud.txt`, script HUD elements (up to 128), print and menu commands, lean camera, obituaries. Compass pointers are skipped.
+
+## Use prompts
+One prompt shows what `+activate` would do: a weapon or ammunition on the ground, a map machine gun, a vehicle or the Flak 88. Its icon is 40x40 at (300,325) in 640x480, or 80x40 for a long weapon, with the words centred just above it (scale 0.21, shadowed), and it fades over 100 ms when there is nothing left to use. Read from the stock cgame, not compared on screen. Not done: the `cg_cursorHints` pulse styles (stock multiplayer uses the steady one).
 
 ## Script messages and loading screen
 

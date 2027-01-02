@@ -283,8 +283,7 @@ void CG_DrawTurretHud( void ) {
 	// the string names the key with "%s"
 	CG_FormatScriptMessage( va( "%s\x15%s", TurretInfo( &cent->currentState, "h" ), UseKey() ),
 		text, sizeof( text ) );
-	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
-		colorWhite );
+	CG_SetCursorHint( text, trap_R_RegisterShaderNoMip( "hintActivate" ), qfalse );
 }
 
 #endif

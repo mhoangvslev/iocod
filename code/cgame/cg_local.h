@@ -575,6 +575,11 @@ typedef struct {
 	char		pickupHint[256];	// "hint": what USE does with the weapon looked at
 	qhandle_t	pickupHintIcon;
 	qboolean	pickupHintWide;
+	// the one use prompt on screen, and when it was last wanted
+	char		cursorHint[256];
+	qhandle_t	cursorHintIcon;
+	qboolean	cursorHintWide;
+	int			cursorHintTime;
 	int			centerPrintLines;
 
 	// low ammo warning state
@@ -1305,6 +1310,8 @@ void CG_ZoomDown_f( void );
 void CG_ZoomUp_f( void );
 void CG_AddBufferedSound( sfxHandle_t sfx);
 
+// want this use prompt in this frame
+void CG_SetCursorHint( const char *text, qhandle_t icon, qboolean wide );
 void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demoPlayback );
 
 

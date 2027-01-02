@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "../qcommon/bg_hud.h"
+#include "cg_hint.h"
 #ifdef STANDALONE
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
@@ -2692,18 +2693,38 @@ CG_Draw2D
 =================
 */
 #ifdef STANDALONE
-// under the crosshair: what USE would do with the weapon there, and its icon
-static void CG_DrawPickupHint( void ) {
-	float	width;
+void CG_SetCursorHint( const char *text, qhandle_t icon, qboolean wide ) {
+	Q_strncpyz( cg.cursorHint, text, sizeof( cg.cursorHint ) );
+	cg.cursorHintIcon = icon;
+	cg.cursorHintWide = wide;
+	cg.cursorHintTime = cg.time;
+}
 
-	if ( !cg.pickupHint[0] || cg.snap->ps.stats[STAT_HEALTH] <= 0 ) {
+// under the crosshair: what USE would do, and its icon
+static void CG_DrawCursorHint( void ) {
+	float	icon[4], text[2], scale = 0.21f;
+	vec4_t	color = { 1, 1, 1, 1 };
+
+	if ( cg.snap->ps.stats[STAT_HEALTH] <= 0 ) {
+		cg.cursorHintTime = 0;
 		return;
 	}
-	CG_DrawStringExt( SCREEN_WIDTH / 2 - CG_DrawStrlen( cg.pickupHint ) * SMALLCHAR_WIDTH / 2,
-		300, cg.pickupHint, colorWhite, qfalse, qtrue, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0 );
-	if ( cg.pickupHintIcon ) {
-		width = cg.pickupHintWide ? 80 : 40;
-		CG_DrawPic( ( SCREEN_WIDTH - width ) / 2, 320, width, 40, cg.pickupHintIcon );
+	// a weapon on the ground, told by the server
+	if ( cg.pickupHint[0] ) {
+		CG_SetCursorHint( cg.pickupHint, cg.pickupHintIcon, cg.pickupHintWide );
+	}
+	color[3] = CG_HintAlpha( cg.time, cg.cursorHintTime );
+	if ( color[3] <= 0 ) {
+		return;
+	}
+	CG_HintLayout( cg.cursorHintWide, CG_Text_Width( cg.cursorHint, scale, 0 ),
+		CG_Text_Height( "0", scale, 0 ), icon, text );
+	CG_Text_Paint( text[0], text[1], scale, color, cg.cursorHint, 0, 0,
+		ITEM_TEXTSTYLE_SHADOWEDMORE );
+	if ( cg.cursorHintIcon ) {
+		trap_R_SetColor( color );
+		CG_DrawPic( icon[0], icon[1], icon[2], icon[3], cg.cursorHintIcon );
+		trap_R_SetColor( NULL );
 	}
 }
 #endif
@@ -2828,7 +2849,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	if ( !cg.scoreBoardShowing) {
 		CG_DrawCenterString();
 #ifdef STANDALONE
-		CG_DrawPickupHint();
+		CG_DrawCursorHint();
 #endif
 	}
 }
