@@ -323,14 +323,18 @@ void XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float 
 				Vector4Copy( other[i].lRot, bones[i].lRot );
 			}
 		}
-		if ( pb->transTrack.numKeys > 0 ) {
-			if ( pa && pa->transTrack.numKeys > 0 ) {
-				for ( axis = 0; axis < 3; axis++ ) {
-					bones[i].lTrans[axis] = 0.5f * ( bones[i].lTrans[axis] + other[i].lTrans[axis] );
+		if ( pa ) {
+			// a clip that names the bone counts, with no movement if it has none
+			for ( axis = 0; axis < 3; axis++ ) {
+				float ta = pa->transTrack.numKeys > 0 ? bones[i].lTrans[axis] : 0;
+				float tb = pb->transTrack.numKeys > 0 ? other[i].lTrans[axis] : 0;
+
+				if ( pa->transTrack.numKeys > 0 || pb->transTrack.numKeys > 0 ) {
+					bones[i].lTrans[axis] = 0.5f * ( ta + tb );
 				}
-			} else {
-				VectorCopy( other[i].lTrans, bones[i].lTrans );
 			}
+		} else if ( pb->transTrack.numKeys > 0 ) {
+			VectorCopy( other[i].lTrans, bones[i].lTrans );
 		}
 	}
 	XModel_ComputeWorldBones( bones, numBones );
