@@ -658,6 +658,7 @@ void CL_WeaponSoundFrame( int now );
 void CL_PlayReloadAlias( const char *name, vec3_t origin, int entnum );
 void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum );
 void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
+void CL_SetAliasVolumes( const float *volume );
 
 /* cl_weapon_cod1.c */
 void CL_WeaponCod1_Init( void );
@@ -671,12 +672,5 @@ void CL_WeaponSetViewFov( void );
 void CL_WeaponLoopSound( void );
 void CL_WeaponAddKick( vec3_t angles );
 void CL_DrawWeaponHud( void );
-const char *CL_WeaponCurrentPlayerAnimTypeName( void );
-int CL_WeaponCurrentPlayerAnimType( void );
 
-/* cl_character_cod1.c */
-void CL_CharacterCod1_Init( void );
-void CL_CharacterCod1_Shutdown( void );
-void CL_AddCharacterCod1Entities( const refdef_t *fd );
-void CL_AddThirdPersonCharacter( const refdef_t *fd );
 #endif

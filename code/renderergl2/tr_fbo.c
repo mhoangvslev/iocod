@@ -310,6 +310,10 @@ void FBO_Init(void)
 		qglClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
 	}
 
+	tr.savedScreenFbo = FBO_Create("savedScreen", tr.savedScreenImage->width, tr.savedScreenImage->height);
+	FBO_AttachImage(tr.savedScreenFbo, tr.savedScreenImage, GL_COLOR_ATTACHMENT0, 0);
+	R_CheckFBO(tr.savedScreenFbo);
+
 	if (tr.screenScratchImage)
 	{
 		tr.screenScratchFbo = FBO_Create("screenScratch", tr.screenScratchImage->width, tr.screenScratchImage->height);

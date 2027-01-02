@@ -43,10 +43,28 @@ endforeach()
 iocod_test(hitloc ${SOURCE_DIR}/game/g_hitloc.c)
 target_compile_definitions(test_hitloc PRIVATE QAGAME)
 
-iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c)
+iocod_test(weapon_file ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
+	${SOURCE_DIR}/qcommon/bg_reload_cod1.c)
 target_compile_definitions(test_weapon_file PRIVATE QAGAME)
 
+iocod_test(hud_handle)
 iocod_test(vehicle_def ${SOURCE_DIR}/game/g_vehicle_def.c)
+iocod_test(vehicle_eye ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c)
+iocod_test(scrmsg ${SOURCE_DIR}/cgame/cg_scrmsg.c)
+target_include_directories(test_scrmsg PRIVATE ${SOURCE_DIR}/cgame)
+iocod_test(vehicle_gun ${SOURCE_DIR}/game/g_vehicle_gun.c ${SOURCE_DIR}/game/g_vehicle_def.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
+target_compile_definitions(test_vehicle_gun PRIVATE QAGAME)
+iocod_test(vehicle_seat ${SOURCE_DIR}/game/g_vehicle_seat.c ${SOURCE_DIR}/game/g_vehicle_def.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xpose.c)
+target_compile_definitions(test_vehicle_seat PRIVATE QAGAME)
+iocod_test(place ${SOURCE_DIR}/game/g_place.c)
+target_compile_definitions(test_place PRIVATE QAGAME)
+iocod_test(vehicle_ground ${SOURCE_DIR}/game/g_vehicle_ground.c ${SOURCE_DIR}/qcommon/xmodel_file.c
+    ${SOURCE_DIR}/qcommon/xpose.c)
+target_compile_definitions(test_vehicle_ground PRIVATE QAGAME)
 
 iocod_test(vehicle_hull ${SOURCE_DIR}/game/g_vehicle_hull.c)
 target_compile_definitions(test_vehicle_hull PRIVATE QAGAME)
@@ -109,7 +127,8 @@ target_include_directories(test_fxsim PRIVATE ${SOURCE_DIR}/cgame)
 
 iocod_test(net_delta ${SOURCE_DIR}/qcommon/msg.c ${SOURCE_DIR}/qcommon/huffman.c)
 
-set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c)
+set(PMOVE_SOURCES ${SOURCE_DIR}/game/bg_pmove.c ${SOURCE_DIR}/game/bg_slidemove.c ${SOURCE_DIR}/game/bg_misc.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c)
 iocod_test(stairs ${PMOVE_SOURCES})
 target_compile_definitions(test_stairs PRIVATE QAGAME)
 
@@ -161,3 +180,5 @@ iocod_test(mp3 ${CMAKE_CURRENT_SOURCE_DIR}/../code/client/snd_codec_mp3.c)
 target_compile_definitions(test_mp3 PRIVATE USE_CODEC_MP3)
 target_include_directories(test_mp3 PRIVATE ${MPG123_INCLUDE_DIRS})
 target_link_libraries(test_mp3 PRIVATE ${MPG123_LIBRARIES})
+
+iocod_test(tracer ${SOURCE_DIR}/cgame/cg_tracer.c ${SOURCE_DIR}/qcommon/q_math.c)

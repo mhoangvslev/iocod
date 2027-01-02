@@ -15,7 +15,8 @@ int trap_Key_GetKey( const char *binding );
 void CG_LoadScriptMessages( void ) {
 	static const char *files[] = { "mpscript", "gmi_mp", "gmi_ctf", "gmi_dom",
 		"gmi_bas", "gmi_rank", "gmi_weapon", "weapon", "mpmenu", "hq", "bel",
-		"patch_1_3" };
+		"patch_1_3", "game", "gmi_vehicle", "quickmessage", "gmi_quickmessage", "sd",
+		"re", "re_obj", "tdm", "dm" };
 	int i;
 
 	for ( i = 0; i < ARRAY_LEN( files ); i++ ) {
@@ -95,4 +96,16 @@ void CG_FormatScriptMessage( const char *msg, char *out, int outSize ) {
 		Append( out, outSize, s, strlen( s ) );
 	}
 	NameKeys( out, outSize );
+}
+
+void CG_TranslateChat( char *text, int size ) {
+	char	message[MAX_STRING_CHARS];
+	char	*mark = strchr( text, '\x15' );
+
+	if ( !mark ) {
+		return;
+	}
+	CG_FormatScriptMessage( mark + 1, message, sizeof( message ) );
+	*mark = '\0';
+	Q_strcat( text, size, message );
 }

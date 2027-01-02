@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../renderercommon/tr_types.h"
 #include "../game/bg_public.h"
 #include "cg_public.h"
+#include "../qcommon/xpose.h"
 
 
 // The entire cgame module is unloaded and reloaded on each level change,
@@ -570,6 +571,9 @@ typedef struct {
 	int			centerPrintCharWidth;
 	int			centerPrintY;
 	char		centerPrint[1024];
+	char		pickupHint[256];	// "hint": what USE does with the weapon looked at
+	qhandle_t	pickupHintIcon;
+	qboolean	pickupHintWide;
 	int			centerPrintLines;
 
 	// low ammo warning state
@@ -1178,6 +1182,7 @@ extern	vmCvar_t		cg_noPlayerAnims;
 extern	vmCvar_t		cg_showmiss;
 extern	vmCvar_t		cg_footsteps;
 extern	vmCvar_t		cg_addMarks;
+extern	vmCvar_t		cg_volumetricSmoke;
 extern	vmCvar_t		cg_brassTime;
 extern	vmCvar_t		cg_gun_frame;
 extern	vmCvar_t		cg_gun_x;
@@ -1188,6 +1193,12 @@ extern	vmCvar_t		cg_viewsize;
 extern	vmCvar_t		cg_tracerChance;
 extern	vmCvar_t		cg_tracerWidth;
 extern	vmCvar_t		cg_tracerLength;
+#ifdef STANDALONE
+extern	vmCvar_t		cg_tracerChanceLmg;
+extern	vmCvar_t		cg_tracerWidthLmg;
+extern	vmCvar_t		cg_tracerLengthLmg;
+extern	vmCvar_t		cg_tracerSpeed;
+#endif
 extern	vmCvar_t		cg_autoswitch;
 extern	vmCvar_t		cg_ignore;
 extern	vmCvar_t		cg_simpleItems;
@@ -1424,6 +1435,10 @@ void CG_FireWeapon( centity_t *cent );
 void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, impactSound_t soundType );
 void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum );
 void CG_ShotgunFire( entityState_t *es );
+#ifdef STANDALONE
+void CG_BulletTracer( const vec3_t muzzle, const vec3_t end, int shooter, int flags );
+void CG_AddFlyingTracers( void );
+#endif
 void CG_Bullet( vec3_t origin, int sourceEntityNum, vec3_t normal, qboolean flesh, int fleshEntityNum );
 
 void CG_RailTrail( clientInfo_t *ci, vec3_t start, vec3_t end );
@@ -1512,13 +1527,19 @@ qboolean CG_DrawOldScoreboard( void );
 
 // cg_character.c
 void CG_DrawCharacter( centity_t *cent );
+qboolean CG_CharacterHead( const centity_t *cent, vec3_t head, float *yaw );
 void CG_PlayerWeaponEvent( const centity_t *cent, int event );
 qboolean CG_PlayOtherWeaponSound( const centity_t *cent, int act );
 qhandle_t trap_R_RegisterXAnim( const char *name );
 int trap_R_XAnimNumFrames( qhandle_t anim );
 int trap_R_XAnimFramerate( qhandle_t anim );
-void trap_R_UpdateXModelPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		qhandle_t torsoAnim, float torsoFrame );
+float trap_R_XAnimDistance( qhandle_t anim );
+void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
+	const xmPosePart_t *torso, const xmTurn_t *turn );
+void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles );
+void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
+		const float *weights );
+qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
 void trap_R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 
 // cg_codscoreboard.c
@@ -1647,6 +1668,7 @@ void		trap_S_StopLoopingSound(int entnum);
 void		trap_S_PlayAlias( const char *name, const vec3_t origin, int entityNum );
 void		trap_S_PlayWeapon( const char *weapon, int act, const vec3_t origin, int entityNum );
 void		trap_S_AddLoopAlias( int entityNum, const vec3_t origin, const char *name );
+void		trap_S_SetAliasVolumes( const float *volume );
 
 // a local sound is always played full volume
 void		trap_S_StartLocalSound( sfxHandle_t sfx, int channelNum );
@@ -1679,6 +1701,7 @@ void		trap_R_AddRefEntityToScene( const refEntity_t *re );
 
 // polys are intended for simple wall marks, not really for doing
 // significant construction
+qboolean	trap_R_AddSmokeToScene( const smokeBlob_t *blob );
 void		trap_R_AddPolyToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts );
 void		trap_R_AddPolysToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts, int numPolys );
 void		trap_R_AddLightToScene( const vec3_t org, float intensity, float r, float g, float b );
@@ -1686,6 +1709,11 @@ void		trap_R_AddAdditiveLightToScene( const vec3_t org, float intensity, float r
 int			trap_R_LightForPoint( vec3_t point, vec3_t ambientLight, vec3_t directedLight, vec3_t lightDir );
 void		trap_R_RenderScene( const refdef_t *fd );
 void		trap_R_SetColor( const float *rgba );	// NULL = 1,1,1,1
+#ifdef STANDALONE
+void		trap_R_BlendSavedScreen( float alpha );
+void		CG_ShockScreen( void );
+void		CG_LoadShock( const char *name );
+#endif
 void		trap_R_DrawStretchPic( float x, float y, float w, float h,
 			float s1, float t1, float s2, float t2, qhandle_t hShader );
 void		trap_R_DrawRotatePic2( float x, float y, float w, float h,

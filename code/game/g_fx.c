@@ -121,3 +121,15 @@ void G_FxExplode( struct gentity_s *missile, const vec3_t normal, int surfaceFla
 	}
 	missile->s.modelindex = 0;
 }
+
+void G_FxExplodeAtRest( struct gentity_s *missile, const vec3_t normal ) {
+	trace_t	ground;
+	vec3_t	above, below;
+
+	VectorCopy( missile->r.currentOrigin, above );
+	above[2] += 4;			// snapping may have put the origin in the ground
+	VectorCopy( missile->r.currentOrigin, below );
+	below[2] -= 16;
+	trap_Trace( &ground, above, NULL, NULL, below, missile->s.number, MASK_SHOT );
+	G_FxExplode( missile, normal, ground.fraction < 1.0f ? ground.surfaceFlags : 0 );
+}

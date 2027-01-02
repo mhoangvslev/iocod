@@ -289,15 +289,10 @@ void R_UpdateXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float fram
     R_SkinAndTagModel( idx, workBones, numBones );
 }
 
-/* ===========================================================================
-   R_UpdatePlayerPose
-   The same for a player animation (pb_*), whose translations are offsets from
-   the bind pose.
-   =========================================================================== */
-
-void R_UpdatePlayerPose( qhandle_t modelHandle,
-                         qhandle_t legsAnimHandle, float legsFrame,
-                         qhandle_t torsoAnimHandle, float torsoFrame )
+/* a gun's model: its own clip at frame (0 for none), then aimed (pitch and yaw
+   in model space) */
+void R_AimXModelPose( qhandle_t modelHandle, qhandle_t animHandle, float frame,
+                      const vec3_t angles )
 {
     int      idx = (int)modelHandle;
     int      numBones;
@@ -308,8 +303,55 @@ void R_UpdatePlayerPose( qhandle_t modelHandle,
 
     numBones = s_bindCount[idx];
 
-    XModel_PlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legsAnimHandle, legsFrame,
-                       torsoAnimHandle, torsoFrame, workBones );
+    R_ComputePoseFromAnim( s_bindPose[idx], numBones, animHandle, frame, workBones );
+    XModel_KeepTranslations( workBones, s_bindPose[idx], numBones );
+    XModel_AimGun( workBones, numBones, angles );
+    R_CachePoseForModel( idx, workBones, numBones );
+    R_SkinAndTagModel( idx, workBones, numBones );
+}
+
+/* four clips of a gunner mixed (bg_gunner.h) */
+void R_BlendPlayerPose( qhandle_t modelHandle, const int *anims, const float *frames,
+                        const float *weights )
+{
+    int      idx = (int)modelHandle;
+    int      numBones;
+    xmBone_t workBones[XMODEL_MAX_BONES];
+
+    if ( idx < 0 || idx >= BIND_TABLE_SIZE ) return;
+    if ( !s_bindPose[idx] || s_bindCount[idx] <= 0 ) return;
+
+    numBones = s_bindCount[idx];
+
+    XAnim_WeightedPose( s_bindPose[idx], numBones, R_EvalXAnimBones, anims, frames, weights,
+                        4, workBones );
+    R_CachePoseForModel( idx, workBones, numBones );
+    R_SkinAndTagModel( idx, workBones, numBones );
+}
+
+/* ===========================================================================
+   R_UpdatePlayerPose
+   The same for a player animation (pb_*), whose translations are offsets from
+   the bind pose.
+   =========================================================================== */
+
+void R_UpdatePlayerPose( qhandle_t modelHandle, const xmPosePart_t *legs,
+                         const xmPosePart_t *torso, const xmTurn_t *turn )
+{
+    int      idx = (int)modelHandle;
+    int      numBones;
+    xmBone_t workBones[XMODEL_MAX_BONES];
+
+    if ( idx < 0 || idx >= BIND_TABLE_SIZE ) return;
+    if ( !s_bindPose[idx] || s_bindCount[idx] <= 0 ) return;
+
+    numBones = s_bindCount[idx];
+
+    XModel_BlendedPlayerPose( s_bindPose[idx], numBones, R_EvalXAnimBones, legs, torso,
+                              workBones );
+    if ( turn ) {
+        XModel_PlayerTurn( workBones, numBones, turn );
+    }
     R_CachePoseForModel( idx, workBones, numBones );
     R_SkinAndTagModel( idx, workBones, numBones );
 }
@@ -463,11 +505,27 @@ int R_XAnimNumFrames( qhandle_t h )
     return s_animTable[idx]->numFrames;
 }
 
+qboolean R_XAnimDelta( qhandle_t h, vec3_t offset, float *yaw )
+{
+    int idx = (int)h - 1;
+    if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return qfalse;
+    VectorCopy( s_animTable[idx]->deltaOffset, offset );
+    *yaw = s_animTable[idx]->deltaYaw;
+    return qtrue;
+}
+
 int R_XAnimFramerate( qhandle_t h )
 {
     int idx = (int)h - 1;
     if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return 30;
     return s_animTable[idx]->framerate;
+}
+
+float R_XAnimDistance( qhandle_t h )
+{
+    int idx = (int)h - 1;
+    if ( idx < 0 || idx >= s_numAnims || !s_animTable[idx] ) return 0.0f;
+    return s_animTable[idx]->distance;
 }
 
 /* ===========================================================================

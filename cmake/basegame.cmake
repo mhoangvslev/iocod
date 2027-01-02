@@ -12,9 +12,15 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_compass.c
     ${SOURCE_DIR}/cgame/cg_sprint.c
     ${SOURCE_DIR}/cgame/cg_stepsound.c
+    ${SOURCE_DIR}/cgame/cg_thirdperson.c
+    ${SOURCE_DIR}/cgame/cg_tracer.c
     ${SOURCE_DIR}/ui/ui_shared.c
     ${SOURCE_DIR}/game/bg_misc.c
     ${SOURCE_DIR}/game/bg_pmove.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
+    ${SOURCE_DIR}/qcommon/bg_gunner.c
     ${SOURCE_DIR}/game/bg_slidemove.c
     ${SOURCE_DIR}/game/bg_lib.c
     ${SOURCE_DIR}/cgame/cg_consolecmds.c
@@ -45,10 +51,15 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/cgame/cg_character.c
         ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/cgame/cg_fx.c
+        ${SOURCE_DIR}/cgame/cg_shake.c
+    ${SOURCE_DIR}/cgame/cg_turret.c
+    ${SOURCE_DIR}/cgame/cg_vehicle_gun.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
         ${SOURCE_DIR}/cgame/cg_fxsound.c
         ${SOURCE_DIR}/qcommon/bg_efx.c
+        ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
+        ${SOURCE_DIR}/cgame/cg_shock.c
         ${SOURCE_DIR}/ui/ui_localize.c)
 endif()
 
@@ -66,6 +77,10 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/ai_vcmd.c
     ${SOURCE_DIR}/game/bg_misc.c
     ${SOURCE_DIR}/game/bg_pmove.c
+    ${SOURCE_DIR}/qcommon/bg_turret.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_gun.c
+    ${SOURCE_DIR}/qcommon/bg_vehicle_seat.c
+    ${SOURCE_DIR}/qcommon/bg_gunner.c
     ${SOURCE_DIR}/game/bg_slidemove.c
     ${SOURCE_DIR}/game/bg_lib.c
     ${SOURCE_DIR}/game/g_active.c
@@ -75,6 +90,8 @@ set(GAME_SOURCES
     ${SOURCE_DIR}/game/g_ai.c
     ${SOURCE_DIR}/game/g_vehicle_def.c
     ${SOURCE_DIR}/game/g_vehicle_hull.c
+    ${SOURCE_DIR}/game/g_place.c
+    ${SOURCE_DIR}/game/g_vehicle_ground.c
     ${SOURCE_DIR}/game/g_spawnpoint.c
     ${SOURCE_DIR}/game/g_weaponslot.c
     ${SOURCE_DIR}/game/g_arenas.c
@@ -117,16 +134,22 @@ if(BUILD_STANDALONE)
 
     list(APPEND GAME_SOURCES
         ${SOURCE_DIR}/game/g_scr.c
+        ${SOURCE_DIR}/game/g_scr_persist.c
     ${SOURCE_DIR}/game/g_scr_level.c
     ${SOURCE_DIR}/game/g_scr_viewkick.c
         ${SOURCE_DIR}/game/g_weapon_cod1.c
         ${SOURCE_DIR}/game/g_fog.c
         ${SOURCE_DIR}/game/g_sound.c
         ${SOURCE_DIR}/game/g_fx.c
+        ${SOURCE_DIR}/game/g_scr_say.c
+        ${SOURCE_DIR}/game/g_scr_shock.c
         ${SOURCE_DIR}/game/g_scr_mover.c
         ${SOURCE_DIR}/qcommon/bg_impacts.c
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/game/g_hitbox.c
+        ${SOURCE_DIR}/game/g_turret.c
+        ${SOURCE_DIR}/game/g_vehicle_gun.c
+        ${SOURCE_DIR}/game/g_vehicle_seat.c
         ${SOURCE_DIR}/qcommon/bg_weapon_cod1.c
         ${SOURCE_DIR}/qcommon/bg_gunsway_cod1.c
         ${SOURCE_DIR}/qcommon/bg_kick_cod1.c

@@ -23,8 +23,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define __TR_PUBLIC_H
 
 #include "tr_types.h"
+#include "../qcommon/xpose.h"
 
-#define	REF_API_VERSION		9
+#define	REF_API_VERSION		10
 
 //
 // these are the functions exported by the refresh module
@@ -100,12 +101,16 @@ typedef struct {
 	qboolean (*GetEntityToken)( char *buffer, int size );
 	qboolean (*inPVS)( const vec3_t p1, const vec3_t p2 );
 
+	// false if this renderer cannot draw it
+	qboolean (*AddSmokeToScene)( const smokeBlob_t *blob );
+
 	void (*TakeVideoFrame)( int h, int w, byte* captureBuffer, byte *encodeBuffer, qboolean motionJpeg );
 
 	/* CoD1 xanim support */
 	qhandle_t (*RegisterXAnim)( const char *name );
 	int       (*XAnimNumFrames)( qhandle_t anim );
 	int       (*XAnimFramerate)( qhandle_t anim );
+	float     (*XAnimDistance)( qhandle_t anim );
 
 	/* CoD1 xmodel CPU skinning: evaluate anim, re-skin verts, update tags */
 	void      (*UpdateXModelPose)( qhandle_t model, qhandle_t anim, float frame );
@@ -118,14 +123,23 @@ typedef struct {
 	                                     qhandle_t torsoAnim, float torsoFrame,
 	                                     const char *torsoRootBone );
 	/* pose a player body by pb_/pt_ animations: the torso over the legs */
-	void      (*UpdatePlayerPose)( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-	                               qhandle_t torsoAnim, float torsoFrame );
+	void      (*UpdatePlayerPose)( qhandle_t model, const xmPosePart_t *legs,
+	                              const xmPosePart_t *torso, const xmTurn_t *turn );
 	/* skin a head, gear or weapon model on its parent's current pose */
 	void      (*AttachXModelPose)( qhandle_t model, qhandle_t parent, const char *tagName );
+	/* skin a gun's model as it is aimed */
+	void      (*AimXModelPose)( qhandle_t model, qhandle_t anim, float frame,
+	                            const vec3_t angles );
+	// four player clips at once, by weight
+	void      (*BlendPlayerPose)( qhandle_t model, const int *anims, const float *frames,
+	                              const float *weights );
+	qboolean  (*XAnimDelta)( qhandle_t anim, vec3_t offset, float *yaw );
 	void      (*UpdateDObjPoseBlend)( qhandle_t hand, qhandle_t gun,
 	                                  qhandle_t legsAnim, float legsFrame,
 	                                  qhandle_t torsoAnim, float torsoFrame,
 	                                  const char *torsoRootBone );
+	// draw the saved frame over this one, then save the result
+	void      (*BlendSavedScreen)( float alpha );
 } refexport_t;
 
 //

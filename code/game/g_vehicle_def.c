@@ -122,3 +122,9 @@ qboolean G_LoadVehicleDef( const char *name, vehicleDef_t *out )
 	}
 	return qtrue;
 }
+
+qboolean G_VehicleDrops( const char *name ) {
+	vehicleDef_t	def;
+
+	return !name[0] || !G_LoadVehicleDef( name, &def ) || Q_stricmp( def.type, "artillery" );
+}
