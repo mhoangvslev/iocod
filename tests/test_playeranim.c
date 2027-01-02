@@ -540,7 +540,7 @@ static void TestBones( void ) {
 	track.legsYaw = 10;
 	track.torsoYaw = 20;
 	track.torsoPitch = 15;
-	BG_PlayerAnimBones( &track, 0, 30, 40, &bones );
+	BG_PlayerAnimBones( &track, 0, 30, 40, 0, &bones );
 	CHECK( Bends( bones.angles[PAB_BACK_LOW], 3, 4 ) );
 	CHECK( Bends( bones.angles[PAB_BACK_MID], 4.5f, 4 ) );
 	CHECK( Bends( bones.angles[PAB_BACK_UP], 7.5f, 2 ) );
@@ -551,7 +551,7 @@ static void TestBones( void ) {
 	// lying down the chest takes the turn, and half the pitch
 	track.legsYaw = 30;
 	track.torsoYaw = 90;
-	BG_PlayerAnimBones( &track, EF_PRONE, 30, 40, &bones );
+	BG_PlayerAnimBones( &track, EF_PRONE, 30, 40, 0, &bones );
 	CHECK( Bends( bones.angles[PAB_BACK_LOW], 0, 0 ) );
 	CHECK( Bends( bones.angles[PAB_BACK_MID], 0, 6 ) );
 	CHECK( Bends( bones.angles[PAB_BACK_UP], 7.5f, 48 ) );
@@ -698,6 +698,35 @@ static void TestSeats( void ) {
 	CHECK( !Q_stricmp( choice.torso, "passenger_rifle" ) );
 }
 
+// leaning rolls the spine, further crouched and to the left, and shifts the body
+static void TestLean( void ) {
+	playerAnimTrack_t	track;
+	playerAnimBones_t	bones;
+	playerState_t		ps;
+	entityState_t		es;
+
+	memset( &track, 0, sizeof( track ) );
+	BG_PlayerAnimBones( &track, 0, 0, 0, 0.5f, &bones );
+	CHECK( Near( bones.angles[PAB_BACK_LOW][ROLL], 13.875f ) );
+	CHECK( Near( bones.angles[PAB_BACK_MID][ROLL], 13.875f ) );
+	CHECK( Near( bones.angles[PAB_BACK_UP][ROLL], -16.65f ) );
+	CHECK( Near( bones.angles[PAB_HEAD][ROLL], -8.325f ) );
+	CHECK( Near( bones.angles[PAB_ORIGIN][ROLL], 2.8125f ) );
+	CHECK( Near( bones.offset[1], -1.875f ) );
+
+	BG_PlayerAnimBones( &track, EF_CROUCHING, 0, 0, 0.5f, &bones );
+	CHECK( Near( bones.angles[PAB_BACK_LOW][ROLL], 26.016f ) );
+	BG_PlayerAnimBones( &track, 0, 0, 0, -0.5f, &bones );
+	CHECK( Near( bones.angles[PAB_BACK_LOW][ROLL], -21.68f ) );
+
+	// others learn of it from the entity
+	memset( &ps, 0, sizeof( ps ) );
+	memset( &es, 0, sizeof( es ) );
+	ps.leanf = -0.25f;
+	BG_PlayerStateToEntityState( &ps, &es, qfalse );
+	CHECK( es.angles2[ROLL] == -0.25f );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -802,6 +831,7 @@ int main( void ) {
 	TestTurn();
 	TestClimb();
 	TestSeats();
+	TestLean();
 
 	return TEST_RESULT();
 }

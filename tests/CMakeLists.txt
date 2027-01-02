@@ -171,7 +171,8 @@ endif()
 
 iocod_test(character ${SOURCE_DIR}/game/bg_character.c)
 
-iocod_test(playeranim ${SOURCE_DIR}/game/bg_playeranim.c)
+iocod_test(playeranim ${SOURCE_DIR}/game/bg_playeranim.c ${SOURCE_DIR}/game/bg_misc.c)
+target_compile_definitions(test_playeranim PRIVATE QAGAME)
 
 iocod_test(xmodel_attach ${SOURCE_DIR}/qcommon/xpose.c)
 iocod_test(xmodel_file ${SOURCE_DIR}/qcommon/xmodel_file.c ${SOURCE_DIR}/qcommon/xanim_file.c

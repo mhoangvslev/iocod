@@ -319,7 +319,7 @@ static void TracePlayer( int clientNum, const vec3_t start, const vec3_t end,
 		XModel_BlendedPlayerPose( body->bones, body->numBones, EvalAnim, &legs, &torso, posed );
 		// bent toward the aim, as it is drawn
 		BG_PlayerAnimBones( &p->track, ent->s.eFlags, ent->s.apos.trBase[YAW],
-			ent->s.apos.trBase[PITCH], &turn );
+			ent->s.apos.trBase[PITCH], ent->s.angles2[ROLL], &turn );
 		XModel_PlayerTurn( posed, body->numBones, &turn );
 		yaw = p->track.legsYaw;
 	}
