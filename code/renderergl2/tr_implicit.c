@@ -1,6 +1,13 @@
 // Stages for stock materials that have no shader script
 #include "tr_local.h"
 
+// Materials blended by their texture's alpha, told apart by name alone
+qboolean R_ImplicitNameIsBlend( const char *name ) {
+	return Q_stristr( name, "decals/" ) || Q_stristr( name, "decal@" ) || Q_stristr( name, "transparents/" )
+		// terrain overlays: dirt_blend@riverbank, dirt_blend@roadgutter
+		|| Q_stristr( name, "_blend@" );
+}
+
 // A blended overlay (decals, glass). lightmaps is indexed by lightmapIndex.
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex ) {
 	stage->bundle[TB_DIFFUSEMAP].image[0] = image;

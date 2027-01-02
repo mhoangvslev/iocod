@@ -3665,6 +3665,7 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 	if ( !shader.polygonOffset &&
 	     ( Q_stristr( shader.name, "decals/" ) ||
 	       Q_stristr( shader.name, "decal@" ) ||
+	       Q_stristr( shader.name, "_blend@" ) ||
 	       Q_stristr( shader.name, "/decal_" ) ) )
 	{
 		shader.polygonOffset = qtrue;
@@ -3685,9 +3686,7 @@ shader_t *R_FindShaderEx( const char *name, int lightmapIndex, qboolean mipRawIm
 		                        Q_stristr( shader.name, "fence" ) != NULL ||
 		                        Q_stristr( shader.name, "wiremesh" ) != NULL ||
 		                        Q_stristr( shader.name, "barbed" ) != NULL );
-		qboolean nameBlend  = ( Q_stristr( shader.name, "decals/" ) != NULL ||
-		                        Q_stristr( shader.name, "decal@" ) != NULL ||
-		                        Q_stristr( shader.name, "transparents/" ) != NULL );
+		qboolean nameBlend  = R_ImplicitNameIsBlend( shader.name );
 		/* CoD foliage images store the mask inverted: leaves are alpha 0, the
 		 * empty part of the card is about 0.86 */
 		unsigned cutoutTest = Q_stristr( shader.name, "foliage_masked" ) ? GLS_ATEST_LT_80 : GLS_ATEST_GE_80;

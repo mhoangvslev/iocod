@@ -33,5 +33,14 @@ int main( void ) {
 	R_ImplicitBlendStage( &stage, &image, lightmaps, LIGHTMAP_WHITEIMAGE );
 	CHECK( !stage.bundle[TB_LIGHTMAP].isLightmap );
 	CHECK( stage.rgbGen == CGEN_IDENTITY_LIGHTING );
+
+	// which names are blended. The snow parts of the river banks and road gutters
+	// on mp_foy are alpha 0, so those are overlays too
+	CHECK( R_ImplicitNameIsBlend( "textures/ardennes/terrain/dirt_blend@riverbank_foy" ) );
+	CHECK( R_ImplicitNameIsBlend( "textures/ardennes/terrain/dirt_blend@roadgutter_b2" ) );
+	CHECK( R_ImplicitNameIsBlend( "textures/decals/decal@walltrim" ) );
+	CHECK( R_ImplicitNameIsBlend( "textures/france/decals/crack" ) );
+	CHECK( R_ImplicitNameIsBlend( "textures/transparents/glass" ) );
+	CHECK( !R_ImplicitNameIsBlend( "textures/ardennes/terrain/snow@road_bastogne2" ) );
 	return TEST_RESULT();
 }
