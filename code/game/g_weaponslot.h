@@ -13,6 +13,8 @@ typedef enum {
 	HINT_AMMO
 } pickupHint_t;
 
+// the slot an empty weapon gives way to, -1 for none with ammunition
+int G_DrySwitchSlot( const char *const *held, const int *ammo, int numSlots );
 // "now" rounds of a weapon whose group's other weapons hold "others", kept
 // within the group's limit; never less than the "have" already there
 int G_CappedAmmo( int have, int now, int others, int cap );

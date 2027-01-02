@@ -26,6 +26,7 @@ Standalone builds only, unless noted.
 - The case leaves `rechamberBoltTime` into the bolt (0.4 s for stock rifles; at once if the file gives none). A switch before that keeps it in, and the whole bolt is worked again, sound included, once the rifle is back up; until the case is out it cannot fire or melee. The last round leaves nothing to work. Read from the stock game module, not watched in the running game.
 - Not done: a reload that cuts into the bolt (here the bolt is worked first), and the ejected case itself.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
+- Pulling the trigger of an empty gun with no rounds left clicks and brings up the first weapon that has any, in slot order; with none it stays. Read from the stock game modules.
 
 ## Aiming down sights
 - The sights go up over `adsTransInTime` and down over `adsTransOutTime` (`BG_WeaponAdsStep`). Reloading and meleeing lower them; firing does not. A light machine gun differs, see below.

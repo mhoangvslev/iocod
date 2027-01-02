@@ -660,7 +660,7 @@ static void CL_WeaponThink( void )
     }
 
     if ( BG_DryFireStep( &cl_weapon.dryFireTime, cls.realFrametime,
-            wantFire && cl_weapon.currentAnim != WA_RAISE,
+            wantFire && cl_weapon.currentAnim != WA_RAISE && cl_weapon.weaponTime <= 1,
             cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) ) {
         CL_PlaySoundAlias( "player_out_of_ammo", NULL, 0 );
     }
