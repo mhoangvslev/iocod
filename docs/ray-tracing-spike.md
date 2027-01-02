@@ -97,7 +97,9 @@ them. Sprites, effects and see-through surfaces are still GL's.
 The first person weapon is drawn in a later pass of its own, without the world and with its own
 field of view. That pass keeps its triangles as seen from the eye, stretched to the world's field of
 view, and the next picture of the world traces them, so the world lights and shadows the gun. Its
-pose is therefore one frame old. It has its own mask so that it is drawn over a wall it pokes into. Gaps: a model outside the view casts no shadow,
+pose is therefore one frame old. It has its own mask so that it is drawn over a wall it pokes into. The tracer marks the gun's pixels in the depth it
+returns, and the weapon's pass writes their depth so that the muzzle flash stays behind the gun.
+Against a wall the part of the gun inside it is lit wrongly. Gaps: a model outside the view casts no shadow,
 the texture's animation and second stages (shine, detail) are dropped, and shadows of moving models
 lag a few frames behind.
 

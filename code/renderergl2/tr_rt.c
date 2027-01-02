@@ -11,6 +11,7 @@ models, effects, marks, sky and HUD are drawn over it as before. See docs/ray-tr
 
 #include "tr_local.h"
 #include "tr_dsa.h"
+#include "../renderercommon/tr_projection.h"
 
 #ifdef USE_RAYTRACING
 
@@ -36,7 +37,7 @@ static struct {
 	unsigned char *colour;
 	float *depth;
 	GLuint textures[2], program, vao;
-	GLint projection, tracedSky;
+	GLint projection, tracedSky, weaponOnly;
 	float exposure;
 	// the moving triangles, gathered each frame
 	unsigned char *movingVerts;
@@ -448,6 +449,8 @@ static void Posing_Done( void ) {
 	backEnd.or = backEnd.viewParms.world;
 }
 
+static void Composite( const float *projection, qboolean tracedSky, qboolean weaponOnly );
+
 #define MAX_HELD_VERTS 65536
 #define MAX_HELD_INDEXES ( 65536 * 3 )
 
@@ -505,7 +508,16 @@ static qboolean HoldWeapon( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		}
 		Posing_Done();
 	}
-	return any && rt.weaponTraced;
+	if ( !any || !rt.weaponTraced )
+		return qfalse;
+	// what this pass draws after, the muzzle flash, must still go behind the gun
+	{
+		viewParms_t hacked = backEnd.viewParms;
+
+		R_ProjectionDepth( hacked.projectionMatrix, r_znear_depthhack->value, hacked.zFar );
+		Composite( hacked.projectionMatrix, qfalse, qtrue );
+	}
+	return qtrue;
 }
 
 /*
@@ -623,14 +635,18 @@ static void CreateComposite( void ) {
 		"#version 150\n"
 		"uniform sampler2D colour, distance;\n"
 		"uniform vec2 projection;\n"
-		"uniform bool tracedSky;\n"
+		"uniform bool tracedSky, weaponOnly;\n"
 		"in vec2 uv;\n"
 		"out vec4 outColor;\n"
 		"void main() {\n"
 		"	float d = texture(distance, uv).r;\n"
+		"	bool weapon = d < -1.5;\n"
+		"	if (weapon) d = -2.0 - d;\n"
+		"	if (weaponOnly && !weapon) discard;\n"
 		"	if (d <= 0.0 && !tracedSky) discard;\n"		// sky: GL draws its own
 		"	gl_FragDepth = d <= 0.0 ? 0.999999\n"
 		"		: clamp((projection.y - projection.x * d) / d * 0.5 + 0.5, 0.0, 0.999999);\n"
+		"	if (weaponOnly) gl_FragDepth *= 0.3;\n"		// the range GL draws the weapon in
 		"	outColor = vec4(texture(colour, uv).rgb, 1.0);\n"
 		"}\n";
 	const GLuint vs = Compile( GL_VERTEX_SHADER, vertex ), fs = Compile( GL_FRAGMENT_SHADER, fragment );
@@ -648,6 +664,7 @@ static void CreateComposite( void ) {
 		RT_Fail( "the compositing shader does not link" );
 	rt.projection = qglGetUniformLocation( rt.program, "projection" );
 	rt.tracedSky = qglGetUniformLocation( rt.program, "tracedSky" );
+	rt.weaponOnly = qglGetUniformLocation( rt.program, "weaponOnly" );
 	GL_BindNullProgram();
 	qglUseProgram( rt.program );
 	qglUniform1i( qglGetUniformLocation( rt.program, "colour" ), 0 );
@@ -666,6 +683,32 @@ static void CreateComposite( void ) {
 		qglTexImage2D( GL_TEXTURE_2D, 0, i ? GL_R32F : GL_RGBA8, rt.width, rt.height, 0,
 			i ? GL_RED : GL_RGBA, i ? GL_FLOAT : GL_UNSIGNED_BYTE, NULL );
 	}
+	UnbindRaw();
+}
+
+// Puts the traced picture's colour and depth into the view, or only the weapon's depth
+static void Composite( const float *projection, qboolean tracedSky, qboolean weaponOnly ) {
+	GL_BindNullTextures();
+	BindRaw( 1, rt.textures[1] );
+	BindRaw( 0, rt.textures[0] );
+	GL_State( GLS_DEPTHMASK_TRUE );
+	GL_Cull( CT_TWO_SIDED );
+	qglDepthFunc( GL_ALWAYS );
+	if ( weaponOnly )
+		qglColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
+	R_BindNullVao();
+	qglBindVertexArray( rt.vao );
+	GL_BindNullProgram();
+	qglUseProgram( rt.program );
+	qglUniform2f( rt.projection, projection[10], projection[14] );
+	qglUniform1i( rt.tracedSky, tracedSky );
+	qglUniform1i( rt.weaponOnly, weaponOnly );
+	qglDrawArrays( GL_TRIANGLES, 0, 3 );
+	qglUseProgram( 0 );
+	qglBindVertexArray( 0 );
+	if ( weaponOnly )
+		qglColorMask( !backEnd.colorMask[0], !backEnd.colorMask[1], !backEnd.colorMask[2], !backEnd.colorMask[3] );
+	qglDepthFunc( GL_LEQUAL );
 	UnbindRaw();
 }
 
@@ -759,21 +802,8 @@ qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	BindRaw( 0, rt.textures[0] );
 	qglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, rt.width, rt.height, GL_RGBA, GL_UNSIGNED_BYTE, rt.colour );
 
-	GL_State( GLS_DEPTHMASK_TRUE );
-	GL_Cull( CT_TWO_SIDED );
-	qglDepthFunc( GL_ALWAYS );
-	R_BindNullVao();
-	qglBindVertexArray( rt.vao );
-	GL_BindNullProgram();
-	qglUseProgram( rt.program );
-	qglUniform2f( rt.projection, view->projectionMatrix[10], view->projectionMatrix[14] );
 	// the game's sky is a daytime one: at another hour the traced sky stands in for it
-	qglUniform1i( rt.tracedSky, r_rtHour->value >= 0 );
-	qglDrawArrays( GL_TRIANGLES, 0, 3 );
-	qglUseProgram( 0 );
-	qglBindVertexArray( 0 );
-	qglDepthFunc( GL_LEQUAL );
-	UnbindRaw();
+	Composite( view->projectionMatrix, r_rtHour->value >= 0, qfalse );
 	return qtrue;
 }
 

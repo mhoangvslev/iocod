@@ -106,7 +106,7 @@ rtImage_t RT_Picture(void);
 // push.frame is the tracer's own to set. Earlier frames are reused while the light and the flags
 // stay as they are, wherever the camera goes.
 // Traces and waits. rgba gets width * height * 4 bytes; depth, if not NULL, how far along the view
-// each pixel's solid surface is, or a negative number for sky.
+// each pixel's solid surface is, -1 for sky, or -2 minus that distance for the weapon's.
 void RT_Render(const rtPush_t *push, unsigned char *rgba, float *depth);
 // Fills the push constants for a view along forward, right and up (unit vectors)
 void RT_View(rtPush_t *push, const rtMapSun_t *map, float hour, const float *origin,

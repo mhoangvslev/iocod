@@ -248,12 +248,14 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 	return linear(s.texel.rgb) * diffuse + shine;
 }
 
+int kindOf(vec3 normal) { return int(length(normal) + 0.5); }
+
 // of what trace() last found: distance (negative for sky), surface normal and surface colour
 float hit;
 vec3 hitNormal, hitAlbedo;
 
 // A triangle that moves says so where a still one has its lightmap: 1, or 2 for the weapon's
-float kindOf(uint tri) {
+float kindOfTriangle(uint tri) {
 	uint l = triangles[tri].lightmap;
 	return l == 0xFFFFFFFFu ? 2.0 : l == 0xFFFFFFFEu ? 3.0 : 1.0;
 }
@@ -281,7 +283,7 @@ vec3 trace(vec3 origin, vec3 dir) {
 		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
 		colour = shade(s, origin + dir * dist, dir);
 		// its length says what moves: see rt_denoise.comp
-		hitNormal = (dot(s.normal, dir) > 0.0 ? -s.normal : s.normal) * kindOf(tri);
+		hitNormal = (dot(s.normal, dir) > 0.0 ? -s.normal : s.normal) * kindOfTriangle(tri);
 		hitAlbedo = linear(s.texel.rgb);
 	}
 
@@ -332,7 +334,8 @@ void main() {
 		albedo += hitAlbedo;
 		if (i == 0u) {
 			float depth = hit < 0.0 ? -1.0 : hit * dot(dir, push.forward.xyz);
-			imageStore(depthImage, pixel, vec4(depth));
+			// the weapon's pixels are marked for the host: see rt_core.h
+			imageStore(depthImage, pixel, vec4(depth > 0.0 && kindOf(hitNormal) == 3 ? -2.0 - depth : depth));
 			imageStore(geometry, pixel, vec4(hitNormal, depth));
 		}
 	}
