@@ -211,6 +211,22 @@ static void KeepsTheWholeBodysMovement( void ) {
 	CHECK( allocations == 0 );
 }
 
+// a gun's clips key tag_flash's place far from the model's: only their turning counts
+static void KeepsTheModelsPlaces( void ) {
+	xmBone_t	bind[2], bones[2];
+
+	memset( bind, 0, sizeof( bind ) );
+	bind[0].parent = -1;
+	bind[1].parent = 0;
+	bind[0].lRot[0] = bind[1].lRot[0] = 1;
+	bind[1].lTrans[0] = 11;
+	memcpy( bones, bind, sizeof( bones ) );
+	bones[1].lTrans[0] = -1;					// as the clip wrote it
+	bones[0].lRot[0] = 0; bones[0].lRot[3] = 1;	// turned half round
+	XModel_KeepTranslations( bones, bind, 2 );
+	CHECK( fabs( bones[1].wTrans[0] + 11.0f ) < 0.01f );
+}
+
 // the gunner's body is a mix of four clips
 static void PoseHead( int anim, float frame, xmBone_t *bones, int numBones ) {
 	bones[0].lTrans[0] = (float)anim;
@@ -325,5 +341,6 @@ int main( void ) {
 	KeepsTheWholeBodysMovement();
 	MixesClipsByWeight();
 	KeepsHowFarItTravels();
+	KeepsTheModelsPlaces();
 	return TEST_RESULT();
 }

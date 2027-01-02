@@ -19,6 +19,10 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 
 **Script.** `getturretheat`, `getturretoverheating`, `setleftarc`, `setrightarc`, `setbottomarc`, `useby`; notifies `activated`, `deactivated`, `overheating`, `damage`, `death`. The overheating bar is drawn by `maps/mp/_turret_gmi.gsc`, and only updated while `isalive()` is true for the gun, so the gun has health.
 
+**The gun's own clips** are the weapon file's `idleAnim` and `fireAnim` (`standMG42gun_aim_foward` and `_fire_foward`, spelled so; prone guns use the `_forward_medium` pair). The fire clip, a 6 frame loop at 30 fps, plays while the gun fires; otherwise, and always for your own gun in first person, the idle one. Only the clips' rotations are used: they key `tag_flash` some 13 units from where the model has it, which put the muzzle flash behind the muzzle. Retail's flash jitter of about half a unit from those keys is not done, nor is its 0.1 s blend at each switch.
+
+**Damage.** Retail's `G_Damage` takes no health from `misc_mg42` or `misc_turret`, so nothing breaks one. No multiplayer script calls `setleftarc`, `setrightarc`, `setbottomarc` or `useby`.
+
 **Overheating** also plays a sound at the gun (`mg_overheat_vehicle`: the client picks by entity type, and a map gun's falls on that side).
 
 **Camera shake.** Each of the gunner's shots runs the `CameraShake` of `_global_hmg_v.efx` (`intensity 4`, `radius 1000`, `life 25 35`). The client takes 0.05 of the intensity, fades it over the life and with distance, keeps four, and turns the strongest into up to 0.8 units of jitter and a sine swing of 18, 16 and 10 degrees (pitch, yaw, roll) per unit of strength: about 0.7 degrees for the MG42.
@@ -32,8 +36,7 @@ Read from the stock UO game and client modules and the stock assets. Nothing was
 
 ## Not done
 - The icon in the use hint, and the gun's kill icon (no weapon icons are drawn).
-- Tracers are drawn for all bullets alike, not by this code.
 - The gunner's death on a gun is the usual one, and there is no blend into or out of the gunner pose.
-- The gun's own idle and fire animations, tracers (retail draws them for the MG42), and bullets going through things.
-- `setleftarc`, `setrightarc`, `setbottomarc`, `useby`, and damage to the gun (`damage`, `death`).
+- The 0.1 s blend between the gun's clips, tracers (retail draws them for the MG42; the bullet tracer code covers them when it lands), and bullets going through things.
+- `setleftarc`, `setrightarc`, `setbottomarc`, `useby` and the `damage` notify.
 - The gun is not solid.
