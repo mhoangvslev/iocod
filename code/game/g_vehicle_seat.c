@@ -20,7 +20,7 @@ and server agree that its sitter neither walks nor uses their own weapon.
 #define MAX_SEATED_VEHICLES	32
 #define MAX_SEATS			6
 #define SEAT_RANGE			128.0f	// from the eye to the vehicle's collision
-#define SEAT_CHANGE_MSEC	150		// the stock game ignores a repeat sooner
+#define SEAT_CHANGE_MSEC	750		// stock ignores a repeat for 0.6 to 2.5 s
 
 typedef struct {
 	gentity_t	*ent;
@@ -211,7 +211,7 @@ static void Sit( seats_t *v, int i, gentity_t *player ) {
 	playerState_t	*ps = &player->client->ps;
 	int				seat = v->seat[i];
 	turretArcs_t	arcs = { 180, 180, 60, 60 };
-	vec3_t			origin;
+	vec3_t			origin, angles;
 
 	// as far as the stock game lets a jeep's crew look
 	if ( !v->tank && seat == SEAT_DRIVER ) {
@@ -227,6 +227,8 @@ static void Sit( seats_t *v, int i, gentity_t *player ) {
 	BG_TurretSetSeat( ps, seat );
 	SeatPlace( v, seat, origin );
 	PutPlayer( player, origin );
+	VectorSet( angles, 0, v->ent->s.angles[YAW], 0 );	// facing ahead
+	SetClientViewAngle( player, angles );
 	G_Scr_VehicleNotify( v->ent, "activated", seat, player );
 }
 

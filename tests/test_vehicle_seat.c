@@ -153,6 +153,7 @@ int main( void ) {
 	G_VehicleSeatEnter( jeep, a );
 	CHECK( BG_TurretEntity( ps ) == jeep->s.number && BG_TurretSeat( ps ) == SEAT_DRIVER );
 	CHECK( AT( a, 80, 199, 47 ) );
+	CHECK( a->client->ps.viewangles[YAW] == 90 && !a->client->ps.viewangles[PITCH] );	// ahead
 	CHECK( !strcmp( notified, "activated" ) && notifiedSeat == SEAT_DRIVER );
 	// the next two get the gun and the passenger's place, a fourth nothing
 	G_VehicleSeatEnter( jeep, b );
@@ -179,6 +180,9 @@ int main( void ) {
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER && AT( a, 99, 148, 40 ) );
 	CHECK( notifiedSeat == SEAT_GUNNER );
 	G_VehicleSeatChange( a, 1 );
+	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER );
+	level.time += 600;		// a wheel spun gives one change, not several
+	G_VehicleSeatChange( a, -1 );
 	CHECK( BG_TurretSeat( ps ) == SEAT_GUNNER );
 	level.time += 150;
 	G_VehicleSeatChange( a, -1 );		// back

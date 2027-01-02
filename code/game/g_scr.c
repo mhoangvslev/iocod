@@ -45,6 +45,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_vehicle_gun.h"
+#include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
 #include "g_scr_startup.h"
 #include "g_scr_persist.h"
@@ -4159,8 +4160,21 @@ static int GScr_Fn_RadiusDamage( gsc_Context *ctx )
     return 0;
 }
 
-/* Vehicles are not implemented, so nobody is in one. */
-static int GScr_Meth_IsInVehicle( gsc_Context *ctx )      { return G_Scr_NoopFalse( ctx ); }
+/* Whether the player sits in a jeep or tank; a manned Flak 88 is not one. */
+static int GScr_Meth_IsInVehicle( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_bool( ctx, ent && ent->client && BG_TurretSeat( &ent->client->ps ) );
+    return 1;
+}
+
+/* Nothing in a vehicle fires yet, so no coaxial or MG has any heat. */
+static int GScr_Meth_NoHeat( gsc_Context *ctx )
+{
+    gsc_add_int( ctx, 0 );
+    return 1;
+}
 static int GScr_Meth_GetVehicleOwner( gsc_Context *ctx )  { (void)ctx; return 0; }
 
 /* There is no archived snapshot history, so no killcam: scripts read this back
@@ -4962,6 +4976,10 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "fireturret",      GScr_Meth_FireTurret );
     G_Scr_AddMethod( entMethodsObj, "isturretready",   GScr_Meth_IsTurretReady );
     G_Scr_AddMethod( entMethodsObj, "get_fire_time",   GScr_Meth_GetFireTime );
+    G_Scr_AddMethod( entMethodsObj, "getaltheat",      GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getaltoverheating", GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getgunnerheat",   GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getgunneroverheating", GScr_Meth_NoHeat );
     G_Scr_AddMethod( entMethodsObj, "settakedamage",   GScr_Meth_SetTakeDamage );
     gsc_object_set_field( g_scrCtx, entProxyObj, "__call" );
 
