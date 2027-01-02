@@ -30,6 +30,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "cg_turret.h"
 #include "cg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
+#include "../qcommon/bg_weapon_cod1.h"
 #endif
 #include "cg_blob.h"
 #include "cg_fx.h"
@@ -605,6 +606,17 @@ static int CG_CalcFov( void ) {
 	} else {
 		cg.zoomSensitivity = cg.refdef.fov_y / 75.0;
 	}
+#ifdef STANDALONE
+	{
+		// the sights slow the mouse by as much as they zoom
+		char	ads[16];
+
+		trap_Cvar_VariableStringBuffer( "cg_adsFov", ads, sizeof( ads ) );
+		if ( cg.predictedPlayerState.pm_type != PM_INTERMISSION ) {
+			cg.zoomSensitivity *= BG_AdsSensitivity( atof( ads ), cg_fov.value );
+		}
+	}
+#endif
 
 	return inwater;
 }
