@@ -21,6 +21,12 @@ int main(void) {
 	CG_StepAlias(name, sizeof(name), "step_run", 31 << 20);
 	CHECK(!strcmp(name, "step_run_dirt"));
 
+	// how a step is taken: lying down first, then walking, sprinting, running
+	CHECK(!strcmp(CG_StepKind(qfalse, qfalse, qfalse), "run"));
+	CHECK(!strcmp(CG_StepKind(qfalse, qfalse, qtrue), "sprint"));
+	CHECK(!strcmp(CG_StepKind(qfalse, qtrue, qfalse), "walk"));
+	CHECK(!strcmp(CG_StepKind(qtrue, qtrue, qfalse), "prone"));
+
 	// the origin is at the feet: a box reaching below it starts inside the
 	// ground and finds no surface
 	CG_GroundProbe(origin, mins, maxs, end);

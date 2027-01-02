@@ -8,6 +8,9 @@
 // such as "step_run_snow". kind is "step_run" or "land".
 void CG_StepAlias( char *out, int size, const char *kind, int surfaceFlags );
 
+// "prone", "walk", "sprint" or "run": the end of "step_<kind>_<surface>"
+const char *CG_StepKind( qboolean prone, qboolean walking, qboolean sprinting );
+
 // The box swept to find what the player at origin stands on
 void CG_GroundProbe( const vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t end );
 

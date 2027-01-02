@@ -558,6 +558,39 @@ static void CG_SurfaceSound( centity_t *cent, const char *kind, int type ) {
 #endif
 
 #ifdef STANDALONE
+// how the entity is moving, as its step sounds name it
+static const char *CG_EntityStepKind( const entityState_t *es ) {
+	int		legs = es->legsAnim & ~ANIM_TOGGLEBIT;
+
+	// only the own player's state says whether it sprints
+	return CG_StepKind( ( es->eFlags & EF_PRONE ) != 0,
+		legs == LEGS_WALK || legs == LEGS_BACKWALK,
+		es->number == cg.predictedPlayerState.clientNum
+			&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ) );
+}
+
+// what a soldier carries shakes with each step
+static void CG_GearRattle( centity_t *cent ) {
+	const char	*kind = CG_EntityStepKind( &cent->currentState );
+
+	if ( strcmp( kind, "prone" ) ) {
+		trap_S_PlayAlias( va( "gear_rattle_%s", kind ),
+			cent->currentState.number == cg.predictedPlayerState.clientNum
+				? NULL : cent->lerpOrigin, cent->currentState.number );
+	}
+}
+
+// a step in water up to the waist
+static void CG_WaterStep( centity_t *cent ) {
+	if ( cg_footsteps.integer ) {
+		trap_S_PlayAlias( va( "step_%s_water", CG_EntityStepKind( &cent->currentState ) ),
+			cent->lerpOrigin, cent->currentState.number );
+	}
+	CG_GearRattle( cent );
+}
+#endif
+
+#ifdef STANDALONE
 // the end of a grenade or rocket
 static void CG_BlastSound( const entityState_t *es, const vec3_t origin ) {
 	char	name[MAX_QPATH];
@@ -611,15 +644,9 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		DEBUGNAME("EV_FOOTSTEP");
 #ifdef STANDALONE
 		if (cg_footsteps.integer) {
-			// only the own player's state says whether it sprints
-			if ( es->number == cg.predictedPlayerState.clientNum
-				&& ( cg.predictedPlayerState.pm_flags & PMF_SPRINTING ) ) {
-				CG_SurfaceSound( cent, "step_sprint", 0 );
-				trap_S_PlayAlias( "gear_rattle_sprint", NULL, es->number );
-			} else {
-				CG_SurfaceSound( cent, "step_run", 0 );
-			}
+			CG_SurfaceSound( cent, va( "step_%s", CG_EntityStepKind( es ) ), 0 );
 		}
+		CG_GearRattle( cent );
 		break;
 #endif
 		if (cg_footsteps.integer) {
@@ -633,6 +660,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		if (cg_footsteps.integer) {
 			CG_SurfaceSound( cent, "step_run", es->eventParm );
 		}
+		CG_GearRattle( cent );
 		break;
 #endif
 		if (cg_footsteps.integer) {
@@ -643,9 +671,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FOOTSPLASH:
 		DEBUGNAME("EV_FOOTSPLASH");
 #ifdef STANDALONE
-		if (cg_footsteps.integer) {
-			trap_S_PlayAlias( "step_run_water", cent->lerpOrigin, es->number );
-		}
+		CG_WaterStep( cent );
 		break;
 #endif
 		if (cg_footsteps.integer) {
@@ -662,6 +688,11 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_SWIM:
 		DEBUGNAME("EV_SWIM");
+#ifdef STANDALONE
+		// waist deep; a swimmer with the head under is silent
+		CG_WaterStep( cent );
+		break;
+#endif
 		if (cg_footsteps.integer) {
 			trap_S_StartSound (NULL, es->number, CHAN_BODY, 
 				cgs.media.footsteps[ FOOTSTEP_SPLASH ][rand()&3] );

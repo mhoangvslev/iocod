@@ -15,6 +15,10 @@ void CG_StepAlias( char *out, int size, const char *kind, int surfaceFlags ) {
 		type >= 1 && type <= ARRAY_LEN( surfaceNames ) ? surfaceNames[type - 1] : "dirt" );
 }
 
+const char *CG_StepKind( qboolean prone, qboolean walking, qboolean sprinting ) {
+	return prone ? "prone" : walking ? "walk" : sprinting ? "sprint" : "run";
+}
+
 void CG_GroundProbe( const vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t end ) {
 	VectorSet( mins, -PLAYER_WIDTH, -PLAYER_WIDTH, MINS_Z );
 	VectorSet( maxs, PLAYER_WIDTH, PLAYER_WIDTH, 16 );
