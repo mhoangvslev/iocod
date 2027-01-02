@@ -3055,7 +3055,7 @@ static void FS_AddGameDirectories(const char *dir)
 	}
 }
 
-#ifdef STANDALONE
+#if defined( STANDALONE ) && !defined( DEDICATED )
 /*
 ================
 FS_AddUnderlay
@@ -3466,9 +3466,10 @@ static void FS_Startup( const char *gameName )
 	FS_CreatePath(fs_homedatapath->string);
 	FS_CreatePath(fs_homestatepath->string);
 
-#ifdef STANDALONE
-	if ( !com_dedicated->integer && FS_UnderlayWanted( gameName, fs_basegame->string,
-			fs_gamedirvar->string ) ) {
+#if defined( STANDALONE ) && !defined( DEDICATED )
+	// com_dedicated does not exist yet: only the command line can have set this
+	if ( !Cvar_VariableIntegerValue( "dedicated" )
+			&& FS_UnderlayWanted( gameName, fs_basegame->string, fs_gamedirvar->string ) ) {
 		FS_AddUnderlay();
 	}
 #endif
