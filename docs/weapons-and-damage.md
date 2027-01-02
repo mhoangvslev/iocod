@@ -51,6 +51,13 @@ Not done:
 - Bots do not know to deploy, and other players are not shown doing it.
 - Map machine guns (`misc_mg42`) are a separate system.
 
+## Sway
+`bg_gunsway_cod1.c`, read from the code of the stock UO game (not measured in the running game). It turns the gun against the view, never the camera or the user command.
+
+- **Idle:** amount A is `hipIdleAmount` to `adsIdleAmount` by how far the sights are up (a weapon without sights: `hipIdleAmount`, or 80). The stance factor k is 1, `idleCrouchFactor` or `idleProneFactor`, reached at 0.5 a second. With t in ms: pitch `0.01·A·k·sin(0.001t)`, yaw `0.01·A·k·sin(0.0007t)`, roll `0.04·A·k·sin(0.0005t)` degrees.
+- **Turn lag:** the `sway*` values, blended to the `adsSway*` ones. The view's change since the last frame, held within `swayMaxAngle`, times `PitchScale`/`YawScale` is the angle the gun trails by, and times `HorizScale`/`VertScale` how far it moves. Both approach by `swayLerpSpeed`. A weapon with an `adsOverlayReticle` does not lag on the sights. The side of the shift is inferred.
+- Not done: shots do not follow the gun on the sights (stock's do), shellshock scaling.
+
 ## Recoil
 `bg_kick_cod1.c`, read from the stock UO modules and executable.
 

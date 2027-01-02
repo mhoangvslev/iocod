@@ -25,6 +25,7 @@ Cvars:
 #include "client.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_kick_cod1.h"
+#include "../qcommon/bg_gunsway_cod1.h"
 #include "../qcommon/bg_reload_cod1.h"
 #include "cl_reloadsound.h"
 #include "../qcommon/bg_spread_cod1.h"
@@ -115,6 +116,7 @@ static clWeapon_t cl_weapon;
 
 /* Recoil; kept apart from cl_weapon so a switch does not jerk the aim */
 static weaponKick_t s_kick;
+static gunSway_t    s_sway;
 
 /* Hands the script chose with setViewmodel() (the uniform's sleeves).
  * Empty: the weapon file's handModel, which has bare arms. */
@@ -498,6 +500,7 @@ static void CL_WeaponThink( void )
     /* the dead and spectators have no weapon to work */
     if ( !cl_weapon.active || curPmType != PM_NORMAL ) {
         Com_Memset( &s_kick, 0, sizeof(s_kick) );
+        Com_Memset( &s_sway, 0, sizeof(s_sway) );
         cl_weapon.loopFiring = qfalse;
         CL_ReloadSoundUpdate( cl.snap.ps.clientNum, qfalse, qfalse );
         return;
@@ -905,49 +908,11 @@ static void CL_WeaponWalkSwing( vec3_t gunAngles )
     }
 }
 
-/*
- * CL_WeaponSway -- add idle sway to the viewmodel.
- *
- * Reference: GAME_MP_.c BG_CalculateWeaponPosition_Sway / BG_CalculateWeaponAngles
- *
- * Sway: slow sine-based idle drift scaled by weapon def sway parameters.
- * It scales down when ADS is active (adsBobFactor).
- */
-static void CL_WeaponSway( vec3_t viewAngles )
-{
-    float   swayScale, swayT;
-    float   adsMult;
-
-    if ( !cl.snap.valid ) return;
-
-    /* ADS reduces bob/sway */
-    adsMult = 1.0f - cl_weapon.adsFrac * 0.8f;
-    if ( cl_weapon.def.adsBobFactor > 0.001f )
-        adsMult *= cl_weapon.def.adsBobFactor + ( 1.0f - cl_weapon.def.adsBobFactor ) * ( 1.0f - cl_weapon.adsFrac );
-
-    /* --- Idle sway --- */
-    {
-        float swayMax = cl_weapon.def.swayMaxAngle;
-        float swaySpd = cl_weapon.def.swayLerpSpeed;
-        if ( swayMax <= 0.0f ) swayMax = 1.0f;
-        if ( swaySpd <= 0.0f ) swaySpd = 1.0f;
-
-        swayScale = swayMax * adsMult;
-        swayT = (float)cls.realtime * 0.001f * swaySpd;
-
-        /* pitch sway */
-        viewAngles[PITCH] += (float)sin( swayT * 0.7f ) * swayScale *
-            ( cl_weapon.def.swayPitchScale > 0.0f ? cl_weapon.def.swayPitchScale : 0.04f );
-        /* yaw sway */
-        viewAngles[YAW] += (float)sin( swayT * 1.1f ) * swayScale *
-            ( cl_weapon.def.swayYawScale > 0.0f ? cl_weapon.def.swayYawScale : 0.03f );
-    }
-}
-
 void CL_DrawViewModel( stereoFrame_t stereo )
 {
     refdef_t    refdef;
-    vec3_t      viewAngles, gunAngles;
+    vec3_t      viewAngles, gunAngles, swayAngles;
+    float       swayRight, swayUp;
     vec3_t      axis[3];
     float       gunFov;
     float       animFrame;
@@ -1029,6 +994,13 @@ void CL_DrawViewModel( stereoFrame_t stereo )
         ofsU *= keep;
     }
 
+    BG_GunSwayStep( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, ducked, prone,
+                    viewAngles, cls.realFrametime );
+    BG_GunSway( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                swayAngles, &swayRight, &swayUp );
+    ofsR += swayRight;
+    ofsU += swayUp;
+
     ofsR += cl_gunX ? cl_gunX->value : 0.0f;
     ofsF += cl_gunY ? cl_gunY->value : 0.0f;
     ofsU += cl_gunZ ? cl_gunZ->value : 0.0f;
@@ -1038,9 +1010,8 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     VectorMA( modelOrigin, -ofsR, axis[1], modelOrigin );
     VectorMA( modelOrigin,  ofsU, axis[2], modelOrigin );
 
-    /* --- Idle sway of the view, then the weapon's own swing --- */
-    CL_WeaponSway( viewAngles );
-    VectorCopy( viewAngles, gunAngles );
+    /* --- the gun against the view: sway, recoil, then the walk swing --- */
+    VectorAdd( viewAngles, swayAngles, gunAngles );
     VectorAdd( gunAngles, s_kick.gunAngles, gunAngles );
     CL_WeaponWalkSwing( gunAngles );
 
