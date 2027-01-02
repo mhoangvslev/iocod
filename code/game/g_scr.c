@@ -48,6 +48,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_hud_handle.h"
+#include "g_scr_time.h"
 #include "g_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
@@ -4461,7 +4462,7 @@ static int GScr_Fn_PlayFxOnTag( gsc_Context *ctx ) { (void)ctx; return 0; }
 /* gettime() — returns level time in seconds */
 static int GScr_Fn_GetTime( gsc_Context *ctx )
 {
-    gsc_add_float( ctx, (float)level.time * 0.001f );
+    G_ScrAddTime( ctx, level.time );
     return 1;
 }
 
