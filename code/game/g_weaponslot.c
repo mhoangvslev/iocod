@@ -204,3 +204,16 @@ qboolean G_UseSeen( const vec3_t eye, const vec3_t point, int passEntity,
 	trace( &tr, eye, NULL, NULL, point, passEntity, CONTENTS_SOLID );
 	return tr.fraction >= 1 || tr.entityNum != ENTITYNUM_WORLD;
 }
+
+void G_ScriptHintCommand( char *out, int size, const char *message ) {
+	char	safe[256], *c;
+
+	Q_strncpyz( safe, message, sizeof( safe ) );
+	// a quote would end the command's argument
+	for ( c = safe; *c; c++ ) {
+		if ( *c == '"' ) {
+			*c = '\'';
+		}
+	}
+	Com_sprintf( out, size, "hint \"hintActivate\" 0 \"%s\"", safe );
+}

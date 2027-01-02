@@ -8,6 +8,9 @@ void G_UsePoint( qboolean brush, const vec3_t origin, const vec3_t absmin,
 qboolean G_UseSeen( const vec3_t eye, const vec3_t point, int passEntity,
 	void ( *trace )( trace_t *results, const vec3_t start, const vec3_t mins,
 		const vec3_t maxs, const vec3_t end, int passEntityNum, int contentmask ) );
+// the "hint" command for a thing whose script gave it words of its own
+void G_ScriptHintCommand( char *out, int size, const char *message );
+
 // how good "point" is for the use key to somebody at "eye" looking along
 // "forward": the lowest wins, -1 is out of reach or not looked at
 float G_UseScore( const vec3_t eye, const vec3_t forward, const vec3_t point );
