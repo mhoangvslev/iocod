@@ -150,6 +150,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/qcommon/bg_impacts.c
         ${SOURCE_DIR}/game/g_hitloc.c
         ${SOURCE_DIR}/game/g_hitbox.c
+        ${SOURCE_DIR}/game/g_penetrate.c
         ${SOURCE_DIR}/game/g_turret.c
         ${SOURCE_DIR}/game/g_vehicle_gun.c
         ${SOURCE_DIR}/game/g_vehicle_seat.c
