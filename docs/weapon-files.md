@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 229 parsed, 221 used.
+Totals: 293 attributes, 230 parsed, 222 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Totals: 293 attributes, 229 parsed, 221 used.
 | `meleeDelay` | yes | yes | weapon state, game, client |
 | `fireTime` | yes | yes | weapon state, reload, game, client |
 | `rechamberTime` | yes | yes | reload, game, client |
-| `rechamberBoltTime` |  |  | reload, game, client |
+| `rechamberBoltTime` | yes | yes | reload, game, client |
 | `holdFireTime` | yes | yes | reload, game, client |
 | `meleeTime` | yes | yes | weapon state, game, client |
 | `reloadTime` | yes | yes | reload, game, client |
@@ -322,7 +322,7 @@ Read from the code of the stock UO multiplayer modules and the stock multiplayer
 | `ammoName`, `clipName`, `sharedAmmoCap`, `sharedAmmoCapName` | Weapons of one name share reserve or magazine; a cap across a group (grenades: 3). |
 | `adsFire`, `adsReloadTransTime` | A Panzerfaust fired from the hip raises first; the sights come back for the last part of a reload. |
 | `dropAmmoMin/Max`, `doNotDrop`, `pickupModel`, `attachModel`, `radiantName` | What a dropped or placed weapon holds and looks like; the flamethrower's tank; the classname maps use. |
-| `adsViewErrorMin/Max`, `rechamberBoltTime`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; a delay within the bolt cycle; stronger sway when shell shocked. |
+| `adsViewErrorMin/Max`, `swayShellShockScale` | A random view offset each time the FG42's scope appears; stronger sway when shell shocked. |
 | `ammoType`, `projectile{Count,Radius,Delay,SpacingMin,SpacingMax}`, `adsDeploy*`, `adsBreakdownAnim` | Tracer odds by class; the artillery binoculars. |
 
 ### Not for multiplayer infantry

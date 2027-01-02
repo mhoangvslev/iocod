@@ -204,6 +204,7 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
                 sizeof( client->weaponSlots[slot].name ) );
     client->weaponSlots[slot].clipAmmo = ent->count;
     client->weaponSlots[slot].reserveAmmo = ent->damage;
+    memset( &client->weaponSlots[slot].bolt, 0, sizeof( bolt_t ) );
     client->currentWeaponSlot = slot;
     client->reloadSlot = -1;	/* raise it, even into the slot just held */
     G_PlayerSound( other, wd.pickupSound );
@@ -845,7 +846,8 @@ static void G_AimGun( gclient_t *client, const weaponDef_t *wd, int msec )
         ? ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON ) != 0
         : ( client->buttons & ( BUTTON_ADS | BUTTON_WALKING ) ) &&
           client->reload.state == RELOAD_NONE && !client->melee.time &&
-          ( wd->rechamberWhileAds || !BG_WeaponRechambering( wd, client->weaponTime ) );
+          ( wd->rechamberWhileAds || !BG_WeaponRechambering( wd, client->weaponTime ) ||
+            !client->weaponSlots[client->currentWeaponSlot].bolt.working );
 
     client->adsFrac = BG_WeaponAdsStep( wd, client->adsFrac, msec, raising );
     BG_WeaponKickStep( &client->gunKick, wd, client->adsFrac, msec );
@@ -931,6 +933,8 @@ void G_WeaponThink( gentity_t *ent, int msec )
     weaponDef_t  wd, old;
     qboolean     normal, held, loaded, pulled, button, switched, shot, toggled;
     qboolean     deploys, deployed, ready;
+    bolt_t      *bolt;
+    int          slot;
     int          events, melee, oldReload, *clip, *reserve;
 
     /* on a map's machine gun the weapon in hand waits, as it is */
@@ -960,6 +964,10 @@ void G_WeaponThink( gentity_t *ent, int msec )
                     sizeof( client->weaponSlots[0] ) );
         }
         client->reloadSlot = client->currentWeaponSlot;
+        /* the timer is the switch's now, and works no bolt */
+        for ( slot = 0; slot < COD1_WEAPON_SLOT_NUM; slot++ ) {
+            client->weaponSlots[slot].bolt.working = qfalse;
+        }
         client->weaponRaising = qtrue;
         client->deployFrac = 0;
         client->adsFrac = 0;
@@ -970,13 +978,16 @@ void G_WeaponThink( gentity_t *ent, int msec )
     }
     clip = &client->weaponSlots[client->currentWeaponSlot].clipAmmo;
     reserve = &client->weaponSlots[client->currentWeaponSlot].reserveAmmo;
+    bolt = &client->weaponSlots[client->currentWeaponSlot].bolt;
 
     deploys = BG_WeaponDeploys( &wd );
     deployed = deploys && ( client->ps.stats[STAT_DEPLOY] & DEPLOY_ON );
     client->deployFrac = BG_WeaponAdsStep( &wd, client->deployFrac, msec, deployed );
     ready = BG_WeaponReady( &wd, deployed, client->deployFrac );
 
-    button = ( client->buttons & BUTTON_MELEE ) && normal && !deployed;
+    /* no melee until a bolt being worked has let the case go */
+    button = ( client->buttons & BUTTON_MELEE ) && normal && !deployed &&
+        !( bolt->working && bolt->unworked );
     melee = BG_MeleeStep( &wd, &client->melee, msec, button );
     if ( melee & MELEE_EV_START ) {
         memset( &client->reload, 0, sizeof( client->reload ) );
@@ -988,7 +999,7 @@ void G_WeaponThink( gentity_t *ent, int msec )
 
     held = ( client->buttons & BUTTON_ATTACK ) && normal;
     loaded = *clip > 0 && client->reload.state == RELOAD_NONE && !client->melee.time
-        && ready;
+        && ready && ( bolt->working || !bolt->unworked );
     if ( BG_DryFireStep( &client->dryFireTime, msec, held && !client->weaponRaising,
             *clip, client->weaponSlots[client->currentWeaponSlot].reserveAmmo ) ) {
         G_OthersSound( ent, "player_out_of_ammo" );
@@ -1015,6 +1026,13 @@ void G_WeaponThink( gentity_t *ent, int msec )
     }
     if ( client->weaponTime == 0 ) {
         client->weaponRaising = qfalse;
+    }
+    if ( shot ) {
+        BG_BoltShot( &wd, bolt, *clip - 1 );
+    } else if ( BG_BoltStep( &wd, bolt, &client->weaponTime,
+            normal && !client->weaponRaising && !client->melee.time &&
+            client->reload.state == RELOAD_NONE ) ) {
+        G_OthersSound( ent, wd.rechamberSound );
     }
     /* for the next command's pmove: may this be set down? */
     if ( normal && deploys && !client->weaponRaising && !client->melee.time ) {

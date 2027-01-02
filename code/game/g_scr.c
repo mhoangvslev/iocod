@@ -2206,6 +2206,7 @@ static int G_Scr_AddWeapon( gentity_t *ent, const char *weapName, weaponDef_t *w
                 sizeof( ent->client->weaponSlots[slotIdx].name ) );
     ent->client->weaponSlots[slotIdx].clipAmmo    = wd->clipSize;
     ent->client->weaponSlots[slotIdx].reserveAmmo = BG_WeaponReserve( wd, wd->startAmmo );
+    memset( &ent->client->weaponSlots[slotIdx].bolt, 0, sizeof( bolt_t ) );
 
     return slotIdx;
 }
@@ -2507,6 +2508,7 @@ static int GScr_Meth_SetWeaponSlotWeapon( gsc_Context *ctx )
         ent->client->weaponSlots[slot].name[0] = '\0';
         return 0;
     }
+    memset( &ent->client->weaponSlots[slot].bolt, 0, sizeof( bolt_t ) );
     Q_strncpyz( ent->client->weaponSlots[slot].name, weapName,
                 sizeof( ent->client->weaponSlots[slot].name ) );
     if ( BG_ParseWeaponDef( weapName, &wd ) ) {

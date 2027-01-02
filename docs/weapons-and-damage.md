@@ -23,7 +23,8 @@ Standalone builds only, unless noted.
 - A `clipOnly` weapon with nothing left (a fired Panzerfaust, the last grenade) is taken from the player once the last shot's fire time is over, and the first weapon left comes up. Read from the stock UO game module, which does it as soon as the shot is made.
 - A `clipOnly` weapon keeps all its ammo in the clip, with no reserve, as the stock ammo count does: one Panzerfaust is one shot, and three frag grenades are three.
 - The Panzerfaust has no `emptyIdleAnim`; the view holds its last frame until the next weapon comes up, since a missing animation leaves the hands in their bind pose.
-- Not done: the stock game works the bolt again after a switch or melee cut it short, and ejects the case `rechamberBoltTime` into it. Here a switch simply ends it.
+- The case leaves `rechamberBoltTime` into the bolt (0.4 s for stock rifles; at once if the file gives none). A switch before that keeps it in, and the whole bolt is worked again, sound included, once the rifle is back up; until the case is out it cannot fire or melee. The last round leaves nothing to work. Read from the stock game module, not watched in the running game.
+- Not done: a reload that cuts into the bolt (here the bolt is worked first), and the ejected case itself.
 - The client and the server still keep their own timer, ammo and reload state. The stock game has one state machine in the player state.
 
 ## Aiming down sights
@@ -82,7 +83,6 @@ The BAR, FG42, MP44, PPSh and Thompson are two weapon files each, naming one ano
 - `segmentedReload`: `reloadStartTime`, then one `reloadTime` per group of `reloadAmmoAdd` rounds, then `reloadEndTime`. `reloadStartAdd` rounds go in at `reloadStartAddTime`. A new press of the trigger lets the group in hand finish and ends the reload.
 - `noPartialReload` needs room for a whole group, or an empty weapon.
 - An empty weapon reloads by itself once its fire time is over.
-- Not done: `rechamberBoltTime`.
 
 ## Melee and switching
 - `BG_MeleeStep`, from the stock `PM_Weapon`: one attack per press; the blow lands after `meleeDelay`, the weapon is busy for `meleeTime`, and it cuts a reload short. Damage is the weapon's `meleeDamage` plus 0 to 4; a weapon without it cannot melee.
