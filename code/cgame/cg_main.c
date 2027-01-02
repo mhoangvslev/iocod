@@ -148,6 +148,12 @@ vmCvar_t	cg_gun_z;
 vmCvar_t	cg_tracerChance;
 vmCvar_t	cg_tracerWidth;
 vmCvar_t	cg_tracerLength;
+#ifdef STANDALONE
+vmCvar_t	cg_tracerChanceLmg;
+vmCvar_t	cg_tracerWidthLmg;
+vmCvar_t	cg_tracerLengthLmg;
+vmCvar_t	cg_tracerSpeed;
+#endif
 vmCvar_t	cg_autoswitch;
 vmCvar_t	cg_ignore;
 vmCvar_t	cg_simpleItems;
@@ -286,8 +292,17 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_showmiss, "cg_showmiss", "0", 0 },
 	{ &cg_footsteps, "cg_footsteps", "1", CVAR_CHEAT },
 	{ &cg_tracerChance, "cg_tracerchance", "0.4", CVAR_CHEAT },
+#ifdef STANDALONE
+	{ &cg_tracerWidth, "cg_tracerwidth", "0.8", CVAR_CHEAT },
+	{ &cg_tracerLength, "cg_tracerlength", "160", CVAR_CHEAT },
+	{ &cg_tracerChanceLmg, "cg_tracerchancelmg", "0.7", CVAR_CHEAT },
+	{ &cg_tracerWidthLmg, "cg_tracerwidthlmg", "1.6", CVAR_CHEAT },
+	{ &cg_tracerLengthLmg, "cg_tracerlengthlmg", "220", CVAR_CHEAT },
+	{ &cg_tracerSpeed, "cg_tracerSpeed", "4500", CVAR_CHEAT },
+#else
 	{ &cg_tracerWidth, "cg_tracerwidth", "1", CVAR_CHEAT },
 	{ &cg_tracerLength, "cg_tracerlength", "100", CVAR_CHEAT },
+#endif
 #ifdef STANDALONE
 	{ &cg_thirdPersonRange, "cg_thirdPersonRange", "120", CVAR_CHEAT },	// retail
 #else

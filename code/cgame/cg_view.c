@@ -354,7 +354,9 @@ static void CG_OffsetFirstPersonView( void ) {
 	float			speed;
 	float			f;
 	vec3_t			predictedVelocity;
+#ifndef STANDALONE
 	int				timeDelta;
+#endif
 	
 	if ( cg.snap->ps.pm_type == PM_INTERMISSION ) {
 		return;
@@ -428,12 +430,14 @@ static void CG_OffsetFirstPersonView( void ) {
 	// add view height
 	origin[2] += cg.predictedPlayerState.viewheight;
 
-	// smooth out duck height changes
+#ifndef STANDALONE
+	// smooth out duck height changes; here pmove moves the eyes itself
 	timeDelta = cg.time - cg.duckTime;
 	if ( timeDelta < DUCK_TIME) {
 		cg.refdef.vieworg[2] -= cg.duckChange 
 			* (DUCK_TIME - timeDelta) / DUCK_TIME;
 	}
+#endif
 
 #ifdef STANDALONE
 	{
@@ -961,6 +965,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		CG_AddMarks();
 		CG_AddParticles ();
 		CG_AddLocalEntities();
+#ifdef STANDALONE
+		CG_AddFlyingTracers();
+#endif
 #ifdef STANDALONE
 		CG_AddFx();
 #endif

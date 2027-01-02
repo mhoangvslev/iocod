@@ -69,11 +69,12 @@ The script fire and smoke of `mp_foy`, side by side with retail (2027-01-01, bef
 - Gaps: other `fx/*.csv` files that override rows are not read; only `explode` rows are used, not bounce or bullet ones.
 - Effects name shaders that are defined in `fxshaders/*.shader`, next to `scripts/*.shader`. The renderer reads both (the OpenGL 2 renderer). Without that, scorch and rock debris images are reported missing.
 - Which surface was hit on terrain and curves depends on the collision loader giving patches their surface flags; without it every ground blast is the generic one.
+- A blast at rest takes the surface under the missile, traced from just above it: snapping its origin to whole units can leave it level with or inside the ground, and a trace from there finds no surface (`G_FxExplodeAtRest`, `tests/test_script_fx.c`).
 
 ## Bullet impacts
 
 - A bullet plays `bullet_<weaponClass>_normal` from the impact tables where it hits (`G_FxBulletImpact`, `tests/test_script_fx.c`), through the same event as `playfx`. Multiplayer weapon files have no key that names the type: the mapping from class is inferred from the names, and `turret` is taken as `hmg` without evidence.
-- Not done: the `_reflect` rows (empty for most surfaces), other players' muzzle flashes, and shell ejection, which belongs on the `tag_brass` bone.
+- Not done: the `_reflect` rows (empty for most surfaces).
 
 ## Lit smoke
 
@@ -105,5 +106,14 @@ Marks need the renderer to find the surfaces under them. In a CoD map every surf
 
 ## Muzzle flash
 
-Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn, also those of effects the file runs (many stock flash files, the M1 Garand's among them, only name another one). Lights are not, so a shot does not light the room. Not yet drawn: `worldFlashEffect` (other players' weapons), a flash on vehicle and mounted guns, and `shellEjectEffect`, which uses 3D models.
+Your own weapon's `viewFlashEffect` is played at the gun's `tag_flash` each time it fires, in the view model's scene (`code/client/cl_flash.c`), with the same parser and particle motion as the other effects. The particles are kept in the bone's frame, so the flash stays on the muzzle as the gun moves. Sprites and tails are drawn, also those of effects the file runs (many stock flash files, the M1 Garand's among them, only name another one). Lights are not, so a shot does not light the room. Not yet drawn: a flash on vehicle and mounted guns.
 
+Other players' weapons play `worldFlashEffect` at the `tag_flash` of the weapon on their body (`code/cgame/cg_character.c`, `FX_TagPlace` in `tests/test_fxsim.c`). These particles are world effects: they stay where the shot was fired and do not follow the muzzle, and lights are not drawn. Not compared with retail.
+
+## Shell casings
+
+`shellEjectEffect` is played at the weapon's `tag_brass` on each shot. The stock files (`fx/shellejects/rifle.efx`, `pistol.efx`, UO's `fx/weapon/brass/brass_9mm.efx`) hold two `Emitter` primitives: one with `useModel` throws the casing model (`xmodel/shellcasing`, `xmodel/m_gib_9mm`) with gravity and tumbling, and an invisible one plays a sound effect where it lands. `lastShotEjectEffect` is empty in every stock multiplayer file.
+
+- Your own casing is drawn with the view model, relative to the camera, and does not collide (`code/client/cl_flash.c`).
+- Other players' casings are world effects that bounce by the file's `bounce` and come to lie (`FX_Bounce`, `tests/test_fxsim.c`).
+- Not done: the landing sound (the `Sound` primitive is not played). The emitter's `size` scales the model (0.15 for a rifle casing). Third-person casings looked dark and small in a first check and have not been compared with retail.

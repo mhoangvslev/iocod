@@ -7,7 +7,7 @@ Every attribute the stock UO game reads from a weapon file (`weapons/sp`, `weapo
 
 iocod also reads `playerAnimType`, which is not in that table.
 
-Totals: 293 attributes, 236 parsed, 228 used.
+Totals: 293 attributes, 237 parsed, 229 used.
 
 | Attribute | Parsed | Used | Stock readers |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Totals: 293 attributes, 236 parsed, 228 used.
 | `noteTrackSoundD` |  |  | weapon state, sprint, shared, game, client |
 | `projectileSoundBlend1` | yes | yes | weapon state, aim, sprint, shared, game, client |
 | `projectileSoundBlend2` |  |  | aim, shared, game, client |
-| `shellEjectEffect` |  |  | reload, aim, shared, game, client |
+| `shellEjectEffect` | yes | yes | reload, aim, shared, game, client |
 | `lastShotEjectEffect` |  |  | aim, shared, game, client |
 | `reticleCenter` | yes | yes | aim, shared, game, client |
 | `reticleSide` | yes | yes | aim, shared, game, client |

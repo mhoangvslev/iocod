@@ -36,6 +36,9 @@ static ID_INLINE void Quat_RotVec( const vec4_t q, const vec3_t v, vec3_t out ) 
 	out[2] = vz + qw*tz + qx*ty - qy*tx;
 }
 
+// a posed skeleton takes the bind pose's translations, keeping its rotations
+void XModel_KeepTranslations( xmBone_t *bones, const xmBone_t *bind, int numBones );
+
 // aim a gun's model: pitch and yaw it about tag_aim
 void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles );
 

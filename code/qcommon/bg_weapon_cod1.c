@@ -22,7 +22,7 @@ valid and represent the empty string / zero.
  * are available directly) and the game module qagame.so (where only trap_FS_*
  * syscalls are available).  We bridge the gap with a thin pair of wrappers.
  */
-#ifdef QAGAME
+#if defined( QAGAME ) || defined( CGAME )
 /* ---- Game module path: use trap syscalls ---- */
 /* Forward declarations for the trap functions used here */
 extern int  trap_FS_FOpenFile( const char *qpath, fileHandle_t *f, fsMode_t mode );
@@ -63,7 +63,7 @@ static char *BG_WD_ReadFile( const char *path )
 }
 static void BG_WD_FreeFile( char *buf ) { FS_FreeFile( buf ); }
 
-#endif /* QAGAME */
+#endif /* QAGAME || CGAME */
 
 #define COD_PLAYER_ANIM_TYPE_MAX 64
 
@@ -427,6 +427,7 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     /* Effects */
     else if ( !Q_stricmp( key, "viewFlashEffect"     ) ) WFSTR( viewFlashEffect    );
     else if ( !Q_stricmp( key, "worldFlashEffect"    ) ) WFSTR( worldFlashEffect   );
+    else if ( !Q_stricmp( key, "shellEjectEffect"    ) ) WFSTR( shellEjectEffect   );
     else if ( !Q_stricmp( key, "projExplosionEffect" ) ) WFSTR( projExplosionEffect );
     else if ( !Q_stricmp( key, "projExplosionType"   ) ) WFSTR( projExplosionType );
     else if ( !Q_stricmp( key, "projExplosionSound"  ) ) WFSTR( projExplosionSound );

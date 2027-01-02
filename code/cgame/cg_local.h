@@ -1197,6 +1197,12 @@ extern	vmCvar_t		cg_viewsize;
 extern	vmCvar_t		cg_tracerChance;
 extern	vmCvar_t		cg_tracerWidth;
 extern	vmCvar_t		cg_tracerLength;
+#ifdef STANDALONE
+extern	vmCvar_t		cg_tracerChanceLmg;
+extern	vmCvar_t		cg_tracerWidthLmg;
+extern	vmCvar_t		cg_tracerLengthLmg;
+extern	vmCvar_t		cg_tracerSpeed;
+#endif
 extern	vmCvar_t		cg_autoswitch;
 extern	vmCvar_t		cg_ignore;
 extern	vmCvar_t		cg_simpleItems;
@@ -1433,6 +1439,10 @@ void CG_FireWeapon( centity_t *cent );
 void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, impactSound_t soundType );
 void CG_MissileHitPlayer( int weapon, vec3_t origin, vec3_t dir, int entityNum );
 void CG_ShotgunFire( entityState_t *es );
+#ifdef STANDALONE
+void CG_BulletTracer( const vec3_t muzzle, const vec3_t end, int shooter, int flags );
+void CG_AddFlyingTracers( void );
+#endif
 void CG_Bullet( vec3_t origin, int sourceEntityNum, vec3_t normal, qboolean flesh, int fleshEntityNum );
 
 void CG_RailTrail( clientInfo_t *ci, vec3_t start, vec3_t end );
@@ -1529,7 +1539,7 @@ int trap_R_XAnimFramerate( qhandle_t anim );
 float trap_R_XAnimDistance( qhandle_t anim );
 void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
 	const xmPosePart_t *torso, const xmTurn_t *turn );
-void trap_R_AimXModel( qhandle_t model, const vec3_t angles );
+void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles );
 void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
 		const float *weights );
 qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );

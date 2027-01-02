@@ -198,6 +198,63 @@ static void TestPlace(void) {
 	CHECK(state.velocity[0] == 0 && state.velocity[1] == 5 && state.velocity[2] == 0);
 }
 
+// another player's muzzle: a bone of the posed weapon, in that player's frame
+static void TestTagPlace(void) {
+	vec3_t at = { 100, 200, 30 };
+	vec3_t turned[3] = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };	// facing +y
+	vec3_t tag = { 20, 2, 40 };
+	vec3_t tagAxis[3] = { { 0, 0, 1 }, { 0, 1, 0 }, { -1, 0, 0 } };	// muzzle up
+	vec3_t origin, axis[3];
+
+	FX_TagPlace(at, turned, tag, tagAxis, origin, axis);
+	CHECK(origin[0] == 98 && origin[1] == 220 && origin[2] == 70);
+	CHECK(axis[0][0] == 0 && axis[0][1] == 0 && axis[0][2] == 1);
+	CHECK(axis[1][0] == -1 && axis[1][1] == 0 && axis[1][2] == 0);
+}
+
+// a casing tumbles as it flies, bounces off what it hits and comes to lie there
+static void TestCasing(void) {
+	vec3_t at = { 0, 0, 50 }, up = { 0, 0, 1 }, hit = { 10, 0, 0 };
+	vec3_t axis[3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+	static efxEffect_t effect;
+	fxParticle_t particle;
+	fxState_t state;
+
+	CHECK(BG_ParseEfx("Emitter\n{\nflags useModel usePhysics\nlife 5000\nbounce 0.5\n"
+		"angle 10 20 30\nangleDelta 100 0 -100\nvelocity 100 0 0\ngravity -800\n}\n", &effect));
+	FX_SpawnParticle(&particle, &effect.prims[0], at, axis, 1000, Random);
+	CHECK(FX_Evaluate(&particle, 1500, &state));
+	CHECK(state.angles[0] == 60 && state.angles[1] == 20 && state.angles[2] == -20);
+	CHECK(state.origin[0] == 50 && state.origin[2] == -50);
+
+	// the file's size scales the model: the stock casing model is several times too big
+	{
+		vec3_t scaled[3];
+		fxState_t small = state;
+
+		small.size = 0.5f;
+		VectorClear(small.angles);
+		FX_ModelAxis(&small, scaled);
+		CHECK(scaled[0][0] == 0.5f && scaled[1][1] == 0.5f && scaled[2][2] == 0.5f && scaled[0][1] == 0);
+	}
+
+	// it hits a floor at 1500, coming down at 400
+	FX_Bounce(&particle, 1500, hit, up);
+	CHECK(FX_Evaluate(&particle, 1500, &state));
+	CHECK(state.origin[0] == 10 && state.origin[2] == 0);
+	CHECK(state.velocity[0] == 50 && state.velocity[2] == 200);
+	CHECK(state.angles[0] == 60);					// it keeps turning from where it was
+	CHECK(FX_Evaluate(&particle, 1600, &state) && state.origin[2] > 0);
+	CHECK(!FX_Evaluate(&particle, 6000, &state));	// and dies when it would have
+
+	// too slow to hop again, it lies still
+	particle.velocity[0] = 5; particle.velocity[2] = -20; particle.acceleration[2] = 0;
+	FX_Bounce(&particle, 2000, hit, up);
+	CHECK(FX_Evaluate(&particle, 4000, &state));
+	CHECK(state.origin[0] == 10 && state.origin[2] == 0 && state.velocity[2] == 0);
+	CHECK(state.angles[0] == particle.angles[0]);
+}
+
 // a muzzle flash file often only names the effect that draws it
 static efxEffect_t runner, sprites;
 static int spawned, spawnedAt;
@@ -270,6 +327,8 @@ int main(void) {
 	TestSmokeCloud();
 	TestRunner();
 	TestPlace();
+	TestTagPlace();
+	TestCasing();
 	TestEvenDistribution();
 	TestNames();
 	TestCountAndLife();
