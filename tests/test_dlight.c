@@ -11,11 +11,16 @@ static int At(int x, int y) {
 	return image[y][x][0];
 }
 
-// sort 3 is opaque, 4 a decal (terrain blend layers), 5 alpha tested, 9 blended
+// sort 3 is opaque, 4 a decal, 5 alpha tested, 9 blended
 static void TestSurfaces(void) {
-	CHECK(R_SurfaceTakesLights(3, 0) && R_SurfaceTakesLights(4, 0) && R_SurfaceTakesLights(5, 0));
-	CHECK(!R_SurfaceTakesLights(6, 0) && !R_SurfaceTakesLights(9, 0));
-	CHECK(!R_SurfaceTakesLights(3, SURF_NODLIGHT) && !R_SurfaceTakesLights(3, SURF_SKY));
+	CHECK(R_SurfaceTakesLights(3, 0, qtrue) && R_SurfaceTakesLights(4, 0, qtrue));
+	CHECK(R_SurfaceTakesLights(5, 0, qtrue));
+	CHECK(!R_SurfaceTakesLights(6, 0, qtrue) && !R_SurfaceTakesLights(9, 0, qtrue));
+	CHECK(!R_SurfaceTakesLights(3, SURF_NODLIGHT, qtrue));
+	CHECK(!R_SurfaceTakesLights(3, SURF_SKY, qtrue));
+	// a terrain blend layer writes no depth: it is lit with the ground under it,
+	// by the pass that comes after it
+	CHECK(!R_SurfaceTakesLights(4, 0, qfalse));
 }
 
 // on a model the light is a point light, colour * radius^2/32 / distance^2,

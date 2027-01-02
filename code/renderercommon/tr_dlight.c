@@ -28,9 +28,9 @@ void R_DlightBlob( byte *rgba ) {
 	}
 }
 
-qboolean R_SurfaceTakesLights( float sort, int surfaceFlags ) {
+qboolean R_SurfaceTakesLights( float sort, int surfaceFlags, qboolean writesDepth ) {
 	// up to see-through, so that decals and foliage are lit like walls
-	return sort <= 5 && !( surfaceFlags & ( SURF_NODLIGHT | SURF_SKY ) );
+	return writesDepth && sort <= 5 && !( surfaceFlags & ( SURF_NODLIGHT | SURF_SKY ) );
 }
 
 void R_DlightVertex( vec3_t rgb, const vec3_t point, const vec3_t normal,

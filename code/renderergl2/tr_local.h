@@ -1545,6 +1545,7 @@ typedef struct {
 	FBO_t *last2DFBO;
 	qboolean    colorMask[4];
 	qboolean    depthFill;
+	qboolean	lightPass;		// only adding the dynamic lights to what is drawn
 	float       greyscale;
 } backEndState_t;
 

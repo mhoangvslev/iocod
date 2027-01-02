@@ -425,6 +425,14 @@ void RB_BeginDrawingView (void) {
 RB_RenderDrawSurfList
 ==================
 */
+void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs );
+
+static void RB_RenderLights( drawSurf_t *drawSurfs, int numDrawSurfs ) {
+	backEnd.lightPass = qtrue;
+	RB_RenderDrawSurfList( drawSurfs, numDrawSurfs );
+	backEnd.lightPass = qfalse;
+}
+
 void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	shader_t		*shader = NULL, *oldShader;
 	int				fogNum, oldFogNum;
@@ -438,6 +446,11 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	int				oldSort;
 	double			originalTime;
 	FBO_t*			fbo = NULL;
+	qboolean		lightsDue;
+
+	// dynamic lights wait for the decals and blend layers, then go over them all
+	lightsDue = !backEnd.lightPass && !backEnd.depthFill && backEnd.refdef.num_dlights
+		&& !( backEnd.viewParms.flags & VPF_SHADOWMAP );
 
 	// save original time for entity shader offsets
 	originalTime = backEnd.refdef.floatTime;
@@ -463,6 +476,9 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			if (backEnd.depthFill && shader && (shader->sort != SS_OPAQUE && shader->sort != SS_PORTAL))
 				continue;
 
+			if (backEnd.lightPass && !dlighted)
+				continue;
+
 			// fast path, same as previous sort
 			rb_surfaceTable[ *drawSurf->surface ]( drawSurf->surface );
 			continue;
@@ -470,6 +486,25 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		oldSort = (int)drawSurf->sort;
 		R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
 		cubemapIndex = drawSurf->cubemapIndex;
+
+		if (backEnd.lightPass && !dlighted)
+			continue;
+
+		// the first surface past those that take lights
+		if ( lightsDue && shader->sort > 5 ) {
+			if (oldShader != NULL) {
+				RB_EndSurface();
+			}
+			backEnd.refdef.floatTime = originalTime;
+			RB_RenderLights( drawSurfs, i );
+			lightsDue = qfalse;
+
+			// that moved the state on: set it all up again
+			oldEntityNum = -1;
+			oldShader = NULL;
+			oldDepthRange = qfalse;
+			wasCrosshair = qfalse;
+		}
 
 		//
 		// change the tess parameters if needed
@@ -588,6 +623,10 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	// draw the contents of the last shader batch
 	if (oldShader != NULL) {
 		RB_EndSurface();
+	}
+
+	if (lightsDue) {
+		RB_RenderLights( drawSurfs, numDrawSurfs );
 	}
 
 	if (glRefConfig.framebufferObject)
