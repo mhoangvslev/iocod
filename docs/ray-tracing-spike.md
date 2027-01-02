@@ -92,10 +92,18 @@ Known gaps in the game:
 The map's placed props are in the traced scene from the start. Soldiers, vehicles, weapons and
 other models are gathered every frame: the renderer poses them as it would for drawing, and their
 triangles are copied after the map's and built into structures of their own. GL no longer draws
-them. Sprites, effects and see-through surfaces are still GL's. The first person weapon has its own
-mask so that it is drawn over a wall it pokes into. Gaps: a model outside the view casts no shadow,
+them. Sprites, effects and see-through surfaces are still GL's.
+
+The first person weapon is drawn in a later pass of its own, without the world and with its own
+field of view. That pass keeps its triangles as seen from the eye, stretched to the world's field of
+view, and the next picture of the world traces them, so the world lights and shadows the gun. Its
+pose is therefore one frame old. It has its own mask so that it is drawn over a wall it pokes into. Gaps: a model outside the view casts no shadow,
 the texture's animation and second stages (shine, detail) are dropped, and shadows of moving models
 lag a few frames behind.
+
+A surface counts as see-through when its picture is blended by its alpha, wherever the shader
+sorts: decals and terrain blends sort with the solid surfaces they lie on, and taken as solid they
+fought with them (signs in fragments, snow in hard triangles).
 
 ## Grain
 A few rays per pixel leave grain, so `rt_denoise.comp` runs after the tracer. It finds where each

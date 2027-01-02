@@ -45,6 +45,11 @@ static struct {
 	struct { const shader_t *shader; uint32_t material, holes; } seen[RT_MAX_MATERIALS];
 	int numSeen;
 	byte taken[MAX_DRAWSURFS];
+	// the first person weapon, kept from the pass that draws it for the next trace of the world
+	unsigned char *heldVerts;		// positions along the view: forward, left, up
+	uint32_t *heldIndices, *heldTriangles, numHeldVerts, numHeldIndexes;
+	qboolean weaponTraced;		// this frame's picture has it
+	float tanX, tanY;			// of the world's view
 } rt;
 
 void RT_Fail( const char *what ) {
@@ -77,6 +82,9 @@ void R_RT_Unload( void ) {
 		qglDeleteVertexArrays( 1, &rt.vao );
 	}
 	free( rt.movingVerts );
+	free( rt.heldVerts );
+	free( rt.heldIndices );
+	free( rt.heldTriangles );
 	free( rt.allIndices );
 	free( rt.allTriangles );
 	for ( int i = 0; i < 3; i++ ) {
@@ -126,6 +134,10 @@ static uint32_t MaterialFlags( const shader_t *shader, const shaderStage_t *stag
 		return 2;		// the mask is inverted
 	if ( atest )
 		return 1;		// cut out
+	// decals and terrain blends sort with the solid surfaces they lie on
+	if ( stage && ( stage->stateBits & ( GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS ) ) ==
+			( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA ) )
+		return 4;
 	return shader->sort > SS_SEE_THROUGH ? 4 : 0;		// blended
 }
 
@@ -383,61 +395,168 @@ static int MovingMaterial( const shader_t *shader, uint32_t *holes ) {
 }
 
 /*
+Poses a model's surface into tess as GL would to draw it, and says where it is. Returns its
+material, or -1 for what stays with GL: sprites, beams, see-through surfaces and the like.
+*/
+static int Pose( const drawSurf_t *drawSurf, const trRefEntity_t **entity, orientationr_t *orientation,
+		uint32_t *holes ) {
+	const surfaceType_t type = *drawSurf->surface;
+	int entityNum, fogNum, dlighted, pshadowed, material;
+	shader_t *shader;
+
+	if ( type != SF_MDV && type != SF_MDR && type != SF_IQM )
+		return -1;
+	R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
+	if ( entityNum == REFENTITYNUM_WORLD )
+		return -1;
+	*entity = &backEnd.refdef.entities[entityNum];
+	if ( ( *entity )->e.renderfx & RF_CROSSHAIR )
+		return -1;
+	material = MovingMaterial( shader, holes );
+	if ( material < 0 )
+		return -1;
+
+	backEnd.currentEntity = &backEnd.refdef.entities[entityNum];
+	backEnd.refdef.floatTime -= (double)( *entity )->e.shaderTime;
+	R_RotateForEntity( *entity, &backEnd.viewParms, orientation );
+	backEnd.or = *orientation;
+	RB_BeginSurface( shader, 0, 0 );
+	rb_surfaceTable[type]( drawSurf->surface );
+	backEnd.refdef.floatTime += (double)( *entity )->e.shaderTime;
+	return material;
+}
+
+static void Posed( const orientationr_t *orientation, int i, vec3_t point ) {
+	const float *v = tess.xyz[i];
+
+	VectorMA( orientation->origin, v[0], orientation->axis[0], point );
+	VectorMA( point, v[1], orientation->axis[1], point );
+	VectorMA( point, v[2], orientation->axis[2], point );
+}
+
+static void Vertex( unsigned char *vert, const vec3_t point, const float *st ) {
+	Com_Memcpy( vert, point, 12 );
+	Com_Memcpy( vert + 12, st, 8 );
+	Com_Memset( vert + 20, 0, 8 );
+	Com_Memset( vert + 28, 255, 4 );
+}
+
+static void Posing_Done( void ) {
+	tess.numIndexes = 0;
+	tess.numVertexes = 0;
+	backEnd.currentEntity = &tr.worldEntity;
+	backEnd.or = backEnd.viewParms.world;
+}
+
+#define MAX_HELD_VERTS 65536
+#define MAX_HELD_INDEXES ( 65536 * 3 )
+
+/*
+The weapon is drawn in a pass of its own, with its own field of view and without the world. Its
+triangles are kept as seen from the eye, stretched to the world's field of view, and traced with
+the next picture of the world, so that the world lights and shadows them. Returns qtrue if this
+frame's picture already has it.
+*/
+static qboolean HoldWeapon( drawSurf_t *drawSurfs, int numDrawSurfs ) {
+	const viewParms_t *view = &backEnd.viewParms;
+	const float stretchX = rt.tanX / tanf( DEG2RAD( view->fovX ) * 0.5f );
+	const float stretchY = rt.tanY / tanf( DEG2RAD( view->fovY ) * 0.5f );
+	qboolean any = qfalse;
+	int i, j;
+
+	Com_Memset( rt.taken, 0, sizeof( rt.taken ) );
+	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
+		const trRefEntity_t *entity;
+		orientationr_t orientation;
+		uint32_t holes, base;
+		int entityNum, fogNum, dlighted, pshadowed, material;
+		shader_t *shader;
+
+		R_DecomposeSort( drawSurfs[i].sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
+		if ( entityNum == REFENTITYNUM_WORLD || !( backEnd.refdef.entities[entityNum].e.renderfx & RF_DEPTHHACK ) )
+			continue;
+		material = Pose( &drawSurfs[i], &entity, &orientation, &holes );
+		if ( material < 0 )
+			continue;
+
+		if ( rt.numHeldVerts + tess.numVertexes <= MAX_HELD_VERTS &&
+				rt.numHeldIndexes + tess.numIndexes <= MAX_HELD_INDEXES ) {
+			base = rt.numHeldVerts;
+			for ( j = 0; j < tess.numVertexes; j++ ) {
+				vec3_t point, local;
+
+				Posed( &orientation, j, point );
+				VectorSubtract( point, view->or.origin, point );
+				local[0] = DotProduct( point, view->or.axis[0] );
+				local[1] = DotProduct( point, view->or.axis[1] ) * stretchX;
+				local[2] = DotProduct( point, view->or.axis[2] ) * stretchY;
+				Vertex( rt.heldVerts + (size_t)rt.numHeldVerts++ * 32, local, tess.texCoords[j] );
+			}
+			for ( j = 0; j + 2 < tess.numIndexes; j += 3, rt.numHeldIndexes += 3 ) {
+				rt.heldIndices[rt.numHeldIndexes] = base + tess.indexes[j];
+				rt.heldIndices[rt.numHeldIndexes + 1] = base + tess.indexes[j + 1];
+				rt.heldIndices[rt.numHeldIndexes + 2] = base + tess.indexes[j + 2];
+				rt.heldTriangles[rt.numHeldIndexes / 3 * 2] = material;
+				rt.heldTriangles[rt.numHeldIndexes / 3 * 2 + 1] = RT_KIND_WEAPON;
+			}
+			if ( rt.weaponTraced )
+				rt.taken[i] = 1;
+			any = qtrue;
+		}
+		Posing_Done();
+	}
+	return any && rt.weaponTraced;
+}
+
+/*
 Takes the models in the view out of GL's list and hands their triangles, posed as GL would have
-drawn them, to the tracer. Sprites, beams and other effects stay with GL.
+drawn them, to the tracer, along with the weapon kept from the last frame.
 */
 static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
-	const double originalTime = backEnd.refdef.floatTime;
+	const viewParms_t *view = &backEnd.viewParms;
 	uint32_t numIndexes[3] = { 0 }, numTris = 0;
 	int i, j, group;
 
 	Com_Memset( rt.taken, 0, sizeof( rt.taken ) );
-	rt.numMovingVerts = 0;
+
+	// the weapon, from the eye to where the eye now is
+	for ( i = 0; i < (int)rt.numHeldVerts; i++ ) {
+		unsigned char *vert = rt.movingVerts + (size_t)i * 32;
+		vec3_t local, point;
+
+		Com_Memcpy( vert, rt.heldVerts + (size_t)i * 32, 32 );
+		Com_Memcpy( local, vert, 12 );
+		VectorMA( view->or.origin, local[0], view->or.axis[0], point );
+		VectorMA( point, local[1], view->or.axis[1], point );
+		VectorMA( point, local[2], view->or.axis[2], point );
+		Com_Memcpy( vert, point, 12 );
+	}
+	Com_Memcpy( rt.movingIndices[2], rt.heldIndices, rt.numHeldIndexes * 4 );
+	Com_Memcpy( rt.movingTriangles[2], rt.heldTriangles, rt.numHeldIndexes / 3 * 8 );
+	rt.numMovingVerts = rt.numHeldVerts;
+	numIndexes[2] = rt.numHeldIndexes;
+	numTris = rt.numHeldIndexes / 3;
+	rt.weaponTraced = rt.numHeldIndexes > 0;
+	rt.numHeldVerts = rt.numHeldIndexes = 0;		// no weapon pass, no weapon
+
 	for ( i = 0; i < numDrawSurfs && i < MAX_DRAWSURFS; i++ ) {
-		const drawSurf_t *drawSurf = &drawSurfs[i];
-		const surfaceType_t type = *drawSurf->surface;
-		int entityNum, fogNum, dlighted, pshadowed, material;
 		const trRefEntity_t *entity;
-		shader_t *shader;
 		orientationr_t orientation;
 		uint32_t holes, base;
+		const int material = Pose( &drawSurfs[i], &entity, &orientation, &holes );
 
-		if ( type != SF_MDV && type != SF_MDR && type != SF_IQM )
-			continue;
-		R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed );
-		if ( entityNum == REFENTITYNUM_WORLD )
-			continue;
-		entity = &backEnd.refdef.entities[entityNum];
-		if ( entity->e.renderfx & RF_CROSSHAIR )
-			continue;
-		material = MovingMaterial( shader, &holes );
 		if ( material < 0 )
 			continue;
-		group = ( entity->e.renderfx & RF_DEPTHHACK ) ? 2 : holes ? 1 : 0;
-
-		backEnd.currentEntity = &backEnd.refdef.entities[entityNum];
-		backEnd.refdef.floatTime = originalTime - (double)entity->e.shaderTime;
-		R_RotateForEntity( entity, &backEnd.viewParms, &orientation );
-		backEnd.or = orientation;
-		RB_BeginSurface( shader, 0, 0 );
-		rb_surfaceTable[type]( drawSurf->surface );
+		group = holes ? 1 : 0;
 
 		if ( rt.numMovingVerts + tess.numVertexes <= RT_MOVING_VERTS &&
 				numTris + tess.numIndexes / 3 <= RT_MOVING_TRIS ) {
-			unsigned char *vert = rt.movingVerts + (size_t)rt.numMovingVerts * 32;
-
 			base = rt.numMovingVerts;
-			for ( j = 0; j < tess.numVertexes; j++, vert += 32 ) {
-				const float *v = tess.xyz[j];
+			for ( j = 0; j < tess.numVertexes; j++ ) {
 				vec3_t point;
 
-				VectorMA( orientation.origin, v[0], orientation.axis[0], point );
-				VectorMA( point, v[1], orientation.axis[1], point );
-				VectorMA( point, v[2], orientation.axis[2], point );
-				Com_Memcpy( vert, point, 12 );
-				Com_Memcpy( vert + 12, tess.texCoords[j], 8 );
-				Com_Memset( vert + 20, 0, 8 );
-				Com_Memset( vert + 28, 255, 4 );
+				Posed( &orientation, j, point );
+				Vertex( rt.movingVerts + (size_t)rt.numMovingVerts++ * 32, point, tess.texCoords[j] );
 			}
 			for ( j = 0; j + 2 < tess.numIndexes; j += 3, numTris++ ) {
 				uint32_t *out = rt.movingIndices[group] + numIndexes[group];
@@ -447,19 +566,13 @@ static void GatherMoving( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				out[1] = base + tess.indexes[j + 1];
 				out[2] = base + tess.indexes[j + 2];
 				tri[0] = material;
-				tri[1] = group == 2 ? RT_KIND_WEAPON : RT_KIND_MOVING;
+				tri[1] = RT_KIND_MOVING;
 				numIndexes[group] += 3;
 			}
-			rt.numMovingVerts += tess.numVertexes;
 			rt.taken[i] = 1;
 		}
-		tess.numIndexes = 0;
-		tess.numVertexes = 0;
+		Posing_Done();
 	}
-
-	backEnd.refdef.floatTime = originalTime;
-	backEnd.currentEntity = &tr.worldEntity;
-	backEnd.or = backEnd.viewParms.world;
 
 	for ( group = 0, numTris = 0; group < 3; group++ ) {
 		rt.count[group] = numIndexes[group] / 3;
@@ -576,7 +689,11 @@ static void Start( void ) {
 		if ( !rt.movingIndices[i] || !rt.movingTriangles[i] )
 			RT_Fail( "out of memory" );
 	}
-	if ( !rt.movingVerts || !rt.allIndices || !rt.allTriangles )
+	rt.heldVerts = malloc( (size_t)MAX_HELD_VERTS * 32 );
+	rt.heldIndices = malloc( (size_t)MAX_HELD_INDEXES * 4 );
+	rt.heldTriangles = malloc( (size_t)MAX_HELD_INDEXES / 3 * 8 );
+	if ( !rt.movingVerts || !rt.allIndices || !rt.allTriangles || !rt.heldVerts || !rt.heldIndices ||
+			!rt.heldTriangles )
 		RT_Fail( "out of memory" );
 	CreateComposite();
 
@@ -607,7 +724,7 @@ qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 	if ( !r_rayTracing || !r_rayTracing->integer || !tr.world || rt.failed )
 		return qfalse;
-	if ( ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) || view->isPortal || view->isMirror ||
+	if ( view->isPortal || view->isMirror ||
 			( view->flags & VPF_DEPTHSHADOW ) || ( tr.renderCubeFbo && glState.currentFBO == tr.renderCubeFbo ) )
 		return qfalse;
 
@@ -616,6 +733,8 @@ qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		rt.failed = qtrue;		// until the next map
 		return qfalse;
 	}
+	if ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL )
+		return rt.loaded && HoldWeapon( drawSurfs, numDrawSurfs );
 	if ( !rt.loaded )
 		Start();
 
@@ -627,6 +746,8 @@ qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 	if ( !r_rtDenoise->integer )
 		push.flags |= FLAG_NO_DENOISE;
+	rt.tanX = push.origin[3];
+	rt.tanY = push.forward[3];
 	GatherMoving( drawSurfs, numDrawSurfs );
 	push.sunDir[3] = rt.exposure * Com_Clamp( 0.05f, 4.0f, r_rtExposure->value );
 	RT_Render( &push, rt.colour, rt.depth );
