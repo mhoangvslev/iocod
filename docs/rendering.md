@@ -66,7 +66,19 @@ Compared with stock on `mp_foy` with that scaling: view gun, hands and a tank we
 
 **Full-bright materials:** a skin named `<type>@<name>` takes its stages in stock from `shadertypes/model/<type>.stype`. `glass_light` and `cloth_light` (the shades and glass of lit lamps) and `flashlight` are `rgbGen identityLighting`; iocod reads that much from the file and draws them unlit (`R_SkinStages`, unit test `implicit_shader`). Wall and table lamps on `mp_foy` then match stock (median pixel of the wall lamp 1.00 times stock). The rest of the template is still not read (see [asset-coverage.md](asset-coverage.md)).
 
-**Gaps:** dynamic lights still use the renderer's own pass, not stock's extra hardware light. Lean does not move the view weapon's sample point. The CPU cost has not been measured.
+**Gaps:** Lean does not move the view weapon's sample point. The CPU cost has not been measured.
+
+## Dynamic lights
+
+Effects' `Light` primitives (muzzle flashes, explosions and the rest) light the world and models as retail does. How retail works was read from its renderer; `code/renderercommon/tr_dlight.c` and `tests/test_dlight.c` hold the rules.
+
+- **The blob** (`$dlight`, 64 x 64): with `R = 0.1124278` (retail's `r_dlightRadius`), `a = 0.1` (`r_dlightShift` squared) and `rr` the squared distance from the centre in units of half the width, the value is `k / (rr + a) - k / (1 + a)` with `k = 255 / (1 / (R*R + a) - 1 / (1 + a))`, truncated and clamped.
+- **World surfaces:** the blob is projected in the surface's tangent plane (retail's default `r_dlightQuality 1`), its edge at half the light's radius from the light, and faded by the distance from the plane: full up to half the radius, zero at the radius. The picture is multiplied by one plus that colour.
+- **Which surfaces:** shader sort 5 or less (so decals and alpha-tested foliage too) and neither `nodlight` nor sky.
+- **Order:** the lights are added after the decals and terrain blend layers are drawn, over the surfaces that write depth. Drawn with the ground itself, a blend layer covered the light. Fog is applied before the light, not after.
+- **Models** get a point light instead, per vertex: `colour * N.L * radius^2 / 32 / (0.001 + distance^2)`, up to white. That is the hardware light retail sets up for lit shaders.
+
+**Gaps:** retail's `perlight` stages (marks, lit windows) are not drawn. Explosions have not been compared with retail by screenshot. The cost of the extra pass has not been measured.
 
 ## Other
 - CoD font `.dat` files (`code/renderercommon/tr_font.c` ~375).
