@@ -472,6 +472,10 @@ qboolean trap_GetEntityToken( char *buffer, int bufferSize ) {
 	return syscall( CG_GET_ENTITY_TOKEN, buffer, bufferSize );
 }
 
+qboolean trap_R_AddSmokeToScene( const smokeBlob_t *blob ) {
+	return syscall( CG_R_ADDSMOKETOSCENE, blob );
+}
+
 qboolean trap_R_inPVS( const vec3_t p1, const vec3_t p2 ) {
 	return syscall( CG_R_INPVS, p1, p2 );
 }
