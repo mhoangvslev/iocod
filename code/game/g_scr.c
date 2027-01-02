@@ -41,12 +41,18 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_vehicle_def.h"
 #include "g_sound.h"
 #include "g_fx.h"
+#include "g_scr_say.h"
+#include "g_scr_shock.h"
+#include "bg_headicon.h"
 #include "g_scr_mover.h"
 #include "g_spawnpoint.h"
 #include "g_scr.h"
+#include "g_hud_handle.h"
 #include "g_vehicle_gun.h"
+#include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
 #include "g_scr_startup.h"
+#include "g_scr_math.h"
 #include "g_scr_persist.h"
 #include "g_hitloc.h"
 #include "../qcommon/bg_weapon_cod1.h"
@@ -116,6 +122,7 @@ typedef struct {
 } G_ScrHudElem_t;
 
 static G_ScrHudElem_t g_scrHudElems[ G_SCR_MAX_HUDELEMS ];
+static int g_scrHudElemUses[ G_SCR_MAX_HUDELEMS ];   /* see g_hud_handle.h */
 
 #define G_SCR_MAX_ATTACHMENTS 16
 
@@ -969,7 +976,8 @@ static void G_Scr_PushHudElemObject( gsc_Context *ctx, G_ScrHudScope_t scope, in
     if ( hud ) {
         hud->scope = scope;
         hud->owner = owner;
-        gsc_object_set_userdata( ctx, obj, (void *)(intptr_t)hud->id );
+        gsc_object_set_userdata( ctx, obj,
+            (void *)(intptr_t)G_HudHandle( g_scrHudElemUses, hud->id - 1 ) );
     } else {
         /* Safe fallback: still return an object so scripts don't crash on field writes. */
         gsc_object_set_userdata( ctx, obj, NULL );
@@ -1574,6 +1582,19 @@ void G_Scr_ClientString( int clientNum, const char *field, char *out, int outSiz
     if ( gsc_top( g_scrCtx ) > top ) {
         gsc_pop( g_scrCtx, gsc_top( g_scrCtx ) - top );
     }
+}
+
+// the player's headicon and headiconteam, for entityState_t.generic1
+int G_Scr_HeadIcon( int clientNum )
+{
+    char icon[MAX_QPATH], team[16];
+
+    G_Scr_ClientString( clientNum, "headicon", icon, sizeof( icon ) );
+    if ( !icon[0] ) {
+        return 0;
+    }
+    G_Scr_ClientString( clientNum, "headiconteam", team, sizeof( team ) );
+    return BG_PackHeadIcon( G_FindConfigstringIndex( icon, CS_HEADICONS, MAX_HEADICONS, qfalse ), team );
 }
 
 static int GScr_Field_GetScore( gsc_Context *ctx )
@@ -2613,23 +2634,25 @@ static int GScr_Meth_SetClientDvar( gsc_Context *ctx )       { return GScr_Meth_
 static int GScr_Meth_FreezeControls( gsc_Context *ctx )      { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_Shellshock( gsc_Context *ctx )
 {
-    gentity_t *ent = G_Scr_GetSelf( ctx );
-    float      duration;
-
-    if ( !ent || !ent->client || gsc_numargs( ctx ) < 2 ) return 0;
-    /* arg 0: shellshock name (ignored for now, CoD1 has named presets) */
-    duration = gsc_get_float( ctx, 1 );
-    if ( duration < 0.0f ) duration = 0.0f;
-    ent->client->ps.shellshockDuration = (int)( duration * 1000.0f );
-    ent->client->ps.shellshockTime = level.time + ent->client->ps.shellshockDuration;
+    if ( gsc_numargs( ctx ) < 2 ) return 0;
+    G_ScrShock( G_Scr_GetSelf( ctx ), gsc_get_string( ctx, 0 ), gsc_get_float( ctx, 1 ) );
     return 0;
 }
 static int GScr_Meth_DisableWeapon( gsc_Context *ctx )       { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_EnableWeapon( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_SetEnterTime( gsc_Context *ctx )        { return G_Scr_NoopReturn0( ctx ); }
 static int GScr_Meth_PingPlayer( gsc_Context *ctx )          { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_SayAll( gsc_Context *ctx )              { return G_Scr_NoopReturn0( ctx ); }
-static int GScr_Meth_SayTeam( gsc_Context *ctx )             { return G_Scr_NoopReturn0( ctx ); }
+static void G_Scr_BuildMessage( gsc_Context *ctx, char *buffer, int bufferSize );
+static int G_Scr_Say( gsc_Context *ctx, int mode )
+{
+    char msg[ MAX_STRING_CHARS ];
+
+    G_Scr_BuildMessage( ctx, msg, sizeof( msg ) );
+    G_ScrSay( G_Scr_GetSelf( ctx ), mode, msg );
+    return 0;
+}
+static int GScr_Meth_SayAll( gsc_Context *ctx )              { return G_Scr_Say( ctx, SAY_ALL ); }
+static int GScr_Meth_SayTeam( gsc_Context *ctx )             { return G_Scr_Say( ctx, SAY_TEAM ); }
 static int GScr_Meth_SetViewModel( gsc_Context *ctx )
 {
     int         entNum;
@@ -3150,7 +3173,9 @@ static G_ScrHudElem_t *G_Scr_Hud_FromSelf( gsc_Context *ctx, int *outSelfObjIdx 
         return NULL;
     }
 
-    hud = G_Scr_Hud_FindById( (int)rawId );
+    /* not the element that has since taken a destroyed one's slot */
+    hud = G_Scr_Hud_FindById( G_HudHandleSlot( g_scrHudElemUses, G_SCR_MAX_HUDELEMS,
+            (int)rawId ) + 1 );
     if ( !hud ) {
         return NULL;
     }
@@ -4159,8 +4184,21 @@ static int GScr_Fn_RadiusDamage( gsc_Context *ctx )
     return 0;
 }
 
-/* Vehicles are not implemented, so nobody is in one. */
-static int GScr_Meth_IsInVehicle( gsc_Context *ctx )      { return G_Scr_NoopFalse( ctx ); }
+/* Whether the player sits in a jeep or tank; a manned Flak 88 is not one. */
+static int GScr_Meth_IsInVehicle( gsc_Context *ctx )
+{
+    gentity_t *ent = G_Scr_GetSelf( ctx );
+
+    gsc_add_bool( ctx, ent && ent->client && BG_TurretSeat( &ent->client->ps ) );
+    return 1;
+}
+
+/* Nothing in a vehicle fires yet, so no coaxial or MG has any heat. */
+static int GScr_Meth_NoHeat( gsc_Context *ctx )
+{
+    gsc_add_int( ctx, 0 );
+    return 1;
+}
 static int GScr_Meth_GetVehicleOwner( gsc_Context *ctx )  { (void)ctx; return 0; }
 
 /* There is no archived snapshot history, so no killcam: scripts read this back
@@ -4279,12 +4317,18 @@ static int GScr_Fn_Obituary( gsc_Context *ctx )
         return 0;
     }
 
-    if ( attacker && attacker->client && attacker != victim ) {
-        trap_SendServerCommand( -1, va( "print \"%s^7 was killed by %s^7\n\"",
-            victim->client->pers.netname, attacker->client->pers.netname ) );
-    } else {
-        trap_SendServerCommand( -1, va( "print \"%s^7 died\n\"",
-            victim->client->pers.netname ) );
+    {
+        /* the clients write the names around the icon */
+        const char  *weapon = gsc_numargs( ctx ) > 2 ? gsc_get_string( ctx, 2 ) : "";
+        const char  *mod = gsc_numargs( ctx ) > 3 ? gsc_get_string( ctx, 3 ) : "";
+        static weaponDef_t wd;
+        qboolean    known = weapon && weapon[0] && G_IsValidWeaponName( weapon )
+                        && BG_ParseWeaponDef( weapon, &wd );
+        qboolean    wide;
+        const char  *icon = BG_KillIcon( known ? &wd : NULL, mod ? mod : "", &wide );
+
+        trap_SendServerCommand( -1, va( "obit %d %d \"%s\" %d", victim->s.number,
+            attacker && attacker->client ? attacker->s.number : -1, icon, wide ) );
     }
     return 0;
 }
@@ -4357,7 +4401,12 @@ static int GScr_Fn_PrecacheMenu( gsc_Context *ctx )
     return 0;
 }
 static int GScr_Fn_PrecacheStatusIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
-static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx ) { (void)ctx; return 0; }
+static int GScr_Fn_PrecacheHeadIcon( gsc_Context *ctx )
+{
+    if ( gsc_numargs( ctx ) < 1 ) return 0;
+    G_FindConfigstringIndex( (char *)gsc_get_string( ctx, 0 ), CS_HEADICONS, MAX_HEADICONS, qtrue );
+    return 0;
+}
 static int GScr_Fn_PrecacheItem( gsc_Context *ctx ) { (void)ctx; return 0; }
 /* Nothing drives yet, but a map that names a vehicle the data lacks is told so */
 static int GScr_Fn_PrecacheVehicle( gsc_Context *ctx )
@@ -4778,6 +4827,7 @@ static int GScr_Fn_GetNumPlayers( gsc_Context *ctx )
 static void G_Scr_RegisterFunctions( void )
 {
     /* Output */
+    G_Scr_RegisterMath( g_scrCtx );
     gsc_register_function( g_scrCtx, NULL, "print",        GScr_Fn_Print );
     gsc_register_function( g_scrCtx, NULL, "println",      GScr_Fn_Print );
     gsc_register_function( g_scrCtx, NULL, "iprintln",     GScr_Fn_IPrintLn );
@@ -4962,6 +5012,10 @@ static void G_Scr_CreateGlobals( void )
     G_Scr_AddMethod( entMethodsObj, "fireturret",      GScr_Meth_FireTurret );
     G_Scr_AddMethod( entMethodsObj, "isturretready",   GScr_Meth_IsTurretReady );
     G_Scr_AddMethod( entMethodsObj, "get_fire_time",   GScr_Meth_GetFireTime );
+    G_Scr_AddMethod( entMethodsObj, "getaltheat",      GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getaltoverheating", GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getgunnerheat",   GScr_Meth_NoHeat );
+    G_Scr_AddMethod( entMethodsObj, "getgunneroverheating", GScr_Meth_NoHeat );
     G_Scr_AddMethod( entMethodsObj, "settakedamage",   GScr_Meth_SetTakeDamage );
     gsc_object_set_field( g_scrCtx, entProxyObj, "__call" );
 
@@ -5204,6 +5258,7 @@ void G_Scr_Init( int restart )
     g_scrCtx     = NULL;
     g_scrActive  = qfalse;
     g_scrSources = NULL;
+    G_Scr_HoldLevelMain( NULL );
     G_Scr_ResetRefs();
     Com_Memset( g_scrEntityObjAlive, 0, sizeof( g_scrEntityObjAlive ) );
     Com_Memset( g_scrAttachStates, 0, sizeof( g_scrAttachStates ) );
@@ -5250,11 +5305,11 @@ void G_Scr_Init( int restart )
     opts.read_file                = G_Scr_ReadFile;
     opts.unknown_builtin          = G_Scr_UnknownBuiltin;
     opts.verbose                  = 0;
-    opts.main_memory_size         = 192 * 1024 * 1024; /* mostly script threads */
-    opts.temp_memory_size         = 16 * 1024 * 1024; /* 16 MB */
-    opts.string_table_memory_size = 8  * 1024 * 1024; /*  8 MB */
+    opts.main_memory_size         = G_SCR_MAIN_MEMORY; /* mostly script threads */
+    opts.temp_memory_size         = G_SCR_TEMP_MEMORY;
+    opts.string_table_memory_size = G_SCR_STRING_MEMORY;
     opts.default_self             = "self";
-    opts.max_threads              = 1024; /* ~70 KB each; mp_foy needs over 128 */
+    opts.max_threads              = G_SCR_MAX_THREADS;
 
     g_scrCtx = gsc_create( opts );
     if ( !g_scrCtx ) {
@@ -5363,7 +5418,12 @@ void G_Scr_Init( int restart )
 
     /* Map main(), then gametype main(), then CodeCallback_StartGameType(),
        which calls level.callbackStartGameType() */
-    G_Scr_RunLevelMains( g_scrCtx, plan.mapScript, mapOk, plan.gametypeScript, gametypeOk );
+    // a level script reads level.player, so it waits for the player
+    if ( plan.mode == G_SCR_MODE_LEVEL ) {
+        G_Scr_HoldLevelMain( mapOk ? plan.mapScript : NULL );
+    } else {
+        G_Scr_RunLevelMains( g_scrCtx, plan.mapScript, mapOk, plan.gametypeScript, gametypeOk );
+    }
 
     if ( g_scrCallbackFile[0] ) {
         G_Scr_ExecCallback( "CodeCallback_StartGameType" );
@@ -5739,6 +5799,7 @@ void G_Scr_PlayerBegin( int clientNum )
     }
 
     G_Scr_Hud_SendAllToClient( clientNum );
+    G_Scr_RunHeldLevelMain( g_scrCtx );
     G_Scr_NotifyPlayer( clientNum, "begin", 0 );
 
     /* Run woken threads immediately so the script can open menus

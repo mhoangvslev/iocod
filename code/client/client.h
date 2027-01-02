@@ -658,6 +658,7 @@ void CL_WeaponSoundFrame( int now );
 void CL_PlayReloadAlias( const char *name, vec3_t origin, int entnum );
 void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum );
 void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name );
+void CL_SetAliasVolumes( const float *volume );
 
 /* cl_weapon_cod1.c */
 void CL_WeaponCod1_Init( void );

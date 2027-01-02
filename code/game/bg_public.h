@@ -96,6 +96,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_LOCATIONS			(CS_PLAYERS+MAX_CLIENTS)
 #define CS_PARTICLES			(CS_LOCATIONS+MAX_LOCATIONS)
 #define MAX_SCRIPT_MENUS		32
+#define MAX_HEADICONS			32		// five bits, 0 is no icon
 #define CS_SCRIPT_MENUS			(CS_PARTICLES+MAX_LOCATIONS)
 // per client: what the player is made of, see bg_character.h
 #define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
@@ -106,7 +107,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define MAX_TURRETS				32
 #define BG_IsTurret( es )		( (es)->eType == ET_GENERAL && (es)->generic1 > 0 )
 #define CS_TURRETS				(CS_EFFECTS+MAX_SCRIPT_EFFECTS)	// each map machine gun's weapon file
-#define CS_MAX					(CS_TURRETS+MAX_TURRETS)
+#define CS_HEADICONS			(CS_TURRETS+MAX_TURRETS)	// precached head icons
+#define CS_MAX					(CS_HEADICONS+MAX_HEADICONS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
@@ -247,7 +249,8 @@ typedef enum {
 	STAT_TURRET,					// the map's machine gun the player is on, see bg_turret.c
 	STAT_TURRET_YAW,				// the way it was placed, as ANGLE2SHORT
 	STAT_TURRET_ARC_YAW,			// degrees left | right << 8
-	STAT_TURRET_ARC_PITCH			// degrees up | down << 8
+	STAT_TURRET_ARC_PITCH,			// degrees up | down << 8
+	STAT_VIEWHEIGHT_MOVE			// where the eyes are between two stances, for BG_ViewHeightStep
 } statIndex_t;
 
 #define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
@@ -301,6 +304,8 @@ typedef enum {
 #define	EF_CROUCHING		0x00000002
 #define	EF_PRONE			0x00000200
 #define	EF_ADS				0x00000400		// aiming down the sights, or walking
+// the bit of EF_BOUNCE_HALF, which only missiles have
+#define	EF_LADDER			0x00000020		// climbing one
 #endif
 #define EF_AWARD_CAP		0x00000800		// draw the capture sprite
 #define	EF_TALK				0x00001000		// draw a talk balloon
@@ -393,6 +398,10 @@ typedef enum {
 
 #define	EVENT_VALID_MSEC	300
 
+// eventParm of EV_BULLET
+#define	BULLET_HEAVY		1		// a machine gun's
+#define	BULLET_FLESH		2		// hit a player
+
 typedef enum {
 	EV_NONE,
 
@@ -462,7 +471,7 @@ typedef enum {
 	EV_MISSILE_MISS_METAL,
 	EV_RAILTRAIL,
 	EV_SHOTGUN,
-	EV_BULLET,				// otherEntity is the shooter
+	EV_BULLET,				// otherEntity is the shooter; origin2 the muzzle (standalone)
 
 	EV_PAIN,
 	EV_DEATH1,
@@ -793,6 +802,9 @@ float	BG_StepViewAdd( float step, int msec, int delta );
 float	BG_StepViewOffset( float step, int msec );
 
 // the walk cycle after a move of msec, and the camera's bob at a point of it
+// The eyes' height after msec more of moving toward a stance (0 stand,
+// 1 crouch, 2 prone), along retail's curves. state is 0 at rest.
+int		BG_ViewHeightStep( int *state, int height, int stance, int msec );
 int		BG_AdvanceBobCycle( int bobCycle, float xyspeed, int speed, int forwardmove, int rightmove,
 			int pmFlags, qboolean walking, int msec );
 void	BG_ViewBob( int bobCycle, float xyspeed, float amplitude, float max, float *vert, float *side );

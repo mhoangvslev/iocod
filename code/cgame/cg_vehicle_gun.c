@@ -5,13 +5,15 @@
 #include "cg_scrmsg.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/bg_vehicle_gun.h"
+#include "../qcommon/bg_vehicle_seat.h"
 
 // the player state says "on a gun" for a map's machine gun too, whose entity says so
 static centity_t *VehicleGun( void ) {
 	int			num = BG_TurretEntity( &cg.predictedPlayerState );
 	centity_t	*cent = &cg_entities[num];
 
-	return num && cent->currentValid && !BG_IsTurret( &cent->currentState ) ? cent : NULL;
+	return num && !BG_TurretSeat( &cg.predictedPlayerState ) && cent->currentValid
+		&& !BG_IsTurret( &cent->currentState ) ? cent : NULL;
 }
 
 // the aim the server gives it, smoothed between snapshots
@@ -49,7 +51,7 @@ qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
 		aimed[num].modelindex = es->modelindex;
 		aimed[num].handle = trap_R_RegisterModel( va( "%s%d", name, num ) );
 	}
-	trap_R_AimXModel( aimed[num].handle, aim );
+	trap_R_AimXModel( aimed[num].handle, 0, 0, aim );
 	return aimed[num].handle;
 }
 
@@ -79,6 +81,35 @@ qboolean CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
 	return qfalse;
 }
 
+// the camera of one sitting in a jeep or tank: on its tags, and level
+qboolean CG_VehicleSeatView( void ) {
+	int				num = BG_TurretEntity( &cg.predictedPlayerState );
+	int				seat = BG_TurretSeat( &cg.predictedPlayerState );
+	centity_t		*cent = &cg_entities[num];
+	orientation_t	tag, passenger;
+	qhandle_t		model;
+	vec3_t			offset, axis[3];
+	const char		*name;
+	int				i;
+
+	if ( !num || !seat || !cent->currentValid || cg.renderingThirdPerson ) {
+		return qfalse;
+	}
+	model = CG_VehicleModel( cent, cgs.gameModels[cent->currentState.modelindex] );
+	name = BG_VehicleSeatEye( seat,
+		!trap_R_LerpTag( &passenger, model, 0, 0, 1.0f, "tag_passenger" ), offset );
+	if ( !trap_R_LerpTag( &tag, model, 0, 0, 1.0f, name ) ) {
+		return qfalse;
+	}
+	VectorAdd( tag.origin, offset, offset );
+	AnglesToAxis( cent->lerpAngles, axis );
+	VectorCopy( cent->lerpOrigin, cg.refdef.vieworg );
+	for ( i = 0; i < 3; i++ ) {
+		VectorMA( cg.refdef.vieworg, offset[i], axis[i], cg.refdef.vieworg );
+	}
+	return qtrue;
+}
+
 qboolean CG_OnVehicleGun( void ) {
 	return VehicleGun() != NULL;
 }
@@ -96,9 +127,6 @@ qboolean CG_VehicleGunView( void ) {
 		cg.refdef.vieworg );
 	return qtrue;
 }
-
-// the only such gun in the game
-#define HINT_STRING		"GMI_VEHICLE_FLAK88_HINT"
 
 void CG_DrawVehicleGunHud( void ) {
 	char	text[MAX_STRING_CHARS];
@@ -121,7 +149,8 @@ void CG_DrawVehicleGunHud( void ) {
 		return;
 	}
 	// the string names the key itself
-	CG_FormatScriptMessage( HINT_STRING, text, sizeof( text ) );
+	CG_FormatScriptMessage( BG_VehicleHintString(
+		BG_TurretHintKind( &cg.predictedPlayerState ) ), text, sizeof( text ) );
 	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
 		colorWhite );
 	BG_VehicleGunHintIcon( icon );

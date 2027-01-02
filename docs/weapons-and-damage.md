@@ -206,3 +206,18 @@ From the stock UO game and cgame modules and `panzerfaust_mp`, by disassembly; n
 
 - A weapon dropped on death is thrown forward, falls, bounces and comes to rest on the ground. It is gone after 30 s or once picked up, and its owner cannot take it back for the first second.
 - Not measured on retail: the throw speed, the bounce and the two times.
+
+## Tracers and whiz-by
+
+The server sends every player's bullet that hits something to all players (`EV_BULLET`: muzzle, end, shooter, and whether a machine gun fired it or it hit a player). Each client then decides for itself, as the retail cgame does (read by disassembly):
+
+- Whiz-by (`whizby`): if the bullet's line passes within 140 units of the camera, at least 64 units from each end, it is heard from 16 units back along the line. The shooter never hears it.
+- Tracer, by chance per bullet (`gfx/misc/tracer`): a streak flying from the muzzle at `cg_tracerSpeed` 4500 that stops one length short of the impact; shorter shots have none. A hit on a player draws one still streak somewhere along the shot instead, if it is 100 units or more.
+
+| Cvar (cheat) | Rifle, pistol, SMG | Machine guns (`...lmg`) |
+|---|---|---|
+| `cg_tracerchance` | 0.4 | 0.7 |
+| `cg_tracerwidth` | 0.8 | 1.6 |
+| `cg_tracerlength` | 160 | 220 |
+
+`cg_tracerchance 0` turns off whiz-by too for the guns it covers. Not done: the muzzle is taken a little below the eye rather than at the weapon's flash tag, the still streak lasts one frame, retail's night scaling (`cg_tracernightscale`), and vehicle guns.

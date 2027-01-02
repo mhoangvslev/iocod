@@ -90,6 +90,14 @@ The stock hand icon (`hintActivate`) is drawn under the hint.
 
 A shell in flight plays its weapon file's `projectileSoundBlend1`; stock mixes in `projectileSoundBlend2`, which is not done. Other players see the gunner behind the breech in `pb_standMG42gunner_aim_forward_level`, facing along the barrel (the entity's `otherEntityNum` names them).
 
+The server turns the gun and the client blends between two snapshots. The view sits on the gun, so `CG_SetFrameInterpolation` runs before the view is placed; with the last frame's value the gun jumped at every snapshot while turning.
+
+## Sitting in jeeps and tanks
+
+Use, looking at the collision of a `tank` or `4 wheel` vehicle within 128 units, takes the driver's seat, or the next free one (`g_vehicle_seat.c`); use again gets out, on the ground beside the seat. The weapon keys go to the next or previous free seat (the client sends `vseat`). Seats sit on model tags: `tag_player` (driver; 20 lower in a tank), `tag_secondary_player` (a jeep's gunner), `tag_passenger`; a tank's gunner 55 under `tag_secondary_view`. The camera is on the same tags and stays level (`bg_vehicle_seat.c`). The scripts are told `activated` (seat, player) and `deactivated`, and `isInVehicle` answers for the seated. A boarder faces ahead, and a seat is kept for 0.75 s.
+
+Nothing drives or fires yet. Also not done: a passenger using their own weapon, seated third-person animations, the chase and barrel views, and the script builtins for damage, capture and respawn (`doDamage`, `setContents`, `spawnDuplicate` and others).
+
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.
 - **A model**, named by the map or script, not the definition, with damaged, destroyed and snow variants.

@@ -1096,16 +1096,13 @@ static void CG_AddCEntity( centity_t *cent ) {
 
 /*
 ===============
-CG_AddPacketEntities
+CG_SetFrameInterpolation
 
+How far cg.time is from cg.snap to cg.nextSnap.  Before the view is placed: a
+view on a gun blends its aim by this.
 ===============
 */
-void CG_AddPacketEntities( void ) {
-	int					num;
-	centity_t			*cent;
-	playerState_t		*ps;
-
-	// set cg.frameInterpolation
+void CG_SetFrameInterpolation( void ) {
 	if ( cg.nextSnap ) {
 		int		delta;
 
@@ -1119,6 +1116,18 @@ void CG_AddPacketEntities( void ) {
 		cg.frameInterpolation = 0;	// actually, it should never be used, because 
 									// no entities should be marked as interpolating
 	}
+}
+
+/*
+===============
+CG_AddPacketEntities
+
+===============
+*/
+void CG_AddPacketEntities( void ) {
+	int					num;
+	centity_t			*cent;
+	playerState_t		*ps;
 
 	// the auto-rotating items will all have the same axis
 	cg.autoAngles[0] = 0;

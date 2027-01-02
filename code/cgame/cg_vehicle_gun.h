@@ -13,6 +13,8 @@ qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model );
 // how the body of a player manning one is posed, as CG_TurretGunner does
 qboolean	CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
 				float frames[GUNNER_CLIPS], float weights[GUNNER_CLIPS], float *bodyYaw );
+// the camera of a player in a jeep or tank; false when in none
+qboolean	CG_VehicleSeatView( void );
 qboolean	CG_OnVehicleGun( void );
 // puts the camera at the gunner's eye, and then returns qtrue
 qboolean	CG_VehicleGunView( void );

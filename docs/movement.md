@@ -4,7 +4,7 @@ Mainly `code/game/bg_pmove.c`. Source comments cite the CoD1 Linux game library,
 
 ## What is added
 - **Tuning:** acceleration 9, friction 5.5, crouch and prone speeds. Player heights 72, 48, 20; eyes 60, 40, 11; origin at the feet.
-- **Stances:** stand, crouch, prone, with smoothed eye height.
+- **Stances:** stand, crouch, prone. The eyes move between them along retail's curves, read from the retail modules by disassembly (`BG_ViewHeightStep`, `tests/test_view_height.c`): 200 ms between standing and crouching, 400 ms between crouching and prone (dipping to 15 and back to 18 on the way down), and standing to prone is one after the other. Changing one's mind half way goes back from the same share of the way. The hull changes at once. Where the eyes are between two stances is kept in a player state stat, so that prediction repeats it. Retail moves a dead view at 180 units a second instead; not done.
 - **Stairs** (retail UO 1.51, from the binaries): a move on the ground that changes height raises one step event, up or down. The view catches up in 100 ms, the player loses speed on the step and the walk cycle is hurried.
 - **Walk cycle and view bob** (retail UO 1.51): the cycle follows speed, stance and direction. The camera moves up, down and sideways and does not tilt.
   Numbers and source: [stairs-and-view-bob.md](stairs-and-view-bob.md).
@@ -64,6 +64,12 @@ Read from the retail UO 1.51 game module (`uo_game_mp_x86.dll`), and taken over:
 
 The rules above that treat a steep bank as a wall have no counterpart in what was read of retail. They are kept because the tests still need them.
 
+## Ladder sounds
+
+Retail UO 1.51, read from `uo_game_mp_x86.dll` (`PM_Footsteps` `0x2000B960`, not measured in a run). On a ladder and off the ground the walk cycle moves by the climbing speed: `vz / (95.25 * speed scale) * rate` a millisecond, scale 1 and rate 0.45 running, 0.4 and 0.35 walking. Each half cycle is a step of the ladder's surface type, or metal if it has none (`PM_LadderSteps`, `tests/test_ladder_steps.c`). The event's parameter carries the type, since the client has no ground to probe.
+
+Retail also takes the walking rate and walk sound while leaning. iocod does not yet.
+
 ## Gaps
 
 - Creeping out of a narrow steep spot depends on frame rate. On `mp_foy` at `setviewpos 4021 -973 45`, a player clip brush about 29 units wide holds the player until they have crept sideways past it. The creep is what one move's acceleration leaves after friction, so it is slower with shorter moves. A headless replay of iocod gave 12 units/s at 50 ms moves and 4 units/s at 16 ms (not free within 5 s). At 20 fps retail and iocod both creep at 13 to 15 units/s. At 56 fps retail crept at 9 units/s and got free after 3.3 to 3.6 s; iocod could not be run that fast in the same setup, so the difference at high frame rates is open. No movement rule was found to cause it.
@@ -82,5 +88,4 @@ The rules above that treat a steep bank as a wall have no counterpart in what wa
 
 ## UO needs
 
-- **To do:** shellshock that honours its preset.
 - **Unchecked:** whether UO's stance, jump and fall values differ from the CoD1 ones used here.

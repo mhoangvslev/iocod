@@ -18,6 +18,13 @@ static char **ListFiles( const char *dir, const char *ext, int *count ) {
 	return FS_ListFiles( dir, ext, count );
 }
 
+// how loud each channel is, set by cgame while shellshocked
+static float	channelVolume[SA_NUM_CHANNELS];
+
+void CL_SetAliasVolumes( const float *volume ) {
+	Com_Memcpy( channelVolume, volume, sizeof( channelVolume ) );
+}
+
 void CL_LoadSoundAliases( const char *mapname ) {
 	static const saFiles_t	files = { ReadText, FreeText, ListFiles, FS_FreeFileList };
 	char		map[MAX_QPATH];
@@ -34,6 +41,13 @@ void CL_LoadSoundAliases( const char *mapname ) {
 	}
 
 	SA_LoadMap( map, game, &files );
+	{
+		int	i;
+
+		for ( i = 0; i < SA_NUM_CHANNELS; i++ ) {
+			channelVolume[i] = 1;
+		}
+	}
 	Com_Printf( "%d sound aliases loaded for %s\n", SA_Count(), map );
 }
 
@@ -73,7 +87,7 @@ int CL_PlaySoundAlias( const char *name, vec3_t origin, int entnum ) {
 	if ( !sfx ) {
 		return 0;
 	}
-	shape.volume = SA_Volume( a, Roll() );
+	shape.volume = SA_Volume( a, Roll() ) * channelVolume[a->channel];
 	shape.pitch = SA_Pitch( a, Roll() );
 	shape.distMin = a->distMin;
 	shape.distMax = a->distMax;
@@ -142,7 +156,7 @@ void CL_AddLoopAlias( int entnum, const vec3_t origin, const char *name ) {
 		return;
 	}
 	Com_Memset( &shape, 0, sizeof( shape ) );
-	shape.volume = loops[entnum].volume;
+	shape.volume = loops[entnum].volume * channelVolume[a->channel];
 	shape.pitch = loops[entnum].pitch;
 	shape.distMin = a->distMin;
 	shape.distMax = a->distMax;
