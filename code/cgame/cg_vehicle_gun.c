@@ -79,6 +79,7 @@ void CG_DrawVehicleGunHud( void ) {
 	vec4_t	dark = { 0, 0, 0, 0.6f };
 	float	mark[2][4];
 	int		i;
+	float	icon[4];
 
 	if ( CG_OnVehicleGun() ) {
 		BG_VehicleGunMark( mark );
@@ -94,6 +95,8 @@ void CG_DrawVehicleGunHud( void ) {
 	CG_FormatScriptMessage( HINT_STRING, text, sizeof( text ) );
 	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
 		colorWhite );
+	BG_VehicleGunHintIcon( icon );
+	CG_DrawPic( icon[0], icon[1], icon[2], icon[3], trap_R_RegisterShaderNoMip( "hintActivate" ) );
 }
 
 #endif

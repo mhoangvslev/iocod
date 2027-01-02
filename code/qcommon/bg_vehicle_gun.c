@@ -17,3 +17,9 @@ void BG_VehicleGunMark( float rects[2][4] ) {
 
 	memcpy( rects, stock, sizeof( stock ) );
 }
+
+void BG_VehicleGunHintIcon( float rect[4] ) {
+	static const float	stock[4] = { 300, 324, 40, 40 };
+
+	memcpy( rect, stock, sizeof( stock ) );
+}
