@@ -129,3 +129,5 @@ Read from the stock UO engine and cgame modules by disassembly; not watched in t
 - Each child is played along the direction the rocket set out in.
 
 `projectileDLight` adds a light at the rocket in retail, but no code was found that gives it `projectileRed`, `Green` and `Blue`, which would leave it black. iocod adds none until a light is seen in retail.
+
+The Panzerfaust's world model (`xmodel/weapon_panzerfaust_ammo`) has no `tag_flash`. Its `worldFlashEffect` then plays at the body's `tag_weapon_right`, the hand that holds it. Where retail puts it has not been measured.
