@@ -301,6 +301,7 @@ void CG_AddFx( void ) {
 			continue;
 		}
 		if ( particles[i].prim->type == EFX_LIGHT ) {
+			FX_LightColour( state.rgb, CG_RayTracing() );
 			trap_R_AddLightToScene( state.origin, state.size, state.rgb[0], state.rgb[1], state.rgb[2] );
 		} else if ( !particleShader[i] ) {
 			continue;

@@ -78,6 +78,8 @@ Effects' `Light` primitives (muzzle flashes, explosions and the rest) light the 
 - **Order:** the lights are added after the decals and terrain blend layers are drawn, over the surfaces that write depth. Drawn with the ground itself, a blend layer covered the light. Fog is applied before the light, not after.
 - **Models** get a point light instead, per vertex: `colour * N.L * radius^2 / 32 / (0.001 + distance^2)`, up to white. That is the hardware light retail sets up for lit shaders.
 
+**Ray tracing** (`r_rayTracing 1`, see [ray-tracing-spike.md](ray-tracing-spike.md)) takes the place of all of the above: no light pass, no per-vertex light, no stock light on your muzzle flash. It lights from the same list of lights, so effects' lights are given to it at a quarter of their colour, which it was tuned with (`FX_LightColour`), and your shot keeps its own light (`CL_FlashAdd`). The switch is the setting: if ray tracing is set but cannot start, there are no dynamic lights.
+
 **Gaps:** retail's `perlight` stages (marks, lit windows) are not drawn. Explosions have not been compared with retail by screenshot. The cost of the extra pass has not been measured.
 
 ## Other

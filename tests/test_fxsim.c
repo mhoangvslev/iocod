@@ -126,6 +126,11 @@ static void TestAlphaDimsColour(void) {
 	FX_SpawnParticle(&p, &e.prims[0], origin, up, 0, Random);
 	CHECK(FX_Evaluate(&p, 50, &s));
 	CHECK(Near(s.rgb[0], 1.0f) && Near(s.rgb[2], 1.0f));
+	// ray tracing has its own light, tuned to a quarter of that
+	FX_LightColour(s.rgb, qfalse);
+	CHECK(Near(s.rgb[0], 1.0f));
+	FX_LightColour(s.rgb, qtrue);
+	CHECK(Near(s.rgb[0], 0.25f) && Near(s.rgb[2], 0.25f));
 }
 
 static void TestShaderChoice(void) {

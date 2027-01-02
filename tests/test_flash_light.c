@@ -17,6 +17,12 @@ static void AddLight(const vec3_t origin, float radius, float r, float g, float 
 	VectorSet(lightColor, r, g, b);
 }
 
+static int		rayTracing;
+
+int Cvar_VariableIntegerValue(const char *name) {
+	return !strcmp(name, "r_rayTracing") ? rayTracing : 0;
+}
+
 static qhandle_t Register(const char *name) {
 	return 1;
 }
@@ -56,6 +62,13 @@ int main(void) {
 	lights = 0;
 	CL_FlashLights(moved, west, 1020);
 	CHECK(lights == 1 && Near(lightOrigin, 508, 540, 52));
+
+	// ray tracing lights with the shot itself: the stock light stays off
+	lights = 0;
+	rayTracing = 1;
+	CL_FlashLights(camera, north, 1030);
+	CHECK(lights == 0);
+	rayTracing = 0;
 
 	// over when its life is
 	lights = 0;

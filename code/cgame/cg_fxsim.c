@@ -123,6 +123,12 @@ static float Value( const fxCurve_t *curve, float age ) {
 	return curve->start + ( curve->end - curve->start ) * Progress( curve->flags, curve->parm, age );
 }
 
+void FX_LightColour( vec3_t rgb, qboolean rayTracing ) {
+	if ( rayTracing ) {
+		VectorScale( rgb, 0.25f, rgb );
+	}
+}
+
 qboolean FX_Evaluate( const fxParticle_t *particle, int time, fxState_t *state ) {
 	float	seconds, moving, age, part;
 	int		i;

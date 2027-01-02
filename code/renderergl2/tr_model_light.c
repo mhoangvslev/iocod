@@ -48,6 +48,10 @@ static mlWorld_t *R_ModelLightWorld( int renderfx ) {
 static void R_AddDlights( vec3_t rgb, const vec3_t point, const vec3_t normal ) {
 	int	i;
 
+	// ray tracing takes the stock lighting's place
+	if ( R_RT_Active() ) {
+		return;
+	}
 	for ( i = 0; i < backEnd.refdef.num_dlights; i++ ) {
 		const dlight_t *dl = &backEnd.refdef.dlights[i];
 

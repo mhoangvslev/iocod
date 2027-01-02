@@ -9,4 +9,10 @@ static ID_INLINE qboolean CG_BodyShown( int number, int ownNumber, qboolean thir
 	return number != ownNumber || thirdPerson;
 }
 
+// ray tracing needs it in first person too, unseen, to cast your shadow
+static ID_INLINE qboolean CG_BodyShadowOnly( int number, int ownNumber, qboolean thirdPerson,
+		qboolean rayTracing ) {
+	return rayTracing && !CG_BodyShown( number, ownNumber, thirdPerson );
+}
+
 #endif
