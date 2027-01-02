@@ -250,8 +250,24 @@ static void TestTailFacesViewer(void) {
 	}
 }
 
+// the puffs of a smoke grenade make up its cloud; its embers and other smoke do not
+static void TestSmokeCloud(void) {
+	efxPrim_t *prim = Parse("life 100\nflags useAlpha\nsize\n{\nstart 20\nend 150\n}");
+	const char *grenade = "fx/explosions/grenadesmoke_generic.efx";
+
+	CHECK(FX_IsSmokeCloudPuff(grenade, prim));
+	CHECK(!FX_IsSmokeCloudPuff("fx/smoke/chimney.efx", prim));
+	CHECK(!FX_IsSmokeCloudPuff("fx/explosions/grenade_generic.efx", prim));
+
+	prim = Parse("life 100\nsize\n{\nstart 20\nend 150\n}");
+	CHECK(!FX_IsSmokeCloudPuff(grenade, prim));		// added light: fire, not smoke
+	prim = Parse("life 100\nflags useAlpha\nsize\n{\nstart 2\n}");
+	CHECK(!FX_IsSmokeCloudPuff(grenade, prim));		// an ember
+}
+
 int main(void) {
 	TestTailFacesViewer();
+	TestSmokeCloud();
 	TestRunner();
 	TestPlace();
 	TestEvenDistribution();

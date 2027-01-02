@@ -671,12 +671,5 @@ void CL_WeaponSetViewFov( void );
 void CL_WeaponLoopSound( void );
 void CL_WeaponAddKick( vec3_t angles );
 void CL_DrawWeaponHud( void );
-const char *CL_WeaponCurrentPlayerAnimTypeName( void );
-int CL_WeaponCurrentPlayerAnimType( void );
 
-/* cl_character_cod1.c */
-void CL_CharacterCod1_Init( void );
-void CL_CharacterCod1_Shutdown( void );
-void CL_AddCharacterCod1Entities( const refdef_t *fd );
-void CL_AddThirdPersonCharacter( const refdef_t *fd );
 #endif

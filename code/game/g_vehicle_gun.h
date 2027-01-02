@@ -1,0 +1,18 @@
+// A gun a player can man that is a vehicle to the scripts: the Flak 88
+// (script_vehicle whose definition is artillery).  See docs/vehicles.md.
+#ifndef G_VEHICLE_GUN_H
+#define G_VEHICLE_GUN_H
+
+struct gentity_s;
+
+#define VEHICLE_GUN_RANGE	128.0f	// from the eye to the gun's collision
+
+// called for every script_vehicle as it spawns, with its vehicletype
+void	G_InitVehicleGun( struct gentity_s *vehicle, const char *vehicleType );
+// the free gun this player is looking at and could get on, NULL for none
+struct gentity_s	*G_VehicleGunAimedAt( struct gentity_s *player );
+void	G_VehicleGunMount( struct gentity_s *vehicle, struct gentity_s *player );
+// off the gun if on one of these, and then returns qtrue
+int		G_VehicleGunDismount( struct gentity_s *player );
+
+#endif

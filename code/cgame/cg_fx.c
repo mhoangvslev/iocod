@@ -21,6 +21,8 @@ static int			fxFileCount;
 static fxParticle_t	particles[MAX_FX_PARTICLES];
 static qhandle_t	particleShader[MAX_FX_PARTICLES];
 static vec3_t		particleNormal[MAX_FX_PARTICLES];	// of a decal's surface
+static int			particleCloud[MAX_FX_PARTICLES];	// smoke volume it is part of, 0 for none
+static int			cloudCount;
 static int			nextParticle;
 static fxSounds_t	fxSounds;
 
@@ -32,6 +34,7 @@ void CG_InitFx( void ) {
 	memset( fxFiles, 0, sizeof( fxFiles ) );
 	memset( particles, 0, sizeof( particles ) );
 	fxFileCount = 0;
+	cloudCount = 0;
 	nextParticle = 0;
 	FX_ClearSounds( &fxSounds );
 }
@@ -89,7 +92,8 @@ static fxFile_t *CG_FindFx( const char *path ) {
 	return file;
 }
 
-static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], int time, int depth ) {
+static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], int time, int depth,
+	const char *root, int cloud ) {
 	fxFile_t		*file;
 	const efxPrim_t	*prim;
 	const efxList_t	*list;
@@ -113,7 +117,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			delay = prim->delay.set ? (int)prim->delay.min : 0;
 			for ( j = 0; j < count && j < 8; j++ ) {
 				FX_EffectPath( file->effect.items[list->first + rand() % list->count], child, sizeof( child ) );
-				CG_SpawnFx( child, origin, axis, time + delay, depth + 1 );
+				CG_SpawnFx( child, origin, axis, time + delay, depth + 1, root, cloud );
 			}
 			continue;
 		}
@@ -138,6 +142,7 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			particleShader[nextParticle] = prim->lists[EFXL_SHADERS].count ?
 				file->shaders[prim->lists[EFXL_SHADERS].first + particle->item] : 0;
 			VectorCopy( axis[0], particleNormal[nextParticle] );
+			particleCloud[nextParticle] = FX_IsSmokeCloudPuff( root, prim ) ? cloud : 0;
 			// when full, the oldest is replaced
 			nextParticle = ( nextParticle + 1 ) % MAX_FX_PARTICLES;
 		}
@@ -161,7 +166,21 @@ void CG_PlayFx( int handle, const vec3_t origin, const vec3_t forward ) {
 	}
 	PerpendicularVector( axis[1], axis[0] );
 	CrossProduct( axis[0], axis[1], axis[2] );
-	CG_SpawnFx( name, origin, axis, cg.time, 0 );
+	CG_SpawnFx( name, origin, axis, cg.time, 0, name, ++cloudCount );
+}
+
+// False if the renderer cannot draw it as part of a cloud, and a plain sprite is wanted
+static qboolean CG_AddSmoke( int cloud, qhandle_t shader, const fxState_t *state ) {
+	smokeBlob_t	blob;
+
+	blob.cloud = cloud;
+	blob.shader = shader;
+	VectorCopy( state->origin, blob.origin );
+	blob.radius = state->size;
+	blob.rotation = state->rotation;
+	blob.alpha = Com_Clamp( 0, 1, state->alpha );
+	VectorCopy( state->rgb, blob.rgb );
+	return trap_R_AddSmokeToScene( &blob );
 }
 
 // size is half the width
@@ -239,6 +258,9 @@ void CG_AddFx( void ) {
 			particles[i].prim = NULL;
 		} else if ( particles[i].prim->type == EFX_TAIL ) {
 			CG_AddTail( particleShader[i], &state );
+		} else if ( particleCloud[i] && cg_volumetricSmoke.integer
+			&& CG_AddSmoke( particleCloud[i], particleShader[i], &state ) ) {
+			continue;
 		} else {
 			CG_AddSprite( particleShader[i], &state );
 		}

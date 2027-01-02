@@ -190,6 +190,19 @@ void FX_EffectPath( const char *name, char *out, int outSize ) {
 	}
 }
 
+// smaller ones are embers and sparks
+#define FX_SMALLEST_PUFF	16.0f
+
+qboolean FX_IsSmokeCloudPuff( const char *root, const efxPrim_t *prim ) {
+	const char	*file = strrchr( root, '/' );
+
+	file = file ? file + 1 : root;
+	return Q_stristr( file, "grenadesmoke" ) != NULL
+		&& ( prim->type == EFX_PARTICLE || prim->type == EFX_ORIENTEDPARTICLE )
+		&& ( prim->flags & EFXF_USEALPHA )
+		&& MAX( prim->size.start.max, prim->size.end.max ) >= FX_SMALLEST_PUFF;
+}
+
 int FX_RegisterShader( const char *name, int primFlags, int (*registerShader)( const char *name ) ) {
 	char	image[MAX_QPATH];
 	int		shader;

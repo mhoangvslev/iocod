@@ -1631,6 +1631,7 @@ void RE_Shutdown( qboolean destroyWindow ) {
 	if ( tr.registered ) {
 		R_IssuePendingRenderCommands();
 		R_ShutDownQueries();
+		R_ShutdownSmoke();
 		if (glRefConfig.framebufferObject)
 			FBO_Shutdown();
 		R_DeleteTextures();
@@ -1735,18 +1736,20 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 	re.RemapShader = R_RemapShader;
 	re.GetEntityToken = R_GetEntityToken;
 	re.inPVS = R_inPVS;
+	re.AddSmokeToScene = RE_AddSmokeToScene;
 
 	re.TakeVideoFrame = RE_TakeVideoFrame;
 
 	/* CoD1 xanim + CPU skinning (defined in tr_model_xanim.c) */
 	{
-		extern void      R_UpdatePlayerPose( qhandle_t model, qhandle_t legsAnim, float legsFrame,
-		                                     qhandle_t torsoAnim, float torsoFrame );
+		extern void      R_UpdatePlayerPose( qhandle_t model, const xmPosePart_t *legs,
+		                                     const xmPosePart_t *torso, const xmTurn_t *turn );
 		extern void      R_AttachXModelPose( qhandle_t model, qhandle_t parent, const char *tagName );
 		extern void      R_AimXModelPose( qhandle_t model, const vec3_t angles );
 		extern qhandle_t R_RegisterXAnim   ( const char *name );
 		extern int       R_XAnimNumFrames  ( qhandle_t h );
 		extern int       R_XAnimFramerate  ( qhandle_t h );
+		extern float     R_XAnimDistance   ( qhandle_t h );
 		extern void      R_UpdateXModelPose( qhandle_t model, qhandle_t anim, float frame );
 		extern void      R_UpdateDObjPose  ( qhandle_t hand, qhandle_t gun, qhandle_t anim, float frame,
 		                                    qhandle_t overlay, float overlayFrame, float fade );
@@ -1765,6 +1768,7 @@ refexport_t *GetRefAPI ( int apiVersion, refimport_t *rimp ) {
 		re.RegisterXAnim    = R_RegisterXAnim;
 		re.XAnimNumFrames   = R_XAnimNumFrames;
 		re.XAnimFramerate   = R_XAnimFramerate;
+		re.XAnimDistance    = R_XAnimDistance;
 		re.UpdateXModelPose = R_UpdateXModelPose;
 		re.UpdateDObjPose   = R_UpdateDObjPose;
 		re.HoldDObjPose     = R_HoldDObjPose;

@@ -34,6 +34,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #ifdef STANDALONE
 
 #include "g_local.h"
+#include "g_place.h"
 #include "../qcommon/bg_weapon_cod1.h"
 #include "g_turret.h"
 #include "g_weaponslot.h"
@@ -226,7 +227,7 @@ static void G_Scr_NormalizePathSlashes( char *path )
 /*
 Reads a .gsc source file using the game module's file traps.
 The filename received from the GSC library has no extension; we append
-".gsc" automatically (same convention as cl_character_cod1.c).
+".gsc" automatically.
 Memory is malloc'd and tracked for batch-free after gsc_link().
 */
 static const char *G_Scr_ReadFile( void *ctx, const char *filename, int *status )
@@ -1822,7 +1823,7 @@ static int GScr_Meth_Spawn( gsc_Context *ctx )
              gsc_get_type( ctx, 1 ) == GSC_TYPE_VECTOR ) {
             gsc_get_vec3( ctx, 0, spawnOrigin );
             gsc_get_vec3( ctx, 1, spawnAngles );
-            TeleportPlayer( ent, spawnOrigin, spawnAngles );
+            G_PlacePlayer( ent, spawnOrigin, spawnAngles );
         }
     }
     return 0;
@@ -5535,6 +5536,38 @@ void G_Scr_EntityNotify( gentity_t *trigger, const char *name, gentity_t *player
          g_scrPlayerRefs[ clientNum ] != GSC_NOREF ) {
         gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
         numArgs = 1;
+    }
+    gsc_notify( g_scrCtx, top, name, numArgs );
+    gsc_pop( g_scrCtx, 1 );
+}
+
+/* A vehicle's "activated" and "deactivated": the entity is told who (and, on
+ * activation, which seat), the player which way round. */
+void G_Scr_VehicleNotify( gentity_t *vehicle, const char *name, int seat, gentity_t *player )
+{
+    int clientNum, entNum, top, numArgs = 0;
+
+    if ( !g_scrActive || !g_scrCtx ) {
+        return;
+    }
+    if ( G_Scr_GetClientNumForEntity( player, &clientNum ) &&
+         g_scrPlayerRefs[ clientNum ] != GSC_NOREF ) {
+        G_Scr_NotifyPlayer( clientNum, seat ? "vehicle_activated" : "vehicle_deactivated", 0 );
+    } else {
+        player = NULL;
+    }
+    if ( !G_Scr_GetEntityNum( vehicle, &entNum ) || !g_scrEntityObjAlive[ entNum ] ) {
+        return;
+    }
+    top = gsc_top( g_scrCtx );
+    G_Scr_PushEntityObject( g_scrCtx, vehicle );
+    if ( seat ) {
+        gsc_add_int( g_scrCtx, seat );
+        numArgs++;
+    }
+    if ( player ) {
+        gsc_push_ref( g_scrCtx, g_scrPlayerRefs[ clientNum ] );
+        numArgs++;
     }
     gsc_notify( g_scrCtx, top, name, numArgs );
     gsc_pop( g_scrCtx, 1 );

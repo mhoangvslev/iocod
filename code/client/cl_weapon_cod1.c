@@ -1226,26 +1226,6 @@ void CL_WeaponCod1_Shutdown( void )
     Com_Memset( &s_kick, 0, sizeof(s_kick) );
 }
 
-/* ===========================================================================
-   Accessors (used by cl_character_cod1.c etc.)
-   =========================================================================== */
-
-const char *CL_WeaponCurrentPlayerAnimTypeName( void )
-{
-    if ( !cl_weapon.active ) return "";
-    if ( cl_weapon.def.playerAnimTypeName[0] )
-        return cl_weapon.def.playerAnimTypeName;
-    if ( cl_weapon.def.playerAnimType >= 0 )
-        return BG_GetPlayerAnimTypeName( cl_weapon.def.playerAnimType );
-    return "";
-}
-
-int CL_WeaponCurrentPlayerAnimType( void )
-{
-    if ( !cl_weapon.active ) return -1;
-    return cl_weapon.def.playerAnimType;
-}
-
 /* Another player's weapon, named by its weapon file */
 void CL_PlayWeaponSound( const char *weapon, int act, vec3_t origin, int entnum )
 {

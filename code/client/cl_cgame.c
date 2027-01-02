@@ -603,6 +603,8 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_ADDPOLYTOSCENE:
 		re.AddPolyToScene( args[1], args[2], VMA(3), 1 );
 		return 0;
+	case CG_R_ADDSMOKETOSCENE:
+		return re.AddSmokeToScene( VMA(1) );
 	case CG_R_ADDPOLYSTOSCENE:
 		re.AddPolyToScene( args[1], args[2], VMA(3), args[4] );
 		return 0;
@@ -617,9 +619,6 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 	case CG_R_RENDERSCENE:
 	{
 		refdef_t *refdef = VMA(1);
-#ifdef STANDALONE
-		CL_AddCharacterCod1Entities( refdef );
-#endif
 		re.RenderScene( refdef );
 		return 0;
 	}
@@ -639,8 +638,10 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return re.XAnimNumFrames( args[1] );
 	case CG_R_XANIMFRAMERATE:
 		return re.XAnimFramerate( args[1] );
+	case CG_R_XANIMDISTANCE:
+		return FloatAsInt( re.XAnimDistance( args[1] ) );
 	case CG_R_UPDATEXMODELPOSE:
-		re.UpdatePlayerPose( args[1], args[2], VMF(3), args[4], VMF(5) );
+		re.UpdatePlayerPose( args[1], VMA(2), VMA(3), VMA(4) );
 		return 0;
 	case CG_R_ATTACHXMODELPOSE:
 		re.AttachXModelPose( args[1], args[2], VMA(3) );
