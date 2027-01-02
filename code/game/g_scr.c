@@ -227,7 +227,7 @@ static void G_Scr_NormalizePathSlashes( char *path )
 /*
 Reads a .gsc source file using the game module's file traps.
 The filename received from the GSC library has no extension; we append
-".gsc" automatically (same convention as cl_character_cod1.c).
+".gsc" automatically.
 Memory is malloc'd and tracked for batch-free after gsc_link().
 */
 static const char *G_Scr_ReadFile( void *ctx, const char *filename, int *status )

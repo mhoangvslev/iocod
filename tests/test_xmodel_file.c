@@ -163,6 +163,40 @@ static void ReadsAndEvaluatesAnAnimation( void ) {
 	CHECK( allocations == 0 );
 }
 
+// how far tag_origin travels says what speed the animation was made for
+static void KeepsHowFarItTravels( void ) {
+	xaAnim_t	*anim;
+
+	len = 0;
+	U16( 0x0E );
+	U16( 11 );		// frames
+	U16( 1 );		// parts
+	U8( 2 );		// delta
+	U16( 30 );
+	U16( 0 );		// no turning
+	U16( 2 );		// two places of tag_origin
+	U8( 0 ); U8( 10 );
+	F32( 1 ); F32( 2 ); F32( 0 );
+	F32( 31 ); F32( 42 ); F32( 0 );
+	U8( 0 );		// flip flags
+	U8( 0 );		// one-component rotation flags
+	Str( "head" );
+	U16( 0 );
+	U16( 0 );
+	U8( 0 );		// no notes
+
+	anim = XAnim_Read( file, len, Alloc, Release );
+	CHECK( anim != NULL );
+	CHECK( fabs( anim->distance - 50.0f ) < 0.01f );
+	XAnim_Free( anim, Release );
+	CHECK( allocations == 0 );
+
+	Anim();
+	anim = XAnim_Read( file, len, Alloc, Release );
+	CHECK( anim->distance == 0.0f );
+	XAnim_Free( anim, Release );
+}
+
 // the view model plays a weapon animation and an aiming one at once: where both
 // move a bone the stock game shows the mean, else the one that does
 static void MixesTwoAnimations( void ) {
@@ -217,5 +251,6 @@ int main( void ) {
 	RefusesAnotherVersionAndAShortFile();
 	ReadsTheLodNames();
 	ReadsAndEvaluatesAnAnimation();
+	KeepsHowFarItTravels();
 	return TEST_RESULT();
 }

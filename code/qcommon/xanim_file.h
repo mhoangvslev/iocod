@@ -30,6 +30,7 @@ typedef struct {
 	int				framerate;
 	int				flags;			// 0x01 loop, 0x02 delta
 	xaPartAnim_t	*parts;
+	float			distance;		// tag_origin travels, start to end
 } xaAnim_t;
 
 typedef void *( *xaAlloc_t )( int size );
@@ -49,9 +50,5 @@ int			XAnim_Eval( const xaAnim_t *anim, float frame, xmBone_t *bones, int numBon
 // is that one's.  Takes up to XMODEL_MAX_BONES * 2 bones.
 void		XAnim_EvalMixed( const xaAnim_t *a, float aFrame, const xaAnim_t *b, float bFrame,
 				xmBone_t *bones, int numBones );
-
-
-// Moves `bones` back toward the pose `from`: t is 0 for all of `from`, 1 for none.
-void		XModel_BlendPose( xmBone_t *bones, const xmBone_t *from, int numBones, float t );
 
 #endif
