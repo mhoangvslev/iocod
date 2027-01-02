@@ -460,7 +460,20 @@ static void InterruptsAReload(void) {
 	CHECK(!BG_ReloadInterrupted(&d, qfalse, qfalse, qtrue));
 }
 
+static void ReadsAMapMachineGun(void) {
+	Stub_SetFile("weapons/mp/test_mp", "WEAPONFILE\\weaponClass\\turret\\stance\\prone"
+		"\\leftArc\\45\\rightArc\\55\\topArc\\20\\bottomArc\\25"
+		"\\fireHeat\\0.02\\cooldownRate\\0.01\\useHintString\\CGAME_USEMG42");
+	CHECK(BG_ParseWeaponDef("test_mp", &weapon));
+	CHECK(!strcmp(weapon.stance, "prone"));
+	CHECK(weapon.leftArc == 45 && weapon.rightArc == 55);
+	CHECK(weapon.topArc == 20 && weapon.bottomArc == 25);
+	CHECK(weapon.fireHeat == 0.02f && weapon.cooldownRate == 0.01f);
+	CHECK(!strcmp(weapon.useHintString, "CGAME_USEMG42"));
+}
+
 int main(void) {
+	ReadsAMapMachineGun();
 	BouncesAGrenadeAsTheStockGame();
 	ReadsTheMachineGunSounds();
 	LoopsTheFireSoundUntilTheFiringStops();

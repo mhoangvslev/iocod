@@ -193,6 +193,16 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "worldModel"          ) ) WFSTR( worldModel         );
     else if ( !Q_stricmp( key, "rifleBullet"         ) ) WFINT( rifleBullet        );
 
+    /* A machine gun fixed to the map */
+    else if ( !Q_stricmp( key, "stance"              ) ) WFSTR( stance             );
+    else if ( !Q_stricmp( key, "leftArc"             ) ) WFFLT( leftArc            );
+    else if ( !Q_stricmp( key, "rightArc"            ) ) WFFLT( rightArc           );
+    else if ( !Q_stricmp( key, "topArc"              ) ) WFFLT( topArc             );
+    else if ( !Q_stricmp( key, "bottomArc"           ) ) WFFLT( bottomArc          );
+    else if ( !Q_stricmp( key, "fireHeat"            ) ) WFFLT( fireHeat           );
+    else if ( !Q_stricmp( key, "cooldownRate"        ) ) WFFLT( cooldownRate       );
+    else if ( !Q_stricmp( key, "useHintString"       ) ) WFSTR( useHintString      );
+
     /* Standing stance offsets */
     else if ( !Q_stricmp( key, "standMoveF"          ) ) WFFLT( standMoveF         );
     else if ( !Q_stricmp( key, "standMoveR"          ) ) WFFLT( standMoveR         );

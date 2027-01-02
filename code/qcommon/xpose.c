@@ -204,3 +204,30 @@ void XModel_PlayerPose( const xmBone_t *bind, int numBones,
 	}
 	XModel_ComputeWorldBones( out, numBones );
 }
+
+// turn one bone by pitch and yaw in the model's space, as a gun is aimed;
+// what hangs from it goes along.  The bones' world transforms must be computed.
+void XModel_AimBone( xmBone_t *bones, int numBones, const char *name, const vec3_t angles ) {
+	float	pitch = DEG2RAD( angles[PITCH] ) * 0.5f, yaw = DEG2RAD( angles[YAW] ) * 0.5f;
+	vec4_t	qPitch = { cos( pitch ), 0, sin( pitch ), 0 };
+	vec4_t	qYaw = { cos( yaw ), 0, 0, sin( yaw ) };
+	vec4_t	turn, world, inverse;
+	int		i, parent;
+
+	for ( i = 0; i < numBones && Q_stricmp( bones[i].name, name ); i++ ) {
+	}
+	if ( i == numBones ) {
+		return;
+	}
+	Quat_Mul( qYaw, qPitch, turn );
+	Quat_Mul( turn, bones[i].wRot, world );
+	parent = bones[i].parent;
+	if ( parent >= 0 && parent < i ) {
+		VectorSet( inverse + 1, -bones[parent].wRot[1], -bones[parent].wRot[2], -bones[parent].wRot[3] );
+		inverse[0] = bones[parent].wRot[0];
+		Quat_Mul( inverse, world, bones[i].lRot );
+	} else {
+		Vector4Copy( world, bones[i].lRot );
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}
