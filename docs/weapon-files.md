@@ -62,8 +62,8 @@ Totals: 293 attributes, 199 parsed, 140 used.
 | `rechamberSound` |  |  | shared, game, client |
 | `reloadSound` |  |  | shared, game, client |
 | `reloadEmptySound` |  |  | weapon state, shared, game, client |
-| `reloadStartSound` |  |  | shared, game, client |
-| `reloadEndSound` |  |  | shared, game, client |
+| `reloadStartSound` | yes | yes | shared, game, client |
+| `reloadEndSound` | yes | yes | shared, game, client |
 | `raiseSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
 | `altSwitchSound` |  |  | weapon state, reload, aim, sprint, shared, game, client |
 | `putawaySound` |  |  | aim, shared, game, client |
