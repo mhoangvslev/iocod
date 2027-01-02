@@ -223,6 +223,10 @@ typedef struct {
 void PM_UpdateViewAngles( playerState_t *ps, const usercmd_t *cmd );
 void Pmove (pmove_t *pmove);
 
+// a light machine gun is up at a mount surface and not yet set down on it
+qboolean BG_MountPrompt( const playerState_t *ps,
+	int ( *pointcontents )( const vec3_t point, int passEntityNum ) );
+
 //===================================================================================
 
 
