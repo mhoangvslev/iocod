@@ -2,6 +2,7 @@
 // (CS_CHARACTERS): the body, posed as mp/playeranim.script says for what the
 // player is doing, and the head, gear and weapon skinned on that pose.
 #include "cg_local.h"
+#include "cg_ownbody.h"
 
 #ifdef STANDALONE
 
@@ -248,7 +249,7 @@ void CG_PlayerWeaponEvent( const centity_t *cent, int event ) {
 
 	// in first person your own body is not drawn
 	if ( es->number >= MAX_CLIENTS || ( es->eFlags & EF_DEAD )
-		|| ( es->number == cg.snap->ps.clientNum && !cg.renderingThirdPerson ) ) {
+		|| !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	p = CG_CharacterForClient( es->clientNum );
@@ -295,7 +296,7 @@ void CG_DrawCharacter( centity_t *cent ) {
 	p = CG_CharacterForClient( es->clientNum );
 	CG_AnimInput( cent, &p->live, &in );
 	BG_PlayerAnimTrack( &animScript, &p->track, &in, cg.time );
-	if ( own && !cg.renderingThirdPerson ) {
+	if ( !CG_BodyShown( es->number, cg.snap->ps.clientNum, cg.renderingThirdPerson ) ) {
 		return;
 	}
 	if ( p->action && p->actionTime == cg.time ) {
