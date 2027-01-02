@@ -198,6 +198,8 @@ void SP_script_vehicle_collmap( gentity_t *ent ) { (void)ent; }
 void SP_script_vehicle( gentity_t *ent ) {
 	G_DropVehicle( ent->s.origin, ENTITYNUM_NONE, MASK_SOLID );
 	SP_misc_model( ent );
+	// drawn with the turret at rest (see XModel_RestTurret)
+	ent->s.modelindex = G_ModelIndex( va( "%s?turret", ent->model ) );
 }
 #endif
 
