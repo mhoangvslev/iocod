@@ -46,6 +46,7 @@ if(BUILD_STANDALONE)
         ${SOURCE_DIR}/game/bg_playeranim.c
         ${SOURCE_DIR}/cgame/cg_fx.c
         ${SOURCE_DIR}/cgame/cg_fxsim.c
+        ${SOURCE_DIR}/cgame/cg_fxsound.c
         ${SOURCE_DIR}/qcommon/bg_efx.c
         ${SOURCE_DIR}/cgame/cg_scrmsg.c
         ${SOURCE_DIR}/ui/ui_localize.c)

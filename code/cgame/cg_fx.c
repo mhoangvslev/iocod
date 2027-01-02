@@ -3,6 +3,7 @@
 #include "cg_local.h"
 #include "cg_fx.h"
 #include "cg_fxsim.h"
+#include "cg_fxsound.h"
 
 #define MAX_FX_FILES		128
 #define MAX_FX_PARTICLES	1024
@@ -21,6 +22,7 @@ static fxParticle_t	particles[MAX_FX_PARTICLES];
 static qhandle_t	particleShader[MAX_FX_PARTICLES];
 static vec3_t		particleNormal[MAX_FX_PARTICLES];	// of a decal's surface
 static int			nextParticle;
+static fxSounds_t	fxSounds;
 
 static float FX_Random( void ) {
 	return random();
@@ -31,6 +33,7 @@ void CG_InitFx( void ) {
 	memset( particles, 0, sizeof( particles ) );
 	fxFileCount = 0;
 	nextParticle = 0;
+	FX_ClearSounds( &fxSounds );
 }
 
 static int CG_RegisterFxShader( const char *name ) {
@@ -114,6 +117,15 @@ static void CG_SpawnFx( const char *path, const vec3_t origin, vec3_t axis[3], i
 			}
 			continue;
 		}
+
+#ifdef STANDALONE
+		if ( prim->type == EFX_SOUND ) {
+			for ( j = 0; j < count && j < 8; j++ ) {
+				FX_QueueSound( &fxSounds, &file->effect, prim, origin, time, FX_Random );
+			}
+			continue;
+		}
+#endif
 
 		if ( prim->type != EFX_PARTICLE && prim->type != EFX_ORIENTEDPARTICLE &&
 			prim->type != EFX_TAIL && prim->type != EFX_LIGHT && prim->type != EFX_DECAL ) {
@@ -214,6 +226,13 @@ static void CG_AddTail( qhandle_t shader, const fxState_t *state ) {
 void CG_AddFx( void ) {
 	fxState_t	state;
 	int			i;
+#ifdef STANDALONE
+	fxSound_t	sound;
+
+	while ( FX_NextSound( &fxSounds, cg.time, &sound ) ) {
+		trap_S_PlayAlias( sound.alias, sound.origin, ENTITYNUM_WORLD );
+	}
+#endif
 
 	for ( i = 0; i < MAX_FX_PARTICLES; i++ ) {
 		if ( !particles[i].prim || !FX_Evaluate( &particles[i], cg.time, &state ) ) {
