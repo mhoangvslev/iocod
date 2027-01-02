@@ -419,6 +419,7 @@ typedef struct {
 
 // tr_implicit.c
 void R_ImplicitBlendStage( shaderStage_t *stage, image_t *image, image_t **lightmaps, int lightmapIndex );
+void R_SkinStages( shaderStage_t *stages, const char *typeText );
 
 struct shaderCommands_s;
 
