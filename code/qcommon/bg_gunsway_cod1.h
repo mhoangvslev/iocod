@@ -17,3 +17,11 @@ void BG_GunSwayStep( gunSway_t *sway, const weaponDef_t *def, float adsFrac,
 // What to add to the view's angles for the gun's, and how far to move the gun
 void BG_GunSway( const gunSway_t *sway, const weaponDef_t *def, float adsFrac, int time,
 		vec3_t angles, float *right, float *up );
+
+// Where a shot goes: along the gun once the sights are on their way up, else along the view
+void BG_GunShotAngles( const gunSway_t *sway, const weaponDef_t *def, float adsFrac, int time,
+		const vec3_t view, const vec3_t gunKick, vec3_t angles );
+
+// Where the gun's direction is on a screen `width` pixels wide, from its centre
+void BG_GunScreenOfs( const vec3_t view, const vec3_t gun, float fovX, float width,
+		float *x, float *y );

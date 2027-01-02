@@ -908,6 +908,33 @@ static void CL_WeaponWalkSwing( vec3_t gunAngles )
     }
 }
 
+/* The scope's picture, centred where the gun points: that is where shots go */
+static void DrawScope( const vec3_t view )
+{
+    float   w = (float)cls.glconfig.vidWidth, h = (float)cls.glconfig.vidHeight;
+    float   x, y;
+    vec3_t  gun;
+    vec4_t  black = { 0, 0, 0, 1 };
+
+    BG_GunShotAngles( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                      view, s_kick.gunAngles, gun );
+    BG_GunScreenOfs( view, gun,
+                     BG_WeaponZoomFov( &cl_weapon.def, CL_WeaponBaseFov(),
+                                       cl_weapon.adsFrac, cl_weapon.adsRaising ),
+                     w, &x, &y );
+
+    re.SetColor( NULL );
+    re.DrawStretchPic( x, y, w, h, 0, 0, 1, 1, cl_weapon.adsOverlay );
+
+    /* the screen the picture has moved off */
+    re.SetColor( black );
+    if ( x > 0 ) re.DrawStretchPic( 0, 0, x, h, 0, 0, 1, 1, cls.whiteShader );
+    if ( x < 0 ) re.DrawStretchPic( w + x, 0, -x, h, 0, 0, 1, 1, cls.whiteShader );
+    if ( y > 0 ) re.DrawStretchPic( 0, 0, w, y, 0, 0, 1, 1, cls.whiteShader );
+    if ( y < 0 ) re.DrawStretchPic( 0, h + y, w, -y, 0, 0, 1, 1, cls.whiteShader );
+    re.SetColor( NULL );
+}
+
 void CL_DrawViewModel( stereoFrame_t stereo )
 {
     refdef_t    refdef;
@@ -933,13 +960,18 @@ void CL_DrawViewModel( stereoFrame_t stereo )
          BG_WeaponSpent( &cl_weapon.def, cl_weapon.clipAmmo, cl_weapon.reserveAmmo ) )
         return;
 
+    VectorCopy( cl.snap.ps.viewangles, viewAngles );
+    prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
+    ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
+
+    BG_GunSwayStep( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, ducked, prone,
+                    viewAngles, cls.realFrametime );
+    BG_GunSway( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
+                swayAngles, &swayRight, &swayUp );
+
     /* --- ADS overlay --- */
     if ( cl_weapon.adsActive && cl_weapon.adsFrac > 0.5f && cl_weapon.adsOverlay ) {
-        re.SetColor( NULL );
-        re.DrawStretchPic( 0, 0,
-                           (float)cls.glconfig.vidWidth,
-                           (float)cls.glconfig.vidHeight,
-                           0, 0, 1, 1, cl_weapon.adsOverlay );
+        DrawScope( viewAngles );
         /* When overlay is showing, skip the viewmodel */
         return;
     }
@@ -951,14 +983,10 @@ void CL_DrawViewModel( stereoFrame_t stereo )
     /* --- Camera / view setup --- */
     ofsF = 0.0f; ofsR = 0.0f; ofsU = 0.0f;
 
-    VectorCopy( cl.snap.ps.viewangles, viewAngles );
     AnglesToAxis( viewAngles, axis );
 
     VectorCopy( cl.snap.ps.origin, cameraOrigin );
     cameraOrigin[2] += cl.snap.ps.viewheight;
-
-    prone  = ( cl.snap.ps.pm_flags & PMF_PRONE  ) ? qtrue : qfalse;
-    ducked = ( cl.snap.ps.pm_flags & PMF_DUCKED ) ? qtrue : qfalse;
 
     {
         const weaponDef_t *d = &cl_weapon.def;
@@ -994,10 +1022,6 @@ void CL_DrawViewModel( stereoFrame_t stereo )
         ofsU *= keep;
     }
 
-    BG_GunSwayStep( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, ducked, prone,
-                    viewAngles, cls.realFrametime );
-    BG_GunSway( &s_sway, &cl_weapon.def, cl_weapon.adsFrac, cl.serverTime,
-                swayAngles, &swayRight, &swayUp );
     ofsR += swayRight;
     ofsU += swayUp;
 

@@ -92,7 +92,40 @@ static void LagsATurn( void ) {
 	NEAR( a[YAW], 0 );
 }
 
+// on the sights a shot goes where the gun points, from the hip along the view
+static void AimsTheShot( void ) {
+	weaponDef_t	def;
+	gunSway_t	s;
+	vec3_t		view = { 10, 90, 0 }, kick = { -2, 1, 0 }, a;
+	float		x, y;
+
+	memset( &def, 0, sizeof( def ) );
+	memset( &s, 0, sizeof( s ) );
+	def.aimDownSight = 1;
+	s.idleFactor = 1;
+	s.turn[YAW] = 0.5f;
+
+	BG_GunShotAngles( &s, &def, 0, 0, view, kick, a );
+	NEAR( a[PITCH], 10 );
+	NEAR( a[YAW], 90 );
+	BG_GunShotAngles( &s, &def, 0.5f, 0, view, kick, a );
+	NEAR( a[PITCH], 8 );
+	NEAR( a[YAW], 90.5 );
+	// no sights, no bending
+	def.aimDownSight = 0;
+	BG_GunShotAngles( &s, &def, 1, 0, view, kick, a );
+	NEAR( a[YAW], 90 );
+
+	// where that is on the screen: left of and above the centre
+	a[PITCH] = 9;
+	a[YAW] = 91;
+	BG_GunScreenOfs( view, a, 90, 1000, &x, &y );
+	CHECK( fabs( x + 500 * tan( M_PI / 180 ) ) < 0.01 );
+	CHECK( fabs( y + 500 * tan( M_PI / 180 ) ) < 0.01 );
+}
+
 int main( void ) {
+	AimsTheShot();
 	Idles();
 	LagsATurn();
 	return failed;
