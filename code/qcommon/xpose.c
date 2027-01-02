@@ -352,6 +352,13 @@ static qboolean IsAimBone( const char *name ) {
 	return qfalse;
 }
 
+static void TurnBone( xmBone_t *bone, const vec4_t turn ) {
+	vec4_t	local;
+
+	Quat_Mul( turn, bone->lRot, local );
+	Vector4Copy( local, bone->lRot );
+}
+
 // turn a gun's model by pitch and yaw in the model's space, as it is aimed;
 // what hangs from the turned bones goes along.  World transforms must be computed.
 void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles ) {
@@ -366,6 +373,15 @@ void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles ) {
 	for ( i = 0; i < numBones && Q_stricmp( bones[i].name, "tag_aim" ); i++ ) {
 	}
 	if ( i == numBones ) {
+		// a vehicle's: the turret turns and the barrel in it elevates
+		for ( i = 0; i < numBones; i++ ) {
+			if ( !Q_stricmp( bones[i].name, "tag_turret" ) ) {
+				TurnBone( &bones[i], qYaw );
+			} else if ( !Q_stricmp( bones[i].name, "tag_barrel" ) ) {
+				TurnBone( &bones[i], qPitch );
+			}
+		}
+		XModel_ComputeWorldBones( bones, numBones );
 		return;
 	}
 	VectorCopy( bones[i].wTrans, pivot );

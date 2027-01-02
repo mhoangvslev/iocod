@@ -78,9 +78,11 @@ Types: W four wheels, T tank, A artillery, P plane, B boat. Retail's code has be
 
 Use, looking at the gun's collision within 128 units of the eye, mounts a free one (`g_vehicle_gun.c`, any `script_vehicle` whose definition is `artillery`); use again gets off. As in the stock game the gunner stands 64 behind the gun and gets off 69 behind and 9 to its right. The mount travels in the same player stats as a map's machine gun ([map-guns.md](map-guns.md)), so movement and the gunner's own weapon are stopped on both sides without a protocol change. The scripts are told `activated` (seat 1, player) and `deactivated` (player).
 
+The gun turns and elevates toward the point under the gunner's crosshair at the definition's `turretRotRate` (20 degrees a second), within its `turret*Span*` limits, and stays where it was left. The server sends the aim in the entity's `angles2`; the client poses `tag_turret` and `tag_barrel` from it (`xpose.c`), so nothing changes on the wire. The gunner goes round with the gun, and the definition's `turretSpinSnd` and `turretStopSnd` play.
+
 The view is the stock one, 36 behind the gun, 33 to its left and 69 up (`bg_vehicle_gun.c`), and the ammo counter and stance icon are hidden.
 
-Not yet: the hint on screen, turning and elevating the gun (20 degrees a second), firing (`turret_fire`, `FireTurret`, `isTurretReady`, `get_fire_time`), the gunner's pose, sounds and effects.
+Not yet: the hint on screen, firing (`turret_fire`, `FireTurret`, `isTurretReady`, `get_fire_time`), the gunner's pose, sounds and effects.
 
 ## What a vehicle needs besides its definition
 - **Turret weapon files.** 25 are referenced. They name the ammo type, the tank shell model, muzzle effects, sounds, kill icons and explosion type.
@@ -89,7 +91,7 @@ Not yet: the hint on screen, turning and elevating the gun (20 degrees a second)
 - **A collision hull:** a `script_vehicle_collmap` brush entity named after the model.
 - **Script effects and HUD:** explosion, burning, smoke, water and fire effects; jeep and tank icons, health bar, shell-ready icon and tank reticles.
 - **Standing on the ground.** Maps put tanks and jeeps above the ground, and the stock game fits them to it. It leaves `artillery` (the Flak 88) exactly at its map origin, so iocod drops only the other types. It also tilts them: `g_vehicle_ground.c` lays each on the least squares plane through the ground under its `tag_wheel_*` bones, which matches the stock game's settled tanks and jeeps on `mp_foy` to 0.7 degrees and 2.5 units. The definitions' `maxBodyPitch` and `maxBodyRoll` do not limit a parked vehicle.
-- **The turret at rest.** A parts file saves `tag_turret` as it was modelled: the Flak 88 is saved turned 23 degrees. The stock game shows the gun straight ahead of the vehicle's angles, so iocod zeroes that saved turn for a `script_vehicle` (drawn as `xmodel/...?turret`). Aiming will set the angle there.
+- **The turret at rest.** A parts file saves `tag_turret` as it was modelled: the Flak 88 is saved turned 23 degrees. The stock game shows the gun straight ahead of the vehicle's angles, so iocod zeroes that saved turn for a `script_vehicle` (drawn as `xmodel/...?turret`). Aiming turns it from there.
 
 ## Scripts
 `_jeepdrive_gmi`, `_tankdrive_gmi` and `_flak_gmi` run the HUD, capture timer, firing and respawn; `_jeepeffects_gmi` and `_tankeffects_gmi` the damaged models and explosions. They wait on `activated`, `deactivated`, `vehicle_deactivated`, `turret_fire`, `turret_alt_fire`, `turret_gunner_fire`, `damage`, `death` and `vehicle_collision`, and call `spawnVehicle`, `precacheVehicle`, `getVehicleOwner`, `radiusDamage` and `setModel`. They never read the definition's keys.

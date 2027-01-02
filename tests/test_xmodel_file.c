@@ -117,6 +117,28 @@ static void RestsTheTurret( void ) {
 	CHECK( bones[0].lRot[0] == 1 );
 }
 
+// a vehicle's gun turns on tag_turret and elevates on tag_barrel
+static void AimsAVehicleTurret( void ) {
+	xmBone_t	bones[3];
+	vec3_t		aim = { -30, 90, 0 };	// 30 up, 90 left
+	int			i;
+
+	memset( bones, 0, sizeof( bones ) );
+	strcpy( bones[0].name, "tag_turret" );
+	strcpy( bones[1].name, "tag_barrel" );
+	strcpy( bones[2].name, "tag_flash" );
+	for ( i = 0; i < 3; i++ ) {
+		bones[i].parent = i - 1;
+		bones[i].lRot[0] = 1;
+	}
+	bones[2].lTrans[0] = 100;
+	XModel_ComputeWorldBones( bones, 3 );
+	XModel_AimGun( bones, 3, aim );
+	CHECK( fabs( bones[2].wTrans[0] ) < 0.1f );
+	CHECK( fabs( bones[2].wTrans[1] - 86.6f ) < 0.1f );
+	CHECK( fabs( bones[2].wTrans[2] - 50 ) < 0.1f );
+}
+
 static int	allocations;
 
 static void *Alloc( int size ) { allocations++; return malloc( size ); }
@@ -293,6 +315,7 @@ static void BlendsFromAHeldPose( void ) {
 
 int main( void ) {
 	RestsTheTurret();
+	AimsAVehicleTurret();
 	BlendsFromAHeldPose();
 	MixesTwoAnimations();
 	ReadsBonesBoundsAndClasses();

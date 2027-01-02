@@ -14,20 +14,30 @@ weapon.  The places to stand are what was measured in the stock game.
 #include "g_hitbox.h"
 #include "g_vehicle_def.h"
 #include "g_vehicle_gun.h"
+#include "g_sound.h"
+#include "../qcommon/bg_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "../qcommon/xmodel_file.h"
 
 #define MAX_VEHICLE_GUNS	16
+#define AIM_RANGE			8192
+#define TURN_RATE			20		// degrees a second, if the file names none
 
 typedef struct {
 	gentity_t		*ent;
 	turretArcs_t	arcs;
 	vec3_t			savedOrigin;	// where the gunner got on from
+	vec3_t			pivot;			// the barrel's, forward, left and up of the gun
+	float			rate;
+	int				spinSound;
+	char			stopSound[MAX_QPATH];
+	qboolean		turning;
 } vehicleGun_t;
 
 static vehicleGun_t	guns[MAX_VEHICLE_GUNS];
 
 static void G_VehicleGunThink( gentity_t *ent );
+static void Leave( gentity_t *ent );
 
 static vehicleGun_t *GunOf( const gentity_t *ent ) {
 	int	i;
@@ -38,6 +48,26 @@ static vehicleGun_t *GunOf( const gentity_t *ent ) {
 		}
 	}
 	return NULL;
+}
+
+// a tag of the gun's model with the turret at rest, or nothing if it has none
+static void ModelTag( gentity_t *ent, const char *name, vec3_t out ) {
+	static xmBone_t	bones[XMODEL_MAX_BONES];
+	const xmBone_t	*bind;
+	int				i, numBones;
+
+	VectorClear( out );
+	bind = G_ModelBones( G_ModelIndex( ent->model ), &numBones );
+	if ( !bind ) {
+		return;
+	}
+	memcpy( bones, bind, sizeof( *bones ) * numBones );
+	XModel_RestTurret( bones, numBones );
+	for ( i = 0; i < numBones; i++ ) {
+		if ( !Q_stricmp( bones[i].name, name ) ) {
+			VectorCopy( bones[i].wTrans, out );
+		}
+	}
 }
 
 void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType ) {
@@ -63,6 +93,12 @@ void G_InitVehicleGun( gentity_t *vehicle, const char *vehicleType ) {
 	gun->arcs.right = Com_Clamp( 0, 180, def.turretHorizSpanRight );
 	gun->arcs.top = Com_Clamp( 0, 180, def.turretVertSpanUp );
 	gun->arcs.bottom = Com_Clamp( 0, 180, def.turretVertSpanDown );
+	gun->rate = def.turretRotRate > 0 ? def.turretRotRate : TURN_RATE;
+	gun->spinSound = def.turretSpinSnd[0] ? G_SoundIndex( def.turretSpinSnd ) : 0;
+	Q_strncpyz( gun->stopSound, def.turretStopSnd, sizeof( gun->stopSound ) );
+	gun->turning = qfalse;
+	ModelTag( vehicle, "tag_barrel", gun->pivot );
+	VectorClear( vehicle->s.angles2 );	// the aim, from the way it was placed
 	vehicle->r.ownerNum = ENTITYNUM_NONE;	// the gunner
 	vehicle->think = G_VehicleGunThink;
 	vehicle->nextthink = level.time + 1;
@@ -99,51 +135,46 @@ gentity_t *G_VehicleGunAimedAt( gentity_t *player ) {
 	return NULL;
 }
 
-// the gun's tag_player with the turret at rest, or nothing if the model has none
-static void PlayerTag( gentity_t *ent, vec3_t out ) {
-	static xmBone_t	bones[XMODEL_MAX_BONES];
-	const xmBone_t	*bind;
-	int				i, numBones;
-
-	VectorClear( out );
-	bind = G_ModelBones( G_ModelIndex( ent->model ), &numBones );
-	if ( !bind ) {
-		return;
-	}
-	memcpy( bones, bind, sizeof( *bones ) * numBones );
-	XModel_RestTurret( bones, numBones );
-	for ( i = 0; i < numBones; i++ ) {
-		if ( !Q_stricmp( bones[i].name, "tag_player" ) ) {
-			VectorCopy( bones[i].wTrans, out );
-		}
-	}
-}
-
-// a point given forward, left and up of the gun, in the world
+// a point given forward, left and up of the turret, in the world
 static void FromGun( const gentity_t *ent, float forward, float left, float up, vec3_t out ) {
-	vec3_t	axis[3];
+	vec3_t	axis[3], angles;
 
-	AnglesToAxis( ent->s.angles, axis );
+	VectorCopy( ent->s.angles, angles );
+	angles[YAW] += ent->s.angles2[YAW];
+	AnglesToAxis( angles, axis );
 	VectorMA( ent->r.currentOrigin, forward, axis[0], out );
 	VectorMA( out, left, axis[1], out );
 	VectorMA( out, up, axis[2], out );
 }
 
-static void PutPlayer( gentity_t *player, const vec3_t origin ) {
+static void MovePlayer( gentity_t *player, const vec3_t origin ) {
 	gclient_t	*client = player->client;
 
 	VectorCopy( origin, client->ps.origin );
 	VectorClear( client->ps.velocity );
-	client->ps.eFlags ^= EF_TELEPORT_BIT;
 	BG_PlayerStateToEntityState( &client->ps, &player->s, qfalse );
 	VectorCopy( origin, player->r.currentOrigin );
 	trap_LinkEntity( player );
 }
 
+// there at once, not sliding
+static void PutPlayer( gentity_t *player, const vec3_t origin ) {
+	player->client->ps.eFlags ^= EF_TELEPORT_BIT;
+	MovePlayer( player, origin );
+}
+
+// where the gunner stands: 24 to the right of tag_player, as in the stock game
+static void GunnerPlace( gentity_t *ent, vec3_t out ) {
+	vec3_t	tag;
+
+	ModelTag( ent, "tag_player", tag );
+	FromGun( ent, tag[0], tag[1] - 24, tag[2], out );
+}
+
 void G_VehicleGunMount( gentity_t *vehicle, gentity_t *player ) {
 	vehicleGun_t	*gun = GunOf( vehicle );
 	gclient_t		*client = player->client;
-	vec3_t			tag, origin;
+	vec3_t			origin;
 
 	if ( !gun || !client || vehicle->r.ownerNum != ENTITYNUM_NONE ) {
 		return;
@@ -152,9 +183,7 @@ void G_VehicleGunMount( gentity_t *vehicle, gentity_t *player ) {
 	vehicle->r.ownerNum = player->s.number;
 	BG_TurretMount( &client->ps, vehicle->s.number, TURRET_STAND, vehicle->s.angles[YAW],
 		&gun->arcs );
-	// the stock game stands the gunner 24 to the right of tag_player
-	PlayerTag( vehicle, tag );
-	FromGun( vehicle, tag[0], tag[1] - 24, tag[2], origin );
+	GunnerPlace( vehicle, origin );
 	PutPlayer( player, origin );
 	// the scripts' seat 1 is the gunner's place
 	G_Scr_VehicleNotify( vehicle, "activated", 1, player );
@@ -174,10 +203,10 @@ int G_VehicleGunDismount( gentity_t *player ) {
 		return qfalse;
 	}
 	BG_TurretDismount( &client->ps );
-	gun->ent->r.ownerNum = ENTITYNUM_NONE;
+	Leave( gun->ent );
 	if ( player->health > 0 && client->ps.pm_type == PM_NORMAL ) {
 		// behind the gun and to its right, on what is under that
-		PlayerTag( gun->ent, tag );
+		ModelTag( gun->ent, "tag_player", tag );
 		FromGun( gun->ent, tag[0] - 5, tag[1] - 36, 48, start );
 		VectorCopy( start, end );
 		end[2] -= 128;
@@ -186,6 +215,68 @@ int G_VehicleGunDismount( gentity_t *player ) {
 	}
 	G_Scr_VehicleNotify( gun->ent, "deactivated", 0, player );
 	return qtrue;
+}
+
+// where the gun would point to hit what is under the gunner's crosshair
+static void WantedAim( const vehicleGun_t *gun, const gentity_t *player, vec3_t aim ) {
+	gentity_t	*ent = gun->ent;
+	vec3_t		eye, end, forward, pivot, toward;
+	trace_t		tr;
+
+	BG_VehicleGunEye( ent->r.currentOrigin, ent->s.angles[YAW] + ent->s.angles2[YAW], eye );
+	AngleVectors( player->client->ps.viewangles, forward, NULL, NULL );
+	VectorMA( eye, AIM_RANGE, forward, end );
+	trap_Trace( &tr, eye, NULL, NULL, end, player->s.number, MASK_SHOT );
+	FromGun( ent, gun->pivot[0], gun->pivot[1], gun->pivot[2], pivot );
+	VectorSubtract( tr.endpos, pivot, toward );
+	vectoangles( toward, aim );
+	aim[PITCH] = Com_Clamp( -gun->arcs.top, gun->arcs.bottom, AngleNormalize180( aim[PITCH] ) );
+	aim[YAW] = AngleSubtract( aim[YAW], ent->s.angles[YAW] );
+}
+
+// turn toward the gunner's aim no faster than the gun can, and take them along
+static void Turn( vehicleGun_t *gun, gentity_t *player ) {
+	gentity_t	*ent = gun->ent;
+	float		step = gun->rate * ( level.time - level.previousTime ) * 0.001f;
+	qboolean	turning = qfalse;
+	vec3_t		aim, origin;
+	int			i;
+
+	WantedAim( gun, player, aim );
+	for ( i = PITCH; i <= YAW; i++ ) {
+		float	left = AngleSubtract( aim[i], ent->s.angles2[i] );
+
+		if ( fabs( left ) > 0.25f ) {
+			turning = qtrue;
+		}
+		ent->s.angles2[i] = AngleNormalize180( ent->s.angles2[i] + Com_Clamp( -step, step, left ) );
+	}
+	GunnerPlace( ent, origin );
+	MovePlayer( player, origin );
+	ent->s.loopSound = turning ? gun->spinSound : 0;
+	if ( turning ) {
+		ent->r.svFlags |= SVF_BROADCAST;
+	}
+	if ( gun->turning && !turning && gun->stopSound[0] ) {
+		char	command[MAX_STRING_CHARS];
+
+		if ( G_SoundCommand( command, sizeof( command ), gun->stopSound, ent->s.number,
+				ent->r.currentOrigin ) ) {
+			trap_SendServerCommand( -1, command );
+		}
+	}
+	gun->turning = turning;
+}
+
+// nobody is on it: it stays as it points, in silence
+static void Leave( gentity_t *ent ) {
+	vehicleGun_t	*gun = GunOf( ent );
+
+	ent->r.ownerNum = ENTITYNUM_NONE;
+	ent->s.loopSound = 0;
+	if ( gun ) {
+		gun->turning = qfalse;
+	}
 }
 
 static void G_VehicleGunThink( gentity_t *ent ) {
@@ -199,10 +290,12 @@ static void G_VehicleGunThink( gentity_t *ent ) {
 	if ( !player->inuse || !player->client || player->client->pers.connected != CON_CONNECTED
 			|| BG_TurretEntity( &player->client->ps ) != ent->s.number ) {
 		// gone, or spawned anew
-		ent->r.ownerNum = ENTITYNUM_NONE;
+		Leave( ent );
 		G_Scr_VehicleNotify( ent, "deactivated", 0, player );
 	} else if ( player->health <= 0 || player->client->ps.pm_type != PM_NORMAL ) {
 		G_VehicleGunDismount( player );
+	} else {
+		Turn( GunOf( ent ), player );
 	}
 }
 

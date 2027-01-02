@@ -13,6 +13,45 @@ static centity_t *VehicleGun( void ) {
 	return num && cent->currentValid && !BG_IsTurret( &cent->currentState ) ? cent : NULL;
 }
 
+// the aim the server gives it, smoothed between snapshots
+static void Aim( const centity_t *cent, vec3_t aim ) {
+	const entityState_t	*es = &cent->currentState;
+	int					i;
+
+	for ( i = PITCH; i <= YAW; i++ ) {
+		aim[i] = cent->interpolate ?
+			LerpAngle( es->angles2[i], cent->nextState.angles2[i], cg.frameInterpolation ) :
+			es->angles2[i];
+	}
+	aim[ROLL] = 0;
+}
+
+qhandle_t CG_VehicleModel( const centity_t *cent, qhandle_t model ) {
+	static struct {
+		int			modelindex;
+		qhandle_t	handle;
+	} aimed[MAX_GENTITIES];
+	const entityState_t	*es = &cent->currentState;
+	const char			*name = CG_ConfigString( CS_MODELS + es->modelindex );
+	int					num = es->number;
+	vec3_t				aim;
+
+	if ( !strstr( name, "?turret" ) ) {
+		return model;
+	}
+	Aim( cent, aim );
+	if ( aimed[num].modelindex != es->modelindex ) {
+		// one that was never aimed shares the model at rest
+		if ( !aim[PITCH] && !aim[YAW] ) {
+			return model;
+		}
+		aimed[num].modelindex = es->modelindex;
+		aimed[num].handle = trap_R_RegisterModel( va( "%s%d", name, num ) );
+	}
+	trap_R_AimXModel( aimed[num].handle, aim );
+	return aimed[num].handle;
+}
+
 qboolean CG_OnVehicleGun( void ) {
 	return VehicleGun() != NULL;
 }
@@ -20,10 +59,14 @@ qboolean CG_OnVehicleGun( void ) {
 qboolean CG_VehicleGunView( void ) {
 	centity_t	*cent = VehicleGun();
 
+	vec3_t		aim;
+
 	if ( !cent || cg.renderingThirdPerson ) {
 		return qfalse;
 	}
-	BG_VehicleGunEye( cent->lerpOrigin, cent->currentState.angles[YAW], cg.refdef.vieworg );
+	Aim( cent, aim );
+	BG_VehicleGunEye( cent->lerpOrigin, cent->currentState.angles[YAW] + aim[YAW],
+		cg.refdef.vieworg );
 	return qtrue;
 }
 
