@@ -36,9 +36,11 @@ qboolean BG_ParseWeaponDef( const char *name, weaponDef_t *wd ) {
 	return qtrue;
 }
 int BG_WeaponFireMsec( const weaponDef_t *wd ) { (void)wd; return 110; }
-void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t from, const vec3_t angles,
-		int damage, const weaponDef_t *wd ) {
+void G_FireTurretBullet( gentity_t *gunner, gentity_t *turret, vec3_t from, const vec3_t flash,
+		const vec3_t angles, int damage, const weaponDef_t *wd ) {
 	(void)gunner; (void)turret; (void)damage; (void)wd;
+	// the impacts are drawn from the gun's own muzzle
+	CHECK( VectorCompare( from, flash ) );
 	VectorCopy( from, muzzle );
 	VectorCopy( angles, shotAngles );
 	shots++;

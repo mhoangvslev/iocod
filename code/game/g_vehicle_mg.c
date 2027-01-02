@@ -200,7 +200,7 @@ void G_VehicleFireGunner( gentity_t *vehicle ) {
 		return;
 	}
 	G_AddEvent( vehicle, EV_FIRE_WEAPON, 0 );
-	G_FireTurretBullet( gunner, vehicle, muzzle, angles, mg->wd.damage, &mg->wd );
+	G_FireTurretBullet( gunner, vehicle, muzzle, muzzle, angles, mg->wd.damage, &mg->wd );
 }
 
 float G_VehicleGunnerHeat( const gentity_t *vehicle ) {
