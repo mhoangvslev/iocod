@@ -411,3 +411,12 @@ void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles ) {
 		}
 	}
 }
+
+void XModel_KeepTranslations( xmBone_t *bones, const xmBone_t *bind, int numBones ) {
+	int i;
+
+	for ( i = 0; i < numBones; i++ ) {
+		VectorCopy( bind[i].lTrans, bones[i].lTrans );
+	}
+	XModel_ComputeWorldBones( bones, numBones );
+}

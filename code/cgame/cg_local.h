@@ -1525,7 +1525,7 @@ int trap_R_XAnimFramerate( qhandle_t anim );
 float trap_R_XAnimDistance( qhandle_t anim );
 void trap_R_UpdateXModelPose( qhandle_t model, const xmPosePart_t *legs,
 	const xmPosePart_t *torso, const xmTurn_t *turn );
-void trap_R_AimXModel( qhandle_t model, const vec3_t angles );
+void trap_R_AimXModel( qhandle_t model, qhandle_t anim, float frame, const vec3_t angles );
 void trap_R_BlendPlayerPose( qhandle_t model, const int *anims, const float *frames,
 		const float *weights );
 qboolean trap_R_XAnimDelta( qhandle_t anim, vec3_t offset, float *yaw );
