@@ -16,6 +16,7 @@
 #define FLAG_SPECULAR 4
 #define FLAG_OCCLUSION 8
 #define FLAG_PARALLAX 16
+#define FLAG_NO_DENOISE 32		// off: frames only add up while nothing moves
 
 // Must not return
 void RT_Fail(const char *what);
@@ -85,6 +86,8 @@ void RT_Barrier(VkImage image, VkImageLayout from, VkImageLayout to);
 void RT_Trace(const rtPush_t *push);		// records into rtCmd
 float RT_TakeAverage(void);					// brightness of the picture last traced
 rtImage_t RT_Picture(void);
+// push.frame is the tracer's own to set. Earlier frames are reused while the light and the flags
+// stay as they are, wherever the camera goes.
 // Traces and waits. rgba gets width * height * 4 bytes; depth, if not NULL, how far along the view
 // each pixel's solid surface is, or a negative number for sky.
 void RT_Render(const rtPush_t *push, unsigned char *rgba, float *depth);

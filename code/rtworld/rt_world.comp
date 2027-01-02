@@ -11,19 +11,20 @@ struct Material { uint texture, flags; };
 struct Lamp { vec4 posRadius, colour; };
 
 layout(set = 0, binding = 0) uniform accelerationStructureEXT scene;
-layout(set = 0, binding = 1, rgba32f) uniform image2D accum;
-layout(set = 0, binding = 2, rgba8) uniform image2D picture;
+// What rt_denoise.comp turns into the picture: light before the surface's colour, that colour,
+// and which way the surface faces with how far along the view it is (negative: sky)
+layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D noisy;
 layout(set = 0, binding = 3, std430) readonly buffer Vertices { Vertex vertices[]; };
 layout(set = 0, binding = 4, std430) readonly buffer Indices { uint indices[]; };
 layout(set = 0, binding = 5, std430) readonly buffer Triangles { Triangle triangles[]; };
 layout(set = 0, binding = 6, std430) readonly buffer Materials { Material materials[]; };
 layout(set = 0, binding = 7, std430) readonly buffer Lamps { Lamp lamps[]; };
 layout(set = 0, binding = 8) uniform sampler2DArray lightmaps;
-// Sum of log brightness over every 8th pixel each way, for the exposure
-layout(set = 0, binding = 9, std430) buffer Meter { int logSum; uint pixels; };
-// How far along the view each pixel's solid surface is; negative for sky
+// The same distance on its own, for the host to read back
 layout(set = 0, binding = 10, r32f) uniform writeonly image2D depthImage;
-layout(set = 0, binding = 11) uniform sampler2D textures[];
+layout(set = 0, binding = 11, rgba8) uniform writeonly image2D albedoImage;
+layout(set = 0, binding = 12, rgba32f) uniform writeonly image2D geometry;
+layout(set = 0, binding = 13) uniform sampler2D textures[];
 
 layout(push_constant) uniform Push {
 	vec4 origin;		// w: tangent of half the horizontal field of view
@@ -247,7 +248,9 @@ vec3 shade(Surface s, vec3 p, vec3 dir) {
 	return linear(s.texel.rgb) * diffuse + shine;
 }
 
-float hit;		// distance to what trace() last found, negative for sky
+// of what trace() last found: distance (negative for sky), surface normal and surface colour
+float hit;
+vec3 hitNormal, hitAlbedo;
 
 vec3 trace(vec3 origin, vec3 dir) {
 	rayQueryEXT q;
@@ -257,11 +260,16 @@ vec3 trace(vec3 origin, vec3 dir) {
 	float dist = 100000.0;
 	vec3 colour = sky(dir);
 	hit = -1.0;
+	hitNormal = vec3(0.0);
+	hitAlbedo = vec3(1.0);
 	if (rayQueryGetIntersectionTypeEXT(q, true) != gl_RayQueryCommittedIntersectionNoneEXT) {
 		dist = rayQueryGetIntersectionTEXT(q, true);
 		hit = dist;
 		uint tri = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(q, true) + rayQueryGetIntersectionPrimitiveIndexEXT(q, true));
-		colour = shade(surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true)), origin + dir * dist, dir);
+		Surface s = surfaceAt(tri, rayQueryGetIntersectionBarycentricsEXT(q, true));
+		colour = shade(s, origin + dir * dist, dir);
+		hitNormal = dot(s.normal, dir) > 0.0 ? -s.normal : s.normal;
+		hitAlbedo = linear(s.texel.rgb);
 	}
 
 	// Blended layers (dirt, grass, window borders) lie on or in front of what was hit
@@ -286,52 +294,37 @@ vec3 trace(vec3 origin, vec3 dir) {
 	for (int i = count - 1; i >= 0; i--) {
 		Surface s = surfaceAt(hits[i], bary[i]);
 		float alpha = s.texel.a * s.vertexAlpha;
-		if (alpha > 0.01)
+		if (alpha > 0.01) {
 			colour = mix(colour, shade(s, origin + dir * at[i], dir), alpha);
+			hitAlbedo = mix(hitAlbedo, linear(s.texel.rgb), alpha);
+		}
 	}
 	return colour;
 }
 
 void main() {
-	ivec2 size = imageSize(picture), pixel = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 size = imageSize(noisy), pixel = ivec2(gl_GlobalInvocationID.xy);
 	if (any(greaterThanEqual(pixel, size)))
 		return;
 	seed = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + push.frame * 26699u;
 
 	uint samples = max(push.flags >> 8, 1u);
-	vec3 sum = vec3(0.0);
+	vec3 sum = vec3(0.0), albedo = vec3(0.0);
 	for (uint i = 0u; i < samples; i++) {
 		vec2 ndc = (vec2(pixel) + vec2(rnd(), rnd())) / vec2(size) * 2.0 - 1.0;
 		vec3 dir = normalize(push.forward.xyz + push.right.xyz * ndc.x * push.origin.w - push.up.xyz * ndc.y * push.forward.w);
 		sum += trace(push.origin.xyz, dir);
-		if (i == 0u)
-			imageStore(depthImage, pixel, vec4(hit < 0.0 ? -1.0 : hit * dot(dir, push.forward.xyz)));
+		albedo += hitAlbedo;
+		if (i == 0u) {
+			float depth = hit < 0.0 ? -1.0 : hit * dot(dir, push.forward.xyz);
+			imageStore(depthImage, pixel, vec4(depth));
+			imageStore(geometry, pixel, vec4(hitNormal, depth));
+		}
 	}
-	vec4 before = push.frame > 0u ? imageLoad(accum, pixel) : vec4(0.0);
-	vec4 total = before + vec4(sum, float(samples));
-	imageStore(accum, pixel, total);
-
-	vec3 c = total.rgb / total.a;
-	if ((pixel.x & 7) == 0 && (pixel.y & 7) == 0) {
-		atomicAdd(logSum, int(log(max(dot(c, vec3(0.299, 0.587, 0.114)), 1e-4)) * 256.0));
-		atomicAdd(pixels, 1u);
-	}
-	if (push.mode == 0u)
-		c *= push.sunDir.w;
-	if (push.mode == 0u)
-		c = c / (1.0 + c * 0.25);
-	c = pow(c, vec3(1.0 / 2.2));
-
-	// Time slider along the bottom: 0 to 24 hours
-	float x = (float(pixel.x) / float(size.x) - 0.1) / 0.8;
-	int fromBottom = size.y - pixel.y;
-	if (push.right.w >= 0.0 && x >= 0.0 && x <= 1.0 && fromBottom >= 14 && fromBottom < 34) {
-		if (abs(x - push.right.w / 24.0) * 0.8 * float(size.x) < 5.0)
-			c = vec3(1.0);
-		else if (fromBottom >= 22 && fromBottom < 26)
-			c = mix(c, vec3(0.8), 0.6);
-		else if (abs(fract(x * 4.0 + 0.5) - 0.5) * 0.2 * float(size.x) < 1.0)
-			c = vec3(0.8);		// ticks at 0, 6, 12, 18 and 24
-	}
-	imageStore(picture, pixel, vec4(c, 1.0));
+	// the surface's colour is taken out, so that smoothing the light leaves the texture alone
+	albedo = clamp(albedo / float(samples), 0.02, 1.0);
+	// an 8 bit image: store the square root, and divide by exactly what will be read back
+	vec3 stored = floor(sqrt(albedo) * 255.0 + 0.5) / 255.0;
+	imageStore(albedoImage, pixel, vec4(stored, 1.0));
+	imageStore(noisy, pixel, vec4(sum / float(samples) / (stored * stored), 1.0));
 }

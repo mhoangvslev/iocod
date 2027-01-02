@@ -10,6 +10,7 @@ builds its acceleration structures and traces it with rt_world.comp.
 
 #include "rt_core.h"
 #include "rt_world_spv.h"
+#include "rt_denoise_spv.h"
 
 #define PI 3.14159265f
 
@@ -627,7 +628,7 @@ static void UploadScene(const rtScene_t *s, gpuScene_t *g) {
 /* ------------------------------------------------------------------ pipeline */
 
 
-static rtImage_t accumTarget, pictureTarget, depthTarget;
+static rtImage_t depthTarget, noisy, albedo, geometry;
 static VkPipeline pipeline;
 static VkPipelineLayout pipelineLayout;
 static VkDescriptorSet set;
@@ -637,21 +638,22 @@ static VkShaderModule module;
 static VkSampler samplers[2];
 
 static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
-	static const VkDescriptorType types[12] = {
+	static const VkDescriptorType types[14] = {
 		VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
 		VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
 		VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
 		VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-		VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+		VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+		VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
 	};
-	VkDescriptorSetLayoutBinding bindings[12] = { { 0 } };
-	VkDescriptorBindingFlags bindingFlags[12] = { 0 };
+	VkDescriptorSetLayoutBinding bindings[14] = { { 0 } };
+	VkDescriptorBindingFlags bindingFlags[14] = { 0 };
 	VkDescriptorSetLayoutBindingFlagsCreateInfo flagsInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO };
 	VkDescriptorSetLayoutCreateInfo layoutInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
 	VkPipelineLayoutCreateInfo pipelineLayoutInfo = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
 	VkShaderModuleCreateInfo moduleInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
 	VkComputePipelineCreateInfo pipelineInfo = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
-	VkDescriptorPoolSize poolSizes[12];
+	VkDescriptorPoolSize poolSizes[14];
 	VkDescriptorPoolCreateInfo poolInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
 	VkDescriptorSetVariableDescriptorCountAllocateInfo variable = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO };
 	VkDescriptorSetAllocateInfo allocInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
@@ -668,19 +670,19 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 	samplerInfo.addressModeU = samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 	VK(vkCreateSampler(rtDevice, &samplerInfo, NULL, &samplers[1]));
 
-	for (i = 0; i < 12; i++) {
+	for (i = 0; i < 14; i++) {
 		bindings[i].binding = i;
 		bindings[i].descriptorType = types[i];
-		bindings[i].descriptorCount = i == 11 ? s->numTextures : 1;
+		bindings[i].descriptorCount = i == 13 ? s->numTextures : 1;
 		bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 		poolSizes[i].type = types[i];
 		poolSizes[i].descriptorCount = bindings[i].descriptorCount;
 	}
-	bindingFlags[11] = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT;
-	flagsInfo.bindingCount = 12;
+	bindingFlags[13] = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT;
+	flagsInfo.bindingCount = 14;
 	flagsInfo.pBindingFlags = bindingFlags;
 	layoutInfo.pNext = &flagsInfo;
-	layoutInfo.bindingCount = 12;
+	layoutInfo.bindingCount = 14;
 	layoutInfo.pBindings = bindings;
 	VK(vkCreateDescriptorSetLayout(rtDevice, &layoutInfo, NULL, &layout));
 
@@ -701,7 +703,7 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 	VK(vkCreateComputePipelines(rtDevice, VK_NULL_HANDLE, 1, &pipelineInfo, NULL, &pipeline));
 
 	poolInfo.maxSets = 1;
-	poolInfo.poolSizeCount = 12;
+	poolInfo.poolSizeCount = 14;
 	poolInfo.pPoolSizes = poolSizes;
 	VK(vkCreateDescriptorPool(rtDevice, &poolInfo, NULL, &pool));
 	variable.descriptorSetCount = 1;
@@ -717,23 +719,25 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 	buffers[2] = &g->triangles;
 	buffers[3] = &g->materials;
 	buffers[4] = &g->lamps;
-	for (i = 0; i < 11 + s->numTextures; i++) {
+	for (i = 0; i < 13 + s->numTextures; i++) {
 		VkDescriptorBufferInfo bufferInfo = { 0, 0, VK_WHOLE_SIZE };
 		VkDescriptorImageInfo imageInfo = { 0 };
 
 		memset(&write, 0, sizeof(write));
 		write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 		write.dstSet = set;
-		write.dstBinding = i < 11 ? i : 11;
-		write.dstArrayElement = i < 11 ? 0 : i - 11;
+		write.dstBinding = i < 13 ? i : 13;
+		write.dstArrayElement = i < 13 ? 0 : i - 13;
 		write.descriptorCount = 1;
 		write.descriptorType = types[write.dstBinding];
+		if (i == 2 || i == 9)
+			continue;		// not used
 		if (i == 0) {
 			structureWrite.accelerationStructureCount = 1;
 			structureWrite.pAccelerationStructures = &g->top;
 			write.pNext = &structureWrite;
-		} else if (i <= 2) {
-			imageInfo.imageView = i == 1 ? accumTarget.view : pictureTarget.view;
+		} else if (i == 1 || i == 11 || i == 12) {
+			imageInfo.imageView = i == 1 ? noisy.view : i == 11 ? albedo.view : geometry.view;
 			imageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 			write.pImageInfo = &imageInfo;
 		} else if (i <= 7) {
@@ -743,12 +747,9 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 			imageInfo.imageView = depthTarget.view;
 			imageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 			write.pImageInfo = &imageInfo;
-		} else if (i == 9) {
-			bufferInfo.buffer = g->meter.buffer;
-			write.pBufferInfo = &bufferInfo;
 		} else {
 			imageInfo.sampler = i == 8 ? samplers[1] : samplers[0];
-			imageInfo.imageView = i == 8 ? g->lightmaps.view : g->textures[i - 11].view;
+			imageInfo.imageView = i == 8 ? g->lightmaps.view : g->textures[i - 13].view;
 			imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 			write.pImageInfo = &imageInfo;
 		}
@@ -758,24 +759,165 @@ static void CreatePipeline(const rtScene_t *s, const gpuScene_t *g) {
 
 static uint32_t traceWidth, traceHeight;
 
-void RT_Trace(const rtPush_t *push) {
+static void Between(void) {
 	VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
 
-	vkCmdBindPipeline(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
-	vkCmdBindDescriptorSets(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout, 0, 1, &set, 0, NULL);
-	vkCmdPushConstants(rtCmd, pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(*push), push);
-	vkCmdDispatch(rtCmd, (traceWidth + 7) / 8, (traceHeight + 7) / 8, 1);
 	barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-	barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_READ_BIT;
+	barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_READ_BIT;
 	vkCmdPipelineBarrier(rtCmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
 		VK_PIPELINE_STAGE_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_HOST_BIT,
 		0, 1, &barrier, 0, NULL, 0, NULL);
 }
 
+/* ------------------------------------------------------------------ denoiser */
+
+#define DENOISE_IMAGES 8
+
+typedef struct {
+	float origin[4], forward[4], right[4], up[4];
+} camera_t;
+
+typedef struct {
+	int32_t pass, flags;
+	float exposure, hour;
+} denoisePush_t;
+
+static VkPipeline denoisePipeline;
+static VkPipelineLayout denoiseLayout;
+static VkDescriptorSetLayout denoiseSetLayout;
+static VkDescriptorPool denoisePool;
+static VkDescriptorSet denoiseSet;
+static VkShaderModule denoiseModule;
+static buffer_t cameraBuffer;
+static camera_t *cameras;		// now, last
+static rtPush_t previous;
+static uint32_t framesTraced;
+static int haveLast;
+
+static void CreateDenoiser(const gpuScene_t *g, const rtImage_t *images) {
+	VkDescriptorSetLayoutBinding bindings[DENOISE_IMAGES + 2] = { { 0 } };
+	VkDescriptorSetLayoutCreateInfo layoutInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+	VkPipelineLayoutCreateInfo pipelineLayoutInfo = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+	VkPushConstantRange range = { VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(denoisePush_t) };
+	VkShaderModuleCreateInfo moduleInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+	VkComputePipelineCreateInfo pipelineInfo = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+	VkDescriptorPoolSize sizes[2] = { { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, DENOISE_IMAGES },
+		{ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 } };
+	VkDescriptorPoolCreateInfo poolInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+	VkDescriptorSetAllocateInfo allocInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+	uint32_t i;
+
+	cameraBuffer = CreateBuffer(2 * sizeof(camera_t), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 1);
+	VK(vkMapMemory(rtDevice, cameraBuffer.memory, 0, VK_WHOLE_SIZE, 0, (void **)&cameras));
+	haveLast = 0;
+
+	for (i = 0; i < DENOISE_IMAGES + 2; i++) {
+		bindings[i].binding = i;
+		bindings[i].descriptorType = i < DENOISE_IMAGES ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
+			: VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		bindings[i].descriptorCount = 1;
+		bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+	}
+	layoutInfo.bindingCount = DENOISE_IMAGES + 2;
+	layoutInfo.pBindings = bindings;
+	VK(vkCreateDescriptorSetLayout(rtDevice, &layoutInfo, NULL, &denoiseSetLayout));
+	pipelineLayoutInfo.setLayoutCount = 1;
+	pipelineLayoutInfo.pSetLayouts = &denoiseSetLayout;
+	pipelineLayoutInfo.pushConstantRangeCount = 1;
+	pipelineLayoutInfo.pPushConstantRanges = &range;
+	VK(vkCreatePipelineLayout(rtDevice, &pipelineLayoutInfo, NULL, &denoiseLayout));
+	moduleInfo.codeSize = sizeof(rt_denoise_spv);
+	moduleInfo.pCode = rt_denoise_spv;
+	VK(vkCreateShaderModule(rtDevice, &moduleInfo, NULL, &denoiseModule));
+	pipelineInfo.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+	pipelineInfo.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+	pipelineInfo.stage.module = denoiseModule;
+	pipelineInfo.stage.pName = "main";
+	pipelineInfo.layout = denoiseLayout;
+	VK(vkCreateComputePipelines(rtDevice, VK_NULL_HANDLE, 1, &pipelineInfo, NULL, &denoisePipeline));
+
+	poolInfo.maxSets = 1;
+	poolInfo.poolSizeCount = 2;
+	poolInfo.pPoolSizes = sizes;
+	VK(vkCreateDescriptorPool(rtDevice, &poolInfo, NULL, &denoisePool));
+	allocInfo.descriptorPool = denoisePool;
+	allocInfo.descriptorSetCount = 1;
+	allocInfo.pSetLayouts = &denoiseSetLayout;
+	VK(vkAllocateDescriptorSets(rtDevice, &allocInfo, &denoiseSet));
+
+	for (i = 0; i < DENOISE_IMAGES + 2; i++) {
+		VkWriteDescriptorSet write = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+		VkDescriptorImageInfo imageInfo = { 0 };
+		VkDescriptorBufferInfo bufferInfo = { 0, 0, VK_WHOLE_SIZE };
+
+		write.dstSet = denoiseSet;
+		write.dstBinding = i;
+		write.descriptorCount = 1;
+		write.descriptorType = bindings[i].descriptorType;
+		if (i < DENOISE_IMAGES) {
+			imageInfo.imageView = images[i].view;
+			imageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+			write.pImageInfo = &imageInfo;
+		} else {
+			bufferInfo.buffer = i == DENOISE_IMAGES ? g->meter.buffer : cameraBuffer.buffer;
+			write.pBufferInfo = &bufferInfo;
+		}
+		vkUpdateDescriptorSets(rtDevice, 1, &write, 0, NULL);
+	}
+}
+
+// Whether the last frame's light still holds: only the camera may have changed
+static int SameLight(const rtPush_t *a, const rtPush_t *b) {
+	return !memcmp(a->sunDir, b->sunDir, 3 * sizeof(float)) &&
+		!memcmp(a->sunColour, b->sunColour, sizeof(a->sunColour)) &&
+		!memcmp(a->skyColour, b->skyColour, sizeof(a->skyColour)) &&
+		a->up[3] == b->up[3] && a->mode == b->mode && (a->flags & 0xFF) == (b->flags & 0xFF);
+}
+
+void RT_Trace(const rtPush_t *host) {
+	rtPush_t push = *host;
+	denoisePush_t filter;
+	int still, pass;
+
+	push.frame = framesTraced++;		// new random rays every frame
+	haveLast = haveLast && SameLight(&push, &previous);
+	// without the denoiser a moved camera starts again
+	still = haveLast && !memcmp(push.origin, previous.origin, sizeof(push.origin)) &&
+		!memcmp(push.forward, previous.forward, sizeof(push.forward)) &&
+		!memcmp(push.up, previous.up, sizeof(push.up));
+	if ((push.flags & FLAG_NO_DENOISE) && !still)
+		haveLast = 0;
+
+	// the host waited for the last frame, so nothing is reading these
+	memcpy(&cameras[0], push.origin, sizeof(camera_t));		// the first four vectors of the push
+	memcpy(&cameras[1], haveLast ? previous.origin : push.origin, sizeof(camera_t));
+
+	vkCmdBindPipeline(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
+	vkCmdBindDescriptorSets(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout, 0, 1, &set, 0, NULL);
+	vkCmdPushConstants(rtCmd, pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
+	vkCmdDispatch(rtCmd, (traceWidth + 7) / 8, (traceHeight + 7) / 8, 1);
+	Between();
+
+	filter.flags = (push.flags & FLAG_NO_DENOISE || push.mode ? 0 : 1) | (haveLast ? 2 : 0) |
+		(push.mode ? 0 : 4);
+	filter.exposure = push.sunDir[3];
+	filter.hour = push.right[3];
+	vkCmdBindPipeline(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, denoisePipeline);
+	vkCmdBindDescriptorSets(rtCmd, VK_PIPELINE_BIND_POINT_COMPUTE, denoiseLayout, 0, 1, &denoiseSet, 0, NULL);
+	for (pass = 0; pass < 5; pass++) {
+		filter.pass = pass;
+		vkCmdPushConstants(rtCmd, denoiseLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(filter), &filter);
+		vkCmdDispatch(rtCmd, (traceWidth + 7) / 8, (traceHeight + 7) / 8, 1);
+		Between();
+	}
+	previous = push;
+	haveLast = 1;
+}
+
 /* ------------------------------------------------------------------ pictures */
 
 static gpuScene_t gpu;
-static rtImage_t accum, picture, depth;
+static rtImage_t picture, depth;
 static uint32_t width, height, lampCount;
 static buffer_t readColour, readDepth;
 static unsigned char *colourPixels;
@@ -786,17 +928,29 @@ void RT_Load(const rtScene_t *scene, uint32_t w, uint32_t h) {
 	height = h;
 	lampCount = scene->numLamps;
 	UploadScene(scene, &gpu);
-	accum = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
 	picture = CreateImage(VK_FORMAT_R8G8B8A8_UNORM, w, h, 1,
 		VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, NULL, 0);
 	depth = CreateImage(VK_FORMAT_R32_SFLOAT, w, h, 1,
 		VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, NULL, 0);
-	accumTarget = accum;
-	pictureTarget = picture;
+	noisy = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
+	albedo = CreateImage(VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
+	geometry = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
 	depthTarget = depth;
 	traceWidth = w;
 	traceHeight = h;
 	CreatePipeline(scene, &gpu);
+	{
+		rtImage_t images[DENOISE_IMAGES];
+		int i;
+
+		images[0] = noisy;
+		images[1] = albedo;
+		images[2] = geometry;
+		for (i = 3; i < 7; i++)		// last geometry, history and the two the blur swaps
+			images[i] = CreateImage(VK_FORMAT_R32G32B32A32_SFLOAT, w, h, 1, VK_IMAGE_USAGE_STORAGE_BIT, NULL, 0);
+		images[7] = picture;
+		CreateDenoiser(&gpu, images);
+	}
 	readColour = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 2);
 	readDepth = CreateBuffer((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 2);
 	VK(vkMapMemory(rtDevice, readColour.memory, 0, VK_WHOLE_SIZE, 0, (void **)&colourPixels));
@@ -859,6 +1013,11 @@ void RT_Shutdown(void) {
 
 	if (rtDevice) {
 		vkDeviceWaitIdle(rtDevice);
+		vkDestroyPipeline(rtDevice, denoisePipeline, NULL);
+		vkDestroyPipelineLayout(rtDevice, denoiseLayout, NULL);
+		vkDestroyDescriptorPool(rtDevice, denoisePool, NULL);
+		vkDestroyDescriptorSetLayout(rtDevice, denoiseSetLayout, NULL);
+		vkDestroyShaderModule(rtDevice, denoiseModule, NULL);
 		vkDestroyPipeline(rtDevice, pipeline, NULL);
 		vkDestroyPipelineLayout(rtDevice, pipelineLayout, NULL);
 		vkDestroyDescriptorPool(rtDevice, pool, NULL);
@@ -892,4 +1051,10 @@ void RT_Shutdown(void) {
 	module = VK_NULL_HANDLE;
 	rtDevice = VK_NULL_HANDLE;
 	rtInstance = VK_NULL_HANDLE;
+	denoisePipeline = VK_NULL_HANDLE;
+	denoiseLayout = VK_NULL_HANDLE;
+	denoisePool = VK_NULL_HANDLE;
+	denoiseSetLayout = VK_NULL_HANDLE;
+	denoiseModule = VK_NULL_HANDLE;
+	haveLast = 0;
 }

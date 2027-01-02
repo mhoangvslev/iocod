@@ -25,7 +25,7 @@ models, effects, marks, sky and HUD are drawn over it as before. See docs/ray-tr
 
 #define MAX_RT_LAMPS 256
 
-static cvar_t *r_rayTracing, *r_rtHour, *r_rtSamples, *r_rtScale, *r_rtExposure;
+static cvar_t *r_rayTracing, *r_rtHour, *r_rtSamples, *r_rtScale, *r_rtExposure, *r_rtDenoise;
 
 static struct {
 	qboolean loaded, failed;
@@ -37,8 +37,6 @@ static struct {
 	float *depth;
 	GLuint textures[2], program, vao;
 	GLint projection, tracedSky;
-	rtPush_t last;
-	uint32_t frame;
 	float exposure;
 } rt;
 
@@ -55,6 +53,7 @@ void R_RT_Register( void ) {
 	r_rayTracing = ri.Cvar_Get( "r_rayTracing", "0", CVAR_ARCHIVE );
 	r_rtHour = ri.Cvar_Get( "r_rtHour", "-1", CVAR_ARCHIVE );		// -1: the map's own sun
 	r_rtSamples = ri.Cvar_Get( "r_rtSamples", "2", CVAR_ARCHIVE );
+	r_rtDenoise = ri.Cvar_Get( "r_rtDenoise", "1", CVAR_ARCHIVE );
 	r_rtScale = ri.Cvar_Get( "r_rtScale", "1", CVAR_ARCHIVE | CVAR_LATCH );
 	// brightness of the traced world; 0.15 is about the game's own, 1 the viewer's
 	r_rtExposure = ri.Cvar_Get( "r_rtExposure", "0.15", CVAR_ARCHIVE );
@@ -429,10 +428,8 @@ qboolean RB_RT_DrawWorld( void ) {
 		tanf( DEG2RAD( view->fovX ) * 0.5f ), tanf( DEG2RAD( view->fovY ) * 0.5f ) );
 	push.flags = FLAG_BOUNCE | ( (uint32_t)Com_Clamp( 1, 64, r_rtSamples->integer ) << 8 );
 
-	// samples add up while nothing moves
-	rt.frame = memcmp( &push, &rt.last, sizeof( push ) ) ? 0 : rt.frame + 1;
-	rt.last = push;
-	push.frame = rt.frame;
+	if ( !r_rtDenoise->integer )
+		push.flags |= FLAG_NO_DENOISE;
 	push.sunDir[3] = rt.exposure * Com_Clamp( 0.05f, 4.0f, r_rtExposure->value );
 	RT_Render( &push, rt.colour, rt.depth );
 	rt.exposure += ( RT_Exposure( RT_TakeAverage(), push.up[3] ) - rt.exposure ) * 0.05f;

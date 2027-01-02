@@ -71,6 +71,7 @@ game's own menu file has none.
 | `r_rtHour` | -1 | time of day, 0 to 24; -1 keeps the map's own sun and sky |
 | `r_rtExposure` | 0.15 | brightness; 0.15 is close to the game's own, 1 is the viewer's |
 | `r_rtSamples` | 2 | rays per pixel and frame |
+| `r_rtDenoise` | 1 | reuse earlier frames and smooth the light |
 | `r_rtScale` | 1 | traced resolution, 0.25 to 1 (needs `vid_restart`) |
 
 It needs a card with Vulkan ray queries; without one, or without Vulkan, the console says why and
@@ -84,10 +85,19 @@ OpenGL would avoid the copy altogether.
 Known gaps in the game:
 - Props, characters and weapons are not traced: they cast no ray-traced shadows and keep their
   baked or grid light at every hour, as do bullet marks.
-- The picture is grainy while the view moves: there is no denoiser.
+- Some grain stays where a surface has just come into view.
 - No material maps (Laigter) yet, and no fog.
 - Thin wires are fainter.
 - At night trees and bushes glow against the sky, and a wall beside a lamp can turn bright orange.
+
+## Grain
+A few rays per pixel leave grain, so `rt_denoise.comp` runs after the tracer. It finds where each
+surface was on the last frame and mixes in what it held, rejecting pixels that face another way or
+lie in another plane, then blurs the light three times between pixels of the same surface. The
+surface's colour is taken out first and put back last, so textures stay sharp. A change of light
+(the hour, a setting) starts again. In the viewer on `mp_carentan`, 2 rays a pixel with the camera
+walking: the error against a 256 ray picture fell from 41 to 27 (root mean square, 0 to 255), and
+the picture is no longer 28 levels too dark on average, as single noisy frames were.
 
 ## Run it
 On Linux one command builds the viewer and Laigter, exports the map the first time and opens it.

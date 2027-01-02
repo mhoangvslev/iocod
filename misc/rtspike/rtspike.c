@@ -5,6 +5,7 @@ Not part of the game. See docs/ray-tracing-spike.md.
     rtspike <scene.rts> [--hour H] [--pos x y z] [--angles pitch yaw] [--baked] [--no-bounce] [--no-bumps]
             [--no-gloss] [--no-occlusion] [--no-parallax]
             [--size W H] [--shot out.ppm] [--samples N]
+            [--spp N] [--walk units] [--no-denoise]
 */
 #include <math.h>
 #include <stdio.h>
@@ -204,9 +205,9 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const rtMapSun_t *map,
 		view_t view, rtImage_t picture, uint32_t width, uint32_t height) {
 	VkSemaphoreCreateInfo semaphoreInfo = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
 	VkSemaphore acquired, drawn;
-	rtPush_t push, last = { { 0 } };
+	rtPush_t push;
 	Uint32 before = SDL_GetTicks(), titled = 0;
-	uint32_t frame = 0, index, frames = 0;
+	uint32_t index, frames = 0;
 	float exposure = 0.8f;
 	int running = 1, cycle = 0, sliding = 0;
 
@@ -275,10 +276,6 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const rtMapSun_t *map,
 		// Samples add up while nothing moves
 		FillPush(map, &view, width, height, &push);
 		push.flags |= WINDOW_SAMPLES << 8;
-		frame = memcmp(&push, &last, sizeof(push)) ? 0 : frame + 1;
-		last = push;
-		push.frame = frame;
-		// set after the comparison: adapting must not restart the adding up
 		exposure += (RT_Exposure(RT_TakeAverage(), push.up[3]) - exposure) * (dt * 3 > 1 ? 1 : dt * 3);
 		push.sunDir[3] = exposure;
 
@@ -335,7 +332,8 @@ static void Run(SDL_Window *window, VkSurfaceKHR surface, const rtMapSun_t *map,
 
 int main(int argc, char **argv) {
 	const char *path = NULL, *shot = NULL;
-	uint32_t width = 1280, height = 720, samples = 32, i;
+	uint32_t width = 1280, height = 720, samples = 32, spp = 1, i;
+	float walk = 0;
 	scene_t s = { 0 };
 	rtMapSun_t map;
 	view_t view = { { 0 } };
@@ -364,6 +362,12 @@ int main(int argc, char **argv) {
 			height = atoi(argv[++a]);
 		} else if (!strcmp(argv[a], "--samples") && a + 1 < argc) {
 			samples = atoi(argv[++a]);
+		} else if (!strcmp(argv[a], "--spp") && a + 1 < argc) {
+			spp = atoi(argv[++a]);
+		} else if (!strcmp(argv[a], "--walk") && a + 1 < argc) {
+			walk = (float)atof(argv[++a]);
+		} else if (!strcmp(argv[a], "--no-denoise")) {
+			view.flags |= FLAG_NO_DENOISE;
 		} else if (!strcmp(argv[a], "--shot") && a + 1 < argc) {
 			shot = argv[++a];
 		} else if (!strcmp(argv[a], "--baked")) {
@@ -440,7 +444,10 @@ int main(int argc, char **argv) {
 		pixels = malloc((size_t)width * height * 4);
 		for (i = 0; i < samples; i++) {
 			FillPush(&map, &view, width, height, &push);
-			push.frame = i;
+			// --walk: come sideways to the spot, a step a frame
+			push.origin[0] -= push.right[0] * walk * (float)(samples - 1 - i);
+			push.origin[1] -= push.right[1] * walk * (float)(samples - 1 - i);
+			push.flags |= spp << 8;
 			push.sunDir[3] = exposure;
 			RT_Render(&push, pixels, NULL);
 			exposure = RT_Exposure(RT_TakeAverage(), push.up[3]);
