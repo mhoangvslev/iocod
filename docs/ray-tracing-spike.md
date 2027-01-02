@@ -84,7 +84,7 @@ OpenGL would avoid the copy altogether.
 
 Known gaps in the game:
 - Some grain stays where a surface has just come into view.
-- No material maps (Laigter) yet, and no fog.
+- No material maps (Laigter) yet.
 - Thin wires are fainter.
 - At night trees and bushes glow against the sky, and a wall beside a lamp can turn bright orange.
 
@@ -106,6 +106,13 @@ lag a few frames behind.
 A surface counts as see-through when its picture is blended by its alpha, wherever the shader
 sorts: decals and terrain blends sort with the solid surfaces they lie on, and taken as solid they
 fought with them (signs in fragments, snow in hard triangles).
+
+## Light indoors and fog
+Two bounces bring far too little light in through a window, and rooms came out nearly black. The
+map's lamps therefore stay on by day (at 0.6 of their night strength, as the game's lightmaps have
+them at every hour) and a little light reaches every surface (0.12 of the sky's). The map's fog,
+which the scripts set, is laid over the traced picture as GL lays it over what it draws, dimmed with
+the sky at other hours.
 
 ## Grain
 A few rays per pixel leave grain, so `rt_denoise.comp` runs after the tracer. It finds where each

@@ -37,7 +37,8 @@ static struct {
 	unsigned char *colour;
 	float *depth;
 	GLuint textures[2], program, vao;
-	GLint projection, tracedSky, weaponOnly;
+	GLint projection, tracedSky, weaponOnly, fog, fogColour;
+	float sceneFog[4], sceneFogColour[3];		// for this picture, as generic_fp.glsl's
 	float exposure;
 	// the moving triangles, gathered each frame
 	unsigned char *movingVerts;
@@ -636,6 +637,8 @@ static void CreateComposite( void ) {
 		"uniform sampler2D colour, distance;\n"
 		"uniform vec2 projection;\n"
 		"uniform bool tracedSky, weaponOnly;\n"
+		"uniform vec4 fog;\n"		// mode, near or density, far
+		"uniform vec3 fogColour;\n"
 		"in vec2 uv;\n"
 		"out vec4 outColor;\n"
 		"void main() {\n"
@@ -648,6 +651,14 @@ static void CreateComposite( void ) {
 		"		: clamp((projection.y - projection.x * d) / d * 0.5 + 0.5, 0.0, 0.999999);\n"
 		"	if (weaponOnly) gl_FragDepth *= 0.3;\n"		// the range GL draws the weapon in
 		"	outColor = vec4(texture(colour, uv).rgb, 1.0);\n"
+		// the map's fog, as GL lays it on what it draws: not on the weapon, and only
+		// exponential fog on the sky
+		"	if (fog.x > 0.5 && !weapon && (d > 0.0 || fog.x > 1.5)) {\n"
+		"		float far = d > 0.0 ? d : 100000.0;\n"
+		"		float f = fog.x < 1.5 ? clamp((far - fog.y) / (fog.z - fog.y), 0.0, 1.0)\n"
+		"			: 1.0 - exp(-fog.y * far);\n"
+		"		outColor.rgb = mix(outColor.rgb, fogColour, f);\n"
+		"	}\n"
 		"}\n";
 	const GLuint vs = Compile( GL_VERTEX_SHADER, vertex ), fs = Compile( GL_FRAGMENT_SHADER, fragment );
 	GLint ok = 0;
@@ -665,6 +676,8 @@ static void CreateComposite( void ) {
 	rt.projection = qglGetUniformLocation( rt.program, "projection" );
 	rt.tracedSky = qglGetUniformLocation( rt.program, "tracedSky" );
 	rt.weaponOnly = qglGetUniformLocation( rt.program, "weaponOnly" );
+	rt.fog = qglGetUniformLocation( rt.program, "fog" );
+	rt.fogColour = qglGetUniformLocation( rt.program, "fogColour" );
 	GL_BindNullProgram();
 	qglUseProgram( rt.program );
 	qglUniform1i( qglGetUniformLocation( rt.program, "colour" ), 0 );
@@ -686,6 +699,25 @@ static void CreateComposite( void ) {
 	UnbindRaw();
 }
 
+// The scripts' fog (see RB_SetSceneFog), dimmed as the sky is at another hour than the map's
+static void SceneFog( const float *skyColour ) {
+	rtLighting_t map;
+	float fog[3], colour[3], light = 1.0f;
+	int i;
+
+	Com_Memset( rt.sceneFog, 0, sizeof( rt.sceneFog ) );
+	if ( sscanf( r_sceneFog->string, "%f %f %f %f %f %f", &fog[0], &fog[1], &fog[2],
+			&colour[0], &colour[1], &colour[2] ) != 6 )
+		return;
+	RT_Lighting( &rt.sun, RT_MapHour( &rt.sun ), &map );
+	if ( DotProduct( map.skyColour, map.skyColour ) > 0 )
+		light = Com_Clamp( 0.05f, 1.0f, VectorLength( skyColour ) / VectorLength( map.skyColour ) );
+	for ( i = 0; i < 3; i++ ) {
+		rt.sceneFog[i] = fog[i];
+		rt.sceneFogColour[i] = colour[i] * light;
+	}
+}
+
 // Puts the traced picture's colour and depth into the view, or only the weapon's depth
 static void Composite( const float *projection, qboolean tracedSky, qboolean weaponOnly ) {
 	GL_BindNullTextures();
@@ -703,6 +735,8 @@ static void Composite( const float *projection, qboolean tracedSky, qboolean wea
 	qglUniform2f( rt.projection, projection[10], projection[14] );
 	qglUniform1i( rt.tracedSky, tracedSky );
 	qglUniform1i( rt.weaponOnly, weaponOnly );
+	qglUniform4f( rt.fog, rt.sceneFog[0], rt.sceneFog[1], rt.sceneFog[2], 0 );
+	qglUniform3f( rt.fogColour, rt.sceneFogColour[0], rt.sceneFogColour[1], rt.sceneFogColour[2] );
 	qglDrawArrays( GL_TRIANGLES, 0, 3 );
 	qglUseProgram( 0 );
 	qglBindVertexArray( 0 );
@@ -803,6 +837,7 @@ qboolean RB_RT_DrawWorld( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	qglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, rt.width, rt.height, GL_RGBA, GL_UNSIGNED_BYTE, rt.colour );
 
 	// the game's sky is a daytime one: at another hour the traced sky stands in for it
+	SceneFog( push.skyColour );
 	Composite( view->projectionMatrix, r_rtHour->value >= 0, qfalse );
 	return qtrue;
 }
