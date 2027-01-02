@@ -183,6 +183,8 @@ static void SetWeaponField( weaponDef_t *out, const char *key, const char *val )
     else if ( !Q_stricmp( key, "rechamberSound"      ) ) WFSTR( rechamberSound     );
     else if ( !Q_stricmp( key, "raiseSound"          ) ) WFSTR( raiseSound         );
     else if ( !Q_stricmp( key, "putawaySound"        ) ) WFSTR( putawaySound       );
+    else if ( !Q_stricmp( key, "pickupSound"         ) ) WFSTR( pickupSound        );
+    else if ( !Q_stricmp( key, "ammoPickupSound"     ) ) WFSTR( ammoPickupSound    );
     else if ( !Q_stricmp( key, "loopFireSound"       ) ) WFSTR( loopFireSound      );
     else if ( !Q_stricmp( key, "stopFireSound"       ) ) WFSTR( stopFireSound      );
     else if ( !Q_stricmp( key, "deploySound"         ) ) WFSTR( deploySound        );

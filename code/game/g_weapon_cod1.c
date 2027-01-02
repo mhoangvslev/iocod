@@ -109,6 +109,17 @@ static void G_WeaponTaken( gentity_t *ent )
     }
 }
 
+/* A weapon sound everyone hears from the player, as a script's playSound */
+static void G_PlayerSound( gentity_t *ent, const char *alias )
+{
+    char command[MAX_STRING_CHARS];
+
+    if ( G_SoundCommand( command, sizeof( command ), alias, ent->s.number,
+            ent->r.currentOrigin ) ) {
+        trap_SendServerCommand( -1, command );
+    }
+}
+
 /* A player walks into a weapon on the ground, or uses it */
 static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
 {
@@ -153,6 +164,7 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
             return;		/* full: it stays */
         }
         *ammo = now;
+        G_PlayerSound( other, wd.ammoPickupSound );
         if ( slot == client->currentWeaponSlot ) {
             trap_SendServerCommand( other->s.number, va( "wa %d %d",
                 client->weaponSlots[slot].clipAmmo,
@@ -188,6 +200,7 @@ static void G_PickupWeapon( gentity_t *ent, gentity_t *other, qboolean used )
     client->weaponSlots[slot].reserveAmmo = ent->damage;
     client->currentWeaponSlot = slot;
     client->reloadSlot = -1;	/* raise it, even into the slot just held */
+    G_PlayerSound( other, wd.pickupSound );
     trap_SendServerCommand( other->s.number,
         va( "weapon %s %d %d", weapName, ent->count, ent->damage ) );
 
