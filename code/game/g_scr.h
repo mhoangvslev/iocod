@@ -11,7 +11,7 @@ expands to a no-op so no GSC code is ever pulled into the game module.
 
 #ifdef STANDALONE
 
-void G_Scr_Init( void );
+void G_Scr_Init( int restart );
 void G_Scr_Shutdown( void );
 void G_Scr_Frame( float dt );
 qboolean G_Scr_IsActive( void );
@@ -50,7 +50,7 @@ void G_Scr_SetEntitySpawnVars( gentity_t *ent );
 
 #else /* !STANDALONE */
 
-#define G_Scr_Init()                  ((void)0)
+#define G_Scr_Init(r)                 ((void)0)
 #define G_Scr_Shutdown()              ((void)0)
 #define G_Scr_Frame(dt)               ((void)0)
 #define G_Scr_IsActive()              (qfalse)
