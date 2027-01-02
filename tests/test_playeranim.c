@@ -4,6 +4,7 @@
 #include "q_shared.h"
 #include "bg_public.h"
 #include "bg_playeranim.h"
+#include "bg_vehicle_seat.h"
 #include "test.h"
 
 static const char *script =
@@ -656,6 +657,47 @@ static void TestClimb( void ) {
 	CHECK( 1100 - pose.legsStart == 1000 + 400 );
 }
 
+// the lines for the seats of a jeep or tank: mounted, vehicle, vehicle_motion
+static void TestSeats( void ) {
+	static const char	*seats =
+		"ANIMATIONS\r\nSTATE COMBAT\r\n{\r\n idle\r\n {\r\n"
+		"  mounted vehDriver, vehicle jeep, vehicle_motion idle\r\n  {\r\n   both jeepDriverIdle turretanim\r\n  }\r\n"
+		"  mounted vehGunner, vehicle jeep, firing\r\n  {\r\n   both jeepGunnerFire turretanim\r\n  }\r\n"
+		"  mounted vehGunner, vehicle jeep\r\n  {\r\n   both jeepGunnerAim turretanim\r\n  }\r\n"
+		"  mounted vehGunner, vehicle tank\r\n  {\r\n   both tankAim turretanim\r\n  }\r\n"
+		"  mounted vehPassenger1, vehicle jeep, weapons none\r\n  {\r\n   both passenger_idle\r\n  }\r\n"
+		"  mounted vehPassenger1, vehicle jeep\r\n  {\r\n   legs passenger_idle torso passenger_rifle\r\n  }\r\n"
+		"  default\r\n  {\r\n   both stand\r\n  }\r\n"
+		" }\r\n}\r\n";
+	playerAnimState_t	state;
+	playerAnimChoice_t	choice;
+
+	CHECK( BG_ParsePlayerAnimScript( &parsed, seats ) );
+	memset( &state, 0, sizeof( state ) );
+	state.weapon = "kar98k_mp";
+	state.weaponClass = "rifle";
+
+	// on foot no seat line holds
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( !Q_stricmp( choice.legs, "stand" ) );
+
+	BG_PlayerAnimSeat( SEAT_DRIVER, qfalse, &state );
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( !Q_stricmp( choice.legs, "jeepDriverIdle" ) );
+
+	BG_PlayerAnimSeat( SEAT_GUNNER, qfalse, &state );
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( !Q_stricmp( choice.legs, "jeepGunnerAim" ) );
+
+	BG_PlayerAnimSeat( SEAT_GUNNER, qtrue, &state );
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( !Q_stricmp( choice.legs, "tankAim" ) );
+
+	BG_PlayerAnimSeat( SEAT_PASSENGER, qfalse, &state );
+	CHECK( BG_PlayerAnimSelect( &parsed, PAL_IDLE, &state, 0, &choice ) );
+	CHECK( !Q_stricmp( choice.torso, "passenger_rifle" ) );
+}
+
 int main( void ) {
 	playerAnimChoice_t	choice;
 	playerAnimState_t	state;
@@ -759,6 +801,7 @@ int main( void ) {
 	TestBones();
 	TestTurn();
 	TestClimb();
+	TestSeats();
 
 	return TEST_RESULT();
 }
