@@ -78,7 +78,7 @@ void CG_DrawVehicleGunHud( void ) {
 	char	text[MAX_STRING_CHARS];
 	vec4_t	dark = { 0, 0, 0, 0.6f };
 	float	mark[2][4];
-	int		i, key;
+	int		i;
 
 	if ( CG_OnVehicleGun() ) {
 		BG_VehicleGunMark( mark );
@@ -90,11 +90,8 @@ void CG_DrawVehicleGunHud( void ) {
 	if ( !BG_TurretHinted( &cg.predictedPlayerState ) ) {
 		return;
 	}
-	key = trap_Key_GetKey( "+activate" );
-	// the string names the key with "%s"
-	CG_FormatScriptMessage( va( "%s\x15%s", HINT_STRING,
-		key > ' ' && key < 127 ? va( "%c", toupper( key ) ) : "+activate" ),
-		text, sizeof( text ) );
+	// the string names the key itself
+	CG_FormatScriptMessage( HINT_STRING, text, sizeof( text ) );
 	CG_DrawSmallStringColor( 320 - CG_DrawStrlen( text ) * SMALLCHAR_WIDTH * 0.5f, 300, text,
 		colorWhite );
 }
