@@ -57,7 +57,7 @@ Everything a run leaves is temporary; the proof of a change is its unit test.
 `down` deletes the sandbox's volume and logs, the screenshots `shot` saved for it,
 and the build, unless another sandbox uses that build. `down one --keep` leaves the
 screenshots and the build. Delete what you made beside the sandbox yourself, such
-as a source clone or raw frames. Only take down your own sandboxes. Imported game data is shared, so leave it in place;
+as a source clone, a git worktree or raw frames. Only take down your own sandboxes. Imported game data is shared, so leave it in place;
 `forget NAME` removes it when nobody uses it any more.
 
 ## Limits
