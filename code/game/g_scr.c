@@ -45,6 +45,7 @@ Player object globals: "player_N" (N = clientNum, 0-based).
 #include "g_spawnpoint.h"
 #include "g_scr.h"
 #include "g_hud_handle.h"
+#include "g_hud_send.h"
 #include "g_vehicle_gun.h"
 #include "../qcommon/bg_turret.h"
 #include "g_scr_level.h"
@@ -3037,28 +3038,29 @@ static qboolean G_Scr_Hud_ClientMatches( const G_ScrHudElem_t *hud, int clientNu
     }
 }
 
-static void G_Scr_Hud_SendUpdateToClient( const G_ScrHudElem_t *hud, int clientNum )
+static const char *G_Scr_Hud_SetCommand( const G_ScrHudElem_t *hud )
 {
     char safeText[ sizeof( hud->text ) ];
     char safeShader[ sizeof( hud->shader ) ];
 
-    if ( !hud ) {
-        return;
-    }
-
     G_Scr_Hud_SanitizeServerString( hud->text, safeText, sizeof( safeText ) );
     G_Scr_Hud_SanitizeServerString( hud->shader, safeShader, sizeof( safeShader ) );
 
-    trap_SendServerCommand(
-        clientNum,
-        va( "scr_hud set %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d %d \"%s\" \"%s\" %d",
-            hud->id,
-            hud->x,
-            hud->y,
-            hud->scale,
-            hud->color[0], hud->color[1], hud->color[2], hud->color[3],
-            hud->width, hud->height,
-            safeText, safeShader, hud->align ) );
+    return va( "scr_hud set %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d %d \"%s\" \"%s\" %d",
+        hud->id,
+        hud->x,
+        hud->y,
+        hud->scale,
+        hud->color[0], hud->color[1], hud->color[2], hud->color[3],
+        hud->width, hud->height,
+        safeText, safeShader, hud->align );
+}
+
+static void G_Scr_Hud_SendUpdateToClient( const G_ScrHudElem_t *hud, int clientNum )
+{
+    if ( hud ) {
+        trap_SendServerCommand( clientNum, G_Scr_Hud_SetCommand( hud ) );
+    }
 }
 
 static void G_Scr_Hud_SendUpdate( const G_ScrHudElem_t *hud )
@@ -3070,7 +3072,7 @@ static void G_Scr_Hud_SendUpdate( const G_ScrHudElem_t *hud )
     }
 
     if ( hud->scope == G_SCR_HUD_SCOPE_ALL ) {
-        G_Scr_Hud_SendUpdateToClient( hud, -1 );
+        G_HudSendToAll( level.clients, level.maxclients, G_Scr_Hud_SetCommand( hud ) );
         return;
     }
 
@@ -3090,7 +3092,7 @@ static void G_Scr_Hud_SendDelete( const G_ScrHudElem_t *hud )
     }
 
     if ( hud->scope == G_SCR_HUD_SCOPE_ALL ) {
-        trap_SendServerCommand( -1, va( "scr_hud del %d", hud->id ) );
+        G_HudSendToAll( level.clients, level.maxclients, va( "scr_hud del %d", hud->id ) );
         return;
     }
 
