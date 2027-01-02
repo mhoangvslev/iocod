@@ -153,12 +153,14 @@ qboolean CG_VehicleGunner( const centity_t *cent, qhandle_t anims[GUNNER_CLIPS],
 // a shot of a jeep's or tank's machine gun: flash and sound at its muzzle
 qboolean CG_VehicleGunFire( centity_t *cent ) {
 	const entityState_t	*es = &cent->currentState;
-	const char			*weapon = CrewGunInfo( es, "w" );
+	// kept: posing the model reads more of the same string's values
+	char				weapon[MAX_QPATH];
 	orientation_t		tag;
 	qhandle_t			model;
 	vec3_t				axis[3], flash, forward, local;
 	int					gunner, i;
 
+	Q_strncpyz( weapon, CrewGunInfo( es, "w" ), sizeof( weapon ) );
 	if ( !weapon[0] ) {
 		return qfalse;
 	}
@@ -269,7 +271,7 @@ void CG_DrawVehicleGunHud( void ) {
 	if ( BG_TurretSeat( &cg.predictedPlayerState ) ) {
 		CG_DrawSeatDiagram( BG_TurretSeat( &cg.predictedPlayerState ) );
 		if ( BG_TurretSeat( &cg.predictedPlayerState ) == SEAT_GUNNER && !cg.renderingThirdPerson ) {
-			BG_VehicleGunMark( mark );
+			BG_VehicleMGMark( mark );
 			for ( i = 0; i < 2; i++ ) {
 				CG_FillRect( mark[i][0], mark[i][1], mark[i][2], mark[i][3], dark );
 			}
