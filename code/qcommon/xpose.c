@@ -204,3 +204,62 @@ void XModel_PlayerPose( const xmBone_t *bind, int numBones,
 	}
 	XModel_ComputeWorldBones( out, numBones );
 }
+
+// the bones of a gun model that turn with its aim, about tag_aim; the mesh
+// hangs on tag_aim_animated
+static const char *aimBones[] = { "tag_aim", "tag_aim_animated", "tag_flash" };
+
+static qboolean IsAimBone( const char *name ) {
+	int i;
+
+	for ( i = 0; i < ARRAY_LEN( aimBones ); i++ ) {
+		if ( !Q_stricmp( name, aimBones[i] ) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+// turn a gun's model by pitch and yaw in the model's space, as it is aimed;
+// what hangs from the turned bones goes along.  World transforms must be computed.
+void XModel_AimGun( xmBone_t *bones, int numBones, const vec3_t angles ) {
+	float	pitch = DEG2RAD( angles[PITCH] ) * 0.5f, yaw = DEG2RAD( angles[YAW] ) * 0.5f;
+	vec4_t	qPitch = { cos( pitch ), 0, sin( pitch ), 0 };
+	vec4_t	qYaw = { cos( yaw ), 0, 0, sin( yaw ) };
+	vec4_t	turn;
+	vec3_t	pivot = { 0, 0, 0 };
+	byte	turned[XMODEL_MAX_BONES];
+	int		i, parent;
+
+	for ( i = 0; i < numBones && Q_stricmp( bones[i].name, "tag_aim" ); i++ ) {
+	}
+	if ( i == numBones ) {
+		return;
+	}
+	VectorCopy( bones[i].wTrans, pivot );
+	Quat_Mul( qYaw, qPitch, turn );
+
+	// parents come before their children, so each is placed once
+	for ( i = 0; i < numBones && i < XMODEL_MAX_BONES; i++ ) {
+		parent = bones[i].parent;
+		if ( parent >= 0 && parent < i && turned[parent] ) {
+			Compose( &bones[parent], &bones[i] );
+			turned[i] = 1;
+		} else if ( IsAimBone( bones[i].name ) ) {
+			vec3_t	offset, rotated;
+			vec4_t	world;
+
+			VectorSubtract( bones[i].wTrans, pivot, offset );
+			Quat_RotVec( turn, offset, rotated );
+			VectorAdd( pivot, rotated, bones[i].wTrans );
+			Quat_Mul( turn, bones[i].wRot, world );
+			Vector4Copy( world, bones[i].wRot );
+			turned[i] = 1;
+		} else {
+			turned[i] = 0;
+			if ( parent >= 0 && parent < i ) {
+				Compose( &bones[parent], &bones[i] );
+			}
+		}
+	}
+}

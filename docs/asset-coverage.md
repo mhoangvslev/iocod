@@ -34,7 +34,7 @@ A feature is done when everything retail reaches from the player's action is por
 | Switch, raise, drop a weapon | yes | part: no alternate raise or drop clips | part: `raiseweapon` not played | part | - | part: no weapon or fire mode icons |
 | Change fire mode | #169 | #169 | no | #169, own only | - | no |
 | Deploy a light machine gun | yes | part: deploy clips unused | part | yes | - | ? |
-| Use a map machine gun | #168 | #168 | part (#168) | #168 | #168 | #168 |
+| Use a map machine gun | yes | yes | part: the gunner is not animated | yes | yes | part: no use hint icon |
 | Melee | part: box trace | yes | yes | #180 | no hit effect | - |
 | Throw a grenade | yes | part | part | part: no pin pull, one bounce sound | part: no spoon or trail | no fuse or danger icon |
 | Fire a rocket | yes | yes | yes | part: no flight sound | part: no trail | part |
@@ -82,7 +82,7 @@ Who has each gap. Before starting one, check this table; a gap has one owner, an
 | `vehicles/` (57 fields, game `0x20087EC4`), `script_vehicle`, vehicle methods | vehicles | iocod's source names none of the 57 fields |
 | `.efx` primitives, muzzle flashes, `playfxontag`, `CameraShake` | effects | see [effects.md](effects.md) |
 | `weapalt` (bound in `default_mp.cfg`) | weapon handling | #169 |
-| Map machine guns (`misc_mg42`) | machine guns | #168 |
+| Map machine guns (`misc_mg42`) | machine guns | usable ([map-guns.md](map-guns.md)); the gunner is not animated |
 | Ladder sounds, quick chat, `.shock` presets, head icons | asset survey | #157, #160, #162 to #166 |
 
 ## Every asset type

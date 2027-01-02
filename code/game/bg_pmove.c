@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/q_shared.h"
 #include "bg_public.h"
 #include "bg_local.h"
+#include "../qcommon/bg_turret.h"
 
 pmove_t		*pm;
 pml_t		pml;
@@ -2761,6 +2762,41 @@ static void PM_Deploy( qboolean sights ) {
 
 /*
 ================
+PM_Turret
+
+On a machine gun fixed to the map the player neither moves nor uses their own
+weapon: the view stops at the gun's arcs and the gun decides the stance.
+================
+*/
+static void PM_Turret( void ) {
+	float	yawCentre, yawCap, pitchCentre, pitchCap;
+
+	BG_TurretViewLimits( pm->ps, &yawCentre, &yawCap, &pitchCentre, &pitchCap );
+	PM_LimitViewAngle( YAW, yawCentre, yawCap );
+	PM_LimitViewAngle( PITCH, pitchCentre, pitchCap );
+
+	pm->cmd.forwardmove = pm->cmd.rightmove = pm->cmd.upmove = 0;
+	pm->cmd.buttons &= ~( BUTTON_PRONE | BUTTON_CROUCH | BUTTON_STAND );
+	switch ( BG_TurretStance( pm->ps ) ) {
+	case TURRET_PRONE:
+		pm->cmd.buttons |= BUTTON_PRONE;
+		break;
+	case TURRET_CROUCH:
+		pm->cmd.upmove = -127;
+		pm->cmd.buttons |= BUTTON_CROUCH;
+		break;
+	default:
+		pm->cmd.buttons |= BUTTON_STAND;
+		break;
+	}
+	pm->ps->stats[STAT_DEPLOY] = 0;
+	VectorClear( pm->ps->velocity );
+	PM_CheckDuck();
+	PM_DropTimers();
+}
+
+/*
+================
 PmoveSingle
 
 ================
@@ -2853,6 +2889,10 @@ void PmoveSingle (pmove_t *pmove) {
 
 	// update the viewangles
 	PM_UpdateViewAngles( pm->ps, &pm->cmd );
+	if ( BG_TurretEntity( pm->ps ) && pm->ps->pm_type == PM_NORMAL ) {
+		PM_Turret();
+		return;
+	}
 	PM_Deploy( sights );
 
 	AngleVectors (pm->ps->viewangles, pml.forward, pml.right, pml.up);

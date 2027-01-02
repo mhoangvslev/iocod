@@ -101,7 +101,12 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_CHARACTERS			(CS_SCRIPT_MENUS+MAX_SCRIPT_MENUS)
 #define MAX_SCRIPT_EFFECTS		128
 #define CS_EFFECTS				(CS_CHARACTERS+MAX_CLIENTS)	// effects scripts have loaded
-#define CS_MAX					(CS_EFFECTS+MAX_SCRIPT_EFFECTS)
+// A machine gun fixed to the map is an ET_GENERAL with its number, from 1, in
+// generic1.  A new entity type would renumber the events.
+#define MAX_TURRETS				32
+#define BG_IsTurret( es )		( (es)->eType == ET_GENERAL && (es)->generic1 > 0 )
+#define CS_TURRETS				(CS_EFFECTS+MAX_SCRIPT_EFFECTS)	// each map machine gun's weapon file
+#define CS_MAX					(CS_TURRETS+MAX_TURRETS)
 
 #if (CS_MAX) > MAX_CONFIGSTRINGS
 #error overflow: (CS_MAX) > MAX_CONFIGSTRINGS
@@ -219,6 +224,10 @@ void Pmove (pmove_t *pmove);
 //===================================================================================
 
 
+// a map entity's value as the game wants it: a model's path with forward
+// slashes, which a few stock entities do not use
+void BG_FixSpawnValue( const char *key, char *value );
+
 // player_state->stats[] indexes
 // NOTE: may not have more than 16
 typedef enum {
@@ -234,7 +243,11 @@ typedef enum {
 	STAT_MAX_HEALTH,				// health / armor limit, changeable by handicap
 	STAT_AIM_SPREAD,				// hip fire spread, 0..255 from the stance minimum to the maximum
 	STAT_DEPLOY,					// a light machine gun's state, DEPLOY_* bits
-	STAT_DEPLOY_YAW					// the way a deployed one points, as ANGLE2SHORT
+	STAT_DEPLOY_YAW,				// the way a deployed one points, as ANGLE2SHORT
+	STAT_TURRET,					// the map's machine gun the player is on, see bg_turret.c
+	STAT_TURRET_YAW,				// the way it was placed, as ANGLE2SHORT
+	STAT_TURRET_ARC_YAW,			// degrees left | right << 8
+	STAT_TURRET_ARC_PITCH			// degrees up | down << 8
 } statIndex_t;
 
 #define DEPLOY_LMG		1	// set by the weapon code: an lmg is up and free to be set down
