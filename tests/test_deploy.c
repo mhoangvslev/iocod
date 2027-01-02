@@ -127,6 +127,21 @@ static void OnlyAnLmgDeploys(void) {
 	CHECK(!Deployed());
 }
 
+// "setup your weapon" shows at a mount, until the gun is set down
+static void PromptsAtAMount(void) {
+	Spawn();
+	CHECK(!BG_MountPrompt(&ps, PointContents));
+	ledge = 0x4000;		// a standing mount surface
+	CHECK(BG_MountPrompt(&ps, PointContents));
+	ps.viewangles[YAW] = 180;
+	CHECK(!BG_MountPrompt(&ps, PointContents));
+	ps.viewangles[YAW] = 0;
+	ps.stats[STAT_DEPLOY] |= DEPLOY_ON;
+	CHECK(!BG_MountPrompt(&ps, PointContents));
+	ps.stats[STAT_DEPLOY] = 0;
+	CHECK(!BG_MountPrompt(&ps, PointContents));
+}
+
 static void NeedsTheGround(void) {
 	Spawn();
 	ps.origin[2] = 200;
@@ -193,6 +208,7 @@ int main(void) {
 	AimingDeploysProne();
 	HoldsStillWhileDeployed();
 	OnlyAnLmgDeploys();
+	PromptsAtAMount();
 	NeedsTheGround();
 	MountsStandingAndCrouched();
 	LimitsTheAim();

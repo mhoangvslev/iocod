@@ -2733,6 +2733,27 @@ static void PM_LimitViewAngle( int axis, float centre, float cap ) {
 	}
 }
 
+// the point a gun would be rested on
+static int MountContents( const playerState_t *ps,
+		int ( *pointcontents )( const vec3_t point, int passEntityNum ) ) {
+	vec3_t	angles, forward, point;
+
+	VectorSet( angles, 0, ps->viewangles[YAW], 0 );
+	AngleVectors( angles, forward, NULL, NULL );
+	VectorMA( ps->origin, DEPLOY_MOUNT_DIST, forward, point );
+	point[2] += 1;
+	return pointcontents( point, ps->clientNum );
+}
+
+qboolean BG_MountPrompt( const playerState_t *ps,
+		int ( *pointcontents )( const vec3_t point, int passEntityNum ) ) {
+	int	state = ps->stats[STAT_DEPLOY];
+
+	return ( state & DEPLOY_LMG ) && !( state & DEPLOY_ON ) && ps->pm_type == PM_NORMAL
+		&& ps->groundEntityNum != ENTITYNUM_NONE && !( ps->pm_flags & PMF_ON_LADDER )
+		&& ( MountContents( ps, pointcontents ) & ( CONTENTS_HMG_STAND | CONTENTS_HMG_CROUCH ) );
+}
+
 static void PM_Deploy( qboolean sights ) {
 	int			*state = &pm->ps->stats[STAT_DEPLOY];
 	qboolean	able;
@@ -2746,14 +2767,7 @@ static void PM_Deploy( qboolean sights ) {
 	}
 
 	if ( !( *state & DEPLOY_ON ) ) {
-		vec3_t	angles, forward, point;
-		int		contents;
-
-		VectorSet( angles, 0, pm->ps->viewangles[YAW], 0 );
-		AngleVectors( angles, forward, NULL, NULL );
-		VectorMA( pm->ps->origin, DEPLOY_MOUNT_DIST, forward, point );
-		point[2] += 1;
-		contents = pm->pointcontents( point, pm->ps->clientNum );
+		int	contents = MountContents( pm->ps, pm->pointcontents );
 
 		*state |= DEPLOY_ON;
 		if ( !( pm->ps->pm_flags & PMF_PRONE ) ) {

@@ -2709,6 +2709,21 @@ static void CG_DrawCursorHint( void ) {
 		cg.cursorHintTime = 0;
 		return;
 	}
+	// a mount for a light machine gun, unless something here can be used
+	if ( cg.cursorHintTime != cg.time && BG_MountPrompt( &cg.predictedPlayerState,
+			CG_PointContents ) ) {
+		int		key = trap_Key_GetKey( "toggle cl_run" );
+		char	name[16] = "+speed";
+
+		if ( key <= ' ' || key >= 127 ) {
+			key = trap_Key_GetKey( "+speed" );
+		}
+		if ( key > ' ' && key < 127 ) {
+			Com_sprintf( name, sizeof( name ), "%c", toupper( key ) );
+		}
+		CG_SetCursorHint( va( "Press [%s] to setup your weapon", name ),
+			trap_R_RegisterShaderNoMip( "hintLMGMount" ), qfalse );
+	}
 	// a weapon on the ground, told by the server
 	if ( cg.pickupHint[0] ) {
 		CG_SetCursorHint( cg.pickupHint, cg.pickupHintIcon, cg.pickupHintWide );
@@ -2789,6 +2804,9 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 #ifdef STANDALONE
 			CG_DrawTurretHud();
 			CG_DrawVehicleGunHud();
+	if ( !cg.showScores ) {
+		CG_DrawCursorHint();
+	}
 			if(stereoFrame == STEREO_CENTER && !BG_TurretEntity( &cg.predictedPlayerState ))
 #else
 			if(stereoFrame == STEREO_CENTER)
@@ -2849,7 +2867,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	if ( !cg.scoreBoardShowing) {
 		CG_DrawCenterString();
 #ifdef STANDALONE
-		CG_DrawCursorHint();
 #endif
 	}
 }
