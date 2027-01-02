@@ -24,6 +24,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #ifdef STANDALONE
+#include "cg_turret.h"
+#endif
+#ifdef STANDALONE
 #include "../qcommon/bg_weapon_cod1.h"
 #endif
 #include "cg_stepsound.h"
@@ -940,6 +943,10 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
 #ifdef STANDALONE
+		if ( es->eType == ET_TURRET ) {
+			CG_TurretFire( cent );
+			break;
+		}
 		CG_PlayerWeaponEvent( cent, EV_FIRE_WEAPON );
 		if ( CG_PlayOtherWeaponSound( cent, WEAPON_ACT_FIRE ) ) {
 			break;

@@ -353,7 +353,10 @@ void SP_turret( gentity_t *ent ) {
 	G_SetOrigin( ent, ent->s.origin );
 	VectorCopy( ent->s.angles, ent->s.apos.trBase );
 	VectorCopy( ent->s.angles, ent->r.currentAngles );
-	trap_SetConfigstring( CS_TURRETS + ent->s.generic1, t->weapon );
+	// what cgame needs to draw it: weapon, reticle, its size, hint and arcs
+	trap_SetConfigstring( CS_TURRETS + ent->s.generic1, va( "w\\%s\\r\\%s\\s\\%g\\h\\%s\\a\\%g %g %g %g",
+		t->weapon, t->wd.reticleCenter, t->wd.reticleCenterSize, t->wd.useHintString,
+		t->arcs.left, t->arcs.right, t->arcs.top, t->arcs.bottom ) );
 	// what cgame plays at the muzzle with each shot
 	ent->s.frame = G_FxRegister( t->wd.worldFlashEffect );
 	trap_LinkEntity( ent );
