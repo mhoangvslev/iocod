@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // tr_init.c -- functions that are not called every frame
 
 #include "tr_local.h"
+#include "tr_xmodel.h"
 
 #include "tr_dsa.h"
 
@@ -1642,6 +1643,8 @@ void RE_Shutdown( qboolean destroyWindow ) {
 		R_ShutdownVaos();
 		GLSL_ShutdownGPUShaders();
 	}
+
+	R_ShutdownXModels();
 
 	R_DoneFreeType();
 
