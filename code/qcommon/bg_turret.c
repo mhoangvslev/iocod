@@ -6,6 +6,9 @@
 #define STANCE_SHIFT	GENTITYNUM_BITS
 // or, on foot, the gun that could be got on: the stats are full
 #define HINT_BIT		( 1 << 14 )
+// in a vehicle's seat, whose number then stands where the stance does; with a
+// hint, the third bit of the vehicle's kind
+#define SEAT_BIT		( 1 << 15 )
 
 void BG_TurretMount( playerState_t *ps, int entityNum, turretStance_t stance,
 		float baseYaw, const turretArcs_t *arcs ) {
@@ -20,15 +23,34 @@ void BG_TurretDismount( playerState_t *ps ) {
 	ps->stats[STAT_TURRET] = 0;
 }
 
-void BG_TurretHint( playerState_t *ps, int entityNum ) {
+void BG_TurretHint( playerState_t *ps, int entityNum, int kind ) {
 	if ( !BG_TurretEntity( ps ) ) {
-		ps->stats[STAT_TURRET] = entityNum ? entityNum | HINT_BIT : 0;
+		ps->stats[STAT_TURRET] = entityNum ? entityNum | HINT_BIT
+			| ( ( kind & 3 ) << STANCE_SHIFT ) | ( kind & 4 ? SEAT_BIT : 0 ) : 0;
 	}
 }
 
 int BG_TurretHinted( const playerState_t *ps ) {
 	return ps->stats[STAT_TURRET] & HINT_BIT ?
 		ps->stats[STAT_TURRET] & ( MAX_GENTITIES - 1 ) : 0;
+}
+
+int BG_TurretHintKind( const playerState_t *ps ) {
+	int	stat = ps->stats[STAT_TURRET];
+
+	return stat & HINT_BIT ?
+		( ( stat >> STANCE_SHIFT ) & 3 ) | ( stat & SEAT_BIT ? 4 : 0 ) : 0;
+}
+
+void BG_TurretSetSeat( playerState_t *ps, int seat ) {
+	ps->stats[STAT_TURRET] = ( ps->stats[STAT_TURRET] & ( MAX_GENTITIES - 1 ) )
+		| ( seat ? SEAT_BIT | ( ( seat & 3 ) << STANCE_SHIFT ) : 0 );
+}
+
+int BG_TurretSeat( const playerState_t *ps ) {
+	int	stat = ps->stats[STAT_TURRET];
+
+	return ( stat & ( SEAT_BIT | HINT_BIT ) ) == SEAT_BIT ? ( stat >> STANCE_SHIFT ) & 3 : 0;
 }
 
 int BG_TurretEntity( const playerState_t *ps ) {
@@ -39,7 +61,9 @@ int BG_TurretEntity( const playerState_t *ps ) {
 }
 
 turretStance_t BG_TurretStance( const playerState_t *ps ) {
-	return (turretStance_t)( ( ps->stats[STAT_TURRET] >> STANCE_SHIFT ) & 3 );
+	// the seated are as the standing are
+	return ps->stats[STAT_TURRET] & SEAT_BIT ? TURRET_STAND :
+		(turretStance_t)( ( ps->stats[STAT_TURRET] >> STANCE_SHIFT ) & 3 );
 }
 
 void BG_TurretViewLimits( const playerState_t *ps, float *yawCentre, float *yawCap,

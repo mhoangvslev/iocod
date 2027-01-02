@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/bg_weapon_cod1.h"
 #include "../qcommon/bg_turret.h"
 #include "g_vehicle_gun.h"
+#include "g_vehicle_seat.h"
 #include "g_turret.h"
 #endif
 #include "g_scr.h"
@@ -1127,6 +1128,11 @@ void ClientThink_real( gentity_t *ent ) {
 	 * Reference: GAME_MP_.c G_GetActivateEnt (lines 35201-35300)
 	 * Uses proximity box (128 units) + view angle check (dot >= 0.76),
 	 * NOT a line-of-sight raycast. */
+	// out of a jeep or tank
+	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && G_VehicleSeatLeave( ent ) ) {
+		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+	}
+
 	// off the Flak 88
 	if ( (client->latched_buttons & BUTTON_USE_HOLDABLE) && G_VehicleGunDismount( ent ) ) {
 		client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
@@ -1144,6 +1150,9 @@ void ClientThink_real( gentity_t *ent ) {
 
 		if ( gun ) {
 			G_VehicleGunMount( gun, ent );
+			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
+		} else if ( ( gun = G_VehicleSeatAimedAt( ent ) ) != NULL ) {
+			G_VehicleSeatEnter( gun, ent );
 			client->latched_buttons &= ~BUTTON_USE_HOLDABLE;
 		}
 	}
@@ -1294,6 +1303,7 @@ void ClientEndFrame( gentity_t *ent ) {
 	}
 #ifdef STANDALONE
 	G_VehicleGunHint( ent );
+	G_VehicleSeatHint( ent );
 #endif
 
 	// turn off any expired powerups
