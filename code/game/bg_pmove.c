@@ -1881,6 +1881,9 @@ static void PM_CheckDuck (void)
 		pm->ps->pm_flags &= ~PMF_PRONE;
 		pm->maxs[2] = DEAD_HEIGHT;
 		pm->ps->viewheight = DEAD_VIEWHEIGHT;
+#ifdef STANDALONE
+		pm->ps->stats[STAT_VIEWHEIGHT_MOVE] = 0;
+#endif
 		return;
 	}
 
@@ -1905,17 +1908,8 @@ static void PM_CheckDuck (void)
 		pm->ps->pm_flags |= PMF_DUCKED;
 		pm->maxs[2] = PRONE_HEIGHT;
 #ifdef STANDALONE
-		/* CoD1: smooth viewheight transition to prone (~300ms) */
-		{
-			int target = PRONE_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 300.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 2, pml.msec );
 #else
 		pm->ps->viewheight = PRONE_VIEWHEIGHT;
 #endif
@@ -1940,33 +1934,16 @@ static void PM_CheckDuck (void)
 	if ( pm->ps->pm_flags & PMF_DUCKED ) {
 		pm->maxs[2] = CROUCH_HEIGHT;
 #ifdef STANDALONE
-		/* CoD1: smooth viewheight transition (~200ms lerp) */
-		{
-			int target = CROUCH_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 200.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 1, pml.msec );
 #else
 		pm->ps->viewheight = CROUCH_VIEWHEIGHT;
 #endif
 	} else {
 		pm->maxs[2] = DEFAULT_HEIGHT;
 #ifdef STANDALONE
-		{
-			int target = DEFAULT_VIEWHEIGHT;
-			int diff = target - pm->ps->viewheight;
-			if ( diff ) {
-				int step = (int)( (float)abs(diff) * (float)pml.msec / 200.0f + 0.5f );
-				if ( step < 1 ) step = 1;
-				if ( diff > 0 ) pm->ps->viewheight += step > diff ? diff : step;
-				else            pm->ps->viewheight -= step > -diff ? -diff : step;
-			}
-		}
+		pm->ps->viewheight = BG_ViewHeightStep( &pm->ps->stats[STAT_VIEWHEIGHT_MOVE],
+			pm->ps->viewheight, 0, pml.msec );
 #else
 		pm->ps->viewheight = DEFAULT_VIEWHEIGHT;
 #endif
