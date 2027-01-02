@@ -869,8 +869,8 @@ static int CG_CalcViewValues( void ) {
 	}
 
 #ifdef STANDALONE
-	// behind a map's machine gun the camera is the gun's
-	if ( CG_TurretView() || CG_VehicleGunView() || CG_VehicleSeatView() ) {
+	// behind a map's machine gun the camera is the gun's, unless seen from outside
+	if ( ( !cg.renderingThirdPerson && CG_TurretView() ) || CG_VehicleGunView() || CG_VehicleSeatView() ) {
 		AnglesToAxis( cg.refdefViewAngles, cg.refdef.viewaxis );
 		return CG_CalcFov();
 	}
